@@ -15,6 +15,7 @@ import { appKind, thisDevice } from '../shell';
 import { macOnlyWords, pickFolderWords, storagePlace } from './storageWords';
 import { notify } from './store';
 import { ago, faultWords, previewWords, problemWords, thingsWords } from './stepWords';
+import { NOTE_HOLDS } from './dataWords';
 
 /**
  * "Keep my devices in step" (2 Dec 2026): one choice with three settings. Off: this device stands alone. Through a
@@ -143,10 +144,10 @@ export function StepWays({ connected, credentials, onChanged, children }: { conn
           </div>
         )}
         {eff !== 'folder' && (<>
-          <p class="small" style="margin-bottom:8px">{pickFolderWords(storagePlace(appKind()))} After that there is nothing to press. Your Antogo folder holds your plan, calendar, settings and corrections, your activities' original files and your wellness days; <b>never your keys</b>. {Device} still keeps everything itself: your Antogo folder is one more copy, never the only one. {APP_SHORT_NAME} and its makers hold nothing.</p>
+          <p class="small" style="margin-bottom:8px">{pickFolderWords(storagePlace(appKind()))} After that there is nothing to press. Your Antogo folder holds your profile, plan, calendar, settings, day notes and corrections, what your coach has written, your activities' original files with their routes, and your daily body readings, all as files that {APP_SHORT_NAME} does not encrypt; <b>never your keys</b>. {Device} still keeps everything itself: your Antogo folder is one more copy, never the only one. {APP_SHORT_NAME} and its makers hold nothing.</p>
           {whyNoFolder()
             ? <p class="small" style="margin-bottom:12px;color:var(--warn)">{whyNoFolder()}</p>
-            : <><p class="muted small" style="margin-bottom:8px">The folder you choose is checked first, and a backup of {device} is saved before anything is combined.{eff === 'note' ? ` ${Device} then stops using the saved copy in Intervals.icu, which is left as it is, and your other devices are told to choose your Antogo folder too.` : ''}</p>
+            : <><p class="muted small" style="margin-bottom:8px">The folder you choose is checked first, and a backup of {device} is saved before anything is combined. That backup file contains your keys in plain text, so keep it where you keep passwords.{eff === 'note' ? ` ${Device} then stops using the saved copy in Intervals.icu, which is left as it is, and your other devices are told to choose your Antogo folder too.` : ''}</p>
               <button class="btn primary sm" onClick={choose} disabled={busy} style="margin-bottom:12px">Choose your Antogo folder…</button></>}
         </>)}
         {eff === 'folder' && (<>
@@ -203,7 +204,7 @@ export function StepWays({ connected, credentials, onChanged, children }: { conn
 
       {open === 'note' && eff !== 'note' && connected && (
         <div class="panel" style="margin-bottom:12px">
-          <p class="small" style="margin:0 0 8px"><b>Through Intervals.icu, the earlier way.</b> {APP_SHORT_NAME} keeps a private saved copy in your own Intervals.icu account. It carries your plan, calendar, settings and corrections only: never your rides or their files. Your Antogo folder carries more and needs no account anywhere. This way is kept for now and will be removed.</p>
+          <p class="small" style="margin:0 0 8px"><b>Through Intervals.icu, the earlier way.</b> {APP_SHORT_NAME} keeps a private saved copy in your own Intervals.icu account. It holds {NOTE_HOLDS}. It never holds your rides, their files, your daily readings or your keys. Your Antogo folder carries more and needs no account anywhere. This way is kept for now and will be removed.</p>
           <button class="btn sm" onClick={toNote} disabled={busy}>Use Intervals.icu on this device</button> <button class="btn sm quiet" onClick={() => setShow(null)} disabled={busy}>Leave it as it is</button>
         </div>
       )}

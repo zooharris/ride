@@ -569,6 +569,11 @@ export interface Ride {
    * a backup's activities or anything else an older copy of Antogo reads.
    */
   health?: string;
+  /**
+   * Figures this activity lacked that were filled in from the same workout in Apple Health (24 Dec 2026), as they were
+   * filled. A figure that no longer reads the same is the activity's own again. See data/healthFill.
+   */
+  healthFill?: { averageHr?: number; calories?: number };
 }
 
 export interface Wellness {

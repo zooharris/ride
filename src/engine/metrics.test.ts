@@ -56,7 +56,7 @@ describe('the switch point', () => {
     const root = fileURLToPath(new URL('..', import.meta.url));
     const walk = (d: string): string[] => readdirSync(d).flatMap((n) => { const p = join(d, n); return statSync(p).isDirectory() ? (n === 'fixtures' ? [] : walk(p)) : /\.tsx?$/.test(n) && !/\.test\./.test(n) ? [p] : []; });
     // Working out, keeping, exporting (which stays conventional until Stage 2), and the coach's kept reading, which holds both.
-    const may = new Set(['engine/metrics.ts', 'engine/ownNumbers.ts', 'engine/load.ts', 'engine/reads.ts', 'data/metrics.ts', 'data/db.ts', 'sync/ownService.ts', 'sync/syncService.ts', 'player/figures.ts', 'export/activityFiles.ts', 'export/activity.ts', 'export/bulk.ts']);
+    const may = new Set(['engine/metrics.ts', 'engine/ownNumbers.ts', 'engine/load.ts', 'engine/reads.ts', 'data/metrics.ts', 'data/healthFill.ts', 'data/db.ts', 'sync/ownService.ts', 'sync/syncService.ts', 'player/figures.ts', 'export/activityFiles.ts', 'export/activity.ts', 'export/bulk.ts']);
     const FIGURE = /\b(\w+)\??\.(normalizedPower|variabilityIndex|efficiencyFactor|carbsUsedG|uncountedTss|effectivePower|effectiveIntensity|effectiveLoad|effectiveCarbsG|uncountedEffective)\b/g;
     // A planned ride's own intensity and load (workoutStats) carry the same two names, from variables called s, st, t, x or stats.
     const RIDE = /\b(r|ride|rec|recorded|recording|activity)\??\.(tss|intensityFactor)\b/g;

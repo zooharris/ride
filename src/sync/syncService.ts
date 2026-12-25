@@ -4,7 +4,7 @@ import { applyOwnTo, changeOne, changeOver, improveFromStreams } from './ownServ
 import { mergeFileCopies } from '../import/importer';
 import { sameRide, spanOf } from '../player/twin';
 import { fileRefusal, keepHistory } from './keeper';
-import { db, deviceMade, getSetting, keepingStamp, saveProfile, setSetting, riderProfile } from '../data/db';
+import { db, deviceMade, getSetting, keepingStamp, setSetting, riderProfile } from '../data/db';
 import { addDays, estimatedRideTss, hrTss, looksLikeADrive, powerTss, rideTss, strayDays, today, SCORING_RULES } from '../engine/load';
 import { fillEffective, setOneLoad } from '../engine/metrics';
 import type { ActivityEdit, DoneRecord, PlannedWorkout, Profile, Ride, Wellness, Workout } from '../engine/types';
@@ -13,7 +13,8 @@ import { LIBRARY } from '../library/workouts';
 import { workoutStats } from '../engine/workout';
 import { footHrZones, footLthr, rideLadders, ridePowerZones } from '../engine/zones';
 import type { IntervalsCredentials } from './intervals';
-import { applyAthleteNumbers, durationFor, fetchPowerCurve, fetchPowerStream, fetchRides, fetchWellness, deleteEvent, ICU_TYPE_FOR_KIND, sportOf, testConnection, updateActivityDescription, updateActivityType } from './intervals';
+import { noteServiceNumbers } from './serviceNumbers';
+import { durationFor, fetchPowerCurve, fetchPowerStream, fetchRides, fetchWellness, deleteEvent, ICU_TYPE_FOR_KIND, sportOf, testConnection, updateActivityDescription, updateActivityType } from './intervals';
 import { onDeviceSync } from '../data/devicesync';
 import { keepInStep, stepSoon } from '../data/inStep';
 import { inBackground, later } from '../data/background';
@@ -119,14 +120,9 @@ async function pullAll(): Promise<SyncResult> {
   const first = !state?.lastActivitySync;
   const oldest = addDays(today(), first ? -120 : -14);
   const newest = addDays(today(), 1);
-  // Intervals.icu is where FTP and thresholds live (Garmin feeds it); keep the profile in step.
-  let profile = await riderProfile();
-  const numbers = await testConnection(c);
-  if (profile) {
-    const next = { ...applyAthleteNumbers(profile, numbers), id: 'me' as const };
-    // A threshold that arrives changed from Intervals.icu adds an entry to Antogo's history from today, saying so.
-    if (JSON.stringify(next) !== JSON.stringify(profile)) { await saveProfile(next, { from: 'service' }, profile); profile = (await riderProfile()) ?? next; }
-  }
+  // The rider's numbers as Intervals.icu holds them are noted, never taken: where they differ the rider is asked (24 Dec 2026).
+  const profile = await riderProfile();
+  await noteServiceNumbers(await testConnection(c), profile);
   // Antogo's histories and the rider's corrections, as they stand now, are what the activities are scored with.
   await refreshThresholds();
 

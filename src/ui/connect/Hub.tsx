@@ -12,6 +12,7 @@ import { Crumbs, Glyph, HUB, Pill, Promise_, ROUTES_WORDS, Row, Section, Switch,
 import { onAuto, useHubState, type HubState } from './state';
 import { INTERVALS_IS, INTERVALS_STANDING } from '../intervalsWords';
 import { READING_KINDS } from '../../data/sources';
+import { garminKeyWords, keyWords, MATCHED } from '../dataWords';
 
 /**
  * Settings › Connections (11 Dec 2026, boards 1 and 5): one page for everything Antogo can connect to, in the order the
@@ -48,7 +49,7 @@ function HubBody({ s }: { s: HubState }) {
         {(
           <Row icon="maker" name="Garmin" href={`${HUB}/garmin`}
             what={<><span class="long">Rides, sleep and recovery, fetched straight from Garmin with your own key. The most complete copy.</span><span class="short">Straight from Garmin, with your key</span></>}
-            explain={s.garminHere ? 'Garmin lets every account holder make a personal key for their own data. With it, Antogo fetches your rides and your sleep and recovery readings straight from Garmin: the most complete copy there is. The key stays on this device.' : 'Garmin lets every account holder make a personal key for their own data. With it, Antogo fetches your rides and your sleep and recovery readings straight from Garmin: the most complete copy there is. Garmin does not answer a web browser, so the key is used in the Antogo app for the Mac, iPhone or iPad. What the app fetches there reaches this browser through your Antogo folder.'}
+            explain={s.garminHere ? 'Garmin lets every account holder make a personal key for their own data. With it, Antogo fetches your rides and your sleep and recovery readings straight from Garmin: the most complete copy there is. ' + garminKeyWords(thisDevice()) : 'Garmin lets every account holder make a personal key for their own data. With it, Antogo fetches your rides and your sleep and recovery readings straight from Garmin: the most complete copy there is. Garmin does not answer a web browser, so the key is used in the Antogo app for the Mac, iPhone or iPad. What the app fetches there reaches this browser through your Antogo folder.'}
             state={s.garminHere ? state(s.garminKey && s.garminOn, 'Connected', s.garminKey ? 'Key saved, not fetching' : 'Not connected') : state(false, '', 'Used in the Mac, iPhone and iPad apps')}
             action={go(`${HUB}/garmin`, !s.garminHere ? 'How it works' : s.garminKey ? 'Manage' : 'Connect')} />
         )}
@@ -62,7 +63,7 @@ function HubBody({ s }: { s: HubState }) {
           state={state(s.intervals, 'Connected', 'Not connected')} action={go(`${HUB}/intervals`, s.intervals ? 'Manage' : 'Connect')} last={false} />
         <Row icon="file" name="Files" last
           what={<><span class="long">Add any ride file by hand, or drop it in your Antogo folder. Always available.</span><span class="short">Add any ride file by hand</span></>}
-          explain="Any .fit, .tcx or .gpx file from any device or app, or your device maker's whole-account export. It needs nobody's permission and always works. A ride already here is never added twice."
+          explain={"Any .fit, .tcx or .gpx file from any device or app, or your device maker's whole-account export. It needs nobody's permission and always works. " + MATCHED}
           action={<AddFilesButton label="Add files" />} />
       </Section>
 
@@ -97,7 +98,7 @@ function HubBody({ s }: { s: HubState }) {
       <Section n={4} id="cx-coach" title="Your coach" caption="Optional. Bring a key from the AI provider you choose. Everything else in Antogo works in full without one.">
         <Row icon="coach" name={s.coachKey ? s.providerName : 'An AI coach'} href={`${HUB}/coach`} last
           what={s.coachKey ? <>Advises from your training.{(s.healthArrived || s.healthRead) ? <> Apple Health readings: {s.answer?.answer === 'yes' && s.answer.provider === s.provider ? 'shared with your coach.' : 'not shared.'}</> : null}</> : <><span class="long">Not set up. Antogo works in full without one.</span><span class="short">Not set up</span></>}
-          explain="With a key from Anthropic, OpenAI or Google, a coach reads your training and advises you each day. Your data goes from your device straight to that provider, under your own account. The key stays on this device."
+          explain={"With a key from Anthropic, OpenAI or Google, a coach reads your training and advises you each day. Your data goes from your device straight to that provider, under your own account. " + keyWords('the provider')}
           state={state(s.coachKey, 'Key saved', 'No key')} action={go(`${HUB}/coach`, s.coachKey ? 'Manage' : 'Set up')} />
       </Section>
       <p class="cx-legend faint small"><span class="cx-dot on" /> connected or on <span class="cx-dot" /> not connected or off</p>

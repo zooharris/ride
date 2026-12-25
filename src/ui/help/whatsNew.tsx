@@ -76,7 +76,7 @@ export const WHATS_NEW: NewsEntry[] = [
   },
   {
     id: '2026-12-03', date: '3 December 2026', items: [
-      { title: 'Your activities travel through your Antogo folder', text: 'A device kept in step through your Antogo folder now puts the original files of its activities there, once each, and takes in the ones it lacks. An activity already on a device is never added twice; its file is kept with it. A history fetched once, from anywhere, reaches every device. A long history takes a while the first time, and Settings says how far it has got. Any ride file put in the “rides” folder inside your Antogo folder, under any name, is taken in the same way.' },
+      { title: 'Your activities travel through your Antogo folder', text: 'A device kept in step through your Antogo folder now puts the original files of its activities there, once each, and takes in the ones it lacks. An activity that matches one already on a device is not added again; its file is kept with it. A history fetched once, from anywhere, reaches every device. A long history takes a while the first time, and Settings says how far it has got. Any ride file put in the “rides” folder inside your Antogo folder, under any name, is taken in the same way.' },
       { title: 'Wellness days travel too', text: 'Each device shares the days it holds; another takes only the days and readings it lacks, and never replaces one it has.' },
       { title: 'A device waits for files that have not arrived', text: 'A storage service lists a file before delivering it. A device joining your Antogo folder used to join as if it were empty; now it waits, says so, and shows what joining would do once the file is there.' },
       { title: 'Devices have plain names', text: 'An iPad no longer calls itself a Mac. In Settings, "This device is called" names it for your other devices.' },
@@ -228,7 +228,7 @@ export const WHATS_NEW: NewsEntry[] = [
   {
     id: '2026-11-25b', date: '25 November 2026, evening', items: [
       { title: 'Ride with your trainer on iPhone and iPad', text: 'The ride player now reaches smart trainers, power meters, heart-rate sensors and other sensors through the iPhone\'s or iPad\'s own Bluetooth, and is on the iPhone for the first time. The screen stays on while you ride.', help: 'guide-trainer' },
-      { title: 'Restoring a backup never puts older data over newer', text: 'A backup is restored as it was when it was made. If the device is then kept in step with your others, the newer version of each thing is kept. Going back to an old backup on every device is its own action in Settings, and warns first.', help: 'guide-devices' },
+      { title: 'Restoring a backup keeps what is newer on a device kept in step', text: 'On a device kept in step with your others, a restore keeps the newer version of each thing. On a device that stands alone, the backup replaces what is there, as it was when it was made, even where what is there is newer. If that device is later kept in step with your others, the newer version of each thing is kept. Going back to an old backup on every device is its own action in Settings, and warns first.', help: 'guide-devices' },
       { title: 'Help, with pictures', text: 'Help now starts with short guides, pictures of the app as it looks on the device in your hand, step-by-step fixes for common problems, and Check my setup, which tests each connection you have made.', help: 'check' },
       { title: 'A new app icon', text: `${APP_SHORT_NAME} has a new blue icon on the Mac, iPhone, iPad and in the browser.` },
     ],

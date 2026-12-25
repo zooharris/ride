@@ -17,6 +17,7 @@ import { today } from '../engine/load';
 import { packUnit, sameSessionName, setPackUnit, weightUnitsOf } from '../engine/units';
 import { refreshMetrics } from '../data/metrics';
 import { REMEMBERED, setPlanDays, setRemembered, type PlanDays, type Remembered } from '../library/sendWhere';
+import { coachSharesHealth } from '../coach/gate';
 import { learnWalkRates, setWalkRates, WALK_RATES_KEY, type WalkRates } from '../engine/walkRates';
 
 /** A tiny change bus: screens re-read from IndexedDB after any write. */
@@ -81,15 +82,18 @@ export async function loadAppData(): Promise<AppData> {
   setFirstDay(profile?.weekStartsOn === 0 ? 0 : 1);
   setPackUnit(weightUnitsOf(profile));
   // The rider's own walk rates: worked out again from their recorded walks, kept (and synced) only when they change.
+  // Planned loads reach the coach, so a rider with a coach who has not shared Apple Health has their rates without its walks (coach/gate).
+  const heldBack = !!(await getSetting<string>('coachKey', '')).trim() && !(await coachSharesHealth());
   const walks = planned.filter((p) => p.status === 'completed' && p.activityId).flatMap((p) => {
     const w = mine.find((x) => x.id === p.workoutId);
     const r = ridesAll.find((x) => x.id === p.activityId);
+    if (heldBack && (r?.health || r?.healthFill)) return [];
     return w?.walk && r && r.sport === 'walk' && r.tssBasis === 'heart-rate' && r.tss ? [{ band: walkBand(w.walk), seconds: r.seconds, tss: r.tss }] : [];
   });
   const rates = learnWalkRates(walks);
   const kept = await getSetting<WalkRates>(WALK_RATES_KEY, {});
   if (JSON.stringify(rates) !== JSON.stringify(kept) && Object.keys(rates).length) await setSetting(WALK_RATES_KEY, rates);
-  setWalkRates(Object.keys(rates).length ? rates : kept);
+  setWalkRates(Object.keys(rates).length || heldBack ? rates : kept);
   // "last 35 lb" in the step text sent to the Garmin comes from the calendar's done records.
   const history = doneHistory(planned, edits);
   setLastWeightLookup((name) => { const l = lastDone(name, history, today()); return l ? weightText(l) : undefined; });

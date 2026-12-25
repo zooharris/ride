@@ -70,6 +70,8 @@ export interface LargeTarget {
 
 interface Props {
   measures: Measures;
+  /** The same, worked out from what the coach may have (coach/gate): what the coach is told of the chart comes from these. */
+  coachMeasures: Measures;
   target: LargeTarget;
   /** The Progress page's range, which the view opens on. */
   pageFrom: string;
@@ -97,7 +99,7 @@ const daysBetween = (a: string, b: string) => Math.round((Date.parse(b + 'T00:00
 const short = (d: string) => fmtDate(d, { month: 'short', day: 'numeric' });
 const longDay = (d: string) => fmtDate(d, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
 
-export function LargeView({ measures: M, target, pageFrom, pageTo, pageRange, rides, hardDays, testDays, asideDays, coach, onClose }: Props) {
+export function LargeView({ measures: M, coachMeasures, target, pageFrom, pageTo, pageRange, rides, hardDays, testDays, asideDays, coach, onClose }: Props) {
   const view = M.def(target.id)!;
   const t = today();
   const q0 = useMemo(() => readQuery(), []);
@@ -269,7 +271,7 @@ export function LargeView({ measures: M, target, pageFrom, pageTo, pageRange, ri
               </div>
             )}
           </div>
-          <Panels defs={defs} vals={vals} M={M} from={v.from} to={v.to} at={at} slides={v.slides} cmp={v.cmp} setCmp={(cmp) => set({ cmp })}
+          <Panels defs={defs} vals={vals} M={M} coachM={coachMeasures} from={v.from} to={v.to} at={at} slides={v.slides} cmp={v.cmp} setCmp={(cmp) => set({ cmp })}
             coach={coach} card={target.card} />
         </div>
       </div>
@@ -659,8 +661,8 @@ function Strip({ M, view, from, to, width, onChange }: { M: Measures; view: Meas
 
 // ---------- the panels ----------
 
-function Panels({ defs, vals, M, from, to, at, slides, cmp, setCmp, coach, card }: {
-  defs: MeasureDef[]; vals: Values[]; M: Measures; from: string; to: string; at: string; slides: number[]; cmp: string[]; setCmp: (c: string[]) => void;
+function Panels({ defs, vals, M, coachM, from, to, at, slides, cmp, setCmp, coach, card }: {
+  defs: MeasureDef[]; vals: Values[]; M: Measures; coachM: Measures; from: string; to: string; at: string; slides: number[]; cmp: string[]; setCmp: (c: string[]) => void;
   coach: ProgressCoachState; card: string;
 }) {
   const view = defs[0];
@@ -670,6 +672,9 @@ function Panels({ defs, vals, M, from, to, at, slides, cmp, setCmp, coach, card 
   const pr = useMemo(() => other ? pairUp(M.values(view.id), view.cadence, M.values(other.id), other.cadence, slides[j] ?? 0, from, to, (d) => weekStart(d)) : null,
     [view.id, other?.id, slides[j], from, to]);
   const sums = defs.map((d, i) => summary(inRange(vals[i], d.cadence === 'week' ? weekStart(from) : from, to), d.cadence));
+  // What the coach is told is worked out from what it may have, which is all of it unless something is held back.
+  const cpr = useMemo(() => other && coachM !== M ? pairUp(coachM.values(view.id), view.cadence, coachM.values(other.id), other.cadence, slides[j] ?? 0, from, to, (d) => weekStart(d)) : pr, [pr, coachM]);
+  const csums = coachM === M ? sums : defs.map((d, i) => summary(inRange(i === 0 ? coachM.values(d.id) : slid(coachM.values(d.id), slides[i - 1] ?? 0, d.cadence), d.cadence === 'week' ? weekStart(from) : from, to), d.cadence));
   const N = daysBetween(from, to) + 1;
   const prevFrom = addDays(from, -N), prevTo = addDays(from, -1);
   const yFrom = addDays(from, -365), yTo = addDays(to, -365);
@@ -714,7 +719,7 @@ function Panels({ defs, vals, M, from, to, at, slides, cmp, setCmp, coach, card 
         </section>
       )}
 
-      <CoachPanel coach={coach} card={card} defs={defs} from={from} to={to} slides={slides} sums={sums} pairs={pr} />
+      <CoachPanel coach={coach} card={card} defs={defs} from={from} to={to} slides={slides} sums={csums} pairs={cpr} />
     </div>
   );
 }

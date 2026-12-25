@@ -2,7 +2,8 @@ import { db, getSetting, setSetting } from './db';
 import { deviceId } from './devicesync';
 import { FolderFault, type FolderStore } from './folder/store';
 import type { Wellness } from '../engine/types';
-import { mergeReadings, plainDays, takeReadings, UNRECORDED, type Reading } from './sources';
+import { HEALTH_REMOVED_APPLIED, removedAt, sinceRemoval } from './healthRemoved';
+import { isHealth, mergeReadings, plainDays, takeReadings, UNRECORDED, type Reading } from './sources';
 
 /**
  * Wellness days through the folder (Build B, stage two, 2 Dec 2026): weight, resting heart rate, HRV, sleep and the
@@ -49,6 +50,7 @@ export function fillDay(mine: Wellness | undefined, theirs: Wellness): Wellness 
  */
 export async function wellnessPass(store: FolderStore): Promise<{ filled: number; wrote: boolean; waiting: number }> {
   const me = await deviceId();
+  const removed = await removedAt();
   let filled = 0, waiting = 0;
   for (const e of await store.list(WELLNESS_DIR)) {
     if (e.dir || !/\.json$/i.test(e.name) || e.name === `${me}.json`) continue;
@@ -56,17 +58,19 @@ export async function wellnessPass(store: FolderStore): Promise<{ filled: number
     try { text = await store.read(`${WELLNESS_DIR}/${e.name}`); }
     catch (err) { if (err instanceof FolderFault && (err.kind === 'arriving' || err.kind === 'unreadable')) { waiting++; continue; } throw err; }
     if (!text) continue;
-    let doc: { days?: Wellness[]; sources?: Reading[] };
+    let doc: { days?: Wellness[]; sources?: Reading[]; healthRemoved?: string };
     try { doc = JSON.parse(text) as typeof doc; } catch { waiting++; continue; }
-    if (Array.isArray(doc.sources)) filled += await mergeReadings(doc.sources);
+    if (Array.isArray(doc.sources)) filled += await mergeReadings(sinceRemoval(doc.healthRemoved, removed) ? doc.sources : doc.sources.filter((r) => !isHealth(r?.source)));
     else if (Array.isArray(doc.days)) filled += await takeReadings(UNRECORDED, doc.days.filter((d) => d && typeof d.date === 'string'), { fill: true, echo: true });
   }
   const days = await plainDays();
   const sources = await db.readings.orderBy('date').toArray();
-  const fp = print(JSON.stringify([days, sources]));
+  const applied = await getSetting<string | null>(HEALTH_REMOVED_APPLIED, null), was = await getSetting<string | null>(WROTE, null);
+  const fp = print(JSON.stringify([days, sources, ...(applied ? [applied] : [])]));
   let wrote = false;
-  if ((days.length || sources.length) && fp !== (await getSetting<string | null>(WROTE, null))) {
-    await store.write(`${WELLNESS_DIR}/${me}.json`, JSON.stringify({ app: 'Antogo', device: me, at: new Date().toISOString(), days, sources }));
+  // With nothing left (the last readings removed), a file written before is still written again, empty.
+  if ((days.length || sources.length || was) && fp !== was) {
+    await store.write(`${WELLNESS_DIR}/${me}.json`, JSON.stringify({ app: 'Antogo', device: me, at: new Date().toISOString(), days, sources, ...(applied ? { healthRemoved: applied } : {}) }));
     await setSetting(WROTE, fp);
     wrote = true;
   }

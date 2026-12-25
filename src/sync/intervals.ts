@@ -101,9 +101,9 @@ export interface AthleteNumbers {
  * not turned into fixed numbers by every sync; when it does differ, the
  * rider changed it in Intervals.icu, and it arrives in Intervals.icu's unit.
  */
-export function applyAthleteNumbers(p: Profile, a: AthleteNumbers): Profile {
+export function applyAthleteNumbers(p: Profile, a: AthleteNumbers, /** The rider has just said to use these: then one they had emptied is theirs again too. */ asked = false): Profile {
   // A number the rider has said is not known (they emptied its box) is not brought back by a sync: they type it, or a test finds it (24 Dec 2026).
-  const said = (k: UnsureNumber) => !!p.removed?.[k] && !(p[k] > 0 && !p.unsure?.[k]);
+  const said = (k: UnsureNumber) => !asked && !!p.removed?.[k] && !(p[k] > 0 && !p.unsure?.[k]);
   a = { ...a, ...(said('ftp') ? { ftp: undefined } : {}), ...(said('lthr') ? { lthr: undefined } : {}), ...(said('maxHr') ? { maxHr: undefined } : {}), ...(said('weightKg') ? { weight: undefined } : {}) };
   // A number Intervals.icu holds is the rider's own: it replaces an unknown or an estimate (13 Nov 2026).
   const supplied = ([['ftp', a.ftp], ['lthr', a.lthr], ['maxHr', a.maxHr], ['weightKg', a.weight]] as Array<[UnsureNumber, number | undefined]>).filter(([, v]) => !!v).map(([k]) => k);
@@ -116,7 +116,7 @@ export function applyAthleteNumbers(p: Profile, a: AthleteNumbers): Profile {
 }
 
 /** Heart-rate zone tops as they are sent, all under the max heart rate sent with them; what comes back is compared with the same. */
-const sentTops = (zones: Zone[], threshold: number, max: number) => hrTopsUnder(ladderTops(zones, threshold), max > threshold ? max : 0);
+export const sentTops = (zones: Zone[], threshold: number, max: number) => hrTopsUnder(ladderTops(zones, threshold), max > threshold ? max : 0);
 
 /** What Save sends: thresholds, and each table in the unit Intervals.icu keeps it in. */
 export function numbersToPush(p: Profile): Parameters<typeof pushAthleteNumbers>[1] {

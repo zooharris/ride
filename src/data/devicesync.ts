@@ -76,7 +76,11 @@ export const LOCAL_ONLY = new Set(['powerCurve', 'lastAutoBackup', 'lastBackup',
   // 11 Dec 2026 (Sources, Apple Health): this device's own bookkeeping, and Apple Health, which Apple allows phone by phone.
   // 22 Dec 2026 (Build 1): whether this device has worked out every past ride's Effective figures, and the sheet that says so.
   'effectiveReady', 'effectiveTotal', 'numbersChangedSeen',
-  'readingsSeeded', 'readingSourcesApplied', 'healthRead', 'healthSave', 'healthProgress', 'healthWrote', 'folderHealth']);
+  'readingsSeeded', 'readingSourcesApplied', 'healthRead', 'healthSave', 'healthProgress', 'healthWrote', 'folderHealth',
+  // 24 Dec 2026: which removal of Apple Health's readings this device has carried out (the removal itself travels).
+  'healthRemovedApplied', 'healthRemovedFolder',
+  // 24 Dec 2026: the rider's numbers as Intervals.icu held them at this device's last sync.
+  'serviceNumbers']);
 /**
  * Secrets never leave the device in the sync note: the Intervals.icu key and the
  * Claude key are pasted once on each device. A file backup may carry them, at

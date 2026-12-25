@@ -3,7 +3,7 @@ import { asPlacedThen } from '../data/uppervilleMove';
 import { formZone } from '../engine/formZones';
 import { plural } from '../engine/plural';
 import { loadsOf, NUMBERS_NOW, rideLoad, plannedLoad, withNumbers, type NumbersSet } from '../engine/metrics';
-import { coachView } from '../coach/gate';
+import { coachView, WITHHELD_LINE } from '../coach/gate';
 import { coachConfig, noteModelResult } from './coachConfig';
 import type { CoachConfig } from '../coach/llm';
 import { db, getSetting, setSetting } from '../data/db';
@@ -127,7 +127,16 @@ const planNumbers = (active: ActivePlan | null): NumbersSet => (active ? ownScal
 /** Everything the judgment is made from. */
 export async function judgeInputs(data: AppData, check?: Replan | null, date = today()): Promise<JudgeInputs> {
   // The coach's gate for Apple Health (coach/gate): everything below is worked out from what the coach may have.
+  const all = data;
   data = await coachView(data);
+  // Something was held back: the plan's own check rests on every activity, so it is made again from what is left, without
+  // the days whose session an Apple Health workout completed (the plan would offer to put it on the calendar again).
+  const held = data !== all;
+  if (held && check) {
+    check = await replan(data).catch(() => null);
+    const kept = new Set(data.planned.map((p) => p.id)), days = new Set(all.planned.filter((p) => !kept.has(p.id)).map((p) => p.date));
+    if (check) check = { ...check, changes: check.changes.filter((c) => !days.has(c.date)) };
+  }
   const profile = data.profile as Profile;
   const active = await getActivePlan();
   const series = fitnessFromRides(data.rides);
@@ -146,6 +155,7 @@ export async function judgeInputs(data: AppData, check?: Replan | null, date = t
 
   // 2. This morning.
   const morning: string[] = [];
+  if (held) morning.push(WITHHELD_LINE);
   morning.push(!ready.known ? 'Readiness is not scored: there is not yet a week of training or of overnight readings to judge this morning against. Do not call the rider recovered or tired.'
     : setAside ? `The rider set this morning's HRV, sleep and resting heart rate aside as wrong; readiness ${ready.score}/100 comes from form alone.`
     : ready.formOnly ? `No overnight numbers this morning; readiness ${ready.score}/100 comes from form alone.`
@@ -166,6 +176,11 @@ export async function judgeInputs(data: AppData, check?: Replan | null, date = t
 
   // 4. Recent activities, every one, planned or not.
   const doneBy = new Map(data.planned.filter((p) => p.activityId).map((p) => [p.activityId!, p]));
+  // Read against the other activities' reads, so those of activities held back, or filled in from Apple Health, are left out too.
+  if (held) {
+    const plain = new Set(data.ridesAll.filter((r) => all.ridesAll.includes(r)).map((r) => r.id));
+    rctx.reads = rctx.reads.filter((r) => plain.has(r.id));
+  }
   const reads = new Map(rctx.reads.map((r) => [r.id, r]));
   const activities = data.rides.filter((r) => r.date > addDays(date, -14) && r.date <= date).sort((a, b) => b.date.localeCompare(a.date) || b.startTime.localeCompare(a.startTime)).map((r) => {
     const rd = reads.get(r.id);
@@ -184,7 +199,8 @@ export async function judgeInputs(data: AppData, check?: Replan | null, date = t
 
   // 6. The calendar, with refs.
   const to = addDays(date, HORIZON);
-  const cal = data.planned.filter((p) => p.date >= date && p.date <= to).sort((a, b) => a.date.localeCompare(b.date));
+  const given = new Set(data.planned.map((p) => p.id));
+  const cal = all.planned.filter((p) => p.date >= date && p.date <= to).sort((a, b) => a.date.localeCompare(b.date));
   const sessions: PacketSession[] = [];
   const checkSessions: CheckSession[] = [];
   let ci = 0;
@@ -194,7 +210,9 @@ export async function judgeInputs(data: AppData, check?: Replan | null, date = t
     const ref = `C${++ci}`;
     const hand = !p.planId || !!p.userEdited;
     const status: PacketSession['status'] = p.status === 'completed' ? 'done' : p.status === 'missed' ? 'missed' : 'to do';
-    sessions.push({ ref, date: p.date, kind: w.kind, name: w.subtitle ? `${w.name} (${w.subtitle})` : w.name, ...toldOf(w, profile), purpose: reasonFor(p, w) ?? w.purpose, status, handPlaced: hand });
+    // A session held back is still known to the app's own check of the coach's changes, so the day is not filled twice.
+    // A kept reason may be the coach's or the app's own words about a morning's readings: the workout's purpose stands in for it.
+    if (given.has(p.id)) sessions.push({ ref, date: p.date, kind: w.kind, name: w.subtitle ? `${w.name} (${w.subtitle})` : w.name, ...toldOf(w, profile), purpose: (held ? undefined : reasonFor(p, w)) ?? w.purpose, status, handPlaced: hand });
     checkSessions.push({ ref, id: p.id, date: p.date, kind: w.kind, name: w.name, minutes: minutesOf(w), done: p.status === 'completed', handPlaced: hand, workoutKey: keyOf(w), ...(forTrainerOnly(w) ? { trainerOnly: true } : {}) });
   }
 
@@ -209,7 +227,7 @@ export async function judgeInputs(data: AppData, check?: Replan | null, date = t
     const nextBuilt = check?.plan.weeks.find((w) => w.start === next?.start);
     if (next) plan.push(`Next week: ${next.label}${next.phase === 'recovery' ? ' (a recovery week)' : ''}${needsWords(nextBuilt) ? `; it needs ${needsWords(nextBuilt)}` : ''}.`);
     if (check) {
-      plan.push(`Fitness now ${Math.round(check.fitnessNow)}${check.fitnessPlanned != null ? `; the plan expected ${Math.round(check.fitnessPlanned)} today` : ''}. ${adviceIn(check)}`.trim());
+      plan.push(`Fitness now ${Math.round(check.fitnessNow)}${check.fitnessPlanned != null && !held ? `; the plan expected ${Math.round(check.fitnessPlanned)} today` : ''}. ${adviceIn(check)}`.trim());
     }
   }
 

@@ -98,8 +98,25 @@ function Elsewhere({ s }: { s: HubState }) {
       {!folder && <div class="cx-note" role="note"><span class="cx-ib" aria-hidden="true">i</span><span><b>Your Antogo folder brings the readings here.</b> Choose the same folder on {thisDevice()} and on your iPhone or iPad, and what Apple Health gives Antogo there arrives here too. <a href={`${HUB}/folder`}>Keep your devices in step</a></span></div>}
       <ArrivedCard title="What has arrived from your iPhone or iPad" />
       <div class="cx-two"><CoachCard s={s} /><Card title="Good to know"><Ticks items={GOOD_TO_KNOW} /></Card></div>
+      {s.healthArrived && <RemoveRow s={s} />}
     </>
   );
+}
+
+export const REMOVE_QUESTION = 'Remove what was read, and stop reading?\n\nReading from Apple Health is turned off. The readings and workouts Antogo read from it, and any heart rate or calories it added to your other activities from there, are removed from this device now, and from your other devices the next time Antogo opens on each. In your Antogo folder, the files made from those workouts are emptied, and each device writes its own file again without the readings when it next opens; a device you no longer open leaves its file as it is.\n\nThe Health app is not changed, and readings from your other sources stay. A session on your calendar that one of those workouts completed stays marked as done. What your coach has already written stays, and so does any backup file you made: restoring it brings back what it holds. You can turn reading on again at any time.';
+/** Taking away what was read, wherever Apple Health readings are, whether or not reading is on (24 Dec 2026). */
+function RemoveRow({ s }: { s: HubState }) {
+  const [busy, setBusy] = useState(false);
+  const remove = async () => {
+    if (!await ask(REMOVE_QUESTION, { ok: 'Remove and stop reading', cancel: 'Cancel' })) return;
+    setBusy(true);
+    try {
+      const r = await removeHealthReadings();
+      notify();
+      toast({ ok: true, text: `Removed ${r.days} ${r.days === 1 ? 'day' : 'days'} of readings and ${r.activities} ${r.activities === 1 ? 'workout' : 'workouts'} read from Apple Health. Reading is off.` });
+    } finally { setBusy(false); }
+  };
+  return <div class="cx-off"><span>{s.healthRead ? <><b>Turning it off</b> stops reading. What was read stays in Antogo, on all your devices, until you remove it here.</> : <><b>What was read from Apple Health</b> stays in Antogo, on all your devices, until you remove it here.</>}</span><button class="btn sm danger" disabled={busy} onClick={() => void remove()}>Remove what was read</button></div>;
 }
 
 function OnPhone({ s }: { s: HubState }) {
@@ -122,12 +139,6 @@ function OnPhone({ s }: { s: HubState }) {
       toast(r.locked ? { ok: false, text: HEALTH_WORDS.locked } : r.error ? { ok: false, text: r.error } : { ok: true, text: r.days || r.added || r.matched ? `Read from Apple Health: ${r.days} ${r.days === 1 ? 'day' : 'days'} of readings${r.added ? `, ${r.added} new ${r.added === 1 ? 'workout' : 'workouts'}` : ''}.` : 'Nothing new in Apple Health since the last read.' });
     } finally { setBusy(false); }
   };
-  const remove = async () => {
-    if (!await ask(`Take away everything read from Apple Health?\n\nThe readings and workouts Antogo read from Apple Health are removed from ${thisDevice()}. Nothing in the Health app changes, and readings from your other sources stay. Your other devices keep their copies until you do the same there.`)) return;
-    const r = await removeHealthReadings();
-    notify();
-    toast({ ok: true, text: `Removed ${r.days} ${r.days === 1 ? 'day' : 'days'} of readings and ${r.activities} ${r.activities === 1 ? 'workout' : 'workouts'} read from Apple Health.` });
-  };
   return (
     <>
       <p class="cx-lead">Let Antogo read what your Apple Watch and other apps have saved in the Health app.</p>
@@ -142,15 +153,16 @@ function OnPhone({ s }: { s: HubState }) {
           <ArrivedCard title="What has arrived" last={prog?.last} />
           <div class="cx-note" role="note"><span class="cx-ib" aria-hidden="true">i</span><span>{HEALTH_WORDS.missing}</span></div>
           <div class="cx-two"><CoachCard s={s} /><Card title="Good to know"><Ticks items={GOOD_TO_KNOW} /></Card></div>
-          <div class="cx-off"><span><b>Turning it off</b> stops reading. What was read stays in Antogo, on all your devices; you can take it away from {thisDevice()} here.</span><button class="btn sm danger" onClick={() => void remove()}>Remove what was read</button></div>
+          <RemoveRow s={s} />
         </>
       ) : (
         <>
+          {s.healthArrived && <RemoveRow s={s} />}
           <Card title="What happens when you turn it on">
             <ol class="cx-ol">
               <li><span>1</span><span><b>Apple asks you</b> which readings Antogo may read. You choose each one.</span></li>
               <li><span>2</span><span><b>Antogo reads them</b> each time it opens, and shows which app or device wrote each one.</span></li>
-              <li><span>3</span><span><b>Your other devices receive them</b> through your Antogo folder, your Mac included.</span></li>
+              <li><span>3</span><span><b>They are kept in Antogo on {thisDevice()}.</b> If you use your Antogo folder, the readings and workouts are also written there, so your other devices receive them, your Mac included. They are in every backup file you make too. Antogo does not encrypt either copy.</span></li>
             </ol>
           </Card>
           <Card title="What Antogo asks to read, and why">

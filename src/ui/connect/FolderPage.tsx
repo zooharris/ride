@@ -15,6 +15,7 @@ import { notify } from '../store';
 import { toast } from '../Toast';
 import { folderLine } from '../stepWords';
 import { Card, Crumbs, HUB, Pill, ROUTES_WORDS, Ticks } from './parts';
+import { NOTE_HOLDS } from '../dataWords';
 
 /** The saved copy's size as Intervals.icu stores it, in words: a measure only, since no limit is published to compare it with. */
 export const noteSizeWords = (chars: number): string => (chars < 1024 ? 'under 1 KB in size' : chars < 1024 * 1024 ? `${Math.round(chars / 1024)} KB in size` : `${(chars / 1048576).toFixed(1)} MB in size`);
@@ -73,7 +74,7 @@ export function FolderPage() {
         <h2>On {thisDevice()}</h2>
         <StepWays connected={connected} credentials={async () => { const c = await getSetting<IntervalsCredentials | null>('intervals', null); return c?.apiKey ? c : null; }} onChanged={look}>
           <>
-          <p class="muted small" style="margin-bottom:12px"><b>Keeping your devices in step, through Intervals.icu.</b> {APP_SHORT_NAME} keeps a private saved copy in your own Intervals.icu account: a note in your calendar dated 31 Dec 2099. It holds your profile, settings, plans, calendar, workouts and day notes; not your rides and recordings, which each device fetches for itself, and never your keys. A device kept in step reads and writes that note when the app opens, comes back to the front, syncs, and a few seconds after any change; the newest change to each thing wins, and deletions carry across. A device kept separate never reads or writes it.</p>
+          <p class="muted small" style="margin-bottom:12px"><b>Keeping your devices in step, through Intervals.icu.</b> {APP_SHORT_NAME} keeps a private saved copy in your own Intervals.icu account: a note in your calendar dated 31 Dec 2099. It holds {NOTE_HOLDS}; not your rides and recordings, which each device fetches for itself, and never your keys. A device kept in step reads and writes that note when the app opens, comes back to the front, syncs, and a few seconds after any change; the newest change to each thing wins, and deletions carry across. A device kept separate never reads or writes it.</p>
           {standing === 'waiting' && devices?.waiting ? (
             <div class="panel accent" style="margin-bottom:12px">
               <b>{APP_SHORT_NAME} found its saved copy from another device</b>

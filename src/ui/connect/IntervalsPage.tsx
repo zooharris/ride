@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'preact/hooks';
 import { APP_SHORT_NAME } from '../../appName';
-import { db, getSetting, loadProfile, saveProfile, setSetting } from '../../data/db';
+import { db, getSetting, loadProfile, riderProfile, saveProfile, setSetting } from '../../data/db';
 import { deviceStanding, syncDevices, type DeviceSyncState } from '../../data/devicesync';
-import { applyAthleteNumbers, testConnection, type IntervalsCredentials } from '../../sync/intervals';
+import { noteServiceNumbers, numbersMissing, takeNumbers } from '../../sync/serviceNumbers';
+import { testConnection, type IntervalsCredentials } from '../../sync/intervals';
 import { runSelfTest, type CheckResult } from '../../sync/selfTest';
 import { destinationWords, lastUploadWords } from '../../sync/destinations';
 import { ask } from '../ask';
@@ -11,6 +12,7 @@ import { PageHead } from '../PageHead';
 import { notify } from '../store';
 import { toast } from '../Toast';
 import { INTERVALS_STANDING } from '../intervalsWords';
+import { keyWords } from '../dataWords';
 import { Card, Crumbs, HUB, Pill, Step, Ticks } from './parts';
 
 /**
@@ -39,12 +41,15 @@ export function IntervalsPage() {
       await setSetting('intervals', c);
       setConnected(true);
       const p = await loadProfile();
-      if (p) await saveProfile(applyAthleteNumbers({ ...p, name: p.name || a.name }, a), {}, p);
+      // Numbers Antogo has none of are filled in, as the page says; one that differs is asked about (ui/serviceNumbers).
+      const fill = p ? numbersMissing(p, a) : [];
+      if (p) await saveProfile(takeNumbers({ ...p, name: p.name || a.name }, a, fill), { from: 'service' }, p);
+      await noteServiceNumbers(a, await riderProfile());
       notify();
       // A saved copy from the rider's other devices, if there is one, is found now; the choice about it is on Your devices.
       const st: DeviceSyncState = await syncDevices(c);
       void deviceStanding();
-      toast({ ok: true, text: `Connected as ${a.name}.${a.ftp ? ` FTP ${a.ftp} W pulled from Intervals.icu.` : ''} Press Sync on Today to pull rides.${st.waiting ? ` ${APP_SHORT_NAME} also found its saved copy from another device: see Connections, Keep your devices in step.` : ''}` });
+      toast({ ok: true, text: `Connected as ${a.name}.${fill.includes('ftp') ? ` FTP ${a.ftp} W taken from Intervals.icu.` : ''} Press Sync on Today to pull rides.${st.waiting ? ` ${APP_SHORT_NAME} also found its saved copy from another device: see Connections, Keep your devices in step.` : ''}` });
     } catch (e) {
       toast({ ok: false, text: (e as Error).message });
     } finally { setBusy(false); }
@@ -69,8 +74,8 @@ export function IntervalsPage() {
       <Crumbs parts={[{ label: 'Settings', href: '#/settings' }, { label: 'Connections', href: HUB }, { label: 'Intervals.icu' }]} />
       <p class="cx-lead">If you use Intervals.icu, Antogo receives whatever your bike computer or watch sends there, and Antogo can send workouts to your Intervals.icu account. Intervals.icu is {INTERVALS_STANDING}; what it passes on to other platforms is set in your account there. {connected ? <Pill kind="on">Connected{name ? ` as ${name}` : ''}</Pill> : <Pill>Not connected</Pill>}</p>
       <div class="cx-two">
-        <Card title="What this brings in"><Ticks items={['The rides and activities your devices send to Intervals.icu', 'The sleep and recovery readings it holds, such as HRV and resting heart rate', 'Your FTP, heart rates and zones, kept the same both ways']} /></Card>
-        <Card title="How it works"><Ticks items={['Your device asks Intervals.icu directly. Nothing passes through Antogo, the company.', 'The API key stays on this device; it is never in your Antogo folder.', 'A reading that came straight from the maker is preferred to its copy here: see Sources.']} /></Card>
+        <Card title="What this brings in"><Ticks items={['The rides and activities your devices send to Intervals.icu', 'The sleep and recovery readings it holds, such as HRV and resting heart rate', 'Your FTP, heart rates, zones and weight: Antogo asks you before it takes one that differs from yours']} /></Card>
+        <Card title="How it works"><Ticks items={['Your device asks Intervals.icu directly. Nothing passes through Antogo, the company.', keyWords('Intervals.icu'), 'A reading that came straight from the maker is preferred to its copy here: see Sources.']} /></Card>
       </div>
       <section class="cx-card" style="padding-bottom:6px">
         <h2>{connected ? 'Connected' : 'Connect in three steps'}</h2>
@@ -85,7 +90,7 @@ export function IntervalsPage() {
           </div>
         </Step>
         <Step n={3} title={connected ? 'Connected' : 'Connect'} done={connected} last>
-          <p>{connected ? 'Your rides and readings arrive each time you sync. FTP, threshold heart rates, max heart rate and the zone tables are kept in step both ways.' : 'Antogo checks the two with Intervals.icu, then takes your FTP, heart rates and weight from it.'}</p>
+          <p>{connected ? 'Your rides and readings arrive each time you sync. When you save your FTP, heart rates or zones in Settings, Antogo sends them to Intervals.icu. When Intervals.icu holds different ones, Antogo asks you which to use.' : 'Antogo checks the two with Intervals.icu. If you connect, it also takes from there your FTP, heart rates, zones and weight where Antogo has none. Where Antogo already has one that differs, it asks you first.'}</p>
           <div class="row wrap" style="gap:8px">
             <button class={`btn sm${connected ? '' : ' primary'}`} onClick={connect} disabled={busy || !typed}>{busy ? 'Checking…' : connected ? 'Connect again' : 'Connect'}</button>
             <button class="btn sm quiet" onClick={runChecks} disabled={testing || !typed}>{testing ? 'Running checks…' : 'Run connection checks'}</button>

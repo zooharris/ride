@@ -3,7 +3,7 @@ import { lthrFromStreams } from '../../player/lthrTest';
 import { practiceTest } from '../../engine/practice';
 import { plural } from '../../engine/plural';
 import { fixedNumbers, rideLoad, loadsOf, metricNames, midSentence } from '../../engine/metrics';
-import { coachView, forCoach } from '../../coach/gate';
+import { coachView, forCoach, WITHHELD_LINE } from '../../coach/gate';
 import { useCoachShares } from '../useCoachShares';
 import { cachedRecording, corrected } from '../../sync/ownService';
 import { replaceQuery } from '../router';
@@ -144,25 +144,25 @@ export function Progress({ data, params, embed }: { data: AppData; params?: URLS
   // The coach's gate for Apple Health (coach/gate): without the rider's yes, the coach's facts are worked out without
   // Apple Health's readings and activities (and the curves of those activities).
   const coachShares = useCoachShares();
-  const cdata = useMemo(() => forCoach(data, coachShares), [data, coachShares]);
-  const coachFacts = useMemo(() => {
-    if (cdata === data) return facts;
-    const kept = new Set(cdata.ridesAll.map((r) => r.id));
-    const f = pageFacts({ data: cdata, from, to: t, range, series: fitnessFromRides(cdata.rides), curves: curvesState.curves.filter((c) => kept.has(c.id)), tests, plan: active, earliest });
-    if (!powerHistory) f.readouts.hrrecords = hrReadout(hrRecords(cdata.rides, hr20, from, t, (d) => weekStart(d)), profile);
-    return f;
-  }, [cdata, facts]);
-  const coach: ProgressCoachState = useProgressCoach({ data: cdata, range, from, to: t, facts: coachFacts });
+  const given = useMemo(() => {
+    const g = coachPage({ data, shares: coachShares, facts, from, to: t, range, curves: curvesState.curves, tests, plan: active, earliest });
+    if (g.data !== data && !powerHistory) g.facts.readouts.hrrecords = hrReadout(hrRecords(g.data.rides, hr20, from, t, (d) => weekStart(d)), profile);
+    return g;
+  }, [data, coachShares, facts]);
+  const coach: ProgressCoachState = useProgressCoach({ data: given.data, range, from: given.from, to: t, facts: given.facts, mayUse: given.mayUse });
 
   // Everything the large view can draw, worked out once for the data on hand.
-  const measures = useMemo(() => new Measures({
+  const measuresOf = (data: AppData, series: Fitness[], breathCurves: PowerCurve[]) => new Measures({
     rides: data.rides, wellness: data.wellness, series, profile, today: t, weekStartOf: (d) => weekStart(d),
-    breath: curvesState.curves.filter((c) => c.breathAtPower?.length),
+    breath: breathCurves.filter((c) => c.breathAtPower?.length),
     isEndurance: (r) => { const p = data.planned.find((x) => x.activityId === r.id); const w = p ? findWorkout(data.mine, p.workoutId) : undefined; return w ? (w.family === 'endurance' || w.family === 'recovery') : undefined; },
     hrZones: hrNumbers(profile).ladders?.hr,
     weightUnit: pounds(profile) ? 'lb' : 'kg', distUnit: miles(profile) ? 'mi' : 'km',
     readiness: () => new Map(readinessSeries(data.wellness, series, loadsOf(data.rides), data.wellness.reduce((m, w) => (!m || w.date < m ? w.date : m), t), t).map((x) => [x.date, x.score])),
-  }), [data.rides, data.wellness, series, profile, t, curvesState.curves.length, data.planned, data.mine]);
+  });
+  const measures = useMemo(() => measuresOf(data, series, curvesState.curves), [data.rides, data.wellness, series, profile, t, curvesState.curves.length, data.planned, data.mine]);
+  // What the coach is told of a chart opened large is worked out from what it may have.
+  const coachMeasures = useMemo(() => (given.data === data ? measures : measuresOf(given.data, fitnessFromRides(given.data.rides), given.curves)), [measures, given]);
   const hardDays = useMemo(() => {
     const by = new Map<string, Ride[]>();
     for (const r of data.rides) { const l = by.get(r.date) ?? []; l.push(r); by.set(r.date, l); }
@@ -232,7 +232,7 @@ export function Progress({ data, params, embed }: { data: AppData; params?: URLS
 
   const largeEl = big && (big.id.startsWith('card:')
     ? (() => { const c = cards.find((x) => x.id === big.id.slice(5)); return c ? <BigCard title={CARD_TITLES[c.id] ?? ''} onClose={closeBig}><BigCtx.Provider value={{ ...bigApi, inBig: true }}>{c.el(true)}</BigCtx.Provider></BigCard> : null; })()
-    : measures.def(big.id) ? <LargeView measures={measures} target={big} pageFrom={from} pageTo={t} pageRange={range as LargeRange} rides={data.rides}
+    : measures.def(big.id) ? <LargeView measures={measures} coachMeasures={coachMeasures} target={big} pageFrom={from} pageTo={t} pageRange={range as LargeRange} rides={data.rides}
         hardDays={hardDays} testDays={tests.map((x) => x.date)} asideDays={data.dayNotes.filter((n) => n.badWellness).map((n) => n.date)} coach={coach} onClose={closeBig} /> : null);
   if (embed) {
     const mine = cards.filter((c) => embed.only.includes(c.id));
@@ -500,6 +500,24 @@ export interface PageFacts {
   hasWeight: boolean; hasBody: boolean; hasBreathing: boolean;
   /** For the coach: the range in words, the goal, and the plan's phase. */
   context: string[];
+}
+
+/**
+ * What the coach is given of this page and of the Lab, through its one gate for Apple Health (coach/gate): without the
+ * rider's yes, the same facts worked out again from the data without Apple Health's readings and activities, the curves
+ * and tests of those activities; "All" starts where what is left begins.
+ */
+export function coachPage({ data, shares, facts, from, to, range, curves, tests, plan, earliest }: {
+  data: AppData; shares: boolean; facts: PageFacts; from: string; to: string; range: RangeKey; curves: PowerCurve[]; tests: TestEntry[]; plan: ActivePlan | null; earliest: string;
+}): { data: AppData; facts: PageFacts; from: string; curves: PowerCurve[]; tests: TestEntry[]; mayUse: (id: string) => boolean } {
+  const cdata = forCoach(data, shares);
+  if (cdata === data) return { data, facts, from, curves, tests, mayUse: () => true };
+  const kept = new Set(cdata.ridesAll.map((r) => r.id)), held = new Set(data.ridesAll.filter((r) => !kept.has(r.id)).map((r) => r.id));
+  const mayUse = (id: string) => !held.has(id);
+  const first = [...cdata.rides.map((r) => r.date), ...cdata.wellness.map((w) => w.date), to].reduce((a, b) => (a < b ? a : b));
+  const cfrom = range === 'all' && from < first ? first : from, ccurves = curves.filter((c) => mayUse(c.id)), ctests = tests.filter((x) => !x.rideId || mayUse(x.rideId));
+  const f = pageFacts({ data: cdata, from: cfrom, to, range, series: fitnessFromRides(cdata.rides), curves: ccurves, tests: ctests, plan, earliest: earliest < first ? first : earliest });
+  return { data: cdata, facts: { ...f, context: [WITHHELD_LINE, ...f.context] }, from: cfrom, curves: ccurves, tests: ctests, mayUse };
 }
 
 export function pageFacts({ data, from, to, range, series, curves, tests, plan, earliest }: {
@@ -902,8 +920,13 @@ function PowerCurveCard({ curvesState, from, to, range, ftp, weightKg, readout, 
   const other = cmp === 'all' ? bestCurve(withPower.map((c) => c.w))
     : cmp === 'year' ? bestCurve(withPower.filter((c) => c.date >= yearStart && c.date <= to).map((c) => c.w))
     : prevFrom ? bestCurve(withPower.filter((c) => c.date >= prevFrom && c.date < from).map((c) => c.w)) : CURVE_LABELS.map(() => 0);
+  // The same comparison for the coach, over the curves it may have (coach/gate).
+  const mayBest = (on: (c: PowerCurve) => boolean) => bestCurve(withPower.filter((c) => coach.mayUse(c.id) && on(c)).map((c) => c.w));
+  const cBest = mayBest((c) => c.date >= from && c.date <= to);
+  const cOther = cmp === 'all' ? mayBest(() => true) : cmp === 'year' ? mayBest((c) => c.date >= yearStart && c.date <= to) : prevFrom ? mayBest((c) => c.date >= prevFrom && c.date < from) : CURVE_LABELS.map(() => 0);
+  const coachCompared = CURVE_LABELS.map((l, i) => `${l} ${cBest[i] || '–'} vs ${cOther[i] || '–'} W`).join(', ');
   const otherName = cmp === 'all' ? 'all-time best' : cmp === 'year' ? `${to.slice(0, 4)} best` : 'the range before';
-  coach.setExtra('power', `compared with ${otherName}: ${CURVE_LABELS.map((l, i) => `${l} ${best[i] || '–'} vs ${other[i] || '–'} W`).join(', ')}`);
+  coach.setExtra('power', `compared with ${otherName}: ${coachCompared}`);
   const opts: Array<['before' | 'year' | 'all', string]> = [...(prevFrom ? [['before', 'range before'] as ['before', string]] : []), ['year', 'this year'], ['all', 'all-time']];
   return (
     <PCard id="power" title="Power curve" coach={coach} readout={readout || undefined} big={withPower.length ? 'card:power' : undefined}
@@ -964,7 +987,7 @@ function DurabilityCard({ curves, from, to, range, ftp, building, coach }: { cur
   const kj = lateKj(ftp);
   const shown = d.rides.slice(-8);
   const eff = effort === 300 ? '5-minute' : '20-minute';
-  coach.setExtra('durability', `the ${eff} effort: ${durabilityWords(d, kj)}`);
+  coach.setExtra('durability', `the ${eff} effort: ${durabilityWords(durability(curves.filter((c) => coach.mayUse(c.id)), from, to, effort, prevFrom), kj)}`);
   return (
     <PCard id="durability" title="Durability" coach={coach} big={shown.length ? 'card:durability' : undefined}
       readout={d.enough ? <>after <b>{kj} kJ</b> · best {eff} before <b>{d.before} W</b>, after <b>{d.after} W</b> · fade <b class={d.fadeBefore != null && d.fade! < d.fadeBefore ? 'good-t' : ''}>{d.fade}%</b>{d.fadeBefore != null ? ` (was ${d.fadeBefore}%)` : ''}</> : undefined}

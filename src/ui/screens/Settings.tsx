@@ -18,7 +18,7 @@ import { ThresholdSummary } from '../ThresholdStatus';
 import { startChangeOver } from '../../sync/syncService';
 import { askToKeep, keepSafeState, type KeepSafe } from '../../data/keepSafe';
 import { importBatches, mergeFileCopies, undoImport, watchImport, type ImportBatch } from '../../import/importer';
-import { backupSummaryOf, downloadBackup, keptWords, restoreBackupFile, type RestoreMode } from '../../data/backup';
+import { backupSummaryOf, downloadBackup, enterAgainWords, keptWords, restoreBackupFile, type RestoreMode } from '../../data/backup';
 import { ADDED_WORDS, backupMade } from '../../data/restoreWords';
 import { deviceStanding, deviceVia, type DeviceVia } from '../../data/devicesync';
 import { folderState, type FolderState } from '../../data/folderSync';
@@ -28,6 +28,7 @@ import { numbersToPush, pushAthleteNumbers, type IntervalsCredentials } from '..
 import { APP_NAME, APP_SHORT_NAME, COPYRIGHT } from '../../appName';
 import { applyUpdate, buildTime, checkForUpdate, updateReady } from '../update';
 import { appKind, appUpdate, inApp, MAC_DOWNLOAD, thisDevice } from '../../shell';
+import { COPIES_WORDS, internetWords, MATCHED } from '../dataWords';
 import { MacUpdateLine } from '../UpdateBanner';
 import { ZONE_VAR } from '../Profile';
 import { toast } from '../Toast';
@@ -217,6 +218,8 @@ export function Settings({ data }: { data: AppData }) {
       notify();
       const kept = keptWords(r.kept);
       if (kept) await ask(kept, { ok: 'Continue', cancel: 'Close' });
+      const again = enterAgainWords(r);
+      if (again) await ask(again, { ok: 'Continue', cancel: 'Close' });
       setMsg({ ok: true, text: mode === 'add' ? 'The backup has been combined with what you have. Reloading.' : `Restored ${plural(r.workouts, 'workout')} and ${plural(r.planned, 'planned session')}. Reloading.` });
       // The restored record opens on Today, as it always has.
       setTimeout(() => { location.hash = '/today'; location.reload(); }, 800);
@@ -355,9 +358,10 @@ export function Settings({ data }: { data: AppData }) {
       </section>
 
       <Fold title="Backup and restore" startOpen={readQuery().get('open') === 'backup' || readQuery().get('open') === 'devices'} summary={lastBackup ? `Last file backup ${new Date(lastBackup).toLocaleDateString()}` : 'A file copy of everything'}>
-        <p class="muted small" style="margin:4px 0 8px">A file copy of everything, for moving {APP_SHORT_NAME} to another device or keeping it safe: plans, calendar, workouts, settings, favorites, what the app has learned about you (such as the watts that hold each heart-rate zone), notes and efforts, ride recordings still on this device, and your whole history with each activity's original file. It is a .zip you can open to see them. Unlike what is kept in step between your devices, the file includes your API keys, so keep it where you keep passwords. {lastBackup ? `Last file backup ${new Date(lastBackup).toLocaleDateString()}.` : ''}</p>
+        <p class="muted small" style="margin:4px 0 8px">A file copy of everything, for moving {APP_SHORT_NAME} to another device or keeping it safe: plans, calendar, workouts, settings, favorites, what the app has learned about you (such as the watts that hold each heart-rate zone), notes and efforts, ride recordings still on this device, and your whole history with each activity's original file. It is a .zip you can open to see them. Unlike what is kept in step between your devices, the file includes your API keys in plain text, so keep it where you keep passwords. <b>Back up without keys</b> leaves them out: after restoring that file on another device, you enter them again there. {lastBackup ? `Last file backup ${new Date(lastBackup).toLocaleDateString()}.` : ''}</p>
         <div class="row wrap">
           <button class="btn" onClick={() => downloadBackup().then(() => getSetting<string | null>('lastBackup', null).then(setLastBackup))}>Back up everything</button>
+          <button class="btn" onClick={() => downloadBackup({ keys: false }).then(() => getSetting<string | null>('lastBackup', null).then(setLastBackup))}>Back up without keys</button>
           <label class="btn" style="position:relative;overflow:hidden">Restore from a backup<input type="file" aria-label="Restore from a backup" accept="application/zip,.zip,application/json,.json" style="position:absolute;inset:0;opacity:0;cursor:pointer" onChange={(e) => restore(e)} /></label>
         </div>
         <p class="muted small" style="margin:8px 0 0">{(via === 'folder' ? !!folder.joined : connected && standing === 'sync')
@@ -384,13 +388,13 @@ export function Settings({ data }: { data: AppData }) {
         <div class="stack" style="gap:12px">
           <p class="small" style="margin:0"><b>{APP_NAME}</b><br /><span class="muted">{COPYRIGHT}</span></p>
           <p class="small" style="margin:0"><b>License agreement</b><br /><span class="muted">Draft in preparation. The license agreement for {APP_SHORT_NAME} will be here before it is released.</span></p>
-          <p class="small" style="margin:0"><b>Privacy policy</b><br /><span class="muted">Draft in preparation. In short: {APP_SHORT_NAME} keeps your information on your own devices. It has no accounts, no ads, no analytics and no tracking, and it sends nothing about you to Antogo, the company. It uses the internet in three cases. When you connect a service, such as Garmin, Intervals.icu or an AI coach, it exchanges with that service what the connection needs. When it draws the map of a ride, it asks OpenFreeMap, a free map service, for the map of that area, and the ride itself is not sent. It also looks for a newer version of itself.</span></p>
+          <p class="small" style="margin:0"><b>Privacy policy</b><br /><span class="muted">Draft in preparation. In short: {APP_SHORT_NAME} keeps your information on your own devices. {COPIES_WORDS} It has no accounts, no ads, no analytics and no tracking, and it sends nothing about you to Antogo, the company. {internetWords(appKind())}</span></p>
           <p class="small" style="margin:0"><b>Open-source notices</b><br /><span class="muted">{APP_SHORT_NAME} is built with open-source software, each part under its own license.</span> <a href="#/notices">Read the notices</a></p>
           <p class="small" style="margin:0"><b>Maps</b><br /><span class="muted">Map data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>, under the Open Database License. Map tiles © <a href="https://openmaptiles.org/" target="_blank" rel="noopener">OpenMapTiles</a>, served by <a href="https://openfreemap.org/" target="_blank" rel="noopener">OpenFreeMap</a>.</span> <a href="#/help/map-data">More in Help</a></p>
         </div>
       </Fold>
 
-      <p class="faint small" style="margin-top:36px">{APP_NAME} 2.0 · {connected ? 'your data stays on your devices and in your own Intervals.icu account' : 'your data stays on your devices'}</p>
+      <p class="faint small" style="margin-top:36px">{APP_NAME} 2.0 · your data is kept on your devices{via === 'folder' && folder.joined ? (connected ? ', in your Antogo folder' : ' and in your Antogo folder') : ''}{connected ? ' and in your own Intervals.icu account' : ''}</p>
       <UpdateCheck />
     </div>
   );
@@ -496,7 +500,7 @@ function HistoryLoader() {
         {reread && <div style="margin-top:12px"><div class="ws-track"><div class="ws-fill" style={`width:${(reread.done / reread.total) * 100}%`} /></div><p class="faint small">Updating your ride history: {reread.done} of {reread.total}</p></div>}
         <div style="margin-top:12px;padding-top:12px;border-top:1px solid var(--line)">
           <p class="small" style="margin:0 0 4px"><b>Bring in activity files</b></p>
-          <p class="faint small" style="margin:0 0 8px">From any device or app: .fit, .tcx or .gpx, a folder of them, or your device maker's whole-account export (activities and daily wellness together). Nothing already here is added twice. Antogo works out every activity's numbers itself from its recording.</p>
+          <p class="faint small" style="margin:0 0 8px">From any device or app: .fit, .tcx or .gpx, a folder of them, or your device maker's whole-account export (activities and daily wellness together). {MATCHED} Antogo works out every activity's numbers itself from its recording.</p>
           <AddFilesButton />
           <ChangeOverLine />
           <SecondCopies />

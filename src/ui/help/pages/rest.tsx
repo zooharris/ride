@@ -4,6 +4,7 @@ import { family, fixedNumbers, metricNames, midSentence } from '../../../engine/
 import { inApp } from '../../../shell';
 import type { Article } from '../articles';
 import { Note, Sec, Step, Steps, Table } from '../parts';
+import { keyWords, MATCHED, MATCH_CAN_BE_WRONG, NOTE_HOLDS } from '../../dataWords';
 
 /**
  * The pages of "Connect Intervals.icu", "Your first week", "Ride a workout outdoors", "Send a session to your device",
@@ -50,10 +51,11 @@ const SETUP_PAGES: Article[] = [
         <Steps>
           <Step title="Copy the ID and the key">At intervals.icu, open Settings and scroll to the Developer section. Your athlete ID is shown there and starts with the letter i. A button makes the API key.</Step>
           <Step title={`Open the connection in ${APP_SHORT_NAME}`}>On a new installation, choose <b>Intervals.icu</b> on the first screen. On one already set up, open Settings, Connections, Intervals.icu.</Step>
-          <Step title="Paste both and press Connect">The key stays on this device and is sent only to Intervals.icu.</Step>
+          <Step title="Paste both and press Connect">{keyWords('Intervals.icu')}</Step>
         </Steps>
         <Sec>Check your numbers</Sec>
         <p>On a new installation, the next screen shows the numbers that Intervals.icu holds: your FTP, threshold heart rate, maximum heart rate and weight. Correct any that are out of date. For a number you do not know, press <b>I don’t know</b>. The same screen asks for your name, what you ride with, your hours a week, and whether you want miles or kilometers. Then press <b>Start and pull my rides</b>.</p>
+        <p>If {APP_SHORT_NAME} is already set up, it asks you before it uses a number from Intervals.icu in place of yours.</p>
         <p>What you ride with decides whether the targets sent to your devices begin as power or as heart rate. You can change that, and every number, in Settings.</p>
       </>
     ),
@@ -574,7 +576,7 @@ const SETTINGS_PAGES: Article[] = [
           ['Save to Apple Health', 'The sessions you ride in the player are saved there. This is off until you turn it on.'],
         ]} />
         <Sec>The Intervals.icu page</Sec>
-        <p>It holds your athlete ID and API key. <b>Run connection checks</b> tries each thing {APP_SHORT_NAME} does with Intervals.icu and reports what passed. Your FTP, heart rates and zone tables stay the same in both places: Save sends a change there, and the next sync brings a change here. <b>Disconnect Intervals.icu</b> asks first, and then removes the ID and the key from this device. Everything already brought in stays.</p>
+        <p>It holds your athlete ID and API key. <b>Run connection checks</b> tries each thing {APP_SHORT_NAME} does with Intervals.icu and reports what passed. When you save your FTP, heart rates or zones in Settings, {APP_SHORT_NAME} sends them there. When Intervals.icu holds different ones, {APP_SHORT_NAME} asks which to use, and changes nothing until you answer. <b>Disconnect Intervals.icu</b> asks first, and then removes the ID and the key from this device. Everything already brought in stays.</p>
       </>
     ),
   }),
@@ -603,7 +605,7 @@ const SETTINGS_PAGES: Article[] = [
         <Table head={['Choice', 'What it does']} rows={[
           ['Antogo folder', 'Your devices exchange changes through your Antogo folder. It carries your plan and settings, your activities and your readings, and never your keys.'],
           ['Off', 'The device stands alone. You can move data with a backup file.'],
-          ['Through Intervals.icu', 'Riders who have connected Intervals.icu can keep using this earlier way. A private note named “App backup” in your calendar there, dated 31 December 2099, carries the plan, the calendar and settings only. This way will be removed in time.'],
+          ['Through Intervals.icu', `Riders who have connected Intervals.icu can keep using this earlier way. A private note named “App backup” in your calendar there, dated 31 December 2099, holds ${NOTE_HOLDS}. It does not hold your activities or daily readings. This way will be removed in time.`],
         ]} />
         <p>A device uses one way at a time. When one device starts to use your Antogo folder, any others still using the note are told, and stop writing to it.</p>
         <Sec>The buttons</Sec>
@@ -630,7 +632,7 @@ const SETTINGS_PAGES: Article[] = [
           ['Your Antogo folder could not be reached, a file is still arriving, or the storage service has made a second copy of a file', 'Today and Settings say so, and the device tries again by itself.'],
         ]} />
         <Sec>Activities and readings</Sec>
-        <p>Activities travel as their original files. Each device puts in the files it holds and takes in those it lacks, and nothing is added twice. Any ride file that you place in the “rides” folder inside your Antogo folder, under any name, is taken in too. An activity with no file does not travel. When you delete an activity, its file stays in your Antogo folder but is not taken in again unless you add it by hand.</p>
+        <p>Activities travel as their original files. Each device puts in the files it holds and takes in those it lacks. {MATCHED} Any ride file that you place in the “rides” folder inside your Antogo folder, under any name, is taken in too. An activity with no file does not travel. When you delete an activity, its file stays in your Antogo folder but is not taken in again unless you add it by hand.</p>
         <p>Sleep, weight, resting heart rate and other daily readings travel with the name of the source they came from. A device takes only the readings it lacks, and Sources decides which one is used for each day.</p>
       </>
     ),
@@ -662,7 +664,7 @@ const SETTINGS_PAGES: Article[] = [
         <Table head={['Control', 'What it does']} rows={[
           ['Back one year, Back two years', 'That much older history is loaded from Intervals.icu.'],
           ['A date, and Load', 'Everything from the date you choose is loaded.'],
-          ['Add activity files', 'You bring in .fit, .tcx or .gpx files from any device or app. An activity already here is never added twice.'],
+          ['Add activity files', `You bring in .fit, .tcx or .gpx files from any device or app. ${MATCHED}`],
         ]} />
         <Sec>While it loads</Sec>
         <p>History arrives two months at a time, with a bar that shows progress, and you can go on using the app. If loading stops partway, what arrived is kept. Press the button again to continue.</p>
@@ -680,7 +682,7 @@ const SETTINGS_PAGES: Article[] = [
         <p class="h-lead"><b>Back up everything</b> saves all that is yours in {APP_SHORT_NAME} in one file. The two restore buttons bring it back in different ways.</p>
         <Sec>What the file holds</Sec>
         <p>It holds your plans, calendar, workouts, settings, favorites, day notes, effort ratings and conversations with the coach. It also holds the ride player’s preferences, recordings still on this device, and what {APP_SHORT_NAME} has learned about you, such as the watts that hold each heart-rate or breathing zone. Every activity, its original file, and every day of readings on the device are included.</p>
-        <Note kind="warn" title="Keep the file safe">It contains your API keys, so store it where you keep passwords. {inApp() ? 'Your Garmin key is not in it. The app keeps that key in the device’s own password store.' : 'In a browser, that includes your Garmin key if you saved one. A backup made in the Mac, iPhone or iPad app never contains the Garmin key, because those apps keep it in the device’s own password store.'}</Note>
+        <Note kind="warn" title="Keep the file safe">It contains your API keys in plain text, so store it where you keep passwords. <b>Back up without keys</b> makes the same file without them; after you restore it on a new device, you enter your keys again in Settings, Connections. {inApp() ? 'Your Garmin key is not in it. The app keeps that key in the device’s own password store.' : 'In a browser, that includes your Garmin key if you saved one. A backup made in the Mac, iPhone or iPad app never contains the Garmin key, because those apps keep it in the device’s own password store.'}</Note>
         <Sec>What each button does</Sec>
         <Table head={['Button', 'What it does']} rows={[
           ['Restore from a backup, on a device that stands alone', 'The backup replaces what is on the device. No other device changes.'],
@@ -741,7 +743,7 @@ const TROUBLE_PAGES: Article[] = [
           ['Is not on any platform you have connected', 'Get its file from your device’s own app, and bring it in with Add files on Activities.'],
           ['Was deleted at Intervals.icu', `The activity disappears from ${APP_SHORT_NAME} at the next sync.`],
         ]} />
-        <p>Adding a file is always safe. An activity that is already here is never added a second time.</p>
+        <p>Adding a file never removes an activity. {MATCHED} {MATCH_CAN_BE_WRONG}</p>
       </>
     ),
   }),
@@ -795,6 +797,7 @@ const TROUBLE_PAGES: Article[] = [
         ]} />
         <Sec>Delete an activity</Sec>
         <p>For an accidental recording or a duplicate, press <b>Delete this activity</b> at the foot of its page and confirm. It is deleted here, at Intervals.icu if that is connected, and on your other devices kept in step. A session that it completed goes back to the sessions still to do. Your device’s own app keeps its copy, so delete it there as well if you want it gone everywhere. To bring it back, add its file again with Add files on Activities.</p>
+        <p>A record of the deletion stays with the app’s data, and with whatever keeps your devices in step, so that the activity does not come back. It holds the activity’s name, kind, date, start time, length and distance. If you use your Antogo folder, the activity’s file stays there until you delete it yourself.</p>
       </>
     ),
   }),

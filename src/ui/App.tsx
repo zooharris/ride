@@ -2,7 +2,8 @@ import { markPracticeRides } from '../sync/records';
 import { plural } from '../engine/plural';
 import { correctSavedWords } from '../data/savedWords';
 import { warmLibrary } from '../library/warm';
-import { readHealth } from '../health';
+import { offerServiceNumbers } from './serviceNumbers';
+import { applyHealthRemoval, markOldFills, readHealth } from '../health';
 import { applyArrivedChoices, ensureReadings } from '../data/sources';
 import { GarminKey } from './screens/GarminKey';
 import { Notices } from './screens/Notices';
@@ -96,6 +97,7 @@ export function App() {
       const c = await credentials();
       // Sources (11 Dec 2026): the readings already here get their source once, and a choice made elsewhere applies here.
       try { await ensureReadings(); if (await applyArrivedChoices()) notify(); } catch { /* tried again next time */ }
+      try { if (await applyHealthRemoval() || await markOldFills()) notify(); } catch { /* tried again next time */ }
       // Apple Health (11 Dec 2026), on the iPhone and iPad, once the rider has turned reading on: what is new since the last read.
       void readHealth().then((r) => { if (r.days || r.added || r.matched) notify(); }).catch(() => undefined);
       await keepInStep(c); if (c) void matchHistory();
@@ -175,6 +177,8 @@ export function App() {
     window.addEventListener('antogo:numbers-settled', on);
     return () => window.removeEventListener('antogo:numbers-settled', on);
   }, []);
+  // Numbers that differ in Intervals.icu are asked about, never taken; not while a ride is on the screen (24 Dec 2026).
+  useEffect(() => { if (data.profile && route.parts[0] !== 'play') void offerServiceNumbers().catch(() => undefined); }, [data, route.path]);
   // A new screen starts at its top; a screen returned to (Back, or the browser's back or forward) is put
   // back where it was left (8 Nov 2026). A change of query inside a screen (the Calendar's ?d=) does not
   // jump; a screen that places itself (the Calendar's focused day, Progress's chart) scrolls after this.

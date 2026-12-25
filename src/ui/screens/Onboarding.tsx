@@ -9,10 +9,12 @@ import { notify } from '../store';
 import { StackedLogo } from '../Brand';
 import { NumberBox } from '../NumberBox';
 import { COPYRIGHT, TAGLINE } from '../../appName';
+import { settleNumbers, numberDiffs } from '../../sync/serviceNumbers';
 import { applyAthleteNumbers, fetchRides, testConnection, type AthleteNumbers, type IntervalsCredentials } from '../../sync/intervals';
 import { syncAll } from '../../sync/syncService';
-import { backupSummaryOf, fetchAutoBackup, restoreBackup, restoreBackupFile } from '../../data/backup';
+import { backupSummaryOf, enterAgainWords, fetchAutoBackup, restoreBackup, restoreBackupFile } from '../../data/backup';
 import { INTERVALS_STANDING } from '../intervalsWords';
+import { keyWords, NOTE_HOLDS } from '../dataWords';
 import { DEVICE_CHOICE, DEVICES_ASK } from '../../data/devicesync';
 import { backupMade } from '../../data/restoreWords';
 import { deviceWords } from '../../data/deviceWords';
@@ -182,7 +184,8 @@ export function Onboarding() {
       setWorking(null);
       if (!await ask(`${backupMade(sum.exportedAt)}\n\nIt holds ${sum.words}.\n\nRestore it? Everything in it is brought onto ${thisDevice()} as it was then, and ${APP_SHORT_NAME} opens with it.\n\nYour other devices are not changed. If ${APP_SHORT_NAME} finds its saved copy from them, it asks what to do, and if you keep this device in step, the newer version of each thing is kept.`)) { input.value = ''; return; }
       setWorking('Restoring. With a long history this can take a minute or two. Keep this page open.');
-      await restoreBackupFile(f, 'device');
+      const again = enterAgainWords(await restoreBackupFile(f, 'device'));
+      if (again) { setWorking(null); await ask(again, { ok: 'Continue', cancel: 'Close' }); }
       // If a saved copy from the rider's other devices turns up, the choice is asked at once.
       if (!(await getSetting<string | null>(DEVICE_CHOICE, null))) await setSetting(DEVICES_ASK, true);
       notify();
@@ -218,6 +221,8 @@ export function Onboarding() {
     const prof = setupProfile(p, boxes, hours, hasPower, hasHr, historyPower);
     // Masters recovery from the birth year: on from 40, off when younger or not given.
     await saveProfile({ ...prof, masters: mastersFor(prof.birthYear, today()) });
+    // What the rider corrected on this screen, or said they do not know, is their answer: the same figures are not offered again.
+    if (found) await settleNumbers(found, numberDiffs(prof, found).map((d) => d.key));
     // The app's start-up ran before there was a rider: what it sets up for one (the threshold histories) is set up now.
     if (!found) await ensureHistories();
     notify();
@@ -288,7 +293,7 @@ export function Onboarding() {
                   : <p>Apple Health is turned on in the {APP_SHORT_NAME} app on your iPhone or iPad. Its readings then reach {thisDevice()} through your Antogo folder: see “I have {APP_SHORT_NAME} on another device”.</p>}
               </Opt>
               <Opt icon="link" name="Intervals.icu" what="Whatever your devices send there" open={opt === 'intervals'} onToggle={() => toggle('intervals')}>
-                <p>If you use Intervals.icu, connect it now: {APP_SHORT_NAME} takes your FTP, heart rates and weight from it, receives the rides and readings your devices send there, and finds its saved copy from your other devices if there is one.</p>
+                <p>If you use Intervals.icu, connect it now: {APP_SHORT_NAME} takes your FTP, heart rates, zones and weight from it, receives the rides and readings your devices send there, and finds its saved copy from your other devices if there is one.</p>
                 <div><button class="btn sm" onClick={() => { setErr(null); setStep('connect'); }} disabled={busy}>Connect Intervals.icu</button></div>
               </Opt>
               <Opt icon="file" name="Files" what="Add ride files by hand" open={opt === 'files'} onToggle={() => toggle('files')}>
@@ -312,7 +317,7 @@ export function Onboarding() {
           <p class="small" style="margin:6px 0 10px"><b>{APP_SHORT_NAME} found its saved copy in your Intervals.icu account.</b></p>
           <ul class="small muted" style="margin:0 0 16px;padding-left:18px">
             <li><b>What it is:</b> a private note in your own Intervals.icu calendar (dated 31 Dec 2099), written by {APP_SHORT_NAME} on {noteDevice ? <>another of your devices ({noteDevice})</> : 'another of your devices'}.</li>
-            <li><b>What it holds:</b> your profile, settings, plans, calendar and your own workouts.</li>
+            <li><b>What it holds:</b> {NOTE_HOLDS}.</li>
             <li><b>What it doesn't hold:</b> your rides and recordings. Each device fetches those for itself.</li>
             <li><b>Last saved:</b> {new Date(backup.exportedAt).toLocaleString()}.</li>
           </ul>
@@ -335,14 +340,14 @@ export function Onboarding() {
       ) : step === 'connect' ? (
         <div class="panel ob-card">
           <h2>Connect Intervals.icu</h2>
-          <p class="muted small" style="margin:6px 0 14px">Intervals.icu is one of the platforms {APP_SHORT_NAME} can connect to, if you choose. It is a free service, {INTERVALS_STANDING}: workouts go out through it to the bike computers and watches you connect there, and your recordings, sleep and HRV come back through it. If it already has your FTP and heart rates, the app uses them. On intervals.icu, open <b>Settings</b> and scroll to <b>Developer</b>: your athlete ID is there, and a button makes the API key.</p>
+          <p class="muted small" style="margin:6px 0 14px">Intervals.icu is one of the platforms {APP_SHORT_NAME} can connect to, if you choose. It is a free service, {INTERVALS_STANDING}: workouts go out through it to the bike computers and watches you connect there, and your recordings, sleep and HRV come back through it. If it has your FTP, heart rates, zones and weight, pressing Connect takes them from it, and the next screen shows the FTP, heart rates and weight for you to check or change. On intervals.icu, open <b>Settings</b> and scroll to <b>Developer</b>: your athlete ID is there, and a button makes the API key.</p>
           <details class="ob-help">
             <summary>New to Intervals.icu? How to set it up</summary>
             <ol class="small muted">
               <li>Go to <b>intervals.icu</b> and sign up (free).</li>
               <li>In Intervals.icu, open <b>Settings</b> and connect the maker of your bike computer or watch (Garmin, Wahoo, Coros, Suunto and others), letting it import your activities and wellness (sleep, HRV, resting heart rate). Then tick <b>Upload planned workouts</b> for it on the same page: that is how sessions from this app reach your device. If you use an Oura ring or Strava, connect them there too.</li>
               <li>Give it a little while to pull your history. If you know your FTP and threshold heart rate, you can set them in its cycling sport settings; if you don't, this app finds them with a test.</li>
-              <li>Still in Settings, scroll to <b>Developer</b>. Copy your <b>athlete ID</b> (it starts with i) and press the button to make an <b>API key</b>. Paste both here. The key stays on this device; the app sends it only to Intervals.icu.</li>
+              <li>Still in Settings, scroll to <b>Developer</b>. Copy your <b>athlete ID</b> (it starts with i) and press the button to make an <b>API key</b>. Paste both here. </li>
             </ol>
           </details>
           {err && <div class="msg err" style="margin-bottom:12px">{err}</div>}
@@ -350,6 +355,7 @@ export function Onboarding() {
             <div class="field"><label for="ob-aid">Athlete ID</label><input id="ob-aid" placeholder="i123456" value={creds.athleteId} onInput={(e) => setCreds({ ...creds, athleteId: (e.target as HTMLInputElement).value })} autofocus /></div>
             <div class="field"><label for="ob-key">API key</label><input id="ob-key" type="password" autocomplete="off" value={creds.apiKey} onInput={(e) => setCreds({ ...creds, apiKey: (e.target as HTMLInputElement).value })} /></div>
           </div>
+          <p class="faint small" style="margin:10px 0 0">{keyWords('Intervals.icu')}</p>
           <button class="btn primary block" style="margin-top:22px" onClick={connect} disabled={busy || !creds.athleteId || !creds.apiKey}>{busy ? 'Connecting…' : 'Connect'}</button>
           <button class="btn quiet block" style="margin-top:8px" onClick={() => { setErr(null); setStep('welcome'); }}>Back</button>
         </div>

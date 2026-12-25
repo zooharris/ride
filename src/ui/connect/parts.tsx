@@ -1,5 +1,6 @@
 import type { ComponentChildren } from 'preact';
 import { useState } from 'preact/hooks';
+import { COPIES_WORDS } from '../dataWords';
 
 /**
  * The parts the connections pages are built from (11 Dec 2026, boards 1 to 9): a row with its icon, name, "i",
@@ -78,7 +79,7 @@ export function Section({ n, title, caption, children, id }: { n?: number; title
 export function Promise_({ short }: { short?: boolean }) {
   return (
     <div class="cx-promise"><Glyph name="lock" size={18} class="cx-good" />
-      <span><b>Your data stays yours.</b> {short ? 'Antogo, the company, never receives it.' : 'It lives on your devices. When you connect something, your device talks to it directly. Antogo, the company, never receives it.'}</span>
+      <span><b>Your data stays yours.</b> {short ? 'Antogo, the company, never receives it.' : `It lives on your devices. ${COPIES_WORDS} Your device talks to each service directly. Antogo, the company, never receives it.`}</span>
     </div>
   );
 }

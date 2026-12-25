@@ -181,7 +181,7 @@ function NoBluetooth() {
 // ── The workout, left ───────────────────────────────────────────────────────
 
 /** The rider's recent riding in a few lines, for the AI that writes the ride's cues (B6): what the coach already uses. */
-function rideHistory(data: AppData, w: Workout): string[] {
+export function rideHistory(data: AppData, w: Workout): string[] {
   const since = addDays(today(), -21);
   const lines = data.rides.filter((r) => r.date >= since).slice(0, 12).map((r) => `${r.date}: ${r.name}, ${Math.round(r.seconds / 60)} min${rideLoad(r) ? `, training load ${Math.round(rideLoad(r)!)}` : ''}`);
   const last = data.planned.filter((p) => p.status === 'completed' && (p.workoutId === w.id || sameSessionName(findWorkout(data.mine, p.workoutId)?.name ?? '', w.name))).sort((a, b) => b.date.localeCompare(a.date))[0];

@@ -20,7 +20,10 @@ import { zipEntries, zipRead, zipStore } from '../import/zip';
  * rider's (12 Nov 2026, "back up everything"): the ride player's recordings kept here, and this device's player
  * preferences and coach conversations. Older backups have neither and still restore.
  */
-export type Backup = SyncDoc & { recordings?: Recording[]; history?: BackupHistory };
+export type Backup = SyncDoc & { recordings?: Recording[]; history?: BackupHistory; /** The keys left out at the rider's wish (24 Dec 2026), by the service each is for; absent when none were, or there were none. */ keysLeftOut?: string[] };
+/** What each key is for, in the words said where one was left out. */
+const KEY_FOR: Record<string, string> = { intervals: 'Intervals.icu', coachKey: 'your coach', claudeKey: 'your coach', garminPersonalKey: 'Garmin' };
+const holdsKey = (s: { key: string; value: unknown }) => SECRET_SETTINGS.has(s.key) && !!(typeof s.value === 'string' ? s.value.trim() : s.value);
 
 /**
  * Stage 0 (22 Nov 2026): the rider's whole history in the backup, so it is not tied to one browser or to the data
@@ -72,11 +75,13 @@ export const BACKUP_ALSO = new Set(['coachChat', 'chartChat', 'coachRecheck', 'p
  * Stage 0 (22 Nov 2026), the whole history: activities, wellness and each
  * activity's original file, which may not come back from the data service. The service's API key is
  * included so a restore is a one-step job; keep the file where you keep
- * passwords. The sync note never carries the keys.
+ * passwords. `keys: false` leaves them out (24 Dec 2026). The sync note never carries the keys.
  */
-export async function makeBackup(opts: { files?: boolean } = {}): Promise<Backup> {
+export async function makeBackup(opts: { files?: boolean; keys?: boolean } = {}): Promise<Backup> {
   const inline = opts.files !== false;
   const doc = await localDoc({ withSecrets: true });
+  const left = opts.keys === false ? [...new Set(doc.settings.filter(holdsKey).map((s) => KEY_FOR[s.key]))] : [];
+  if (opts.keys === false) doc.settings = doc.settings.filter((s) => !SECRET_SETTINGS.has(s.key));
   const extra = (await db.settings.toArray()).filter((x) => BACKUP_ALSO.has(x.key));
   const have = new Set(doc.settings.map((x) => x.key));
   const recordings = (await db.recordings.toArray()).filter((r) => r.status !== 'discarded');
@@ -92,7 +97,7 @@ export async function makeBackup(opts: { files?: boolean } = {}): Promise<Backup
     health: { rides: allRides.filter((r) => r.health), files: allFiles.filter((f) => f.health || healthIds.has(f.id)).map(meta) },
     own: await db.own.toArray(),
   };
-  return { ...doc, settings: [...doc.settings, ...extra.filter((x) => !have.has(x.key))], recordings, history };
+  return { ...doc, settings: [...doc.settings, ...extra.filter((x) => !have.has(x.key))], recordings, history, ...(left.length ? { keysLeftOut: left } : {}) };
 }
 
 /** What a backup holds, in words, for the question before a restore. */
@@ -128,8 +133,8 @@ const entryId = (name: string) => { const m = /^activity-files\/\d{4}-\d{2}-\d{2
  * is, not as text inside the document. So a history of any size the device can hold backs up (one document with years
  * of files in it passes what a browser can hold as text), and the rider can open the archive and find their files.
  */
-export async function makeBackupArchive(): Promise<Blob> {
-  const doc = await makeBackup({ files: false });
+export async function makeBackupArchive(opts: { keys?: boolean } = {}): Promise<Blob> {
+  const doc = await makeBackup({ files: false, ...opts });
   const entries: Array<{ name: string; data: Uint8Array }> = [{ name: BACKUP_DOC, data: new TextEncoder().encode(JSON.stringify(doc)) }];
   const healthIds = new Set((doc.history?.health?.files ?? []).map((f) => f.id));
   // Files made from Apple Health workouts sit in a folder of their own, which an older copy of Antogo does not read.
@@ -173,8 +178,8 @@ export async function restoreBackupFile(file: Blob, mode: RestoreMode = 'device'
   return out;
 }
 
-export async function downloadBackup(): Promise<void> {
-  const blob = await makeBackupArchive();
+export async function downloadBackup(opts: { keys?: boolean } = {}): Promise<void> {
+  const blob = await makeBackupArchive(opts);
   const file = new File([blob], backupFileName(), { type: 'application/zip' });
   // On iOS the share sheet is the way into iCloud Drive; elsewhere a download.
   const nav = navigator as Navigator & { canShare?: (d: ShareData) => boolean };
@@ -217,7 +222,10 @@ export async function downloadBackup(): Promise<void> {
 export type RestoreMode = 'device' | 'add' | 'everywhere';
 
 /** What a restore did. `kept`: the rider's thresholds and histories this device had and the backup lacks, which stay, in words. */
-export interface Restored { workouts: number; planned: number; kept: string[] }
+export interface Restored { workouts: number; planned: number; kept: string[]; /** Keys the backup was made without and this device does not have either: the rider enters them again. */ enterAgain?: string[] }
+/** Said after a restore that leaves keys to be entered again. */
+export const enterAgainWords = (r: Pick<Restored, 'enterAgain'>): string | undefined => (r.enterAgain?.length
+  ? `Enter your ${r.enterAgain.length > 1 ? 'keys' : 'key'} again\n\nThis backup was made without your keys. Everything else in it is restored. Enter the ${r.enterAgain.length > 1 ? 'keys' : 'key'} for ${r.enterAgain.length > 1 ? `${r.enterAgain.slice(0, -1).join(', ')} and ${r.enterAgain[r.enterAgain.length - 1]}` : r.enterAgain[0]} in Settings, Connections.` : undefined);
 /** "Kept from this device, because the backup does not have them: ...", or nothing to say. */
 export const keptWords = (kept: string[]): string | undefined => (kept.length
   ? `Some of your numbers were kept\n\nThis backup does not have ${kept.length > 1 ? `your ${kept.slice(0, -1).join(', ')} or ${kept[kept.length - 1]}` : `your ${kept[0]}`}, so ${kept.length > 1 ? 'they stay' : 'it stays'} as ${kept.length > 1 ? 'they were' : 'it was'} on this device. Everything the backup does have is restored.` : undefined);
@@ -338,7 +346,9 @@ export async function restoreBackup(text: string, mode: RestoreMode = 'device'):
   // Activities from a backup made before Antogo's own metrics have no Effective figures yet: the conventional ones lead
   // again until they are worked out (Build 1, Stage 1).
   await recheckReady();
-  return { workouts: data.workouts.length, planned: data.planned.length, kept };
+  const here = new Set((await db.settings.toArray()).filter(holdsKey).map((s) => KEY_FOR[s.key]));
+  const enterAgain = (data.keysLeftOut ?? []).filter((k) => typeof k === 'string' && !here.has(k));
+  return { workouts: data.workouts.length, planned: data.planned.length, kept, ...(enterAgain.length ? { enterAgain } : {}) };
 }
 
 /** The note in Intervals.icu is kept in step by the sync across devices; this runs one round of it. */

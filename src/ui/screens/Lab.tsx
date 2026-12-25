@@ -30,7 +30,7 @@ export function Lab({ data, parts }: { data: AppData; parts: string[] }) {
   const openBig = (m: string) => { replaceQuery({ big: m }, URL_KEYS); setBig({ id: m, card: m }); };
   const closeBig = () => { replaceQuery({}, URL_KEYS); setBig(null); };
   const large = big && L.measures.def(big.id)
-    ? <LargeView measures={L.measures} target={big} pageFrom={L.from} pageTo={L.to} pageRange={LARGE[L.period] ?? 'custom'} rides={data.rides} hardDays={L.hardDays}
+    ? <LargeView measures={L.measures} coachMeasures={L.coachMeasures} target={big} pageFrom={L.from} pageTo={L.to} pageRange={LARGE[L.period] ?? 'custom'} rides={data.rides} hardDays={L.hardDays}
         testDays={L.tests.map((x) => x.date)} asideDays={data.dayNotes.filter((n) => n.badWellness).map((n) => n.date)} coach={L.coach} onClose={closeBig} />
     : null;
   const chart = sub === 'chart' ? chartById(id) : undefined;

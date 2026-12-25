@@ -19,6 +19,8 @@ export const oneLoadName = (): string => (family() === 'effective' ? 'Load' : 'T
 export const loadNameOf = (r: Ride): string => (holdsBoth(r) ? metricNames().load : oneLoadName());
 /** An activity's load as a figure, with the mark that says it was worked out from the time alone. */
 export const loadShown = (r: Ride): string | number | undefined => (r.tssBasis === 'estimate' && rideLoad(r) ? `≈ ${rideLoad(r)}` : rideLoad(r));
+/** What stands in the load's place in the Activities list while there is none: "load not known yet". */
+export const loadNotKnown = (r: Ride): string | undefined => (r.tssBasis === 'waiting' && rideLoad(r) == null ? `load ${NOT_KNOWN}` : undefined);
 /** An activity's load in a row, by its full name (24 Dec 2026): "Effective Load 66". */
 export const loadWords = (r: Ride): string => (isPracticeRide(r) ? PRACTICE_RIDE : `${loadNameOf(r)} ${loadShown(r) ?? (r.tssBasis === 'waiting' ? NOT_KNOWN : '–')}`);
 

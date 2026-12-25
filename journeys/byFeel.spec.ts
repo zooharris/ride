@@ -53,8 +53,13 @@ test('sessions logged by hand are activities, and count', async ({ page }, info)
   await answers(page);
   const s = await setUp(page, 'new');
   await go(page, '#/workout/lib-z2-60?from=library');
-  await page.getByRole('button', { name: 'Add to a date' }).click();
-  await page.getByRole('button', { name: /^Today/ }).first().click();
+  await page.getByRole('button', { name: 'Ride today' }).click();
+  // A ride's page promises nothing that this rider does not have (faults 20, 35 and 39).
+  await go(page, '#/workout/lib-ss-3x15?from=library');
+  await page.getByRole('button', { name: /^Road/ }).click();
+  await expect(page.locator('main')).toContainText('For riding outdoors: your average over each step is what counts.');
+  await expect(page.locator('main')).toContainText('If you have no cadence sensor');
+  expect(await page.locator('main').innerText()).not.toMatch(/wider ranges|A test finds/);
   await expect.poll(async () => (await table(page, 'planned')).length).toBe(1);
   const [p] = await table<{ date: string; workoutId: string }>(page, 'planned');
   const at = `#/workout/${p.workoutId}?from=calendar&date=${p.date}`;

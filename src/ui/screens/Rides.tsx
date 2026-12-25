@@ -1,6 +1,6 @@
 import { hasRidePower, holdsBoth, metricNames, midSentence } from '../../engine/metrics';
 import { plural } from '../../engine/plural';
-import { loadWaits, NOT_KNOWN, knownFtp } from '../../engine/known';
+import { loadWaits, knownFtp } from '../../engine/known';
 import { isPracticeRide, PRACTICE_RIDE, PRACTICE_SAYS } from '../../engine/practice';
 import { fullNameTip } from '../glossary';
 import { routePoints } from '../routePoints';
@@ -67,7 +67,7 @@ import { FULL_IN_STRIP } from '../numberGroups';
 import { TwoRecordings } from '../TwoRecordings';
 import { activityWords, onReadsBuilt, readOne, readsInput } from '../reads';
 import { fahrenheit, miles, weightSystem } from '../../engine/units';
-import { activityNumbers, isIndoor, KIND_NOUN, loadNameOf, loadShown, loadWords, oneLoadName } from '../activityNumbers';
+import { activityNumbers, isIndoor, KIND_NOUN, loadNameOf, loadNotKnown, loadShown, loadWords, oneLoadName } from '../activityNumbers';
 import { layStcOn, wholeRecordingOf } from '../../sync/ownService';
 import { stcForRide } from '../../engine/thresholdCtx';
 import { correctRecording, fixSig } from '../../engine/corrections';
@@ -162,7 +162,7 @@ function RideList({ data, mph }: { data: AppData; mph: (ms?: number) => string }
                       </div>
                       {zones && zones.some((z) => z > 0) && <ZoneStrip seconds={zones} power={!!r.powerZoneSeconds?.length} />}
                       <div class="act-load">
-                        <div class="num" style="font-size:18px;line-height:22px" title={loadTitle(r)}>{isPracticeRide(r) ? PRACTICE_RIDE : r.notTraining ? 'not training' : r.tssBasis === 'waiting' && rideLoad(r) == null ? <span class="small muted">load {NOT_KNOWN}</span> : <>{loadShown(r) ?? '–'}<span class="faint small" style="font-weight:400"><span class="wide-only"> {midSentence(loadNameOf(r))}</span><span class="narrow-only"> load</span></span></>}</div>
+                        <div class="num" style="font-size:18px;line-height:22px" title={loadTitle(r)}>{isPracticeRide(r) ? PRACTICE_RIDE : r.notTraining ? 'not training' : loadNotKnown(r) ? <span class="small muted">{loadNotKnown(r)}</span> : <>{loadShown(r) ?? '–'}<span class="faint small" style="font-weight:400"><span class="wide-only"> {midSentence(loadNameOf(r))}</span><span class="narrow-only"> load</span></span></>}</div>
                         {c && <div class="small" style="color:var(--ink-2)"><span class="sw-dot" style={`background:${verdictColor(c.verdict)}`} /> {w?.test ? 'Done' : verdictLabel(c.verdict)}</div>}
                         {!c && p?.status === 'completed' && <div style="margin-top:3px"><StatusPill status="done" /></div>}
                       </div>

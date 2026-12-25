@@ -12,7 +12,7 @@ import { rideHrZones, zoneAt } from '../engine/zones';
 import { readyMadeSessions } from '../library/sessions';
 import { LIBRARY } from '../library/workouts';
 import { buildTimeline, hrZoneOf, zoneSaid } from '../player/timeline';
-import { activityNumbers, loadWords } from './activityNumbers';
+import { activityNumbers, loadNotKnown, loadWords } from './activityNumbers';
 import { anyChart, type Sample } from './ActivityCharts';
 import { StepsTable } from './StepsTable';
 
@@ -92,6 +92,9 @@ describe('an activity (19, 40)', () => {
     const r = ride({ tss: 16, effectiveLoad: 11, tssBasis: 'estimate' });
     expect(loadWords(r)).toMatch(/ ≈ 16$/);
     expect(activityNumbers(r, nothing).find(([, v]) => v === '≈ 16')).toBeTruthy();
+  });
+  it('waiting for its load, the list says it in words that follow each other (47)', () => {
+    expect(loadNotKnown(ride({ tssBasis: 'waiting' }))).toBe('load not known yet'); expect(loadNotKnown(ride({ tss: 0, tssBasis: 'power' }))).toBeUndefined();
   });
   it('with nothing a chart could show has no charts', () => {
     const bare = [{ t: 0, d: 0 }, { t: 1, d: 0 }] as Sample[];

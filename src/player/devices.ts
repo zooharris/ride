@@ -98,8 +98,9 @@ export function optionsFor(slot: Slot, sensors: Sensor[], known: Known[], source
 
 /** The label at the top: tied to whether the ride can start. */
 export function pillFor(sensors: Sensor[], ready: boolean): { ok: boolean; text: string } {
-  if (ready) return { ok: true, text: 'All set' };
+  // A ride by feel can start with nothing connected (25 Dec 2026), and nothing is then "set".
   if (!sensors.some((s) => s.status === 'connected')) return { ok: false, text: 'Nothing connected yet' };
+  if (ready) return { ok: true, text: 'All set' };
   return { ok: false, text: 'Not ready yet' };
 }
 

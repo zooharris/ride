@@ -115,5 +115,7 @@ export function draw(solids: Solid[], view: View, win: Window, W: number, H: num
     const s = id[i] >= 0 ? solids[id[i]] : undefined;
     kind[y * W + x] = !s ? 0 : s.kind === 'body' ? 255 : 128;
   }
-  return { rgb: out, kind };
+  /** Which part, and how near, at one place in the picture: tells what stays still between two moments. */
+  const at = (x: number, y: number): [string, number] => { const i = Math.min(h - 1, Math.round(y * h)) * w + Math.min(w - 1, Math.round(x * w)); return id[i] < 0 ? ['', 0] : [name[id[i]], z[i]]; };
+  return { rgb: out, kind, at };
 }

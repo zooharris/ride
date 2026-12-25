@@ -23,17 +23,21 @@ for (const p of PILOT) {
   if (only.length && !only.includes(p.id)) continue;
   const frames = moments(p).map((m) => ({ m, solids: scene(p, m), b: body(p, m) })), e = eye(p.view);
   const ext = frames.map((f) => extent(f.solids, p.view)), all: [number, number, number, number] = [Math.min(...ext.map((x) => x[0])), Math.min(...ext.map((x) => x[1])), Math.max(...ext.map((x) => x[2])), Math.max(...ext.map((x) => x[3]))];
-  const row: Array<{ input: Buffer; name: string }> = [];
+  const row: Array<{ input: Buffer; name: string }> = [], seen: Array<Array<[string, number]>> = [];
   for (const { m, solids, b } of frames) {
     const name = `${p.id}-${m}`, W = 1024, win = window(all, 1), g = draw(solids, p.view, win, W, W, 0);
     await sharp(g.rgb, { raw: { width: W, height: W, channels: 3 } }).png().toFile(join(dir, `${name}.png`));
     await sharp(g.kind, { raw: { width: W, height: W, channels: 1 } }).resize(256, 256).png().toFile(join(DATA, `${name}.png`));
+    seen.push(Array.from({ length: 256 * 256 }, (_, i) => g.at(((i % 256) + 0.5) / 256, (Math.floor(i / 256) + 0.5) / 256)));
     const lw = window(all, 1.5), l = draw(solids, p.view, lw, 1536, 1024, 0);
     await sharp(l.rgb, { raw: { width: 1536, height: 1024, channels: 3 } }).png().toFile(join(dir, 'landscape', `${name}.png`));
     const k = 1 / win.w, joints = Object.fromEntries(Object.entries(POINTS(b)).map(([n, v]) => { const [x, y] = flat(v, e); return [n, [+((x - win.x) * k).toFixed(4), +((win.y + win.h - y) * k).toFixed(4)]]; }));
     data[name] = { floor: +((win.y + win.h) * k).toFixed(4), metre: +k.toFixed(4), joints };
     row.push({ name, input: await sharp(g.rgb, { raw: { width: W, height: W, channels: 3 } }).resize(460, 460).png().toBuffer() });
   }
+  // What stands still in every moment of the exercise: the planted feet, the bench, the post. The frames are lined up on it.
+  const still = Buffer.from(seen[0].map(([n, z], i) => (n && seen.every((s) => s[i][0] === n && Math.abs(s[i][1] - z) < 0.004) ? 255 : 0)));
+  await sharp(still, { raw: { width: 256, height: 256, channels: 1 } }).png().toFile(join(DATA, `${p.id}-still.png`));
   cells.push(row); console.log(p.id);
 }
 writeFileSync(file, `${JSON.stringify(data, null, 1)}\n`);

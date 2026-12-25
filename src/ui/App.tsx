@@ -54,6 +54,9 @@ import { watchGarminRule } from './garminWatch';
 import { Icon } from './icons';
 import { FramedLogo, Logo } from './Brand';
 import { toast, Toaster } from './Toast';
+import { AddFilesHost } from './AddFiles';
+import { cutShortWords, sayCutShort } from '../import/importer';
+import { APP_SHORT_NAME } from '../appName';
 import { UpdateBanner } from './UpdateBanner';
 import { Skeleton } from './PageHead';
 import { SideBlocks, SideStatus } from './SideBlocks';
@@ -107,6 +110,8 @@ export function App() {
       // Once any have changed, the coach's readings that waited for them are made (Build 1, Stage 1).
       // Rides ridden for practice before they were marked as such are marked first, so they leave every total with it.
       try { await markPracticeRides(); } catch { /* tried again next time */ }
+      // An import that closing the app cut short is said once (24 Dec 2026): the rides that never came in look like none at all.
+      void sayCutShort((b) => toast({ ok: false, text: cutShortWords(b, APP_SHORT_NAME) })).catch(() => {});
       void startChangeOver().then(async (n) => { if (n && (await buildReads(readsInput(await loadAppData())))) notify(); }).catch(() => { /* tried again next time */ });
       // 23 Dec 2026: easy days a plan gave the old Upperville keep the same ride, under the name Clarke's Gap. Nothing is said: only the name changes.
       try { if (await keepEasyDaysEasy()) await keepInStep(c); } catch { /* runs again at the next start */ }
@@ -264,6 +269,7 @@ export function App() {
       </header>
       <main class="main"><UpdateBanner />{screen}</main>
       <CoachQuestion />
+      <AddFilesHost />
       <Toaster />
     </div>
   );

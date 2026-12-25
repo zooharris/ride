@@ -41,7 +41,7 @@ export function stcForRide(r: Pick<Ride, 'date' | 'sport'>, c: ThresholdCtx | un
 }
 
 type P = Pick<Profile, 'ftp' | 'lthr'> & Partial<Profile>;
-type R = Pick<Ride, 'id' | 'date' | 'sport'> & Partial<Pick<Ride, 'ftpDevice' | 'ftpAtRide'>>;
+type R = Pick<Ride, 'id' | 'date' | 'sport'> & Partial<Pick<Ride, 'ftpDevice' | 'ftpAtRide' | 'scoreByDay'>>;
 
 /**
  * The FTP and threshold heart rate an activity is scored with, and why. Before Antogo's history exists on this device
@@ -58,9 +58,9 @@ export function thresholdsOf(r: R, p: P | undefined | null, c: ThresholdCtx | un
   // the history answers for (and, in a ride from before an FTP was known, a stand-in).
   const device = edit?.source === 'veloiq' ? undefined : r.ftpDevice;
   let ftp: Used | undefined;
-  if (c?.ftp) ftp = ftpFor(r.date, { history: c.ftp, scoring: c.scoring, device, own: edit?.ftp, now: p?.ftp });
+  if (c?.ftp) ftp = ftpFor(r.date, { history: c.ftp, scoring: c.scoring, device, own: edit?.ftp, now: p?.ftp, ofDay: r.scoreByDay });
   else if (edit?.ftp) ftp = { value: edit.ftp, why: { kind: 'you' } };
-  else { const v = r.ftpAtRide || p?.ftp; ftp = v ? { value: v, why: { kind: 'now' } } : undefined; }
+  else { const v = r.ftpAtRide || (r.scoreByDay ? device : p?.ftp); ftp = v ? { value: v, why: { kind: 'now' } } : undefined; }
   // On foot: the foot history when the rider has one; otherwise the bike's, as the setting itself falls back.
   const hist = onFoot && c?.footLthr?.entries.length ? c.footLthr : onFoot && p?.footLthr ? undefined : c?.lthr;
   const lthr = lthrFor(r.date, { history: hist, own: edit?.lthr, now: nowLthr || undefined });

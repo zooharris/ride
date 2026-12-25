@@ -61,6 +61,11 @@ export interface PowerCurve {
   /** Mean power while heart rate sat in 0.70-0.80 of threshold heart rate (as it was when read), after minute 10. */
   steadyAtHr?: { watts: number; seconds: number };
   ftpAtBuild?: number;
+  /** The FTP of the ride's own day that its late efforts, steady stretches and zone times were worked out with (24 Dec 2026). */
+  rf?: number;
+  /** Seconds of power no rider made that its bests leave out (ridePower, withoutSpikes), and the reading that looked for them. */
+  spikes?: number;
+  sv?: number;
   lthrAtBuild?: number;
   /** A planned hard session, judged against its steps (never shown). */
   verdict?: import('../engine/sessionVerdict').SessionVerdict;

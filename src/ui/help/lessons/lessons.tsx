@@ -364,7 +364,7 @@ export const LESSONS: Lesson[] = [
         <ol class="h-ol">
           <li><b>Antogo’s metrics.</b> Effective Power, Effective Intensity and Effective Load, with the FTP that was used for this ride. A ride is always measured against the FTP you had on its day.</li>
           <li><b>Watts per heartbeat.</b> Effective Power divided by your average heart rate. On rides of the same kind, a figure that rises over the months means that your heart is doing less work for the same power.</li>
-          <li><b>Steadiness.</b> Effective Power divided by average power. A figure close to 1.00 means an even ride, and a higher figure means a ride with surges.</li>
+          <li><b>Steadiness.</b> Effective Power divided by average power. A figure of 1.00 means that the power was even from one minute to the next. Climbs, intervals and other changes that last for minutes raise it. Surges of a few seconds hardly do.</li>
           <li><b>Heart-rate drift.</b> How much your heart rate rose in the second half of a long, steady ride for the same power. Under 5% is a sign of good endurance fitness.</li>
           <li><b>Peak STC use.</b> The largest share of your Supra-Threshold Capacity that was in use at any moment. It appears once you have taken the STC test.</li>
           <li><b>Conventional metrics.</b> Weighted power, Intensity and Training load, for comparing with other apps.</li>

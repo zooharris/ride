@@ -224,3 +224,35 @@ export function addWhole(ride: PowerSums, got: Added): void {
 
 /** A plain run of one-second readings, with no stops or gaps. */
 export const powerOfSeconds = (watts: number[]): PowerSums => ridePower({ time: watts.map((_, i) => i), watts }).ride;
+
+/**
+ * Readings no rider made (24 Dec 2026). A power meter now and then writes a second or two of very high power, and one
+ * such second would become the rider's best 5 seconds. The one rule for every best, record and curve:
+ *  - power above `most` watts (more than a rider makes), or
+ *  - power above 1,000 W, or above five times FTP where that is less, that stands alone: in the 5 seconds before and the 5
+ *    after, no more than 2 seconds in all are over half of it. A real sprint, however short, takes longer than that to
+ *    build and to end.
+ * Such a reading is taken as missing for a second or two, and so is bridged as a missing reading is: the last good reading is held.
+ * Used only where bests are found. The recording is never changed, and a ride's own averages and loads count every reading.
+ */
+export const SPIKE = { most: 3000, atLeast: 1000, timesFtp: 5, around: 5, seconds: 2 };
+/** The power with such readings bridged, and how many seconds of them there were. The array given is returned as it is when there are none. */
+export function withoutSpikes<W extends number | null | undefined>(time: number[], watts: W[], ftp?: number): { watts: Array<W | number>; left: number } {
+  const from = ftp && ftp > 0 ? Math.min(SPIKE.atLeast, ftp * SPIKE.timesFtp) : SPIKE.atLeast, n = Math.min(time.length, watts.length);
+  let out: Array<W | number> | undefined, left = 0;
+  for (let i = 0; i < n; i++) {
+    const w = watts[i];
+    if (w == null || !(w > from)) continue;
+    let over = 0;
+    for (let k = i; k >= 0 && time[i] - time[k] <= SPIKE.around; k--) if ((watts[k] ?? 0) > w / 2) over++;
+    for (let k = i + 1; k < n && time[k] - time[i] <= SPIKE.around; k++) if ((watts[k] ?? 0) > w / 2) over++;
+    // Two readings of a device that writes one every few seconds can stand for a whole sprint.
+    const spans = Math.max(1, (i + 1 < n ? time[i + 1] - time[i] : 1));
+    if (!(w > SPIKE.most) && (over > SPIKE.seconds || spans > SPIKE.seconds)) continue;
+    out ??= [...watts];
+    const before = i > 0 && time[i] - time[i - 1] <= BRIDGE_S ? out[i - 1] : undefined;
+    out[i] = before ?? 0;
+    left++;
+  }
+  return { watts: out ?? watts, left };
+}

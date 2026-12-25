@@ -1,6 +1,7 @@
 import { leadingWatts } from './metrics';
 import type { PowerCurve } from '../data/db';
 import { lateAt, type LateEfforts, type LateLength } from './progressMore';
+import { medianSlope } from './pairSlope';
 import { CURVE_SECONDS } from './progress';
 import { repeatGroups, type RepeatGroup } from './compareRides';
 import type { Ride } from './types';
@@ -117,10 +118,9 @@ function costLine(curves: PowerCurve[], now: [string, string], before: [string, 
   // One slope for both periods, so the two are compared at the same power. It is the median of the slopes between
   // pairs of efforts within the same period (a pair across the two would carry the very change being measured).
   // Without enough pairs spread over power to find it, only efforts close to that power are used, as they stand.
-  const pairs: number[] = [];
-  for (const ps of [b, n]) for (let i = 0; i < ps.length; i++) for (let j = i + 1; j < ps.length; j++) { const dw = ps[j].watts - ps[i].watts; if (Math.abs(dw) >= 10) pairs.push((ps[j].hr - ps[i].hr) / dw); }
-  const found = pairs.length >= LINE_MIN && median(pairs) > 0;
-  const slope = found ? median(pairs) : 0;
+  const steep = medianSlope([b, n].map((ps) => ps.map((p) => ({ x: p.watts, y: p.hr }))), 10);
+  const found = steep.n >= LINE_MIN && steep.slope! > 0;
+  const slope = found ? steep.slope! : 0;
   if (!found) { const near = (p: SteadyPoint) => Math.abs(p.watts - at) <= NEAR * at; b = b.filter(near); n = n.filter(near); }
   const set = (ps: SteadyPoint[]): Sample[] => ps.map((p) => ({ v: p.hr - slope * (p.watts - at), id: p.id!, date: p.date!, watts: p.watts, hr: p.hr }));
   out.samplesBefore = set(b); out.samplesNow = set(n); out.nBefore = b.length; out.nNow = n.length;

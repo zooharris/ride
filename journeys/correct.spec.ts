@@ -123,7 +123,7 @@ test('the FTP history: add an entry in the past, and a ride\'s numbers change; t
   await expect(cell(page, 'Training load')).toHaveText(before);
 });
 
-test('files that carry FTP settings: the summary before scoring, the setting changed and back, the device\'s figure used for a period', async ({ page }, info) => {
+test('files that carry FTP settings: scored at once, the summary, the setting changed and back, the device\'s figure used for a period', async ({ page }, info) => {
   test.setTimeout(150_000);
   const s = await setUp(page, 'power');
   await answers(page);
@@ -133,11 +133,10 @@ test('files that carry FTP settings: the summary before scoring, the setting cha
   const result = sheet.locator('.import-result');
   await expect(result).toContainText('2 new activities');
   await expect(result).toContainText(/Your files say your FTP was 244 W from \w+ \d{4}\./);
-  await expect(result).toContainText("Your setting is to score rides with Antogo's FTP history. 2 new rides are from");
-  await expect(result).toContainText('Nothing brought in has been scored yet.');
-  await looksRight(s, info, 'Files brought in: what they say about FTP, before scoring');
-  await result.getByRole('button', { name: 'Carry on' }).click();
-  await expect(result).toContainText('The new activities have been scored.', { timeout: 60_000 });
+  await expect(result).toContainText("Your setting is to score rides with Antogo's FTP history");
+  await expect(result).toContainText('2 new rides were scored with the history. The files of 2 of them have another figure');
+  await expect(result).toContainText('All of them have been worked out.');
+  await looksRight(s, info, 'Files brought in: what they say about FTP, and what was used');
   await sheet.getByRole('button', { name: 'Close' }).click();
   const openFileRide = async () => { await go(page, '#/rides'); await page.locator('a[href*="#/rides/file-"]').first().click(); await expect(page.getByRole('heading', { name: 'Numbers' })).toBeVisible(); };
   await openFileRide();

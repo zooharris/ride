@@ -5,19 +5,22 @@
  */
 import { useMemo, useState } from 'preact/hooks';
 import { IMPROVED, lateLine, periodBefore } from '../../engine/improved';
-import { PERIOD_LABEL } from '../../engine/lab';
-import { DURABILITY_MIN_RIDES, LATE_LENGTHS, durability, type LateLength } from '../../engine/progressMore';
+import { PERIOD_SPAN } from '../../engine/lab';
+import { DURABILITY_MIN_RIDES, HARD_LATE, LATE_LENGTHS, durability, type LateLength } from '../../engine/progressMore';
 import { useWidth } from '../useWidth';
 import { ChartShell, Kv, Legend } from './Scope';
 import { C } from './look';
 import type { LabData } from './useLab';
 import { longDay, mean, plural, short } from './util';
 
+/** What counts as hard, in words (progressMore, HARD_LATE). */
+const HARD_WORDS = `Hard means at least ${HARD_LATE[1200] * 100}% of your FTP that day for 10 or 20 minutes, ${HARD_LATE[300] * 100}% for 5 minutes, and your FTP or more for 1 minute. A ride whose late effort was below that is left out, because an easy ride home looks the same as fading.`;
+
 /** Nine-tenths of fresh power held late: the general mark of a rider who fades very little. */
 export const HOLDS = 90;
 const toneOf = (v: number) => (v >= HOLDS ? C.good : v >= HOLDS - 10 ? C.gold : C.watch);
-const periodWords = (L: LabData) => (L.period === 'custom' ? 'these dates' : L.period === 'plan' ? 'this plan' : L.period === 'all' ? 'all your history' : `these ${PERIOD_LABEL[L.period]}`);
-const beforeWords = (L: LabData) => (L.period === 'custom' || L.period === 'plan' || L.period === 'all' ? 'the same length of time before' : `the ${PERIOD_LABEL[L.period]} before`);
+const periodWords = (L: LabData) => (L.period === 'custom' ? 'these dates' : L.period === 'plan' ? 'this plan' : L.period === 'all' ? 'all your history' : `these ${PERIOD_SPAN[L.period]}`);
+const beforeWords = (L: LabData) => (L.period === 'custom' || L.period === 'plan' || L.period === 'all' ? 'the same length of time before' : `the ${PERIOD_SPAN[L.period]} before`);
 const count = (n: number) => ['None', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten', 'Eleven', 'Twelve'][n] ?? `${n}`;
 
 /** A dial from nothing to all of it, with the mark at nine-tenths. */
@@ -83,7 +86,7 @@ export function DurabilityPage({ L }: { L: LabData }) {
         {' '}<b>By length</b> sets your average fresh power against your average late power at each length, so you can see whether you fade more on shorter efforts or longer ones.
         {' '}<b>“Counts beyond”</b> is the size a change between the two periods must pass before it is called improved or slipped. It is worked from how much your own rides vary and how many there are, and is never less than {IMPROVED.floorPoints} points.
       </>}
-      plain={<>A rider who holds nine-tenths or more of their fresh power late in a ride fades very little; that is a general rule, not one drawn from your rides. Only rides with a hard {len} effort both early and late are counted, so easy long rides do not appear.</>}
+      plain={<>A rider who holds nine-tenths or more of their fresh power late in a ride fades very little; that is a general rule, not one drawn from your rides. Only rides with a hard {len} effort both early and late are counted, so easy long rides do not appear. {HARD_WORDS}</>}
       table={{ name: `Durability ${len} ${L.from} to ${L.to}`, head: ['Date', 'Ride', 'Fresh (W)', 'Late (W)', 'Held (%)'], rows: held.map((h) => [h.date, h.ride?.name ?? '', h.before, h.after, h.share.toFixed(0)]).reverse() }}
       question={{ id: 'profile', ask: 'What am I good at, and what holds me back?' }}
     >

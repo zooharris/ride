@@ -4,7 +4,7 @@ import { db, DEFAULT_PROFILE } from './db';
 import { MemoryFolder } from './folder/store';
 import { ridesPass } from './folderRides';
 import { encodeFitActivity } from '../export/activityFiles';
-import { finishImport, importFiles } from '../import/importer';
+import { importFiles } from '../import/importer';
 import { startChangeOver } from '../sync/syncService';
 import { bestEfforts } from '../engine/bests';
 import { assess } from '../engine/assessment';
@@ -26,7 +26,7 @@ const fit = (d: string) => encodeFitActivity({ id: 'x', date: d, startTime: `${d
 const file = (d: string) => new File([fit(d) as unknown as BlobPart], `${d}.fit`);
 
 const waysIn: Record<string, () => Promise<void>> = {
-  files: async () => { await importFiles(RIDES.map(file), () => {}); await finishImport(() => {}); },
+  files: async () => { await importFiles(RIDES.map(file), () => {}); },
   folder: async () => {
     const folder = new MemoryFolder();
     for (const d of RIDES) await folder.writeBytes(`rides/2026/${d}.fit`, fit(d));
@@ -35,7 +35,7 @@ const waysIn: Record<string, () => Promise<void>> = {
   },
   // Half from files, half already here from Intervals.icu, whose own curve covers only what it was sent. No account is connected now, and one ride has no recording to be had.
   mixed: async () => {
-    await importFiles(RIDES.filter((_, i) => i % 2 === 0).map(file), () => {}); await finishImport(() => {});
+    await importFiles(RIDES.filter((_, i) => i % 2 === 0).map(file), () => {});
     for (const d of RIDES.filter((_, i) => i % 2)) {
       await db.rides.put({ id: `i${d}`, date: d, startTime: `${d}T08:00:00`, name: 'Ride', type: 'Ride', sport: 'ride', seconds: 3600, averagePower: 150, normalizedPower: 150, tss: 40 } as Ride);
       if (d !== RIDES[7]) await db.streams.put({ id: `i${d}`, time, watts: time.map(wattsOn(d)) } as never);
@@ -75,12 +75,22 @@ describe.each(Object.keys(waysIn))('rides brought in by %s', { timeout: 60_000 }
     const { keepBests, readBests } = await import('../ui/bests');
     await keepBests(await loadAppData());
     await importFiles([new File([encodeFitActivity({ id: 'y', date: T, startTime: `${T}T06:00:00`, name: 'R', type: 'Ride', sport: 'ride', seconds: 3600 } as Ride, { time, watts: time.map((i) => (i < 1200 ? 290 : 140)) } as never) as unknown as BlobPart], 'new.fit')], () => {});
-    await finishImport(() => {});
     const data = await loadAppData();
     await keepBests(data);
     const best20 = async (rides = data.rides) => bestEfforts(rides, (await readBests()).record!, T).find((e) => e.seconds === 1200)!.watts;
     expect(await best20()).toBe(290);
     expect(await best20(data.rides.filter((r) => r.date !== T))).toBe(276);
+  });
+
+  it('a record read before a power spike was left out is read again before the plan goes by it (25 Dec 2026)', async () => {
+    const { loadAppData } = await import('../ui/store');
+    const { bestsForPlan, keepBests } = await import('../ui/bests');
+    const data = await loadAppData();
+    await keepBests(data);
+    const one = (await db.powerCurves.toArray()).find((c) => c.w[0] > 0)!;
+    await db.powerCurves.put({ ...one, sv: undefined, w: [2600, ...one.w.slice(1)] });
+    const top = bestEfforts(data.rides, (await bestsForPlan(data)).record!, T)[0];
+    expect(top.watts).toBeLessThan(1000);
   });
 });
 

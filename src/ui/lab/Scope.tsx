@@ -119,7 +119,7 @@ export function niceTicks(lo: number, hi: number, n = 4): number[] {
   for (let v = Math.ceil(lo / step - 1e-9) * step; v <= hi + step * 1e-6; v += step) out.push(Math.round(v / step) * step);
   return out;
 }
-const plain = (v: number) => (Math.abs(v) >= 100 || Number.isInteger(v) ? Math.round(v).toLocaleString() : Math.abs(v) >= 10 ? v.toFixed(1).replace(/\.0$/, '') : v.toFixed(2).replace(/0$/, '').replace(/\.0$/, '')).replace(/^-/, '−');
+const plain = (v0: number) => { const v = Math.abs(v0) < 0.005 ? 0 : v0; return (Math.abs(v) >= 100 || Number.isInteger(v) ? Math.round(v).toLocaleString() : Math.abs(v) >= 10 ? v.toFixed(1).replace(/\.0$/, '') : v.toFixed(2).replace(/0$/, '').replace(/\.0$/, '')).replace(/^-/, '−'); };
 
 export function Scope(p: ScopeProps) {
   const [ref, W] = useWidth<HTMLDivElement>(720);

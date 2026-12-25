@@ -500,6 +500,12 @@ export interface Ride {
   ftpAtRide?: number;
   /** The FTP set on the device the day of the activity, from its file, when the file says. */
   ftpDevice?: number;
+  /**
+   * Brought in from a file since 24 Dec 2026: scored only with an FTP known for its own day (the history's entry in force
+   * that day, or the one in its file). A ride older than the history whose file says none has no intensity, and no load
+   * from power, until the rider says what their FTP was. Rides from before keep what they were scored with.
+   */
+  scoreByDay?: boolean;
   /** The FTP the data service had on record for the activity's day. */
   ftpService?: number;
   /** Which of the two `ftpAtRide` was, before Antogo kept its own FTP history (22 Nov 2026). No longer read. */

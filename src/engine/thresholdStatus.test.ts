@@ -9,7 +9,7 @@ const p = { name: 'A', ftp: 250, ftpSetOn: '2026-11-07', lthr: 160, lthrSetOn: '
 const ramp = { date: '2026-11-07', kind: 'ramp', vt1: { ve: 60.04, watts: 180 }, vt2: { ve: 100, watts: 245 } };
 
 describe('where a breathing threshold came from', () => {
-  it('names the test whose reading it matches', () => { expect(breathFrom('vt2', 100, [ramp], undefined, today)).toBe('Ramp Test of 7 Nov'); });
+  it('names the test whose reading it matches', () => { expect(breathFrom('vt2', 100, [ramp], undefined, today)).toBe('Ramp Test of Nov 7'); });
   it('names the rides when their reading matches the first threshold', () => { expect(breathFrom('vt1', 62, [ramp], { ve: 62 }, today)).toBe('your rides with the breathing sensor'); });
   it('says nothing when neither matches', () => { expect(breathFrom('vt2', 95, [ramp], { ve: 62 }, today)).toBeUndefined(); });
 });
@@ -18,7 +18,7 @@ describe('the thresholds in one place', () => {
   it('gives each value, its day and its source', () => {
     const rows = thresholdStatus(p, { ftp: { entries: [{ from: '2026-11-07', value: 250, source: 'test', note: 'Ramp Test', at: '' }] }, tests: [ramp], today });
     expect(rows.find((r) => r.key === 'ftp')).toMatchObject({ value: '250 W', setOn: '2026-11-07', from: 'Ramp Test in Antogo' });
-    expect(rows.find((r) => r.key === 'vt1')).toMatchObject({ value: '60 L/min', from: 'Ramp Test of 7 Nov' });
+    expect(rows.find((r) => r.key === 'vt1')).toMatchObject({ value: '60 L/min', from: 'Ramp Test of Nov 7' });
     expect(rows.find((r) => r.key === 'lthr')?.from).toBeUndefined();
   });
   it('says plainly that a number came from a practice ride, and never calls it verified or a test of the rider’s (24 Dec 2026)', () => {

@@ -158,7 +158,7 @@ export function Progress({ data, params, embed }: { data: AppData; params?: URLS
     isEndurance: (r) => { const p = data.planned.find((x) => x.activityId === r.id); const w = p ? findWorkout(data.mine, p.workoutId) : undefined; return w ? (w.family === 'endurance' || w.family === 'recovery') : undefined; },
     hrZones: hrNumbers(profile).ladders?.hr,
     weightUnit: pounds(profile) ? 'lb' : 'kg', distUnit: miles(profile) ? 'mi' : 'km',
-    readiness: () => new Map(readinessSeries(data.wellness, series, loadsOf(data.rides), data.wellness.reduce((m, w) => (!m || w.date < m ? w.date : m), t), t).map((x) => [x.date, x.score])),
+    readiness: () => new Map(readinessSeries(data.wellness, series, loadsOf(data.rides), data.wellness.reduce((m, w) => (!m || w.date < m ? w.date : m), series[0]?.date ?? t), t).map((x) => [x.date, x.score])),
   });
   const measures = useMemo(() => measuresOf(data, series, curvesState.curves), [data.rides, data.wellness, series, profile, t, curvesState.curves.length, data.planned, data.mine]);
   // What the coach is told of a chart opened large is worked out from what it may have.
@@ -582,7 +582,7 @@ export function pageFacts({ data, from, to, range, series, curves, tests, plan, 
   const big = weeks.reduce((m, w) => (w.total > (m?.total ?? -1) ? w : m), weeks[0]);
   readouts.load = [
     `this week ${week.plannedTss > 0 ? week.ofPlanTss : week.doneTss}${week.plannedTss > 0 ? ` of ${week.plannedTss} planned` : ''}`,
-    pd.share != null ? `done vs planned ${pd.share}%` : '',
+    pd.share != null ? `${pd.share}% of the load planned in this period done` : '',
     rp != null ? `ramp ${sg(rp)} a week over the last six weeks` : '',
     big ? `biggest week ${Math.round(big.total)} (week of ${short(big.start)})` : '',
   ].filter(Boolean).join(' · ');
@@ -894,17 +894,22 @@ function ZonesCard({ rides, from, to, readout, coach }: { rides: Ride[]; from: s
 }
 
 /** Every ride's power curve, read once and kept: shared by the power curve, Records, Durability and Breathing. */
+const CURVES_EVERY_MS = 4000;
 export interface CurvesState { curves: PowerCurve[]; building: boolean; prog: { done: number; total: number; error?: string } | null }
 export function useCurves(data: AppData): CurvesState {
   const [curves, setCurves] = useState<PowerCurve[]>([]);
   const [prog, setProg] = useState<{ done: number; total: number; error?: string } | null>(null);
+  // What the records are worked out with: when a ride's FTP or the zones change, those it touches are read again (24 Dec 2026).
+  const madeWith = useMemo(() => `${data.rides.reduce((n, r, i) => (n * 31 + (r.ftpAtRide ?? 0) + i) % 1e9, 7)}|${data.rides.length}|${data.profile ? JSON.stringify(ridePowerZones(data.profile).map((z) => z.high)) : ''}`, [data.rides, data.profile]);
   useEffect(() => {
-    let alive = true;
-    const load = () => db.powerCurves.toArray().then((c) => alive && setCurves(c));
+    let alive = true, last = 0;
+    const load = () => { last = Date.now(); void db.powerCurves.toArray().then((c) => alive && setCurves(c)); };
     load();
-    const stop = buildPowerCurves(data.rides, (p) => { if (!alive) return; setProg(p); if (p.done % 5 === 0 || p.done === p.total) load(); }, curveContext(data.profile, data.planned, (id) => findWorkout(data.mine, id)));
+    // Every page built on these works its figures out again each time they are read, so that is every few seconds and at the
+    // end, not every few rides: with years of rides the page did little else until the last one was in.
+    const stop = buildPowerCurves(data.rides, (p) => { if (!alive) return; setProg(p); if (p.done === p.total || Date.now() - last > CURVES_EVERY_MS) load(); }, curveContext(data.profile, data.planned, (id) => findWorkout(data.mine, id)));
     return () => { alive = false; stop(); };
-  }, [data.rides.length]);
+  }, [madeWith]);
   const building = !!prog && prog.total > 0 && prog.done < prog.total && !prog.error;
   return { curves, building, prog };
 }
@@ -991,9 +996,9 @@ function DurabilityCard({ curves, from, to, range, ftp, building, coach }: { cur
   return (
     <PCard id="durability" title="Durability" coach={coach} big={shown.length ? 'card:durability' : undefined}
       readout={d.enough ? <>after <b>{kj} kJ</b> · best {eff} before <b>{d.before} W</b>, after <b>{d.after} W</b> · fade <b class={d.fadeBefore != null && d.fade! < d.fadeBefore ? 'good-t' : ''}>{d.fade}%</b>{d.fadeBefore != null ? ` (was ${d.fadeBefore}%)` : ''}</> : undefined}
-      explain={`How well your power holds late in a ride. Late begins once a ride has done the work of one hour at your FTP: for you that is ${kj} kJ. The card compares your best ${eff} power before that point with your best after it, across the range; the fade is the drop as a share of the first. The chart shows the last eight rides that went past the point with the effort to spare on both sides: the dashed outline before, the bar after. This compares the efforts you actually rode: if you never push late in a ride, the fade looks larger than it is. Tap a ride to open it.`}
+      explain={`How well your power holds late in a ride. Late begins once a ride has done the work of one hour at your FTP: for you that is ${kj} kJ. The card compares your best ${eff} power before that point with your best after it, across the range; the fade is the drop as a share of the first. The chart shows the last eight rides that went past the point with a hard effort of that length on both sides, so easy rides are left out: the dashed outline before, the bar after. This compares the efforts you actually rode: if you never push late in a ride, the fade looks larger than it is. Tap a ride to open it.`}
       aside={<div class="seg range sm"><button class={effort === 300 ? 'on' : ''} onClick={() => setEffort(300)}>5 min</button><button class={effort === 1200 ? 'on' : ''} onClick={() => setEffort(1200)}>20 min</button></div>}>
-      {!d.enough && <p class="small muted" style="margin:0 0 8px">{building ? 'Reading your rides for late efforts… ' : ''}{d.rides.length} ride{d.rides.length === 1 ? '' : 's'} in this range went past {kj} kJ with a {eff} effort to spare on both sides. {DURABILITY_MIN_RIDES} are needed for the comparison: a long ride with a hard {effort === 300 ? 'five' : 'twenty'} minutes in its first hour and again near its end counts.</p>}
+      {!d.enough && <p class="small muted" style="margin:0 0 8px">{building ? 'Reading your rides for late efforts… ' : ''}{d.rides.length} ride{d.rides.length === 1 ? '' : 's'} in this range went past {kj} kJ with a hard {eff} effort on both sides. {DURABILITY_MIN_RIDES} are needed for the comparison: a long ride with a hard {effort === 300 ? 'five' : 'twenty'} minutes in its first hour and again near its end counts.</p>}
       {shown.length > 0 && <Fill initial={170}>{(h) => <BarChart
         categories={shown.map((r) => r.date)}
         series={[{ name: 'after', color: 'var(--info)', values: shown.map((r) => r.after) }]}

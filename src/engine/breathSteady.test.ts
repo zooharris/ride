@@ -37,9 +37,9 @@ describe('breathing in steady riding (1 Dec 2026)', () => {
 
 describe('late efforts at four lengths', () => {
   it('reads 1, 5, 10 and 20 minutes before and after the late point', () => {
-    const t = Array.from({ length: 3 * 3600 }, (_, i) => i), w = t.map((i) => (i < 5400 ? 220 : 200));
+    const t = Array.from({ length: 3 * 3600 }, (_, i) => i), w = t.map((i) => (i < 5400 ? 260 : 242));
     const l = lateEfforts(t, w, 240);
-    for (const len of [60, 300, 600, 1200] as const) { const [b, a] = lateAt(l, len); expect(b).toBe(220); expect(a).toBeLessThanOrEqual(220); expect(a).toBeGreaterThanOrEqual(200); }
+    for (const len of [60, 300, 600, 1200] as const) { const [b, a] = lateAt(l, len); expect(b).toBe(260); expect(a).toBeLessThanOrEqual(260); expect(a).toBeGreaterThanOrEqual(242); }
     expect(l.v).toBe(2);
   });
 });

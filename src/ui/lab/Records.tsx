@@ -7,7 +7,7 @@
  */
 import { useEffect, useMemo, useState } from 'preact/hooks';
 import { addDays } from '../../engine/load';
-import { PERIOD_LABEL } from '../../engine/lab';
+import { PERIOD_LABEL, PERIOD_SPAN } from '../../engine/lab';
 import { FAST_RIDE_M, GROUP_NAME, TOP_SPEED_SECONDS, boardRow, lineHistory, recordLines, type BoardRow, type RecordGroup, type RecordLine, type RecordUnit } from '../../engine/recordBoard';
 import { weekStart } from '../derived';
 import { useWidth } from '../useWidth';
@@ -16,7 +16,7 @@ import { Figures } from './Scope';
 import { C } from './look';
 import type { LabData } from './useLab';
 import { monthYear } from '../derived';
-import { dayN, plural, short } from './util';
+import { dayN, leftOutWords, plural, short } from './util';
 
 const GROUPS: RecordGroup[] = ['power', 'rides', 'weeks', 'heart'];
 const thousands = (n: number) => Math.round(n).toLocaleString('en-US');
@@ -40,7 +40,7 @@ const words = (v: number, unit: RecordUnit, imperial: boolean) => recordValue(v,
 /** A date said shortly, with its year when that is not this year. */
 const when = (d: string, t: string) => (d.slice(0, 4) === t.slice(0, 4) ? short(d) : `${short(d)}, '${d.slice(2, 4)}`);
 const inPeriod = (L: LabData) => (L.period === 'custom' ? 'These dates' : L.period === 'plan' ? 'This plan' : L.period === 'all' ? 'All time' : `Last ${PERIOD_LABEL[L.period].replace('months', 'mo').replace('weeks', 'wk').replace('year', 'yr')}`);
-const periodWords = (L: LabData) => (L.period === 'custom' ? 'these dates' : L.period === 'plan' ? 'this plan' : L.period === 'all' ? 'all your history' : `these ${PERIOD_LABEL[L.period]}`);
+const periodWords = (L: LabData) => (L.period === 'custom' ? 'these dates' : L.period === 'plan' ? 'this plan' : L.period === 'all' ? 'all your history' : `these ${PERIOD_SPAN[L.period]}`);
 const title = (l: RecordLine) => (l.group === 'power' ? `Best ${l.label.replace(' min', ' minutes').replace(' s', ' seconds')} of power` : l.group === 'heart' && l.key !== 'hmax' ? `Highest heart rate held for ${l.label.replace(' min', l.label === '1 min' ? ' minute' : ' minutes')}` : `${l.label}${l.sub ? `, ${l.sub}` : ''}`);
 const crumb = (l: RecordLine) => (l.group === 'power' ? `Best ${l.label}` : l.group === 'heart' && l.key !== 'hmax' ? `Held for ${l.label}` : `${l.label}${l.sub ? `, ${l.sub.split(',')[0]}` : ''}`);
 
@@ -81,7 +81,7 @@ export function RecordsPage({ L }: { L: LabData }) {
   const rules = group === 'rides' ? <>Distance, climbing and speed count outdoor rides only. Fastest ride is the average speed of a whole ride of {L.imperial ? '20 miles' : `${Math.round(FAST_RIDE_M / 1000)} km`} or more. Top speed leaves out GPS jumps: it is the fastest you held for {TOP_SPEED_SECONDS} seconds, read from the recordings kept on this device. Indoor top speed is your trainer's figure, listed apart.</>
     : group === 'weeks' ? <>A week runs from its first day as your calendar shows it. Distance and climbing count outdoor rides only; riding time and load count every ride.</>
     : group === 'heart' ? <>The highest heart rate you held for each length of time, and the highest you reached, from rides whose recordings have been read.</>
-    : <>Your best average power for each length of effort, from every ride with a power meter.</>;
+    : <>Your best average power for each length of effort, from every ride with a power meter. {leftOutWords(L.curves)}</>;
 
   return (
     <div class="lc">

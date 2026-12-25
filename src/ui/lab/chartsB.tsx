@@ -9,9 +9,9 @@ import { morningsAfter } from '../../engine/mornings';
 import { workoutStats } from '../../engine/workout';
 import { ladderTops, rideHrZones, ridePowerZones, zoneAt, zoneEdges } from '../../engine/zones';
 import { hasPowerHistory } from '../../engine/hrRecords';
-import { knownFtp } from '../../engine/known';
+import { knownFtp, rideFtp } from '../../engine/known';
 import { fmtValue, inRange } from '../../engine/measures';
-import { PERIOD_LABEL, readings } from '../../engine/lab';
+import { PERIOD_SPAN, readings } from '../../engine/lab';
 import { findWorkout } from '../store';
 import { workoutLinks } from '../../engine/compareRides';
 import type { Family } from '../../engine/types';
@@ -30,9 +30,9 @@ import { ZoneEffort } from './ZoneEffort';
 import type { Ride } from '../../engine/types';
 import type { LabChart } from './types';
 import type { LabData } from './useLab';
-import { Mini, dayN, dayTicks, hm, longDay, plural, sample, sg, short } from './util';
+import { Mini, dayN, dayTicks, hm, longDay, plural, sample, sg, short, shortIn } from './util';
 
-const periodWords = (L: LabData) => (L.period === 'custom' ? 'these dates' : L.period === 'plan' ? 'this plan' : L.period === 'all' ? 'all your history' : `these ${PERIOD_LABEL[L.period]}`);
+const periodWords = (L: LabData) => (L.period === 'custom' ? 'these dates' : L.period === 'plan' ? 'this plan' : L.period === 'all' ? 'all your history' : `these ${PERIOD_SPAN[L.period]}`);
 const ZONE_NAMES = ['Recovery', 'Endurance', 'Tempo', 'Threshold', 'VO2max', 'Anaerobic', 'Sprint'];
 
 // ---------- time in zones: every week above, the chosen weeks against the plan below ----------
@@ -153,7 +153,7 @@ function ZonesPage({ L }: { L: LabData }) {
   const gapPts = gap ? gap.youPct - gap.planPct : 0;
   const shareMax = Math.max(1, ...kinds.flatMap((k) => [k.youPct, k.planPct]));
   const move = (e: PointerEvent) => { const box = (e.currentTarget as SVGElement).getBoundingClientRect(); const k = Math.floor(((e.clientX - box.left) / box.width * W - padL) / cw); setAt(k >= 0 && k < weeks.length ? k : null); };
-  const chosenLabel = chosen.length ? `${plural(chosen.length, 'week')} · ${short(chosen[0].start)} to ${short(addDays(chosen[chosen.length - 1].start, 6))}` : '';
+  const chosenLabel = chosen.length ? `${plural(chosen.length, 'week')} · ${shortIn(chosen[0].start, L.t)} to ${shortIn(addDays(chosen[chosen.length - 1].start, 6), L.t)}` : '';
 
   // 3 · Are my zones right? (28 Nov 2026) Power zones against heart-rate zones on the same seconds, over the weeks measured,
   // with the zones as they are set now.
@@ -171,7 +171,7 @@ function ZonesPage({ L }: { L: LabData }) {
   // riding by the zones as they are set now. A new FTP changes the zones, not the body, so recent riding still answers.
   const [zBack, setZBack] = useState<4 | 12 | 26 | 52>(12);
   const z0 = addDays(L.t, -(zBack * 7 - 1)), z1 = L.t;
-  const zLabel = `the last ${zBack === 26 ? '6 months' : zBack === 52 ? 'year' : `${zBack} weeks`} · ${short(z0)} to ${short(z1)}`;
+  const zLabel = `the last ${zBack === 26 ? '6 months' : zBack === 52 ? 'year' : `${zBack} weeks`} · ${shortIn(z0, L.t)} to ${shortIn(z1, L.t)}`;
   const steady = useMemo(() => L.curves.filter((c) => c.date >= z0 && c.date <= z1 && c.steady?.length).flatMap((c) => c.steady!.map(([watts, hr, at, len], i) => ({ watts, hr, at, len, trace: c.sth?.[i], id: c.id, date: c.date }))), [L.curves, z0, z1]);
   const steadyRides = useMemo(() => new Set(steady.map((p) => p.id)).size, [steady]);
   const ridingSec = useMemo(() => L.curves.filter((c) => c.date >= z0 && c.date <= z1).reduce((t, c) => t + (c.bins ?? []).reduce((x, y) => x + y, 0), 0), [L.curves, z0, z1]);
@@ -188,7 +188,7 @@ function ZonesPage({ L }: { L: LabData }) {
     if (basis === 'breath') return [];
     return L.rides.filter((r) => r.sport === 'ride' && r.date >= a0 && r.date <= b0).map((r) => {
       const secs = (basis === 'power' ? r.powerZoneSeconds : r.hrZoneSeconds)?.[zs] ?? 0;
-      const c = curveOf.get(r.id), f = r.ftpAtRide || ftp0;
+      const c = curveOf.get(r.id), f = rideFtp(r, { ftp: ftp0 });
       let stretch: number | undefined, watts: number | undefined, hr: number | undefined;
       if (basis === 'power' && c) {
         if (sameTops(c.zt)) stretch = c.zrun?.[zs] || undefined;

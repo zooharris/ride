@@ -28,6 +28,7 @@ export function ftpStatus(e: Pick<ThresholdEntry, 'source' | 'note' | 'from' | '
     case 'service': return { words: 'from Intervals.icu', verified: false };
     case 'activities': return { words: 'from your activities', verified: false };
     case 'device': return { words: 'from your device', verified: false };
+    case 'after': return { words: 'as before your device’s figure', verified: false };
     default: return { words: 'entered by you', verified: false };
   }
 }

@@ -6,7 +6,7 @@ import { hasRidePower } from '../engine/metrics';
 import type { Ride } from '../engine/types';
 import { addDays, today } from '../engine/load';
 import { BESTS_DAYS } from '../engine/bests';
-import { buildPowerCurves, curveContext, curvesRunning } from './powerCurves';
+import { buildPowerCurves, curveContext, curvesRunning, mayHoldSpike } from './powerCurves';
 import { findWorkout, notify, type AppData } from './store';
 
 /**
@@ -25,9 +25,11 @@ export async function readBests(): Promise<Bests> {
 const tried = new Set<string>();
 const asIs = (r: Ride) => `${r.id}|${hasRidePower(r) ? 'power' : ''}`;
 const unread = async (data: AppData, from = ''): Promise<Ride[]> => {
-  const read = new Map((await db.powerCurves.toArray()).map((c) => [c.id, c.w.length > 0]));
+  const record = new Map((await db.powerCurves.toArray()).map((c) => [c.id, c])), read = new Map([...record].map(([id, c]) => [id, c.w.length > 0]));
+  // One read before readings no rider made were left out of the bests, and that could hold one, is not read yet (powerCurves).
+  const spiky = (r: Ride) => { const c = record.get(r.id); return !!c && !!data.profile && mayHoldSpike(r, c, data.profile); };
   // A ride read before its figures were worked out was not yet known to have power, and is read again.
-  return data.rides.filter((r) => r.sport === 'ride' && r.date >= from && !tried.has(asIs(r)) && (hasRidePower(r) ? !read.get(r.id) : !read.has(r.id)));
+  return data.rides.filter((r) => r.sport === 'ride' && r.date >= from && !tried.has(asIs(r)) && (hasRidePower(r) ? !read.get(r.id) || spiky(r) : !read.has(r.id)));
 };
 /**
  * Read the rides that have arrived and are not in the record yet, each looked for once a visit. Ends when they are read,

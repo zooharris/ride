@@ -8,7 +8,7 @@ import { formZone } from './formZones';
 import type { Goal } from './goals';
 import { improved } from './improved';
 import type { PowerCurve } from '../data/db';
-import { addDays } from './load';
+import { addDays, FILLING_DAYS } from './load';
 import { CURVE_SECONDS, weekStreak, weeklyZones } from './progress';
 import { ftpGoal, zoneMix } from './progressMore';
 import { earlyReadiness, MIN_TRAINING, type Readiness } from './readiness';
@@ -217,6 +217,14 @@ export function usualWeeklyMove(series: Fitness[], today: string): number {
   return moves.length ? moves.reduce((x, y) => x + y, 0) / moves.length : 0;
 }
 /** Fitness is shown as a whole number, so a change that would not show in it is no change, however steady the rider. */
+/**
+ * How far fitness goes in six weeks when nothing has changed (24 Dec 2026): weekly ups and downs of the usual size, some of
+ * them cancelling, add up to the square root of six times one of them. A change over six weeks was held against what one
+ * week does, so a rider who went from 29 to 30 was told that the signs pointed up.
+ */
+const SPAN_WEEKS = Math.sqrt(SPAN / 7);
+/** An all-out 20 minutes stands at about FTP or above: a best below this share of it was a steady ride, not a test of what the rider can do. */
+const ALL_OUT_20 = 0.97;
 const fitnessMove = (series: Fitness[], today: string) => Math.max(fixedNumbers().fitness.change, usualWeeklyMove(series, today));
 /** How large a gap has to be to count: the rider's own usual weekly movement once a month of training shows it, else the least that would show in the figure (24 Dec 2026). */
 const moveWords = (f: InsightFacts, move: number): string => (daysApart(firstDay(f), f.today) >= ENOUGH_DAYS && usualWeeklyMove(f.series, f.today) >= move
@@ -243,18 +251,28 @@ export function fitter(f: InsightFacts): Answer {
   const pieces: Piece[] = [];
   const power = hasPower(f);
   // 1. Fitness against six weeks ago, measured against how far it usually moves in a week.
-  const move = fitnessMove(f.series, t), d = now.ctl - then.ctl;
+  const week = usualWeeklyMove(f.series, t), move = Math.max(fixedNumbers().fitness.change, week * SPAN_WEEKS), d = now.ctl - then.ctl;
   const ridesIn = f.rides.filter((r) => r.date > mid).length;
-  pieces.push({
+  // Six weeks ago the record had hardly begun: the figure was still rising from nothing, which a steady rider's does too.
+  // What it would have risen by for a rider whose weeks were all like the last ones is taken off first.
+  const begins = f.series[0].date, missing = (to: string) => Math.exp(-daysApart(begins, to) / FILLING_DAYS), filling = d > move && d - now.ctl * (missing(mid) - missing(t)) <= move;
+  if (filling) pieces.push({
+    id: 'fitness', points: 'level', support: 'thin', indirect: true, title: 'Your fitness figure is still filling in.',
+    text: `It was ${r0(then.ctl)} on ${day(mid)} and is ${r0(now.ctl)} today. Your record begins on ${day(begins)}, and the figure starts from nothing there, so for the first months it rises for anyone who rides steadily. It says more once the six weeks compared lie further from that day.`,
+    figure: { value: `${r0(now.ctl)}`, label: `was ${r0(then.ctl)}` }, see: { chart: 'fitness', label: 'fitness, fatigue and form' }, spark: 'fitness',
+  }); else pieces.push({
     id: 'fitness', points: Math.abs(d) <= move ? 'level' : d > 0 ? 'yes' : 'no', support: ridesIn >= 10 ? 'good' : 'thin', indirect: !power,
     title: Math.abs(d) <= move ? 'Your fitness is level.' : d > 0 ? `Your fitness is up ${r0(d)} in six weeks.` : `Your fitness is down ${r0(-d)} in six weeks.`,
-    text: `It was ${r0(then.ctl)} on ${day(mid)} and is ${r0(now.ctl)} today. For you it usually moves about ${move.toFixed(1)} in a week, so ${Math.abs(d) <= move ? 'this is inside your normal variation' : 'this is a real change'}.${power ? '' : ' Without a power meter it is worked out from heart rate.'}`,
+    text: `It was ${r0(then.ctl)} on ${day(mid)} and is ${r0(now.ctl)} today. For you it usually moves about ${week.toFixed(1)} in a week, and over six weeks such moves add up to about ${move.toFixed(1)}, so ${Math.abs(d) <= move ? 'this is inside your normal variation' : 'this is a real change'}.${power ? '' : ' Without a power meter it is worked out from heart rate.'}`,
     figure: { value: `${r0(now.ctl)}`, label: `was ${r0(then.ctl)}` }, see: { chart: 'fitness', label: 'fitness, fatigue and form' }, spark: 'fitness',
   });
   // 2. Best 20 minutes, the last six weeks against the six before.
   if (power) {
     const a = bestIn(f, 1200, addDays(far, 1), mid), b = bestIn(f, 1200, addDays(mid, 1), t);
-    if (a.v && b.v) {
+    // Two bests say something of the rider only when both could have been all-out: at about the FTP of their day, or above
+    // it. One hard test against six weeks without one is a difference in what was ridden, and is left out (24 Dec 2026).
+    const allOut = (x: { v: number; d: string }) => { const r = f.rides.filter((q) => q.date === x.d && q.ftpAtRide), ftp = Math.max(0, ...r.map((q) => q.ftpAtRide!)) || f.ftp || 0; return ftp > 0 && x.v >= ALL_OUT_20 * ftp; };
+    if (a.v && b.v && allOut(a) && allOut(b)) {
       const ch = (b.v - a.v) / a.v;
       pieces.push({
         id: 'best20', points: Math.abs(ch) <= POWER_MOVED ? 'level' : ch > 0 ? 'yes' : 'no', support: 'good',
@@ -313,14 +331,20 @@ export function fitter(f: InsightFacts): Answer {
   const rhr = compare(wellIn(f, (w) => w.restingHr, addDays(far, 1), mid), wellIn(f, (w) => w.restingHr, addDays(mid, 1), t));
   if (rhr.enough && rhr.moved) pieces.push({ id: 'rhr', points: rhr.diff < 0 ? 'yes' : 'no', support: 'good', indirect: true, title: `Your resting heart rate is ${rhr.diff < 0 ? 'lower' : 'higher'}.`, text: `It averaged ${rhr.a.toFixed(0)} in the six weeks to ${day(mid)} and ${rhr.b.toFixed(0)} since: more than your mornings vary by chance. A slower resting heart usually goes with a fitter one, though sleep, heat and illness move it too.`, figure: { value: `${rhr.b.toFixed(0)} bpm`, label: `was ${rhr.a.toFixed(0)}` }, see: { chart: 'recovery', label: 'recovery' }, spark: 'restingHr' });
 
-  const v = judge(pieces);
-  const { supporting, contra } = split(pieces, v.lean);
+  let v = judge(pieces);
+  // One sign one way, with two or more well-supported ones that nothing has moved, is not a rider getting fitter (24 Dec
+  // 2026): most of the evidence says that nothing has changed, and the one sign is shown against it. A single sign near its
+  // limit also turned with the Metrics setting, and took the answer with it.
+  const signs = pieces.filter((p) => p.points !== 'level'), still = good(pieces, 'level');
+  const lone = signs.length === 1 && still.length >= 2 ? signs[0] : undefined;
+  if (lone) v = { strength: 'likely', lean: 'level', why: `${count(still.length).toLowerCase()} pieces of evidence show no change beyond your normal variation, and one points ${lone.points === 'yes' ? 'up' : 'down'}.` };
+  const { supporting, contra } = lone ? { supporting: pieces.filter((p) => p !== lone), contra: [lone] } : split(pieces, v.lean);
   const answer = v.strength === 'mixed' ? 'Partly. Some signs are up and some are down.' : v.lean === 'yes' ? (v.strength === 'clear' ? 'Yes. You are fitter than six weeks ago.' : 'Probably. The signs point up.') : v.lean === 'no' ? (v.strength === 'clear' ? 'No. You have lost some fitness in six weeks.' : 'Probably not. The signs point down.') : 'You are holding steady.';
   const why = v.strength === 'likely' && !power && v.lean !== 'level' ? `${v.why.replace(/\.$/, '')}. You ride without a power meter, so Antogo judges from heart rate, which heat, hills and tiredness blur.` : v.why;
   return {
     id: 'fitter', ask: QUESTIONS.fitter, strength: v.strength, answer, why, supporting, contra,
-    card: { value: `${r0(now.ctl)}`, label: `fitness · ${Math.abs(d) < fixedNumbers().fitness.change ? 'level' : `${d > 0 ? 'up' : 'down'} ${r0(Math.abs(d))}`} in six weeks` }, spark: 'fitness',
-    act: v.lean === 'no' ? { title: 'Put the regular weeks back.', text: 'Fitness follows steady weeks more than any single hard ride.', href: '#/calendar', label: 'Open the calendar' } : v.lean === 'yes' ? { title: 'Keep the weeks steady.', text: 'What you have been doing is working.' } : undefined,
+    card: { value: `${r0(now.ctl)}`, label: filling ? 'fitness · still filling in' : `fitness · ${Math.abs(d) < fixedNumbers().fitness.change ? 'level' : `${d > 0 ? 'up' : 'down'} ${r0(Math.abs(d))}`} in six weeks` }, spark: 'fitness',
+    act: v.lean === 'no' ? { title: 'Put the regular weeks back.', text: 'Fitness follows steady weeks more than any single hard ride.', href: '#/calendar', label: 'Open the calendar' } : v.lean === 'yes' ? { title: 'Keep the weeks steady.', text: v.strength === 'clear' ? 'What you have been doing is working.' : 'A few more weeks will show whether this holds.' } : undefined,
     related: ['enough', f.plan ? 'plan' : 'mix', 'profile'],
   };
 }

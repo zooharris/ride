@@ -1,5 +1,5 @@
 import { APP_SHORT_NAME, BIKE_COMPUTER_NAME } from '../../../appName';
-import { family, fixedNumbers, metricNames, midSentence } from '../../../engine/metrics';
+import { family, fixedNumbers, metricNames, midSentence, steadinessSays } from '../../../engine/metrics';
 import type { Article } from '../articles';
 import { Flow } from '../Flow';
 import { Facts, Note, Sec, Step, Steps, Table } from '../parts';
@@ -108,7 +108,7 @@ export const AFTER_PAGES: Article[] = [
       <>
         <p class="h-lead">These figures appear when your device, or the platform an activity came through, provides what they need.</p>
         <Table head={['Number', 'What it tells you']} rows={[
-          ['Steadiness', `Steadiness is ${midSentence(metricNames().power)} divided by average power. A figure of 1.00 means perfectly even power, and ${fixedNumbers().intensity.even.toFixed(2)} or less is a steady ride.`],
+          ['Steadiness', `Steadiness is ${midSentence(metricNames().power)} divided by average power. ${steadinessSays()}.`],
           ['Work done', 'Work is the energy you put through the pedals, in kilojoules, a unit of energy.'],
           ['Work above FTP', 'Part of your work was done at a power above your FTP. This figure, also in kilojoules, shows what those hard efforts added up to.'],
           ['Peak STC use', 'The figure is the largest share of your Supra-Threshold Capacity (STC) in use at any moment. STC is the work you can do above your FTP before you have to ease off. The figure appears once an STC test has measured yours.'],
@@ -865,11 +865,11 @@ export const AFTER_PAGES: Article[] = [
         <Sec>Activities that are already here</Sec>
         <p>{MATCHED} {MATCH_CAN_BE_WRONG} The file is then kept with the activity you already have. If an activity you brought in later arrives through a connected platform too, the two become one.</p>
         <Sec>If the files say what FTP your device had</Sec>
-        <p>Many files record the FTP that was set on the device. The summary then lists what they say, in periods, such as “230 W from May 2024, then 244 W from June 2026”. It also says which of the new rides will use those figures, and which will use your FTP history. Nothing has been scored at this point.</p>
-        <Table head={['You press', 'What happens']} rows={[
-          ['Carry on', 'The new rides are scored now, as the summary describes.'],
-          ['Open my FTP history first', 'You can correct your FTP history, and the rides are then scored with it.'],
-        ]} />
+        <p>Many files record the FTP that was set on the device. When it changed, or differs from your FTP history, the summary lists what the files say, such as “230 W from May 2024, then 244 W from June 2026”, and which figures scored the new rides. To use your device’s figure for a period, press the button beside it in <b>Your FTP history</b>, in Settings.</p>
+        <Sec>If a file does not say</Sec>
+        <p>A ride from before your FTP history begins is never scored with today’s FTP. The window asks once, for all such rides. Use what your other files say, or type what your FTP was. Until then, those rides have no intensity and no load from power.</p>
+        <Sec>If it stops early</Sec>
+        <p>{APP_SHORT_NAME} has to stay open while files come in. If it closes, or you press <b>Stop here</b>, what has come in stays and is scored. Choose the same files again for the rest.</p>
         <Sec>Undoing it</Sec>
         <p>Settings, History lists each time you brought files in, under <b>Brought in from files</b>. <b>Undo</b> takes out the activities and wellness that were added that time, and nothing that was here before. You can bring the files in again.</p>
       </>
@@ -950,7 +950,7 @@ export const AFTER_PAGES: Article[] = [
         <p class="h-lead">A ride’s load, its intensity and its time in power zones are measured against your FTP on the day you rode. FTP is the highest power you can hold in a steady state. As it changes, an older ride keeps being judged by the rider you were then.</p>
         <Flow label="Which FTP is used for a ride" steps={[
           { kind: 'ask', title: 'Settings, Thresholds and zones: Score my rides with', paths: [
-            { answer: `${APP_SHORT_NAME}’s FTP history`, steps: [{ kind: 'end', title: 'The entry in force on that day', text: 'A ride older than your first entry uses the FTP in its own file. If the file has none, it uses your first entry.' }] },
+            { answer: `${APP_SHORT_NAME}’s FTP history`, steps: [{ kind: 'end', title: 'The entry in force on that day', text: 'A ride older than your first entry uses the FTP in its own file. If the file has none, it has no intensity until you add an entry for its time.' }] },
             { answer: 'The FTP my device had set that day', steps: [{ kind: 'end', title: 'The FTP in the ride’s own file', text: 'A ride whose file has none uses your FTP history.' }] },
           ] },
         ]} />

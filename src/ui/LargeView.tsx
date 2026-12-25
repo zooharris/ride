@@ -97,6 +97,9 @@ export const LIST_MAX = 12;
 export const isSparse = (d: { style: string; group?: string }, n: number, days: number) => d.style === 'dots' && (n < days / 7 || (d.group !== 'Body' && n <= LIST_MAX));
 const daysBetween = (a: string, b: string) => Math.round((Date.parse(b + 'T00:00:00Z') - Date.parse(a + 'T00:00:00Z')) / 864e5);
 const short = (d: string) => fmtDate(d, { month: 'short', day: 'numeric' });
+const shortY = (d: string) => fmtDate(d, { month: 'short', day: 'numeric', year: 'numeric' });
+/** Two days, with their years when they are not both in this one. */
+const spanWords = (a: string, b: string) => { const y = String(new Date().getFullYear()), f = a.startsWith(y) && b.startsWith(y) ? short : shortY; return `${f(a)} to ${f(b)}`; };
 const longDay = (d: string) => fmtDate(d, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
 
 export function LargeView({ measures: M, coachMeasures, target, pageFrom, pageTo, pageRange, rides, hardDays, testDays, asideDays, coach, onClose }: Props) {
@@ -551,7 +554,7 @@ function Chart({ defs, vals, M, from: from0, to: to0, stacked, width, phone, mar
   // reading from the old source and the first from the new, in the lane of the measure it belongs to (15 Dec 2026).
   const changes = defs.map((d) => M.sourceChanges(d.id).filter((x) => x > from && x <= to));
   const changeWords = defs.map((d, i) => sourceChangedWords(defs.length > 1 ? d.word ?? d.name : undefined, changes[i], short)).filter(Boolean);
-  const label = `${defs[0].name}${defs.length > 1 ? ` with ${defs.slice(1).map((d) => d.name.toLowerCase()).join(', ')}` : ''}, ${short(from)} to ${short(to)}${changeWords.length ? `; ${changeWords.join('; ')}` : ''}. Arrow keys move a day, Enter selects it.`;
+  const label = `${defs[0].name}${defs.length > 1 ? ` with ${defs.slice(1).map((d) => d.name.toLowerCase()).join(', ')}` : ''}, ${spanWords(from, to)}${changeWords.length ? `; ${changeWords.join('; ')}` : ''}. Arrow keys move a day, Enter selects it.`;
 
   return (
     <svg ref={svg} class="lv-svg" data-readings={scales[0].pts.length} data-source-marks={changes.reduce((a, c) => a + c.length, 0)} width={W} height={H} viewBox={`0 0 ${W} ${H}`} tabIndex={0} role="img" aria-label={label}
@@ -648,7 +651,7 @@ function Strip({ M, view, from, to, width, onChange }: { M: Measures; view: Meas
   };
   return (
     <svg ref={svg} class="lv-strip" width={width} height={H} viewBox={`0 0 ${width} ${H}`} tabIndex={0} role="slider" aria-label="All your history: drag the window to move the range, pull its ends to zoom, or use the arrow keys"
-      aria-valuetext={`${short(from)} to ${short(to)}`} onPointerDown={down} onPointerMove={move} onPointerUp={() => { drag.current = null; }} onKeyDown={keys}>
+      aria-valuetext={spanWords(from, to)} onPointerDown={down} onPointerMove={move} onPointerUp={() => { drag.current = null; }} onKeyDown={keys}>
       <rect x={padL} y={1} width={plotW} height={H - 2} fill="var(--soft)" rx="3" />
       <path d={d} fill="none" stroke={COLORS[0]} stroke-width="1.2" opacity="0.8" />
       <rect class="lv-win" x={xOf(from)} y={1} width={Math.max(4, xOf(to) - xOf(from))} height={H - 2} rx="3" />

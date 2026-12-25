@@ -94,6 +94,13 @@ export const ridePowerIntensity = (r: R): number | undefined => (eff() && has(r)
 /** That intensity's own scale: Effective only where the ride has Effective Power. */
 export const intensityFamily = (r: R): MetricFamily => (eff() && has(r) ? 'effective' : 'conventional');
 const round2 = (x: number) => Math.round(x * 100) / 100;
+/**
+ * What Steadiness says of a ride, true of the family in use (24 Dec 2026). Effective Power follows power with a delay of a
+ * minute, so surges and coasting of some seconds even out in it: a race with sprints to 700 W reads 1.00, as an even ride does.
+ */
+export const steadinessSays = (): string => (eff()
+  ? 'A figure of 1.00 means that the power was even from one minute to the next. Surges and coasting that last only seconds even out within a minute and hardly raise it, so a race or a group ride can read close to 1.00 too. Climbs, intervals and other changes that last for minutes raise it'
+  : `A figure of 1.00 means perfectly even power, ${FIXED.conventional.intensity.even.toFixed(2)} or less is a steady ride, and a hilly or surging ride is higher`);
 /** The leading power over average power: how uneven the ride was. */
 export const rideSteadiness = (r: R): number | undefined => (!eff() ? r.variabilityIndex : has(r) && r.averagePower ? round2(r.effectivePower! / r.averagePower) : undefined);
 /** The leading power per heartbeat. Never a conventional one among Effective ones: a trend must not mix the two. */

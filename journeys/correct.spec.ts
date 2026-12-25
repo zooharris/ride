@@ -63,6 +63,7 @@ async function openIntervalsRide(page: Page) {
 }
 
 test('the FTP history: add an entry in the past, and a ride\'s numbers change; then correct one ride only, and undo it', async ({ page }, info) => {
+  test.setTimeout(180_000);   // a year of rides is worked out again four times in it
   const s = await setUp(page, 'power');
   await answers(page);
   // The history was filled in from the activities already here: one figure all year.

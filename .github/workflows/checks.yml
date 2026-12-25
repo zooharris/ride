@@ -46,7 +46,8 @@ jobs:
           name: journeys-report-${{ matrix.part }}
           path: journeys-report
           retention-days: 7
-      - if: matrix.part == 1
+      # The installed app's journeys run even when a journey in the browser has failed, so that one run tells of both.
+      - if: matrix.part == 1 && !cancelled()
         run: xvfb-run -a npx playwright test -c playwright.shell.config.ts
         env:
           CI: 'true'

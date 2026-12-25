@@ -120,7 +120,7 @@ test('a rider with nothing connected: a plan, Settings that say what is true for
   await expect(page.getByRole('button', { name: 'Sync now' })).toHaveCount(0);
   await looksRight(s, info, 'Your devices, nothing connected');
   await go(page, '#/settings');
-  await expect(page.locator('main')).toContainText('your data stays on your devices');
+  await expect(page.locator('main')).toContainText('your data is kept on your devices');
   await expect(page.locator('main')).not.toContainText('in your own Intervals.icu account');
   await looksRight(s, info, 'Settings, nothing connected');
   expect(s.ledger.requests.filter((r) => /intervals\.icu/.test(r))).toEqual([]);

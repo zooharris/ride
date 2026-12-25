@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import type { Profile, Workout } from '../engine/types';
-import { flattenSteps, LET_GO, renderIntervalsText, stepTargets } from '../engine/workout';
+import { flattenSteps, guideWatts, LET_GO, renderIntervalsText, stepTargets } from '../engine/workout';
 import { isMeasured, rideVersion } from '../engine/ranges';
 import { hasOpenEffort } from '../export/workoutText';
 import { LIBRARY, testNameFor } from '../library/workouts';
-import { buildTimeline, hasTarget, targetBand } from './timeline';
+import { buildTimeline, cueAt, hasTarget, targetBand } from './timeline';
 import { RideEngine, type TrainerMode } from './engine';
 import { heldAt, readAsTest, resultFromStreams, twentyMinResult } from './tests';
 import { testFound } from './testFound';
@@ -26,6 +26,19 @@ describe('the effort a test measures is the rider’s own (24 Dec 2026)', () => 
       // Sent through Intervals.icu too: a trainer driven by the device would otherwise hold it.
       for (const basis of ['power', 'hr'] as const) expect(renderIntervalsText(rideVersion(w, 'outdoor', 230), basis).split('\n').filter((l) => /freeride/.test(l)).length).toBeGreaterThanOrEqual(1);
     }
+  });
+  it('the 20-minute tests give a range as a guide, 102 to 108% of FTP in both versions, and never as a target; no other step does', () => {
+    for (const w of twenties) for (const where of ['trainer', 'outdoor'] as const) {
+      const steps = flattenSteps(rideVersion(w, where, 300).blocks), test = steps.find((s) => s.letGo)!;
+      expect([test.intensity, test.intensityHigh, test.guide]).toEqual([1.02, 1.08, true]);
+      expect(guideWatts(test, 300)).toBe(where === 'trainer' ? '306–324 W' : '305–325 W');   // the road's least width in watts
+      expect(guideWatts(rideVersion(w, where).blocks.flatMap((b) => (b.kind === 'step' ? [b] : b.steps)).find((s) => s.letGo)!, 0)).toBeUndefined();
+      expect(steps.filter((s) => s.guide)).toHaveLength(1);
+      // A rider whose FTP is right rides the middle of it and gets that FTP back.
+      expect(Math.round(315 * 0.95)).toBe(299);
+      expect(cueAt(buildTimeline(w, profile).find((s) => s.step.letGo)!, 80)).toMatch(/102 to 108%/);
+    }
+    expect(flattenSteps(rideVersion(by('lib-lthr-30'), 'trainer', 300).blocks).some((s) => s.guide)).toBe(false);
   });
   it('it does not go by the step’s name', () => expect(isMeasured({ family: 'test' }, { label: 'Any words at all', seconds: 1200, intensity: 1 })).toBe(true));
   it('the ramp, the STC test and Breathing Steps are held to set watts by design, and nothing outside a test is let go but sprints', () => {

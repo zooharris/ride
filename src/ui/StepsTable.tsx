@@ -1,5 +1,5 @@
 import type { Basis, Profile, WorkoutBlock, WorkoutStep } from '../engine/types';
-import { cadenceBeside, formatDuration, LET_GO, stepBreath, stepShare, stepTargets, stepZone } from '../engine/workout';
+import { cadenceBeside, formatDuration, guideWatts, LET_GO, stepBreath, stepShare, stepTargets, stepZone } from '../engine/workout';
 import { breathProvisional, breathTargetWords, breathZones, ridePowerZones } from '../engine/zones';
 import { ZONE_VAR } from './Profile';
 import { stepName } from '../player/timeline';
@@ -50,7 +50,7 @@ export function StepsTable({ blocks, profile, breath = true, explained }: { /** 
               <td>{stepName(step, z, setLabel)}{cadenceBeside(stepName(step, z, setLabel), step.cadence) ? <> <span class="faint" style="white-space:nowrap">· {step.cadence} rpm</span></> : null}</td>
               <td class="r muted">{formatDuration(step.seconds)}</td>
               {!plain && <td class="r num muted share-col">{have.watts ? share : step.allOut ? 'all out' : step.letGo ? 'no target' : `zone ${z}`}</td>}
-              {step.allOut || step.letGo ? (have.watts || have.bpm ? <td class="r" colSpan={(have.watts ? 1 : 0) + (have.bpm ? 1 : 0)}><b>{step.allOut ? 'All out' : LET_GO}</b> <span class="faint small">no target</span></td> : null) : <>{have.watts && <td class="r num">{t.watts}<span class="u"> W</span></td>}
+              {step.allOut || step.letGo ? (have.watts || have.bpm ? <td class="r" colSpan={(have.watts ? 1 : 0) + (have.bpm ? 1 : 0)}><b>{step.allOut ? 'All out' : LET_GO}</b> <span class="faint small">no target{guideWatts(step, knownFtp(profile)) ? `; about ${guideWatts(step, knownFtp(profile))} if your FTP is right` : ''}</span></td> : null) : <>{have.watts && <td class="r num">{t.watts}<span class="u"> W</span></td>}
               {have.bpm && <td class="r num">{t.bpm ? <>{t.bpm}<span class="u"> bpm</span></> : <span class="faint small">by feel</span>}</td>}</>}
               {showBreath && <td class="r num breath-col">{(() => { const b = stepBreath(step, profile); if (!b) return ''; const [share, litres] = breathTargetWords(b).split(' · '); return <><span>{share}</span><span class="breath-l">{litres}</span></>; })()}</td>}
             </tr>

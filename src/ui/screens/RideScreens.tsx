@@ -7,7 +7,7 @@ import { thisDevice } from '../../shell';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { brShown } from '../../engine/breathThresholds';
 import type { Profile, Workout, PlannedWorkout } from '../../engine/types';
-import { cadenceBeside, clock, workoutStats } from '../../engine/workout';
+import { cadenceBeside, clock, guideWatts, workoutStats } from '../../engine/workout';
 import { today } from '../../engine/load';
 import { breathZones, rideHrZones, zoneAt } from '../../engine/zones';
 import { Mark } from '../Brand';
@@ -645,10 +645,10 @@ function nudge(r: ActiveRide, dir: 1 | -1) {
 /** What the player says in place of a target during an all-out step (12 Nov 2026). */
 const ALL_OUT_WORDS = <><b>All out.</b> No number to hit: everything you have until the step ends.</>;
 /** And during the effort a test measures (24 Dec 2026), or a step too short for heart rate: undefined for a step that has a target. */
-function noTargetWords(step: TimelineStep | undefined, basis: 'power' | 'hr', control: boolean) {
+function noTargetWords(step: TimelineStep | undefined, basis: 'power' | 'hr', control: boolean, ftp?: number) {
   if (!step || hasTarget(step, basis)) return undefined;
   if (step.step.allOut) return ALL_OUT_WORDS;
-  if (step.step.letGo) return <><b>No target.</b> Ride the {bestWords(basis)} you can hold evenly for the whole {Math.round(step.seconds / 60)} minutes.{control ? ' The trainer has let go: use your gears.' : ''}</>;
+  if (step.step.letGo) return <><b>No target.</b> Ride the {bestWords(basis)} you can hold evenly for the whole {Math.round(step.seconds / 60)} minutes.{basis === 'power' && guideWatts(step.step, ftp) ? ` If your FTP is right, that is about ${guideWatts(step.step, ftp)}.` : ''}{control ? ' The trainer has let go: use your gears.' : ''}</>;
   return <><b>By feel, in zone {step.zone}.</b> This step is too short for heart rate to follow.</>;
 }
 
@@ -753,7 +753,7 @@ function BreathHero({ ride, profile, trainerOk, bare }: { ride: ActiveRide; prof
           </div>
           <div class="rd-band-words"><span>Too easy</span><span>{words}</span><span>Too hard</span></div>
         </>
-      ) : <div class="rd-target"><span class="muted">{e.workoutDone && ride.timeline.length ? 'Workout complete: ride on, or end the ride.' : noTargetWords(step, 'power', trainerOk && e.mode !== 'self') ?? 'No target.'}</span></div>}
+      ) : <div class="rd-target"><span class="muted">{e.workoutDone && ride.timeline.length ? 'Workout complete: ride on, or end the ride.' : noTargetWords(step, 'power', trainerOk && e.mode !== 'self', knownFtp(profile)) ?? 'No target.'}</span></div>}
       {ride.breathStopped ? (
         <div class="rd-ask" role="group" aria-label="Breathing has stopped arriving">
           <span>Breathing has stopped arriving.{adjusting ? ' The trainer is holding these watts.' : ''}</span>
@@ -876,7 +876,7 @@ function Hero({ ride, profile, trainerOk, bare }: { ride: ActiveRide; profile: P
           </div>
           <div class="rd-band-words"><span>Too easy</span><span>{bandWords(w, band.low, band.high)}</span><span>Too hard</span></div>
         </>
-      ) : <div class="rd-target"><span class="muted">{e.workoutDone && ride.timeline.length ? 'Workout complete: ride on, or end the ride.' : noTargetWords(step, 'power', trainerOk && e.mode !== 'self') ?? (noNumber && step ? `Zone ${step.zone}, by feel: ${ZONE_FEEL[step.zone - 1]}. Your FTP is not known yet.` : 'Free ride: no target.')}</span></div>}
+      ) : <div class="rd-target"><span class="muted">{e.workoutDone && ride.timeline.length ? 'Workout complete: ride on, or end the ride.' : noTargetWords(step, 'power', trainerOk && e.mode !== 'self', knownFtp(profile)) ?? (noNumber && step ? `Zone ${step.zone}, by feel: ${ZONE_FEEL[step.zone - 1]}. Your FTP is not known yet.` : 'Free ride: no target.')}</span></div>}
       {!bare && <><div class="rd-grow" /><PowerControls ride={ride} trainerOk={trainerOk} /></>}
     </section>
   );

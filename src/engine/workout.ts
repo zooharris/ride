@@ -194,6 +194,11 @@ export function clock(seconds: number): string {
  */
 /** What stands where the target would, on the effort a test measures. */
 export const LET_GO = 'Your best even effort';
+/** Where a rider whose FTP is right rides the effort a 20-minute FTP test measures, in their watts: "235–248 W". A guide beside "no target"; nothing when the FTP is not known. */
+export function guideWatts(step: WorkoutStep, ftp = 0): string | undefined {
+  const w = step.guide && ftp > 0 ? stepShown(step, ftp).watts : undefined;
+  return w && `${w[0]}–${w[1]} W`;
+}
 export function stepTargets(step: WorkoutStep, profile: Profile): { watts: string; bpm: string } {
   if (step.allOut) return { watts: 'All out', bpm: 'All out' };
   if (step.letGo) return { watts: LET_GO, bpm: LET_GO };

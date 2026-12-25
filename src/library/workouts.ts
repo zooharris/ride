@@ -11,7 +11,7 @@ import { BATCH4 } from './batch4';
 import { withAutoCues } from './autoCues';
 import { GUIDE_RIDES } from './guide';
 import { withCueKinds } from './cueKinds';
-import { allOut, building, cool, descending, easy, fastStarts, m, rep, st, TWENTY_MINUTE_CUES, waves, warm, warmFirm, WHY_BUILDING, WHY_DESCENDING, WHY_FAST_STARTS, WHY_WAVES } from './write';
+import { allOut, building, cool, descending, easy, fastStarts, m, rep, st, TWENTY_MINUTE_CUES, TWENTY_MINUTE_GUIDE, waves, warm, warmFirm, WHY_BUILDING, WHY_DESCENDING, WHY_FAST_STARTS, WHY_WAVES } from './write';
 
 /** A step exactly as written: the tests alone hold a set wattage. */
 const step = (minutes: number, intensity: number, extra: Partial<WorkoutStep> = {}): WorkoutStep =>
@@ -173,9 +173,9 @@ export const CORE: Workout[] = [
     physiology: 'Nothing: this is mainly a measurement. It shows how your breathing changes over nine steady efforts, which is used to find your first breathing threshold (VT1). Most of it is also easy endurance riding.',
     blocks: [step(10, 0.5, { label: 'Warm up' }), step(5, 0.53, { label: 'Step 1' }), step(5, 0.58, { label: 'Step 2' }), step(5, 0.63, { label: 'Step 3' }), step(5, 0.68, { label: 'Step 4' }), step(5, 0.73, { label: 'Step 5' }), step(5, 0.78, { label: 'Step 6' }), step(5, 0.83, { label: 'Step 7' }), step(5, 0.88, { label: 'Step 8' }), step(5, 0.93, { label: 'Step 9' }), testCool(5)] }),
   lib({ id: 'lib-20min', name: 'FTP Test, 20 minutes', family: 'test', phases: ['any'], bases: ['power', 'hr'], test: '20min',
-    purpose: 'A thorough warm-up with five hard minutes in it, then twenty minutes at the highest power you can hold evenly for the whole of it. A smart trainer lets go for those twenty minutes, and you set the power yourself with your gears. FTP is ninety-five percent of your average power. If you train by heart rate, your average over the last fifteen minutes is a good value for your threshold heart rate. It takes more effort than the ramp test, and suits riders who can judge a steady pace.',
+    purpose: 'A thorough warm-up with five hard minutes in it, then twenty minutes at the highest power you can hold evenly for the whole of it. A smart trainer lets go for those twenty minutes, and you set the power yourself with your gears. FTP is ninety-five percent of your average power, so a rider whose FTP is right averages about 102 to 108% of it: a guide for the start, not a target. If you train by heart rate, your average over the last fifteen minutes is a good value for your threshold heart rate. It takes more effort than the ramp test, and suits riders who can judge a steady pace.',
     physiology: 'Nothing: this is a measurement, not training. It gives your FTP and your threshold heart rate.',
-    blocks: [step(15, 0.5, { intensityHigh: 0.65, label: 'Warm up' }), step(5, 1.05, { label: 'Hard five minutes' }), step(10, 0.5), step(20, 1.0, { label: 'Test', cues: TWENTY_MINUTE_CUES }), testCool(10)] }),
+    blocks: [step(15, 0.5, { intensityHigh: 0.65, label: 'Warm up' }), step(5, 1.05, { label: 'Hard five minutes' }), step(10, 0.5), st(20, TWENTY_MINUTE_GUIDE, { label: 'Test', cues: TWENTY_MINUTE_CUES }), testCool(10)] }),
   lib({ id: 'lib-lthr-30', name: 'Threshold heart-rate test, 30 minutes', family: 'test', phases: ['any'], bases: ['hr'], test: 'lthr',
     purpose: 'Thirty minutes at the hardest pace you can hold evenly, riding alone and without stopping. Wear a heart-rate sensor. Antogo averages your heart rate over the final twenty minutes: that is your threshold heart rate, also called LTHR. It shows you the number and asks before it uses it. Choose this test if you train by heart rate.',
     physiology: 'Nothing: this is a measurement, not training. It gives your threshold heart rate, which your heart-rate zones are set from.',

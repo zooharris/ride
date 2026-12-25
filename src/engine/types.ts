@@ -143,6 +143,8 @@ export interface WorkoutStep {
   watts?: [low: number, high: number];
   /** Only on a ride as shown (engine/ranges, isMeasured): the effort a test takes its number from. No target; the player lets go of the trainer, and a file leaves the step open. */
   letGo?: boolean;
+  /** Only on such an effort as shown, where the test is written with a range (the 20-minute FTP tests): it is a guide, where a rider whose FTP is right will ride, and never a target (24 Dec 2026). */
+  guide?: boolean;
   /** Only on a ride as shown (engine/ranges, withMarks): too short for heart rate to follow, so it has no target in beats per minute. */
   noBpm?: boolean;
   /** Only on a ride as shown: a test's set watts, shown as the one number the trainer holds and judged in its range. */

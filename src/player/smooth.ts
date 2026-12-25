@@ -17,19 +17,11 @@ export function bandOf(w: number, low: number, high: number): BandState {
   return w < low ? 'under' : w > high ? 'over' : 'on';
 }
 
-/**
- * Where the power is, for the label and the words under the bar (24 Dec 2026). The marker's calmer average trails the big
- * number for a few seconds after a step begins, and said "4 W under the range" beside a number inside it. A big number in
- * the range is in the range; only when both are out of it is the power under or over.
- */
-export const agreedBand = (marker: number, shown: number | undefined, low: number, high: number): BandState =>
-  (shown != null && bandOf(shown, low, high) === 'on' ? 'on' : bandOf(marker, low, high));
-/** The words under the bar: "In the range", or how far out, measured from the number the rider sees. */
-export function bandWords(state: BandState | undefined, marker: number | undefined, shown: number | undefined, low: number, high: number): string {
-  if (marker == null) return '';
-  const at = shown ?? marker;
-  if (state === 'on' || agreedBand(marker, shown, low, high) === 'on') return 'In the range';
-  return `${Math.max(1, Math.round(at < low ? low - at : at - high))} W ${at < low ? 'under' : 'over'} the range`;
+/** The words under the bar (24 Dec 2026): "In the range", or how far out, measured from the number the rider sees, so the two never disagree. */
+export function bandWords(shown: number | undefined, low: number, high: number): string {
+  if (shown == null) return '';
+  const at = bandOf(shown, low, high);
+  return at === 'on' ? 'In the range' : `${Math.max(1, Math.round(at === 'under' ? low - shown : shown - high))} W ${at} the range`;
 }
 
 export interface Settled { state?: BandState; pending?: BandState; count: number }
@@ -40,6 +32,15 @@ export function settle(prev: Settled, now: BandState, need = 3): Settled {
   if (now === prev.state) return { state: prev.state, count: 0 };
   const count = prev.pending === now ? prev.count + 1 : 1;
   return count >= need ? { state: now, count: 0 } : { state: prev.state, pending: now, count };
+}
+
+/**
+ * The label beside the target, only while it says the same as the big number (24 Dec 2026). The label is slower than the
+ * number by design, so for some seconds after a change of step "Under" stood beside a number inside its range. While the
+ * two differ, nothing is said.
+ */
+export function agreed(label: Settled, shown: number | undefined, band: { low: number; high: number } | undefined): BandState | undefined {
+  return band && shown != null && label.state === bandOf(shown, band.low, band.high) ? label.state : undefined;
 }
 
 /** The breathing tile's numbers: ventilation over the last 30 seconds, rate and size over the last 10. */

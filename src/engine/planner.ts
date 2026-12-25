@@ -6,7 +6,7 @@ import type { SessionType } from './generate';
 import { addDays, carryForward, fitnessSeries } from './load';
 import type { Basis, Equipment, Family, Fitness, Profile, SessionKind, Workout } from './types';
 import { eventWeekNeeds, planNeeds, type WeekNeeds } from './needs';
-import { DEFAULT_PREFS, hoursWords, LTHR_TEST, longWords, shopWeek, type Prefs, type ShopLibrary, type ShopResult, type Slot, type Unmet } from './shop';
+import { DEFAULT_PREFS, easyRides, hoursWords, LTHR_TEST, longWords, shopWeek, type Prefs, type ShopLibrary, type ShopResult, type Slot, type Unmet } from './shop';
 import { alreadyFitWords, fitnessWords, forDate, noStrengthWords, phaseNote, whenWords } from './planWords';
 import { contribution } from './contribution';
 import { withinStc, type RiderStc } from './stcRule';
@@ -371,7 +371,7 @@ export function generatePlan(req: PlanRequest): Plan {
     // What the week holds twice, the days already ridden counted, is kept twice (shop.ts, onCalendarTwice).
     const inWeek = [...coming, ...fixedSessions.map((x) => x.workout.libraryId ?? x.workout.id)], twice = new Set(coming.filter((id) => inWeek.filter((x) => x === id).length > 1));
     const shop = shopWeek(need, slots, { ...ctxBase, test, testBasis: findLthr ? 'hr' : undefined, recent: recentFor(weekStart), heldFamilies: held?.length ? held : undefined, onCalendar: keep.size ? keep : undefined, onCalendarTwice: twice.size ? twice : undefined, calendarOn: req.onCalendar?.length ? new Map(req.onCalendar.filter((x) => everyRide.some((w) => w.id === x.id)).map((x) => [x.date, x.id])) : undefined, keepOn: req.keepBudgets && held?.length ? new Map((req.onCalendar ?? []).filter((x) => everyRide.some((w) => w.id === x.id)).map((x) => [x.date, x.id])) : undefined }, refit ? { before: req.notBefore!, sessions: fixedSessions } : undefined);
-    const shopped = keepDays(keepEasy(shop.sessions, req.onCalendar, everyRide, slots, need.budgetTss, fixedSessions.reduce((t, x) => t + x.tss, 0)), req.onCalendar);
+    const shopped = keepDays(keepEasy(shop.sessions, req.onCalendar, everyRide, slots, need.budgetTss, fixedSessions.reduce((t, x) => t + x.tss, 0), req.basis), req.onCalendar);
     let sessions = refit ? [...fixedSessions, ...shopped] : shopped;
     const testHere = shopped.find((x) => x.workout.family === 'test');
     if (testHere) { testPending = undefined; checkPending = false; testOn ??= testHere; }
@@ -473,16 +473,17 @@ export function shopLibrary(basis: Basis, equipment: Equipment[], own: Workout[]
 /**
  * A week's easy rides stay as the calendar has them when they serve the week's budget as well as the ones just chosen
  * (22 Dec 2026): within the 5% the fitting aims for, or no further from it. Fitting goes one swap at a time from where it
- * starts, and a re-check starts from the calendar's rides, so it can end on another set that is no better.
+ * starts, and a re-check starts from the calendar's rides, so it can end on another set that is no better. A day just given a
+ * recovery ride keeps the calendar's zone 2 ride where that day may have one: not the day after the long ride (24 Dec 2026).
  */
-function keepEasy(sessions: PlannedSession[], onCalendar: Array<{ date: string; id: string }> | undefined, rides: Workout[], slots: Slot[], budget: number, already: number): PlannedSession[] {
+function keepEasy(sessions: PlannedSession[], onCalendar: Array<{ date: string; id: string }> | undefined, rides: Workout[], slots: Slot[], budget: number, already: number, basis: Basis): PlannedSession[] {
   if (!onCalendar?.length || !(budget > 0)) return sessions;
   const kept = new Map<PlannedSession, PlannedSession>();
   for (const x of sessions) {
     if (x.kind !== 'ride' || (x.type !== 'endurance' && x.type !== 'recovery')) continue;
     const here = onCalendar.filter((c) => c.date === x.date).map((c) => rides.find((w) => w.id === c.id)).filter((w): w is Workout => !!w && (w.family === 'endurance' || w.family === 'recovery'));
     const slot = slots.find((s) => s.date === x.date);
-    if (here.length !== 1 || !slot || (x.type === 'recovery' && here[0].family !== 'recovery') || (slot.outdoor && here[0].setting === 'indoor')) return sessions;
+    if (here.length !== 1 || !slot || (x.type === 'recovery' && here[0].family !== 'recovery' && !easyRides([here[0]], slot, basis, !!x.easyDay?.afterLong).length) || (slot.outdoor && here[0].setting === 'indoor')) return sessions;
     const c = contribution(here[0]), others = sessions.filter((y) => y !== x && y.date === x.date && y.kind !== 'mobility').reduce((t, y) => t + y.seconds / 60, 0);
     if (c.minutes > slot.minutes - others + 2) return sessions;
     kept.set(x, { ...x, workout: here[0], seconds: Math.round(c.minutes * 60), tss: Math.round(c.tss), type: here[0].family === 'recovery' ? 'recovery' : 'endurance' });

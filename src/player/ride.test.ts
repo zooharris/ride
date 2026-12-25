@@ -304,7 +304,7 @@ describe('the ride engine', () => {
   });
 });
 
-import { agreedBand, bandOf, bandWords, ewma, settle, type Settled } from './smooth';
+import { agreed, bandOf, bandWords, ewma, settle, type Settled } from './smooth';
 
 describe('the calm power marker', () => {
   it('follows a jittery ride far more steadily than the raw numbers', () => {
@@ -373,16 +373,17 @@ describe('the words under the bar agree with the big number (24 Dec 2026)', () =
     for (const w of [160, 190, 220, 238, 240, 241, 239, 240, 240, 240, 240]) {
       marker = ewma(marker, w); recent.push(w); recent.shift();
       const shown = Math.round(recent.reduce((a, b) => a + b, 0) / 3), inside = bandOf(shown, low, high) === 'on';
-      band = settle(band, agreedBand(marker, shown, low, high));
+      band = settle(band, bandOf(shown, low, high));
       if (inside && bandOf(marker, low, high) !== 'on') trailed++;
-      const words = bandWords(band.state, marker, shown, low, high);
+      const words = bandWords(shown, low, high), label = agreed(band, shown, { low, high });
+      expect([undefined, inside ? 'on' : 'under']).toContain(label);
       if (inside) expect(words).toBe('In the range'); else expect(words).toBe(`${low - shown} W under the range`);
     }
     expect(trailed).toBeGreaterThan(0); expect(band.state).toBe('on');
   });
   it('out of the range, says by how much from the number shown; with none yet, nothing', () => {
-    expect(bandWords('over', 262, 260, 230, 250)).toBe('10 W over the range');
-    expect(bandWords('under', 226, 229.6, 230, 250)).toBe('1 W under the range');
-    expect(bandWords(undefined, undefined, 240, 230, 250)).toBe('');
+    expect(bandWords(260, 230, 250)).toBe('10 W over the range');
+    expect(bandWords(229.6, 230, 250)).toBe('1 W under the range');
+    expect(bandWords(undefined, 230, 250)).toBe('');
   });
 });

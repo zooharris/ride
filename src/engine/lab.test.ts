@@ -37,7 +37,7 @@ describe('the Lab: families and measures', () => {
     // listed last in its family, with what it needs
     const power = familyMeasures(M, 'power');
     expect(M.count(power[power.length - 1].id)).toBe(0);
-    expect(labMeta(M, 'np')!.needs).toBe('Needs a power meter');
+    expect(labMeta(M, 'np')!.needs).toBe('Needs rides recorded with power');
   });
   it('per-ride measures take the day’s rides; weekly ones sum the week', () => {
     const M = lab([

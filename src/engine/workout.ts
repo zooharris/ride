@@ -1,8 +1,8 @@
 import type { Basis, Profile, Workout, WorkoutBlock, WorkoutStats, WorkoutStep } from './types';
 import { family, plannedScoring, type MetricFamily } from './metrics';
 import { effectivePower, powerOfSeconds, weightedPower } from './ridePower';
-import { breathTargetOf, hrRangeOf, hrShares, powerToHrFraction, powerZone, rideHrZones, ridePowerZones, POWER_ZONES, type BreathTarget, type Ladders, type Zone } from './zones';
-import { filePercents, kindOf, middleOf, rideVersion, stepShown, widthOf } from './ranges';
+import { breathTargetOf, bpmFor, hrRangeOf, hrShares, hrTopShare, powerZone, ridePowerZones, POWER_ZONES, type BreathTarget, type Ladders, type Zone } from './zones';
+import { filePercents, kindOf, middleOf, rideVersion, stepShown } from './ranges';
 
 /** Flatten repeats into a plain list of steps, in ride order. */
 export function flattenSteps(blocks: WorkoutBlock[]): WorkoutStep[] {
@@ -22,14 +22,14 @@ export function workoutSeconds(blocks: WorkoutBlock[]): number {
 export const stepIntensity = (step: WorkoutStep): number => middleOf(step);
 
 /**
- * The power zone a step is in, for its color and for the time a ride spends in each zone: the zone of its middle, a
- * middle on a boundary counting as the zone below it, as the kinds of effort do. Sweet spot lies across the top of
- * zone 3 and the bottom of zone 4 and goes by its foot, so 88–94% is zone 3. The width of a range never changes it.
+ * The power zone a step is in, for its color, its label and the time a ride spends in each zone: the zone of its middle by
+ * the rider's own table, a middle on a boundary counting as the zone below it. So the zone the player names is the one the
+ * ridden minutes are counted in (24 Dec 2026: sweet spot went by the foot of its range, and was "Zone 3" in the player
+ * and zone 4 on the activity). The kind of effort is the step's name, and is not the zone.
  */
 export function stepZone(step: WorkoutStep, zones: Zone[] = POWER_ZONES): number {
   const mid = middleOf(step);
-  if (step.allOut) return powerZone(mid, zones);
-  return powerZone(kindOf(mid) === 'sweetspot' ? mid - widthOf('sweetspot', step.seconds, 'trainer') / 2 : mid - 1e-6, zones);
+  return powerZone(step.allOut ? mid : mid - 1e-6, zones);
 }
 
 /** What a planned ride is worth in each family: its power as a share of FTP (which is its intensity), unrounded. */
@@ -144,12 +144,15 @@ export function nameInWords(name: string): string {
 function renderStep(step: WorkoutStep, basis: Basis, ftp: number, ladders?: Ladders): string {
   // An all-out step has no target: Intervals.icu's "freeride" step, which reaches a bike computer as an open step.
   if (step.allOut) return `- Sprint, all out ${formatDuration(step.seconds)} freeride`;
+  // The effort a test measures goes the same way (a trainer holding a number would spoil it), and so, by heart rate, does a step too short for it.
+  if (step.letGo || (basis === 'hr' && step.noBpm)) return `- ${step.label ? `${step.label} ` : ''}${formatDuration(step.seconds)} freeride${step.cadence ? ` ${step.cadence}rpm` : ''}`;
   const pct = (f: number) => Math.round(f * 100);
   const ends = (): { lo: number; hi: number } => {
     if (basis === 'power') { const f = filePercents(step, ftp); return step.noFloor ? { lo: pct(NO_FLOOR.power), hi: f.hi } : f; }
     const hi = step.intensityHigh ?? step.intensity;
-    const s = step.noFloor ? { lo: NO_FLOOR.hr, hi: powerToHrFraction(hi, ladders?.hr, ladders?.power) } : hrShares(step.intensity, hi, ladders?.hr, ladders?.power);
-    return { lo: pct(s.lo), hi: pct(s.hi) };
+    const s = step.noFloor ? { lo: NO_FLOOR.hr, hi: hrTopShare(hi, ladders) } : hrShares(step.intensity, hi, ladders?.hr, ladders?.power, ladders?.hrMax);
+    // A percentage rounded up could pass the rider's max heart rate by a beat.
+    return { lo: pct(s.lo), hi: Math.min(pct(s.hi), Math.floor((ladders?.hrMax ?? Infinity) * 100 + 1e-6)) };
   };
   // A test's set watts are one number: the trainer in Antogo holds them, and nothing else is sent them.
   const e = ends(), target = step.single && basis === 'power' ? `${pct(middleOf(step))}%` : `${e.lo}-${e.hi}%`;
@@ -185,14 +188,17 @@ export function clock(seconds: number): string {
  * 2026). The step comes from a ride as shown (engine/ranges rideVersion), which knows the version and its neighbors; a
  * step given on its own is shown as the trainer's range.
  */
+/** What stands where the target would, on the effort a test measures. */
+export const LET_GO = 'Your best even effort';
 export function stepTargets(step: WorkoutStep, profile: Profile): { watts: string; bpm: string } {
   if (step.allOut) return { watts: 'All out', bpm: 'All out' };
+  if (step.letGo) return { watts: LET_GO, bpm: LET_GO };
   if (step.fixedWatts != null) return { watts: `${step.fixedWatts}`, bpm: '' };
   const s = stepShown(step, profile.ftp);
   const [lo, hi] = s.watts ?? [0, 0];
-  if (s.noFloor) return { watts: `up to ${hi}`, bpm: `up to ${Math.floor(powerToHrFraction(s.intensityHigh ?? s.intensity, rideHrZones(profile), ridePowerZones(profile)) * profile.lthr + 1e-6)}` };
+  if (s.noFloor) return { watts: `up to ${hi}`, bpm: s.noBpm ? '' : `up to ${bpmFor(profile, s.intensityHigh ?? s.intensity)}` };
   const b = hrRangeOf(s.intensity, s.intensityHigh ?? s.intensity, profile);
-  return { watts: s.single ? `${Math.round(middleOf(s) * profile.ftp)}` : `${lo}–${hi}`, bpm: `${b.low}–${b.high}` };
+  return { watts: s.single ? `${Math.round(middleOf(s) * profile.ftp)}` : `${lo}–${hi}`, bpm: s.noBpm ? '' : `${b.low}–${b.high}` };
 }
 
 /**
@@ -200,7 +206,7 @@ export function stepTargets(step: WorkoutStep, profile: Profile): { watts: strin
  * tables, or undefined when the rider has no breathing zones.
  */
 export function stepBreath(step: WorkoutStep, profile: Profile): BreathTarget | undefined {
-  if (step.allOut) return undefined;
+  if (step.allOut || step.letGo) return undefined;
   const s = stepShown(step, profile.ftp);
   return breathTargetOf(s.intensity, s.intensityHigh ?? s.intensity, !!s.noFloor, profile);
 }
@@ -212,12 +218,16 @@ export function stepBreath(step: WorkoutStep, profile: Profile): BreathTarget | 
  */
 export function stepShare(step: WorkoutStep, ftp = 0): string {
   if (step.allOut) return 'all out';
+  if (step.letGo) return 'no target';
   const own = ftp > 0 ? stepShown(step, ftp) : step;
   if (own.watts && !own.noFloor && !own.single) { const f = filePercents(own, ftp); return `${f.lo}–${f.hi}%`; }
   const s = stepShown(step, 0), pct = (f: number) => Math.round(f * 100 + 1e-6);
   if (s.noFloor) return `up to ${pct(s.intensityHigh ?? s.intensity)}%`;
   return s.single ? `${pct(middleOf(s))}%` : `${pct(s.intensity)}–${pct(s.intensityHigh ?? s.intensity)}%`;
 }
+
+/** The cadence to show beside a step's name: none where the name says it already ("Tempo, 80 rpm"). */
+export const cadenceBeside = (name: string | undefined, cadence: number | undefined): number | undefined => (cadence && !new RegExp(`\\b${cadence} rpm\\b`).test(name ?? '') ? cadence : undefined);
 
 /** Where a step sits in a repeat: its set's label, which repeat it is, and how many there are. */
 export interface StepSet { label: string; rep: number; times: number }
@@ -240,9 +250,9 @@ export function flattenStepsWithSets(blocks: WorkoutBlock[]): Array<{ step: Work
 export function stepTip(step: WorkoutStep, set: StepSet | undefined, profile: Profile): { title: string; time: string; share: string; watts: string; bpm: string; zone: number } {
   const zone = stepZone(step, ridePowerZones(profile));
   // A step with no name of its own inside a set takes the set's name: "Sweet spot · set 2 of 3".
-  const title = `${step.label ?? set?.label ?? `Zone ${zone}`}${set ? ` · set ${set.rep} of ${set.times}` : ''}${step.cadence ? ` · ${step.cadence} rpm` : ''}`;
+  const title = `${step.label ?? set?.label ?? `Zone ${zone}`}${set ? ` · set ${set.rep} of ${set.times}` : ''}${cadenceBeside(step.label ?? set?.label, step.cadence) ? ` · ${step.cadence} rpm` : ''}`;
   const t = stepTargets(step, profile);
-  return { title, time: formatDuration(step.seconds), share: stepShare(step, profile.ftp), watts: step.allOut ? 'All out, no target' : `${t.watts} W`, bpm: step.allOut ? 'no target' : t.bpm && `${t.bpm} bpm`, zone };
+  return { title, time: formatDuration(step.seconds), share: stepShare(step, profile.ftp), watts: step.allOut ? 'All out, no target' : step.letGo ? `${LET_GO}, no target` : `${t.watts} W`, bpm: step.allOut || step.letGo ? 'no target' : t.bpm && `${t.bpm} bpm`, zone };
 }
 
 export function newId(): string {

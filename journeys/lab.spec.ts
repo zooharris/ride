@@ -68,7 +68,7 @@ test('the Lab for a rider who trains by heart rate: the power measures are empty
   await go(page, '#/lab/family/power');
   await expect(page.getByRole('heading', { name: 'Power', level: 1 })).toBeVisible();
   const np = page.locator('.lb-row[data-measure="np"]');
-  await expect(np).toContainText('Needs a power meter');
+  await expect(np).toContainText('Needs rides recorded with power');
   await expect(np.locator('.lb-line, .lb-dot, .lb-bar')).toHaveCount(0);
   await go(page, '#/lab/family/heart');
   await expect(page.locator('.lb-row[data-measure="avgHr"] .lb-dot')).not.toHaveCount(0);
@@ -79,7 +79,7 @@ test('the Lab for a new rider: empty frames and reasons, never a line they did n
   const s = await setUp(page, 'new');
   await go(page, '#/lab');
   await expect(page.locator('.lb-fam')).toHaveCount(10);
-  await expect(page.locator('.lb-fam[data-family="power"]')).toContainText('Needs a power meter');
+  await expect(page.locator('.lb-fam[data-family="power"]')).toContainText('Needs rides recorded with power');
   await expect(page.locator('.lb-fam-r em:not(.no)')).toHaveCount(0);
   await looksRight(s, info, 'The Lab, a new rider');
   await go(page, '#/lab/family/body');
@@ -141,9 +141,9 @@ test('the Lab\'s charts for a rider by heart rate and for a new rider: nothing d
   test.setTimeout(150_000);
   const s = await setUp(page, 'hr');
   await go(page, '#/lab');
-  for (const id of ['power', 'durability']) await expect(page.locator(`.lb-tile[data-chart="${id}"]`)).toContainText('Needs a power meter');
+  for (const id of ['power', 'durability']) await expect(page.locator(`.lb-tile[data-chart="${id}"]`)).toContainText('Needs rides recorded with power');
   // Records are for every rider (29 Nov 2026): one without a power meter has their rides, weeks and heart rate, and no power group.
-  await expect(page.locator('.lb-tile[data-chart="records"]')).not.toContainText('Needs a power meter');
+  await expect(page.locator('.lb-tile[data-chart="records"]')).not.toContainText('Needs rides recorded with power');
   await go(page, '#/lab/chart/records');
   await expect(page.locator('.rk-groups button')).toHaveText(['Rides', 'Weeks and months', 'Heart rate']);
   await expect(page.locator('.rk-row').filter({ hasText: 'Longest ride' }).first()).toBeVisible();

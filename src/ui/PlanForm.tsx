@@ -9,7 +9,7 @@ import { toast } from './Toast';
 import { NumberBox } from './NumberBox';
 import { dayOrder, fmtDate } from './derived';
 import { miles, pounds } from '../engine/units';
-import { canRideRamp, knownFtp } from '../engine/known';
+import { canRideRamp, knownFtp, targetsNow } from '../engine/known';
 
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const EVENT_TYPES: Array<[EventType, string]> = [
@@ -185,7 +185,7 @@ export function WeekFields({ av, setAv, masters, setMasters, profile }: { av: Av
         <div class="row wrap" style="margin-top:14px;gap:18px">
           <div class="field"><label>Recovery rhythm</label>
             <div class="seg"><button class={masters ? 'on' : ''} onClick={() => setMasters(true)}>Masters (more recovery)</button><button class={!masters ? 'on' : ''} onClick={() => setMasters(false)}>Standard</button></div></div>
-          <span class="faint small" style="align-self:flex-end;padding-bottom:10px">Targets in {profile.basis === 'power' ? 'power' : 'heart rate'} (change in Settings).</span>
+          <span class="faint small" style="align-self:flex-end;padding-bottom:10px">{targetsNow(profile)}</span>
         </div>
     </>
   );

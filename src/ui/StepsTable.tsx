@@ -1,5 +1,5 @@
 import type { Basis, Profile, WorkoutBlock, WorkoutStep } from '../engine/types';
-import { formatDuration, stepBreath, stepShare, stepTargets, stepZone } from '../engine/workout';
+import { cadenceBeside, formatDuration, LET_GO, stepBreath, stepShare, stepTargets, stepZone } from '../engine/workout';
 import { breathProvisional, breathTargetWords, breathZones, ridePowerZones } from '../engine/zones';
 import { ZONE_VAR } from './Profile';
 import { stepName } from '../player/timeline';
@@ -30,11 +30,14 @@ export function StepsTable({ blocks, profile, breath = true, explained }: { /** 
   // line said "each step shows its zone and its percentage" over a table of watts).
   const missing = [!have.watts && 'FTP', !have.bpm && 'threshold heart rate'].filter(Boolean);
   const without = [!have.watts && 'no watts', !have.bpm && 'no beats per minute'].filter(Boolean).join(' and ');
+  // Said once under the table's heading, where it is true of a step in it (24 Dec 2026).
+  const short = have.bpm && rows.some(({ step }) => step.noBpm);
   return (
     <>
-    {missing.length > 0 && !explained && !plain && <p class="faint small steps-missing">Your {missing.join(' and ')} {missing.length > 1 ? 'are' : 'is'} not known yet, so there are {without} here{missing.length > 1 ? ': each step shows its percentage of FTP' : ''}. A test finds {missing.length > 1 ? 'each number' : 'it'}, and the targets then appear.</p>}
+    {short && <p class="faint small steps-short">A step under three minutes has no target in beats per minute, because heart rate takes longer than that to respond. Ride it {have.watts ? 'by its watts, or by feel' : 'by feel'}.</p>}
+    {missing.length > 0 && !explained && !plain && <p class="faint small steps-missing">Your {missing.join(' and ')} {missing.length > 1 ? 'are' : 'is'} not known yet, so there are {without} here{missing.length > 1 ? ': each step shows its zone' : ''}. A test finds {missing.length > 1 ? 'each number' : 'it'}, and the targets then appear.</p>}
     <table class={`steps${have.watts || have.bpm ? '' : ' shares-only'}`}>
-      <tr><td /><td class="faint small">Step</td><td class="r faint small">Time</td>{!plain && <td class="r faint small share-col">% of FTP</td>}{have.watts && <td class="r faint small">Watts</td>}{have.bpm && <td class="r faint small">Heart rate<span class="u-head"> (bpm)</span></td>}{showBreath && <td class="r faint small" title={breathProvisional(profile) ? 'Provisional: your first breathing threshold is not yet known.' : 'Ventilation, as a share of your second breathing threshold and in liters a minute.'}>Breathing{breathProvisional(profile) ? ' (provisional)' : ''}</td>}</tr>
+      <tr><td /><td class="faint small">Step</td><td class="r faint small">Time</td>{!plain && <td class="r faint small share-col">{have.watts ? '% of FTP' : 'Zone'}</td>}{have.watts && <td class="r faint small">Watts</td>}{have.bpm && <td class="r faint small">Heart rate<span class="u-head"> (bpm)</span></td>}{showBreath && <td class="r faint small" title={breathProvisional(profile) ? 'Provisional: your first breathing threshold is not yet known.' : 'Ventilation, as a share of your second breathing threshold and in liters a minute.'}>Breathing{breathProvisional(profile) ? ' (provisional)' : ''}</td>}</tr>
       {rows.map(({ step, set, inSet, setLabel }, i) => {
         const t = stepTargets(step, profile);
         const z = stepZone(step, ladder);
@@ -44,11 +47,11 @@ export function StepsTable({ blocks, profile, breath = true, explained }: { /** 
             {set && <tr key={`s${i}`}><td colSpan={cols} class="set">{set}</td></tr>}
             <tr key={i} class={inSet ? 'in-set' : undefined}>
               <td><span class="z" style={`background:${ZONE_VAR[plain ? 0 : z - 1]}`} /></td>
-              <td>{stepName(step, z, setLabel)}{step.cadence ? <> <span class="faint" style="white-space:nowrap">· {step.cadence} rpm</span></> : null}</td>
+              <td>{stepName(step, z, setLabel)}{cadenceBeside(stepName(step, z, setLabel), step.cadence) ? <> <span class="faint" style="white-space:nowrap">· {step.cadence} rpm</span></> : null}</td>
               <td class="r muted">{formatDuration(step.seconds)}</td>
-              {!plain && <td class="r num muted share-col">{share}</td>}
-              {step.allOut ? (have.watts || have.bpm ? <td class="r" colSpan={(have.watts ? 1 : 0) + (have.bpm ? 1 : 0)}><b>All out</b> <span class="faint small">no target</span></td> : null) : <>{have.watts && <td class="r num">{t.watts}<span class="u"> W</span></td>}
-              {have.bpm && <td class="r num">{t.bpm}<span class="u"> bpm</span></td>}</>}
+              {!plain && <td class="r num muted share-col">{have.watts ? share : step.allOut ? 'all out' : step.letGo ? 'no target' : `zone ${z}`}</td>}
+              {step.allOut || step.letGo ? (have.watts || have.bpm ? <td class="r" colSpan={(have.watts ? 1 : 0) + (have.bpm ? 1 : 0)}><b>{step.allOut ? 'All out' : LET_GO}</b> <span class="faint small">no target</span></td> : null) : <>{have.watts && <td class="r num">{t.watts}<span class="u"> W</span></td>}
+              {have.bpm && <td class="r num">{t.bpm ? <>{t.bpm}<span class="u"> bpm</span></> : <span class="faint small">by feel</span>}</td>}</>}
               {showBreath && <td class="r num breath-col">{(() => { const b = stepBreath(step, profile); if (!b) return ''; const [share, litres] = breathTargetWords(b).split(' · '); return <><span>{share}</span><span class="breath-l">{litres}</span></>; })()}</td>}
             </tr>
           </>

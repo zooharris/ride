@@ -77,6 +77,8 @@ describe('Garmin workout files', () => {
               expect(p.low).toBe(s.noFloor ? Math.round(NO_FLOOR.power * 100) : share.lo);
               expect(p.high! > p.low!, `${w.name} ${s.label}`).toBe(true);
             } else {
+              // Too short for heart rate to follow (24 Dec 2026): sent without a target.
+              if (s.noBpm) { expect(p.target).toBe('open'); return; }
               const l = rideLadders(profile), hi = s.intensityHigh ?? s.intensity;
               expect(p.target).toBe('heartRate');
               expect(p.high! - 100).toBe(s.noFloor ? Math.round(powerToHrFraction(hi, l.hr, l.power) * profile.lthr) : hrRangeOf(s.intensity, hi, profile).high);

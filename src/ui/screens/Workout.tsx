@@ -50,7 +50,7 @@ import { DownloadWorkout } from '../DownloadSheet';
 import { workoutExportable } from '../../export/formats';
 import { miles, weightSystem } from '../../engine/units';
 import { packWords, sameSessionName } from '../../engine/units';
-import { knownFtp, knownLthr } from '../../engine/known';
+import { FEEL_WORDS, knownFtp, knownLthr } from '../../engine/known';
 import { StcAbout, StcBlocked, StcSteps, UNTIL, useSimulated } from '../StcTest';
 import { proposes, usePracticeSetup, useStcGate } from '../stcService';
 import { StcDemand } from '../StcDemand';
@@ -159,8 +159,8 @@ export function WorkoutScreen({ data, id, params }: { data: AppData; id: string;
         {isStc ? <StcSteps setup={stcSetup} profile={profile} /> : <>
         {w.test === 'ramp' ? <p class="faint small" style="margin:4px 0 8px">{words.climb} The trainer holds each step. You choose the step size in the ride player. {words.steps}</p>
         : (knownFtp(profile) || knownLthr(profile)) ? <p class="faint small" style="margin:4px 0 8px">Each step's targets {[knownFtp(profile) && `in watts (FTP ${profile.ftp})`, knownLthr(profile) && `in beats per minute (threshold ${profile.lthr}, through your zone tables)`].filter(Boolean).join(' and ')}{breathZones(profile) && w.bases.includes('hr') ? <>, and as breathing: a share of your second breathing threshold ({Math.round(profile.vt2Ve!)} L/min) and liters a minute, for riding by breathing in the ride player</> : null}.{knownFtp(profile) && knownLthr(profile) && w.bases.includes('hr') && w.bases.includes('power') ? ' When you send the ride to a device, you choose which of the two it shows.' : ''}</p>
-        : <p class="faint small" style="margin:4px 0 8px">Each step's zone and its percentage of threshold. Your FTP and threshold heart rate are not known yet, so there are no watts or beats per minute: ride each zone by feel (zone 1 very easy, zone 2 can talk in full sentences, zone 3 short sentences, zone 4 a few words, zone 5 and up flat out for minutes or less). A test finds each number, and the targets then appear here.</p>}
-        {hasTwoVersions(w) && <VersionPick w={w} where={where} set={setLook} />}
+        : <p class="faint small" style="margin:4px 0 8px">Each step shows its zone. Your FTP and threshold heart rate are not known yet, so there are no watts or beats per minute: ride each zone by feel ({FEEL_WORDS}). A test finds each number, and the targets then appear here.</p>}
+        {hasTwoVersions(w) && <VersionPick watts={!!knownFtp(profile)} w={w} where={where} set={setLook} />}
         <StepsTable explained={isRamp || neither} blocks={drawn.blocks} basis={basis} profile={profile} breath={w.bases.includes('hr')} />
         </>}
       </section>
@@ -339,13 +339,13 @@ function SessionScreen({ w, backHref, planned, recording, history, units, milesO
  * The ride's two versions (Build 2, 23 Dec 2026): the same ride with ranges for a trainer, or wider ones for a road, where
  * steps too close to tell apart are ridden as one. Looking at the other changes nothing about the day or the send.
  */
-function VersionPick({ w, where, set }: { w: Workout; where: Where; set: (w: Where) => void }) {
+function VersionPick({ w, where, set, watts }: { /** The rider has an FTP, so the ranges are in watts. */ watts: boolean; w: Workout; where: Where; set: (w: Where) => void }) {
   // The words about a ride are written for the trainer's steps; where the road's are different ones, the page says so.
   const road = w.road ? ' This ride has steps of its own for the road, a little different from the description above.' : sameStepsOnRoad(w) ? '' : ' Steps too close to tell apart on a road are joined, so there are fewer than the description above says.';
   return (
     <div class="send-row" style="margin:0 0 10px">
       <div class="seg" role="group" aria-label="Version">{(['trainer', 'outdoor'] as Where[]).map((x) => <button key={x} class={where === x ? 'on' : ''} aria-pressed={where === x} onClick={() => set(x)}>{WHERE_NAME[x]}</button>)}</div>
-      <span class="faint small" style="flex:1;min-width:200px">{where === 'outdoor' ? `For riding outdoors: wider ranges, at least ${LEAST_WATTS.outdoor} watts, and your average over each step is what counts.${road}` : `For a trainer: each range is at least ${LEAST_WATTS.trainer} watts wide. When the trainer holds the power, it holds the middle.`}</span>
+      <span class="faint small" style="flex:1;min-width:200px">{where === 'outdoor' ? `For riding outdoors: wider ranges${watts ? `, at least ${LEAST_WATTS.outdoor} watts` : ''}, and your average over each step is what counts.${road}` : watts ? `For a trainer: each range is at least ${LEAST_WATTS.trainer} watts wide. When the trainer holds the power, it holds the middle.` : 'For riding indoors, where nothing interrupts a step.'}</span>
     </div>
   );
 }

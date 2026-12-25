@@ -1,6 +1,6 @@
 import type { Profile, Workout, WorkoutStep } from './types';
 import { flattenStepsWithSets } from './workout';
-import { hrRangeOf, powerToHrFraction, rideLadders } from './zones';
+import { hrRangeOf, hrTopShare, rideLadders } from './zones';
 import { middleOf, rideVersion } from './ranges';
 import { averagesOver } from './laps';
 import type { Stops } from './ridePower';
@@ -100,12 +100,12 @@ export function analyseRide(workout: Workout, profile: Profile, basis: 'power' |
     const topShare = s.intensityHigh ?? s.intensity;
     let lo: number, hi: number;
     if (basis === 'power') [lo, hi] = s.watts ?? [s.noFloor ? 0 : s.intensity * profile.ftp, topShare * profile.ftp];
-    else if (s.noFloor) { lo = 0; hi = powerToHrFraction(topShare, ladder.hr, ladder.power) * profile.lthr; }
+    else if (s.noFloor) { lo = 0; hi = hrTopShare(topShare, ladder) * profile.lthr; }
     else { const r = hrRangeOf(s.intensity, topShare, profile); lo = r.low; hi = r.high; }
     const actual = basis === 'power' ? ridden[k].watts : ridden[k].hr, actualHr = ridden[k].hr;
     // Judged on the step's average, against the range as it is shown: no allowance outside it (Build 2, 23 Dec 2026).
     const hit = !s.allOut && actual != null && Math.round(actual) >= Math.round(lo) && Math.round(actual) <= Math.round(hi);
-    results.push({ index: results.length, label: s.label ?? stepName(s), startSec, endSec, targetLow: Math.round(lo), targetHigh: Math.round(hi), actual: actual != null ? Math.round(actual) : undefined, actualHr: actualHr != null ? Math.round(actualHr) : undefined, hit, work: isWork(s), ...(s.allOut ? { allOut: true as const } : {}), ...(withSets[k].set ? { set: { rep: withSets[k].set!.rep, times: withSets[k].set!.times } } : {}) });
+    results.push({ index: results.length, label: s.label ?? stepName(s), startSec, endSec, targetLow: Math.round(lo), targetHigh: Math.round(hi), actual: actual != null ? Math.round(actual) : undefined, actualHr: actualHr != null ? Math.round(actualHr) : undefined, hit, work: isWork(s) && !s.letGo && !(basis === 'hr' && s.noBpm), ...(s.allOut ? { allOut: true as const } : {}), ...(withSets[k].set ? { set: { rep: withSets[k].set!.rep, times: withSets[k].set!.times } } : {}) });
   }
   const work = results.filter((r) => r.work && !r.allOut && r.actual != null);
   const hitCount = work.filter((r) => r.hit).length;

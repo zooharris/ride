@@ -73,6 +73,23 @@ export function targetsStart(p: Profile): string {
   return `Targets start on heart rate${!watts && p.hasPower ? ', and change to power once your FTP is known' : ''}. You can change this in Settings.`;
 }
 
+/** Whether targets are on heart rate only until the FTP is known (basisFollows, below, then changes them). */
+export const powerOnceKnown = (p: Profile): boolean => !knownFtp(p) && p.basis === 'hr' && p.hasPower === true && !p.preferBreath && sinceSetup(p, 'basis');
+/** What targets are in now, in one sentence, as true of this rider (the plan's form; 24 Dec 2026). */
+export function targetsNow(p: Profile): string {
+  const then = powerOnceKnown(p);
+  if (p.basis === 'power') return knownFtp(p) ? 'Targets in power (change in Settings).' : 'No targets yet: they will be in power once your FTP is known.';
+  if (knownLthr(p)) return then ? 'Targets in heart rate, and in power once your FTP is known (change in Settings).' : 'Targets in heart rate (change in Settings).';
+  return then ? 'No targets yet: they will be in power once your FTP is known.' : 'No targets yet: they will be in heart rate once your threshold heart rate is known.';
+}
+
+/** The profile with a number set back to not known (24 Dec 2026): the rider says so by emptying its box. */
+export function forget<T extends Profile>(p: T, k: UnsureNumber): T {
+  const next = { ...p, [k]: 0, unsure: { ...p.unsure, [k]: {} } };
+  if (k === 'maxHr') delete next.maxHrLearned;
+  return next;
+}
+
 /**
  * Setup starts a rider with power on heart rate only because their FTP is not known (setupProfile). When it becomes
  * known, targets go to power, unless the rider has chosen heart rate since (24 Dec 2026: Send, and the ride player,
@@ -132,6 +149,11 @@ export function settledText(p: Profile, settled: UnsureNumber[]): string | undef
   const one = (k: UnsureNumber) => `${k === 'ftp' ? 'FTP' : NUMBER_WORDS[k]} is now ${k === 'weightKg' ? (pounds(p) ? `${Math.round(p.weightKg * 2.2046)} lb` : `${Math.round(p.weightKg)} kg`) : `${Math.round(p[k])} ${k === 'ftp' ? 'W' : 'bpm'}`}`;
   return `Your ${settled.map(one).join(', and your ')}. Sessions from now on use ${settled.length > 1 ? 'them' : 'it'}.`;
 }
+
+/** How each power zone feels, 1 to 7, for a rider with no number to ride to. All out is only for the seconds of a sprint. */
+export const ZONE_FEEL = ['very easy', 'you can talk in full sentences', 'you can speak in short sentences', 'you can say only a few words', 'too hard to talk', 'very hard, for a minute or two', 'a sprint'] as const;
+/** The zones and how they feel, in one line for a ride's page. */
+export const FEEL_WORDS = `zone 1 is very easy; in zone 2 ${ZONE_FEEL[1]}; in zone 3 ${ZONE_FEEL[2]}; in zone 4 ${ZONE_FEEL[3]}; zone 5 and above is ${ZONE_FEEL[4]}`;
 
 /** Shown where a figure would be, while the number it rests on is not known. */
 export const NOT_KNOWN = 'not known yet';

@@ -10,6 +10,7 @@ import { fixWords, validTrim, type Fix } from '../engine/corrections';
 import { getThresholdCtx, thresholdsOf } from '../engine/thresholdCtx';
 import { usedWords } from '../engine/thresholdHistory';
 import { today } from '../engine/load';
+import { numberChecks } from '../engine/numberChecks';
 import { renameActivity, saveActivityEffort, saveEffort, setActivityKind, setExcluded, setFix, setFromRideOnward } from '../sync/records';
 import { wholeRecordingOf } from '../sync/ownService';
 import { sportOf } from '../sync/intervals';
@@ -117,8 +118,8 @@ export function CorrectActivity({ ride: r, data, planned, workout, onDifferent, 
   const [lthrScope, setLthrScope] = useState<'one' | 'onward'>('one');
   const saveThreshold = (what: 'ftp' | 'lthr') => {
     const v = Number(what === 'ftp' ? ftp : lthr), scope = what === 'ftp' ? ftpScope : lthrScope;
-    const [lo, hi, unit, label] = what === 'ftp' ? [50, 600, 'W', 'FTP'] as const : [80, 220, 'bpm', 'Threshold heart rate'] as const;
-    if (!(v >= lo && v <= hi)) { toast({ ok: false, text: `${label} is usually between ${lo} and ${hi}.` }); return; }
+    const label = what === 'ftp' ? 'FTP' : 'Threshold heart rate', unit = what === 'ftp' ? 'W' : 'bpm', bad = numberChecks({}, today())[what](v || 0);
+    if (bad) { toast({ ok: false, text: bad }); return; }
     if (scope === 'one') void run(() => setFix(r, { [what]: v }), `${label} for this ${noun} set to ${v} ${unit}. Its numbers are worked out again.`, () => setFix(r, { [what]: undefined }));
     else void run(async () => { await setFix(r, { [what]: undefined }); const res = await setFromRideOnward(r, what, v); return `${v} ${unit} from ${fmtDate(r.date)} onward is now an entry in your ${what === 'ftp' ? 'FTP' : 'threshold heart-rate'} history. ${res.rides} ${res.rides === 1 ? 'activity' : 'activities'} worked out again.`; }, 'Saved.');
     if (what === 'ftp') setFtp(''); else setLthr('');

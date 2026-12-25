@@ -1,5 +1,7 @@
 import { db, getSetting, untracked } from './db';
 import type { Profile, Ride } from '../engine/types';
+import { practiceTest, testNameOf } from '../engine/practice';
+import type { TestResult } from '../player/tests';
 import { knownFtp, knownLthr } from '../engine/known';
 import { STC_HISTORY, stcOf, stcOn, type StcHistory } from '../engine/stc';
 import type { RiderStc } from '../engine/stcRule';
@@ -67,7 +69,7 @@ async function testsTaken(rides: Map<string, Ride>): Promise<Array<{ date: strin
   for (const s of rows) {
     const t = s.value as { kind?: string; ftpAction?: string; ftpEstimate?: number } | null;
     const r = rides.get(s.key.slice('testResult:'.length));
-    if (t?.ftpAction === 'updated' && t.ftpEstimate && r) out.push({ date: r.date, value: t.ftpEstimate, name: t.kind === '20min' ? '20-minute test' : 'Ramp Test' });
+    if (t?.ftpAction === 'updated' && t.ftpEstimate && r) out.push({ date: r.date, value: t.ftpEstimate, name: testNameOf(t as TestResult) });
   }
   return out;
 }
@@ -105,7 +107,7 @@ export async function ensureBreathLog(): Promise<BreathLog> {
     const day = t?.breath?.vt2 && (t.vt2Action === 'set' || t.zonesAction === 'applied') ? (await db.rides.get(s.key.slice('testResult:'.length)))?.date : undefined;
     if (!day) continue;
     const tenth = (v: number) => Math.round(v * 10) / 10, vt1 = t!.zonesAction === 'applied' ? t!.breath!.vt1 : undefined;
-    log = withBreath(log, { ...(vt1 ? { vt1Ve: tenth(vt1.ve) } : {}), vt2Ve: tenth(t!.breath!.vt2!.ve), breathSetOn: day }, { day, source: 'test', at: noon(day) });
+    log = withBreath(log, { ...(vt1 ? { vt1Ve: tenth(vt1.ve) } : {}), vt2Ve: tenth(t!.breath!.vt2!.ve), breathSetOn: day }, { day, source: practiceTest(s.value as TestResult) ? 'practice' : 'test', at: noon(day) });
   }
   const a = (await db.settings.get('thresholdAdvice:zones'))?.value as { date?: string; choice?: string; advice?: { breathTops?: number[] } } | undefined;
   const tops = a?.advice?.breathTops;

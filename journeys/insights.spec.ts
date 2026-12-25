@@ -66,13 +66,13 @@ test('Insights for a rider by heart rate: no question that needs power, and the 
   await go(page, '#/insights');
   await expect(page.locator('.in-card[data-question="fitter"]')).toBeVisible();
   await expect(page.locator('.in-card[data-question="profile"]')).toHaveCount(0);
-  await expect(page.locator('[data-not-shown="profile"]')).toContainText('It needs a power meter');
+  await expect(page.locator('[data-not-shown="profile"]')).toContainText('It needs rides recorded with power');
   await looksRight(s, info, 'Insights, a rider without power');
   await go(page, '#/insights/fitter');
   await expect(page.locator('.in-ev-k').first()).toContainText('indirect');
   // The question that does not apply says why, if its address is opened.
   await go(page, '#/insights/profile');
-  await expect(page.getByText('It needs a power meter')).toBeVisible();
+  await expect(page.getByText('It needs rides recorded with power')).toBeVisible();
 });
 
 test('Insights for a new rider: every answer too early, with what is needed, and nothing drawn', async ({ page }, info) => {

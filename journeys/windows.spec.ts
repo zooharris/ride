@@ -24,17 +24,17 @@ test('a ride in one window, seen from another; then the window closes in the mid
   const other = await context.newPage();
   await other.goto('./');
   await expect(other.getByText('is being recorded in another window now')).toBeVisible();
-  await expect(other.getByText('before the browser closed')).toHaveCount(0);
+  await expect(other.getByText('which ends a ride')).toHaveCount(0);
   await expect(other.getByRole('button', { name: 'Discard…' })).toHaveCount(0);
   await expect(other.getByRole('link', { name: 'Save it' })).toHaveCount(0);
   await page.close();
-  await expect(other.getByText('before the browser closed')).toBeVisible({ timeout: 15_000 });
+  await expect(other.getByText('which ends a ride')).toBeVisible({ timeout: 15_000 });
   await expect(other.getByText('is being recorded in another window now')).toHaveCount(0);
   await other.getByRole('link', { name: 'Save it' }).click();
   await other.getByRole('button', { name: 'Save ride' }).first().click();
   await expect(other.locator('.rd-saved').first()).toBeVisible({ timeout: 20_000 });
   await go(other, '#/today');
-  await expect(other.getByText('before the browser closed')).toHaveCount(0);
+  await expect(other.getByText('which ends a ride')).toHaveCount(0);
 });
 
 test('a saved summary left by its address is gone; and an address opens its own page', async ({ page }, info) => {

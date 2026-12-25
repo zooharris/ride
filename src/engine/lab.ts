@@ -32,11 +32,11 @@ export const LAB_FAMILIES: Array<{ id: LabFamily; name: string; about: string }>
 /** What a measure needs before it has anything to show, in the rider's words. */
 export const NEEDS = {
   any: 'Needs recorded activities',
-  power: 'Needs a power meter',
-  hr: 'Needs a heart-rate sensor or watch',
+  power: 'Needs rides recorded with power',
+  hr: 'Needs activities recorded with heart rate',
   powerHr: 'Needs power and heart rate on steady rides',
   breath: 'Needs a breathing sensor',
-  long: 'Needs long rides with a power meter',
+  long: 'Needs long rides recorded with power',
   night: 'Needs overnight readings from a watch or ring',
   scale: 'Needs weighings',
   cadence: 'Needs a cadence sensor',
@@ -55,7 +55,7 @@ const STANDING: Record<string, [LabFamily, string]> = {
   zoneEasy: ['zones', NEEDS.any], zoneMid: ['zones', NEEDS.any], zoneHard: ['zones', NEEDS.any],
   hrv: ['body', NEEDS.night], restingHr: ['body', NEEDS.night], sleep: ['body', NEEDS.night], sleepScore: ['body', NEEDS.night], sleepingHr: ['body', NEEDS.night],
   respiration: ['body', NEEDS.night], spo2: ['body', NEEDS.night], steps: ['body', NEEDS.device], readiness: ['body', NEEDS.night], deviceReadiness: ['body', NEEDS.device],
-  weight: ['body', NEEDS.scale], bodyFat: ['body', NEEDS.scale], wkg: ['body', 'Needs a power meter and weighings'],
+  weight: ['body', NEEDS.scale], bodyFat: ['body', NEEDS.scale], wkg: ['body', 'Needs rides recorded with power, and weighings'],
   ftp: ['power', NEEDS.power], vo2watch: ['estimates', NEEDS.device], ef: ['heart', NEEDS.powerHr], drift: ['heart', NEEDS.powerHr], breath: ['breathing', NEEDS.breath],
 };
 

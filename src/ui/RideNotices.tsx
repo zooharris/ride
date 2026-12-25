@@ -53,7 +53,7 @@ export function RideNotices() {
         <div key={r.id} class="panel ride-notice">
           <div style="min-width:0">
             <b>You were recording {r.name}</b>
-            <div class="muted small">Started {new Date(r.startMs).toLocaleString(undefined, { weekday: 'short', hour: 'numeric', minute: '2-digit' })} · {clock(r.samples.length)} recorded before the browser closed.</div>
+            <div class="muted small">Started {new Date(r.startMs).toLocaleString(undefined, { weekday: 'short', hour: 'numeric', minute: '2-digit' })} · {clock(r.samples.length)} recorded. The page was closed or loaded again, which ends a ride: save what you rode, or discard it.</div>
           </div>
           <div class="row" style="gap:8px">
             <a class="btn primary sm" href={`#/play/recovered/${r.id}`}>Save it</a>

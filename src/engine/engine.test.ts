@@ -163,7 +163,7 @@ describe('workout', () => {
       const before = JSON.stringify(w);
       for (const where of ['trainer', 'outdoor'] as const) for (const basis of w.bases) for (const line of renderIntervalsText(rideVersion(w, where, 200), basis).split('\n').filter(Boolean)) {
         // What is left once the length, target and cadence are taken off a step, and the count off a set, is the name.
-        const name = line.startsWith('- ') ? line.slice(2).replace(/ ?(?:\d+h)?(?:\d+m)?(?:\d+s)? (?:freeride|[\d-]+%(?: LTHR)?(?: \d+rpm)?)$/, '') : line.replace(/ \d+x$/, '');
+        const name = line.startsWith('- ') ? line.slice(2).replace(/ ?(?:\d+h)?(?:\d+m)?(?:\d+s)? (?:freeride|[\d-]+%(?: LTHR)?)(?: \d+rpm)?$/, '') : line.replace(/ \d+x$/, '');
         expect(name, `${w.name}: ${line}`).not.toMatch(/\d/);
         if (name) named++;
       }

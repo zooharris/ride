@@ -9,7 +9,7 @@ import { knownFtp, knownLthr } from '../engine/known';
 import { useEffect, useState } from 'preact/hooks';
 import type { Profile } from '../engine/types';
 import type { FtpAdvice, ThresholdMode, ZoneAdvice } from '../coach/claude';
-import { BREATH_ZONE_NAMES, breathZones, ladderTops, rideHrZones, ridePowerZones } from '../engine/zones';
+import { BREATH_ZONE_NAMES, breathZones, hrTopsShown, ladderTops, rideHrZones, ridePowerZones } from '../engine/zones';
 import { askCoachThreshold, getAdvice, setAdviceChoice, type StoredAdvice } from './thresholdService';
 import { applyZones, resendRides, sentRidesAhead, takeThreshold, zonesFollowFtp } from './testService';
 import { loadAppData, type AppData } from './store';
@@ -102,7 +102,7 @@ export function CoachZones({ profile, data, label = 'Analyze my zones', onEditFi
   const open = !!a && (!stored?.choice || again);
   // No zones to compare with until the number they are percentages of is known.
   const nowP = knownFtp(profile) ? ladderTops(ridePowerZones(profile), profile.ftp) : [];
-  const nowH = knownLthr(profile) ? ladderTops(rideHrZones(profile), profile.lthr) : [];
+  const nowH = knownLthr(profile) ? hrTopsShown(rideHrZones(profile), profile) : [];
   const nowB = breathTopsOf(profile);
   const changed = (a?.powerTops && a.powerTops.some((t, i) => t !== nowP[i])) || (a?.hrTops && a.hrTops.some((t, i) => t !== nowH[i])) || (a?.breathTops && (!nowB || a.breathTops.some((t, i) => t !== nowB[i])));
   const apply = async () => { setAgain(false); setMsg(await applyZones(a?.powerTops, a?.hrTops, a?.breathTops ? { tops: a.breathTops, vt1Ve: a.breathTops[1], vt2Ve: a.breathTops[2] } : undefined, 'coach')); await choose('applied'); onChanged?.(); };

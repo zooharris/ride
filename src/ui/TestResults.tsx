@@ -12,17 +12,16 @@ import { breathCoveredRamp, clockOf, ftpBasisWords, spanWords, type TestResult, 
 import { LTHR_WHY } from '../player/lthrTest';
 export { testLines } from '../player/tests';
 import { fmtDate } from './derived';
-import { resendRides, sentRidesAhead, takeThreshold, zonesFollowFtp } from './testService';
+import { resendRides, sentRidesAhead, zonesFollowFtp } from './testService';
+import { takeFromTest } from './takeTest';
 import { toast } from './Toast';
 import { CoachZones, ZoneCompare, breathTopsOf } from './ThresholdAdvice';
 import { useHasKey } from './thresholdService';
 import { zonesFromTest, type BreathTest, type VtPoint } from '../engine/breathThresholds';
-import { BREATH_ZONE_NAMES, ladderPcts, ladderTops, rideHrZones, ridePowerZones, PROVISIONAL_BREATH_PCTS } from '../engine/zones';
-import { applyZones } from './testService';
+import { BREATH_ZONE_NAMES, ladderPcts, hrTopsShown, ladderTops, rideHrZones, ridePowerZones, PROVISIONAL_BREATH_PCTS } from '../engine/zones';
 import { maxHrInUse, useMaxHrSeen } from './maxHrSeen';
 import { knownFtp, knownLthr } from '../engine/known';
-import { practiceAsk, practiceTest } from '../engine/practice';
-import { ask } from './ask';
+import { practiceTest } from '../engine/practice';
 import { NotVerified, StcResult } from './StcResult';
 
 interface ResultProps { result: TestResult; profile: Profile; onChange: (r: TestResult) => void; compact?: boolean; /** The day the test was ridden, when not today: its result enters the FTP history from that day. */ testDay?: string }
@@ -34,10 +33,10 @@ function LthrResult({ result: r, profile, onChange, compact, testDay }: ResultPr
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const now = knownLthr(profile), found = r.lthrEstimate, practice = practiceTest(r);
   const take = async () => {
-    if (practice && !await ask(practiceAsk('Your heart-rate zones and targets would follow them. You can change your threshold heart rate back in Settings, Thresholds and zones.'))) return;
+    if (found == null) return;
     setBusy(true);
-    setMsg(await takeThreshold({ lthr: found }, { name: practice ? 'Practice threshold heart-rate test' : 'Threshold heart-rate test', day: testDay }));
-    onChange({ ...r, lthrAction: 'updated', lthrBefore: r.lthrAction ? r.lthrBefore : now });
+    const res = await takeFromTest(r, { what: 'lthr', bpm: found }, testDay);
+    if (res) { setMsg(res); if (res.ok) onChange({ ...res.result, lthrAction: 'updated', lthrBefore: r.lthrAction ? r.lthrBefore : now }); }
     setBusy(false);
   };
   return (
@@ -97,13 +96,13 @@ function RampOrTwenty({ result, profile, onChange, compact, testDay }: ResultPro
   const practice = practiceTest(r);
   const lthrFromFtp = ramp && r.lthrEstimate == null ? r.hrAtFtp : undefined;
   const take = async (which: 'ftp' | 'lthr') => {
-    if (practice && !await ask(practiceAsk(which === 'ftp' ? 'Your FTP, zones and every ride’s targets would follow them. You can change your FTP back in Settings, Thresholds and zones.' : 'Your heart-rate zones and targets would follow them. You can change your threshold heart rate back in Settings, Thresholds and zones.'))) return;
     setBusy(true);
     const before = which === 'ftp' ? ftpNow : profile.lthr;
-    const res = await takeThreshold(which === 'ftp' ? { ftp: r.ftpEstimate } : { lthr: r.lthrEstimate ?? lthrFromFtp }, { name: `${practice ? 'Practice ' : ''}${r.kind === '20min' ? '20-minute test' : practice ? 'ramp test' : 'Ramp Test'}`, day: testDay });
-    setMsg(res);
-    save(which === 'ftp' ? { ...r, ftpAction: 'updated', ftpBefore: r.ftpBefore ?? before } : { ...r, lthrAction: 'updated', lthrBefore: r.lthrBefore ?? before });
+    const res = await takeFromTest(r, which === 'ftp' ? { what: 'ftp' } : { what: 'lthr', bpm: r.lthrEstimate ?? lthrFromFtp! }, testDay);
     setBusy(false);
+    if (!res) return;
+    setMsg(res);
+    save(which === 'ftp' ? { ...res.result, ftpAction: 'updated', ftpBefore: r.ftpBefore ?? before } : { ...res.result, lthrAction: 'updated', lthrBefore: r.lthrBefore ?? before });
   };
   const keep = (which: 'ftp' | 'lthr') => save(which === 'ftp' ? { ...r, ftpAction: 'kept', ftpBefore: r.ftpBefore ?? ftpNow } : { ...r, lthrAction: 'kept', lthrBefore: r.lthrBefore ?? profile.lthr });
   const resend = async () => {
@@ -119,7 +118,9 @@ function RampOrTwenty({ result, profile, onChange, compact, testDay }: ResultPro
     <div class={`test-res${compact ? ' compact' : ''}`}>
       <h2 class="pl-h2">{ramp ? 'Ramp test' : '20-minute FTP test'}</h2>
       {practice && <p class="muted small stc-practice">A practice ride on the simulated trainer: these numbers are a made-up rider’s.</p>}
-      {r.ftpEstimate == null ? (
+      {r.trainerHeld && r.ftpAction !== 'updated' && r.lthrAction !== 'updated' ? (
+        <p class="test-lead">The trainer held your power at <b class="num">{r.trainerHeld} W</b> for the twenty minutes, so your average of <b class="num">{r.testWatts} W</b> measures the trainer and not you. No FTP and no threshold heart rate are taken from this test. Ride it again: during the twenty minutes the trainer now lets go, and you ride the highest power you can hold evenly.</p>
+      ) : r.ftpEstimate == null ? (
         <p class="muted">{ramp ? 'There weren’t enough power readings to work out an FTP.' : 'The twenty minutes weren’t ridden in full with power, so there’s no FTP to take from this one.'}</p>
       ) : <>
         <p class="test-lead">{ramp ? <>Your best minute was <b class="num">{r.bestMinuteWatts} W</b>.</> : <>You averaged <b class="num">{r.testWatts} W</b> over the twenty minutes.</>}{r.fromStreams && ramp ? <span class="muted small"> (from the activity’s recording)</span> : null}</p>
@@ -169,7 +170,7 @@ function RampOrTwenty({ result, profile, onChange, compact, testDay }: ResultPro
         </div>
       )}
 
-      {r.lthrEstimate != null && (
+      {r.lthrEstimate != null && (!r.trainerHeld || r.lthrAction === 'updated' || r.ftpAction === 'updated') && (
         <div class="test-row">
           {ramp ? <p class="test-lead">Your heart rate at your second breathing threshold was <b class="num">{r.lthrEstimate} bpm</b>: {r.breath?.vt2?.certainty === 'unsure' ? 'a fair guide to your threshold heart rate, though that bend was less certain' : 'a good threshold heart rate'}.</p>
             : <p class="test-lead">Your heart rate over the last fifteen minutes averaged <b class="num">{r.lthrEstimate} bpm</b>: a good threshold heart rate.</p>}
@@ -193,8 +194,8 @@ function RampOrTwenty({ result, profile, onChange, compact, testDay }: ResultPro
           <p class="faint small" style="margin:2px 0 0">{r.vo2maxAtLeast ? 'The test looks like it ended before you were all-out, so this is a floor rather than an estimate. ' : ''}Worked out from the power the ramp had reached when you stopped{r.peakWatts != null ? ` (${Math.round(r.peakWatts)} W)` : ''}{r.vo2maxMlKgMin != null ? ' and weight' : ''}. A lab measures it directly; this tracks your trend.{r.vo2maxMlKgMin == null ? <> <a href="#/settings">Add your weight in Settings</a> to see it per kilogram of body weight.</> : null}</p>
         </div>
       )}
-      {ramp && r.breath && <TestZones r={r} profile={profile} onChange={save} hasKey={hasKey} />}
-      {hasKey && r.ftpEstimate != null && (
+      {ramp && r.breath && <TestZones testDay={testDay} r={r} profile={profile} onChange={save} hasKey={hasKey} />}
+      {hasKey && r.ftpEstimate != null && !r.trainerHeld && (
         <div class="test-row">
           <p class="small" style="margin:0">{ramp && r.breath?.vt1 && r.breath.vt2 ? 'Want the coach to check these zones against your recent riding before you decide?' : 'Want the coach to check your zones against this test?'}</p>
           <CoachZones profile={profile} label={ramp && r.breath?.vt1 && r.breath.vt2 ? 'Check them against my riding' : 'Analyze my zones with this test'} />
@@ -288,7 +289,7 @@ function BreathSection({ b, allOut }: { b: BreathTest; allOut?: string }) {
  * compresses breath size) can still set the second, so a breathing table exists, provisional until the rider's
  * rides with the strap find the first. Only the breathing threshold is set; power and heart-rate zones are untouched.
  */
-function SecondOnly({ r, profile, onChange }: { r: TestResult; profile: Profile; onChange: (r: TestResult) => void }) {
+function SecondOnly({ r, profile, onChange, testDay }: { testDay?: string; r: TestResult; profile: Profile; onChange: (r: TestResult) => void }) {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const v = r.breath!.vt2!;
@@ -296,11 +297,11 @@ function SecondOnly({ r, profile, onChange }: { r: TestResult; profile: Profile;
   const same = profile.vt2Ve != null && Math.abs(profile.vt2Ve - ve) < 0.1;
   const set = async () => {
     setBusy(true);
-    if (practiceTest(r) && !await ask(practiceAsk('Your breathing zones would follow them.'))) { setBusy(false); return; }
-    const res = await applyZones(undefined, undefined, { vt2Ve: ve }, practiceTest(r) ? 'practice' : 'test');
-    setMsg(res);
-    if (res.ok) onChange({ ...r, vt2Action: 'set' });
+    const res = await takeFromTest(r, { what: 'vt2', vt2Ve: ve }, testDay);
     setBusy(false);
+    if (!res) return;
+    setMsg(res);
+    if (res.ok) onChange({ ...res.result, vt2Action: 'set' });
   };
   const pcts = PROVISIONAL_BREATH_PCTS;
   return (
@@ -321,24 +322,24 @@ function SecondOnly({ r, profile, onChange }: { r: TestResult; profile: Profile;
   );
 }
 
-function TestZones({ r, profile, onChange, hasKey }: { r: TestResult; profile: Profile; onChange: (r: TestResult) => void; hasKey: boolean }) {
+function TestZones({ r, profile, onChange, hasKey, testDay }: { testDay?: string; r: TestResult; profile: Profile; onChange: (r: TestResult) => void; hasKey: boolean }) {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   // Part A5: heart rate is capped at the highest seen in the rider's rides when that is above the setting.
   const seen = useMaxHrSeen();
   const z = zonesFromTest(r.breath, { ftp: r.ftpEstimate ?? profile.ftp, lthr: r.lthrEstimate ?? profile.lthr, maxHr: maxHrInUse(profile.maxHr, seen ?? undefined), powerPcts: ladderPcts(ridePowerZones(profile)), hrPcts: ladderPcts(rideHrZones(profile)) });
-  if (!z.powerTops && !z.hrTops && !z.breathPcts) return r.breath?.vt2 && !r.breath.vt1 ? <SecondOnly r={r} profile={profile} onChange={onChange} /> : null;
+  if (!z.powerTops && !z.hrTops && !z.breathPcts) return r.breath?.vt2 && !r.breath.vt1 ? <SecondOnly testDay={testDay} r={r} profile={profile} onChange={onChange} /> : null;
   const nowP = knownFtp(profile) ? ladderTops(ridePowerZones(profile), profile.ftp) : undefined;
-  const nowH = knownLthr(profile) ? ladderTops(rideHrZones(profile), profile.lthr) : undefined;
+  const nowH = knownLthr(profile) ? hrTopsShown(rideHrZones(profile), profile) : undefined;
   const nowB = breathTopsOf(profile);
   const nextB = z.breathPcts && z.vt2Ve ? z.breathPcts.map((x) => Math.round((x / 100) * z.vt2Ve! * 10) / 10) : undefined;
   const use = async () => {
     setBusy(true);
-    if (practiceTest(r) && !await ask(practiceAsk('Your zones, and every ride’s targets, would follow them.'))) { setBusy(false); return; }
-    const res = await applyZones(z.powerTops, z.hrTops, z.breathPcts ? { vt1Ve: z.vt1Ve, vt2Ve: z.vt2Ve, pcts: z.breathPcts } : undefined, practiceTest(r) ? 'practice' : 'test');
-    setMsg(res);
-    if (res.ok) onChange({ ...r, zonesAction: 'applied' });
+    const res = await takeFromTest(r, { what: 'zones', power: z.powerTops, hr: z.hrTops, breath: z.breathPcts ? { vt1Ve: z.vt1Ve, vt2Ve: z.vt2Ve, pcts: z.breathPcts } : undefined }, testDay);
     setBusy(false);
+    if (!res) return;
+    setMsg(res);
+    if (res.ok) onChange({ ...res.result, zonesAction: 'applied' });
   };
   return (
     <div class="test-row">

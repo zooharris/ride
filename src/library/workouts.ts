@@ -249,3 +249,7 @@ export const FAMILY_LABEL: Record<Workout['family'], string> = {
   anaerobic: 'Anaerobic',
   test: 'Test',
 };
+
+/** The name a ride of a kind of test goes by: this ride's own where a test of the Library has it (there are two 20-minute tests), else the first's. */
+export const testNameFor = (kind: NonNullable<Workout['test']>, name: string): string =>
+  LIBRARY.find((x) => x.test === kind && x.name.trim().toLowerCase() === name.trim().toLowerCase())?.name ?? LIBRARY.find((x) => x.test === kind)!.name;

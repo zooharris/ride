@@ -109,7 +109,9 @@ export const UNDER_FIVE = 'It ran under five minutes, so it counts 0 and is not 
 
 /** A test's result kept with its activity, so it outlasts the recording and reaches the rider's other devices; and a ramp's power, which an STC test is worked out with. */
 async function keepTest(activityId: string, r: Recording, test: TestResult): Promise<void> {
-  await setSetting(resultKeyFor(test, activityId), test);
+  // What the rider had before it is only for a ride that is discarded.
+  const { before: _before, ...kept } = test;
+  await setSetting(resultKeyFor(test, activityId), kept);
   if (test.kind === 'ramp') await setSetting(rampPowerKey(activityId), rampStretches(r.samples.filter((s) => (s.p ?? 0) < (r.rampEndAt ?? Infinity)).map((s) => s.w)));
 }
 

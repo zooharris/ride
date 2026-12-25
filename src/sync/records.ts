@@ -248,7 +248,9 @@ async function historyChanged(key: HistoryKey, h: ThresholdHistory): Promise<{ r
   const now = entryOn(h, todayLocal())?.value;
   const field = key === FTP_HISTORY ? 'ftp' : key === LTHR_HISTORY ? 'lthr' : 'footLthr';
   let told: number | undefined;
-  if (p && now && p[field] !== now) {
+  // Said by the rider to be not known since that entry was made: changing another entry does not bring it back.
+  const forgotten = p?.removed?.[field], entry = entryOn(h, todayLocal());
+  if (p && now && p[field] !== now && !(forgotten && entry!.at <= forgotten)) {
     const { id: _id, ...rest } = p;
     const next = { ...rest, [field]: now };
     if (field !== 'footLthr' && next.unsure?.[field]) { const { [field]: _u, ...others } = next.unsure; next.unsure = Object.keys(others).length ? others : undefined; }

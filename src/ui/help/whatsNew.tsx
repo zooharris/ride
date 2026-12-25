@@ -15,6 +15,11 @@ export const WHATS_NEW: NewsEntry[] = [
   {
     id: '2026-12-25', date: '25 December 2026', items: [
       { title: 'An event’s priority now shapes the plan', text: `A plan tapers fully for an A event, eases only for the last ${EASE_DAYS} days before a B event, and does not ease for a C event, which you ride as hard training. Plans already on your calendar stay as they are until you edit them, and the edit page says what would change.`, help: 'plan-priority' },
+      { title: 'A plan that knows more about you', text: 'Your plan now reads the best efforts of every ride with power that you have brought in, from files as well as from Intervals.icu. When you edit a plan, the preview lists each session that goes, moves or is replaced. After you remove a plan, a message offers Undo for a few seconds.', help: 'changing-edit' },
+      { title: 'Bringing in files', text: 'Files come in on one screen, which stays open until you close it, and every ride is scored as soon as the files are read. If an import is cut short, Antogo says so the next time it opens, and how many files were read.', help: 'export-add-files' },
+      { title: 'The FTP of older rides', text: 'A ride from before your FTP history begins is no longer scored with your first FTP as if it were known. It uses the FTP in its own file, or else your heart rate. When Antogo has neither, it asks you what your FTP was then. Rides that are already here keep their scores.', help: 'export-which-ftp' },
+      { title: 'Power spikes are left out of your bests', text: 'A meter sometimes records a second or two of power that nobody rode. Antogo now leaves these out of your best efforts, your records and your power curve, and says how many seconds it left out. The recording, and the ride’s averages and load, stay as they are.', help: 'progress-records' },
+      { title: 'Rides in the Library', text: 'Some rides have a new name, level or label, so that each describes the ride’s main work. Fort Hunt is now 20 minutes, and days that held the longer one have Reston, the same 30 easy minutes. The 20-minute FTP tests show the range that a rider whose FTP is right would hold, as a guide. Heart-rate ranges are at least 8 beats wide.', help: 'library-rides' },
     ],
   },
   {

@@ -55,3 +55,10 @@ export function weekGridMonths(start: string, cols: number, at: { x0: number; co
   }
   return fitAxisLabels(months.map((m) => ({ x: at.x0 + m.i * at.colW, text: name(m.date), anchor: 'start' as const })), { min: 0, max: at.max, charW: at.charW });
 }
+
+/**
+ * Where a time goes under a chart whose width is known only to the page, as a share of it from 0 to 1 (24 Dec 2026): from
+ * the edge for the first, centered on its tick, and held inside the other edge for one so near it that half of its words
+ * would hang out.
+ */
+export const timePlace = (share: number): string => (share <= 0 ? 'left:0' : share > 0.93 ? 'right:0' : `left:${share * 100}%;transform:translateX(-50%)`);

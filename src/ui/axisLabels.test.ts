@@ -97,3 +97,14 @@ describe('the dates under a plan\'s weekly load', () => {
     expect(out.map((l) => l.text)).toEqual(['Jan 4', 'Jan 18', 'Feb 1', 'Feb 15', 'Mar 1']);
   });
 });
+
+describe('a time under the ride\'s chart (24 Dec 2026)', () => {
+  it('is never past the edge: the last one is held inside it on the narrowest phone', async () => {
+    const { timePlace } = await import('./axisLabels');
+    const chart = 290, words = 40;   // "55:00" and "1:00:00" at the chart's size
+    for (let s = 0; s <= 1.0001; s += 0.01) {
+      const css = timePlace(s), left = css === 'left:0' ? 0 : css === 'right:0' ? chart - words : s * chart - words / 2;
+      expect(left + words, `${s}`).toBeLessThanOrEqual(chart + 0.5); expect(left).toBeGreaterThanOrEqual(s < 0.07 ? -words / 2 : 0);
+    }
+  });
+});

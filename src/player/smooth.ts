@@ -17,6 +17,21 @@ export function bandOf(w: number, low: number, high: number): BandState {
   return w < low ? 'under' : w > high ? 'over' : 'on';
 }
 
+/**
+ * Where the power is, for the label and the words under the bar (24 Dec 2026). The marker's calmer average trails the big
+ * number for a few seconds after a step begins, and said "4 W under the range" beside a number inside it. A big number in
+ * the range is in the range; only when both are out of it is the power under or over.
+ */
+export const agreedBand = (marker: number, shown: number | undefined, low: number, high: number): BandState =>
+  (shown != null && bandOf(shown, low, high) === 'on' ? 'on' : bandOf(marker, low, high));
+/** The words under the bar: "In the range", or how far out, measured from the number the rider sees. */
+export function bandWords(state: BandState | undefined, marker: number | undefined, shown: number | undefined, low: number, high: number): string {
+  if (marker == null) return '';
+  const at = shown ?? marker;
+  if (state === 'on' || agreedBand(marker, shown, low, high) === 'on') return 'In the range';
+  return `${Math.max(1, Math.round(at < low ? low - at : at - high))} W ${at < low ? 'under' : 'over'} the range`;
+}
+
 export interface Settled { state?: BandState; pending?: BandState; count: number }
 
 /** The label moves to a new state only after `need` seconds in a row there; the first reading sets it at once. */

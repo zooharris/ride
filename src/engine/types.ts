@@ -444,6 +444,12 @@ export interface Ride {
   seconds: number;          // the duration the app uses: moving time for rides (and runs), elapsed time for walks, strength and mobility
   movingSeconds?: number;   // as the device judged it; a watch on a still arm (treadmill, phone in hand) under-counts it
   elapsedSeconds?: number;  // start to finish
+  /**
+   * The time its timer ran, where its file says and some of it was stopped; since 24 Dec 2026, for an activity brought in
+   * from then on. Average heart rate leaves the stops out, so a load worked out from it does too (syncService). Not
+   * `movingSeconds` from a data service, which is a watch's guess from the movement of an arm.
+   */
+  timerSeconds?: number;
   distanceM?: number;
   elevationM?: number;
   tss?: number;             // as computed by the engine

@@ -1,4 +1,5 @@
 import { db, getSetting, setSetting, riderProfile } from './db';
+import { inBackground } from './background';
 import { FolderFault, type FolderStore } from './folder/store';
 
 /**
@@ -140,7 +141,7 @@ export function ridesPass(store: FolderStore, onChanged: () => void = () => {}):
         const { startChangeOver } = await import('../sync/syncService');
         await mergeFileCopies().catch(() => undefined);
         await pairAdded(added).catch(() => undefined);
-        void startChangeOver().catch(() => undefined);
+        inBackground(startChangeOver);
         onChanged();
       }
       const left = { toSend: Math.max(0, owed.length - sent) + Math.max(0, unnamed.length - toName.length), toTake: Math.max(0, fresh.length - handled - waiting) };

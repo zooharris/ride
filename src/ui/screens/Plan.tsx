@@ -286,7 +286,7 @@ export function Plan({ data }: { data: AppData }) {
                   <button class="row between" style="width:100%;background:none;border:0;padding:0;cursor:pointer;text-align:left" onClick={() => setOpenWeek(openWeek === w.index ? null : w.index)}>
                     <div>
                       <b>{w.label}</b> <span class="faint small">· {fmtDate(w.start, { month: 'short', day: 'numeric' })}</span>
-                      <div class="faint small">{w.summary ? w.summary.replace(/^Week \d+: /, '').replace(/^./, (c) => c.toUpperCase()) : <>{plural(w.sessions.filter((s) => s.kind === 'ride').length, 'ride')}, {w.sessions.filter((s) => s.kind === 'strength').length} strength{w.sessions.some((s) => s.kind === 'walk') ? `, ${w.sessions.filter((s) => s.kind === 'walk').length} walk${w.sessions.filter((s) => s.kind === 'walk').length > 1 ? 's' : ''}` : ''} · {w.hours} h · <span title={fullNameTip('load')}>{w.tss} load</span></>}</div>
+                      <div class="faint small">{w.summary ? w.summary.replace(/^Week \d+: /, '').replace(/^./, (c) => c.toUpperCase()) : <>{plural(w.sessions.filter((s) => s.kind === 'ride').length, 'ride')}, {w.sessions.filter((s) => s.kind === 'strength').length} strength{w.sessions.some((s) => s.kind === 'walk') ? `, ${w.sessions.filter((s) => s.kind === 'walk').length} walk${w.sessions.filter((s) => s.kind === 'walk').length > 1 ? 's' : ''}` : ''} · {w.hours} h · <span title={fullNameTip('load')}>{metricNames().load} {w.tss}</span></>}</div>
                     </div>
                     <div class="row" style="gap:4px">
                       {w.sessions.map((s, k) => s.kind === 'ride' ? <div key={k} style="width:30px"><WorkoutProfile blocks={s.workout.blocks} height={16} ratio={1.9} /></div> : <KindDot key={k} kind={s.kind} />)}
@@ -301,7 +301,7 @@ export function Plan({ data }: { data: AppData }) {
                             {s.kind === 'ride' ? <WorkoutProfile blocks={s.workout.blocks} height={28} ratio={2.2} /> : <KindDot kind={s.kind} big />}
                             <div class="t">
                               <b>{s.workout.name} <span class="faint" style="font-weight:400">· {fmtDate(s.date, { weekday: 'short', day: 'numeric' })}</span></b>
-                              <span>{clock(s.seconds)} · {s.workout.test === 'ramp' && !shown(s.workout, profile).load ? '' : `${s.kind === 'ride' ? metricNames().load : oneLoadName()} ${s.tss} · `}{s.kind === 'ride' ? FAMILY_LABEL[s.workout.family] : KIND_LABEL[s.kind]}</span>
+                              <span title={s.kind === 'ride' ? fullNameTip('load') : undefined}>{clock(s.seconds)} · {s.workout.test === 'ramp' && !shown(s.workout, profile).load ? '' : `${s.kind === 'ride' ? metricNames().load : oneLoadName()} ${s.tss} · `}{s.kind === 'ride' ? FAMILY_LABEL[s.workout.family] : KIND_LABEL[s.kind]}</span>
                               <div class="muted small" style="margin-top:4px;white-space:normal;line-height:1.4">{s.reason}</div>
                             </div>
                           </div>

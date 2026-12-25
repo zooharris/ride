@@ -9,6 +9,7 @@ import { newId } from '../engine/workout';
 import { dayPossessive, setFirstDay } from './derived';
 import { onDeviceSync } from '../data/devicesync';
 import { stepSoon } from '../data/inStep';
+import { inBackground } from '../data/background';
 import { credentials, onSyncRunning, recheckMatches, syncRunning } from '../sync/syncService';
 import { setLastWeightLookup } from '../sync/intervals';
 import { lastDone, weightText } from '../engine/record';
@@ -107,7 +108,7 @@ export function useAppData(): AppData {
     listeners.add(load);
     // Once per launch: apply the matching rules to what this device already has, so a rule
     // change, a deleted recording or a refused match shows without waiting for a Sync.
-    if (!rechecked) { rechecked = true; recheckMatches().then((n) => { if (n) notify(); }).catch(() => {}); }
+    if (!rechecked) { rechecked = true; inBackground(() => recheckMatches().then((n) => { if (n) notify(); })); }
     return () => { alive = false; listeners.delete(load); };
   }, []);
   return data;

@@ -304,7 +304,7 @@ export function Today({ data }: { data: AppData }) {
           </div>
           <h2 style="font-size:28px;line-height:32px;font-weight:700;letter-spacing:-0.02em;margin:12px 0 2px">{workout.name}</h2>
           {workout.subtitle && <div style="color:var(--ink-2);font-size:15px">{workout.subtitle}</div>}
-          {!doneRide && <p class="muted small">{plan.status === 'completed' ? doneWords(plan) : `${durationWords(stats.seconds)} · ${figuresLine(stats)}`}</p>}
+          {!doneRide && <p class="muted small" title={workout.kind === 'ride' ? `${fullNameTip('load')}. ${fullNameTip('intensity')}.` : undefined}>{plan.status === 'completed' ? doneWords(plan) : `${durationWords(stats.seconds)} · ${figuresLine(stats)}`}</p>}
           {doneRide ? <DoneHero ride={doneRide} profile={profile} fallback={<WorkoutProfile blocks={workout.blocks} height={96} />} />
             : <div style="margin:14px 0 12px"><WorkoutProfile blocks={stats.w.blocks} height={96} hero targets={{ profile, basis: plan.basis, breath: workout.bases.includes('hr'), touch: true }} /></div>}
           {reasonFor(plan, workout) && <p style="font-size:14px;margin:0 0 4px">{reasonFor(plan, workout)}</p>}

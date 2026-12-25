@@ -9,7 +9,7 @@ import { snap } from './snap';
 import { availabilityOf, EQUIPMENT_SETS, GOAL_KINDS, riderAssessment, type GoalKey } from './sweep';
 import { addDays } from './load';
 import { onScale, scaleNow, setFamily, type MetricFamily } from './metrics';
-import { ADDED_FOR_STC } from '../library/batch3';
+import { ADDED_FOR_STC, SHORT_DAYS } from '../library/batch3';
 import { riderOf } from '../library/coverage';
 import { LIBRARY, libraryById } from '../library/workouts';
 import type { Goal } from './goals';
@@ -80,12 +80,12 @@ describe('the limit', () => {
 
 describe('a rider without a measured STC, or with one big enough for every ride', () => {
   const some = cases({ hours: [5, 8, 12], days: [4, 6] });
-  it('several hundred plans: none holds a ride added for the rule, and the rule on a big STC changes nothing in them', () => {
+  it('several hundred plans: none holds a ride added for the rule but those for short days, and the rule on a big STC changes nothing in them', () => {
     expect(some.length).toBeGreaterThan(500);
     let n = 0;
     for (const c of some) {
       const p = build(c);
-      expect(all(p).some((s) => ADDED_FOR_STC.has(id(s)))).toBe(false);
+      expect(all(p).some((s) => ADDED_FOR_STC.has(id(s)) && !SHORT_DAYS.has(id(s)))).toBe(false);
       if (n++ % 3 === 0) expect(said(build(c, { stc: { joules: 1e9, fast: 0.4 } }))).toBe(said(p));
     }
   }, 180_000);

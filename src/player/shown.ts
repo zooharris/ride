@@ -18,8 +18,9 @@ import { laidOut, RAMP_STEP, targetBand, type TimelineStep, wattsOnly } from './
  * a range, in watts only when the FTP is known.
  *
  * The planner's own sums (engine/contribution) go on counting the test as the Library writes it: the plans already on
- * calendars were built on that figure, and a re-check compares with it. So the fitness a plan is expected to bring, and
- * the choice of the sessions around the test, still rest on it.
+ * calendars were built on that figure, and a re-check compares with it. So the choice of the sessions around the test,
+ * and the fitness line worked out when a plan is built, still rest on it. The fitness ahead on every screen, the load of
+ * each day to come and what the coach is told use the figures here.
  */
 export interface Shown {
   w: Workout;

@@ -16,6 +16,7 @@ import type { IntervalsCredentials } from './intervals';
 import { applyAthleteNumbers, durationFor, fetchPowerCurve, fetchPowerStream, fetchRides, fetchWellness, deleteEvent, ICU_TYPE_FOR_KIND, sportOf, testConnection, updateActivityDescription, updateActivityType } from './intervals';
 import { onDeviceSync } from '../data/devicesync';
 import { keepInStep, stepSoon } from '../data/inStep';
+import { inBackground, later } from '../data/background';
 import { ensureHistories, refreshThresholds } from '../data/thresholds';
 import { getThresholdCtx, thresholdsOf } from '../engine/thresholdCtx';
 import { weightSystem } from '../engine/units';
@@ -187,7 +188,7 @@ async function pullAll(): Promise<SyncResult> {
   await takeReadings('intervals', wellness);
   // Once, after the update that added sleeping heart rate and breathing rate: fetch them for the older
   // mornings already on this device, so readiness over time has them too. Runs in the background.
-  if (!first) void backfillWellnessFields(c).then(() => backfillMoreFields(c));
+  if (!first) inBackground(() => backfillWellnessFields(c).then(() => backfillMoreFields(c)));
   if (first) await noteLoadedFrom(oldest);
 
   await db.sync.put({ key: 'intervals', athleteId: c.athleteId, lastActivitySync: new Date().toISOString(), lastWellnessSync: new Date().toISOString(), lastError: undefined, lastErrorAt: undefined });
@@ -195,12 +196,12 @@ async function pullAll(): Promise<SyncResult> {
   await keepInStep(c);
   // Antogo's own FTP and threshold heart-rate histories are filled in once, after the first merge (so a device takes
   // the history the rider's others already have); then whatever is out of step with them is worked out again.
-  void ensureHistories().then(() => startChangeOver()).catch(() => {});
+  inBackground(() => ensureHistories().then(() => startChangeOver()));
   // A new device catches up to the history the rider's other devices hold, in the background.
-  void matchHistory();
+  inBackground(matchHistory);
   // Stage 0 (22 Nov 2026): keep the whole history and each activity's original file on this device, in the
   // background, a little after the sync so the app is quick to use first.
-  setTimeout(() => { void keepHistory(c, { loadHistory: (back) => loadHistory(back, () => {}), onKept: (id) => changeOne(id, rescorer(), refreshSoon) }).then(() => startChangeOver()).then(() => improveEffective(c)).catch(() => {}); }, KEEP_DELAY_MS);
+  later(() => keepHistory(c, { loadHistory: (back) => loadHistory(back, () => {}), onKept: (id) => changeOne(id, rescorer(), refreshSoon) }).then(() => startChangeOver()).then(() => improveEffective(c)), KEEP_DELAY_MS);
   return { rides: rides.length, wellness: wellness.length, newIds };
 }
 
@@ -471,7 +472,8 @@ export function scoreActivity(r: Ride, profile: Pick<Profile, 'ftp' | 'lthr'> & 
   const onFoot = r.sport === 'walk' || r.sport === 'run';
   const lthr = used?.lthr?.value ?? (profile ? (onFoot ? footLthr(profile) : profile.lthr) : 0);
   const ladder = profile ? (onFoot ? { hr: footHrZones(profile), power: ridePowerZones(profile) } : rideLadders(profile)) : undefined;
-  const hrOnly = r.averageHr ? hrTss(r.seconds, r.averageHr, lthr, ladder) : 0;
+  // Over the time its timer ran, where that is known: a walk's or a lifting session's length counts its stops, its average heart rate does not.
+  const hrOnly = r.averageHr ? hrTss(Math.min(r.seconds, r.timerSeconds ?? r.seconds), r.averageHr, lthr, ladder) : 0;
   // One load for both families, unless a second is given.
   const set = (tss: number, basis: Ride['tssBasis'], effective?: number) => { setOneLoad(r, tss); r.tssBasis = basis; if (effective != null) r.effectiveLoad = effective; };
   // What was recorded can be scored, but not yet: its load comes with the first FTP or threshold heart rate the rider has
@@ -647,7 +649,7 @@ export function rescorer(): (r: Ride, p: Profile) => Promise<void> {
  */
 export async function startChangeOver(): Promise<number> {
   // Second copies of one recording (brought in from a file, and here already) are made one, here as after every sync.
-  void mergeFileCopies().then((n) => { if (n) void import('../ui/store').then((m) => m.notify()); }).catch(() => {});
+  inBackground(() => mergeFileCopies().then((n) => { if (n) void import('../ui/store').then((m) => m.notify()); }));
   await refreshThresholds();
   // A page open on the thresholds reads the histories when they appear.
   if (await ensureHistories()) void import('../ui/store').then((m) => m.notify());
@@ -664,9 +666,9 @@ async function improveEffective(c: IntervalsCredentials): Promise<number> {
   }, rescorer(), () => { void import('../ui/store').then((m) => m.notify()); });
 }
 // A merge with the rider's other devices may bring a changed history, setting or correction: what it touches is worked out again.
-onDeviceSync(() => { void startChangeOver().catch(() => {}); });
+onDeviceSync(() => inBackground(startChangeOver));
 // A choice of source made on another device (11 Dec 2026, Sources) is applied here: the days are worked out again.
-onDeviceSync(() => { setTimeout(() => { void applyArrivedChoices().then((n) => { if (n) void import('../ui/store').then((m) => m.notify()); }).catch(() => {}); }, 0); });
+onDeviceSync(() => { later(() => applyArrivedChoices().then((n) => { if (n) void import('../ui/store').then((m) => m.notify()); }), 0); });
 
 /** How long after a sync the keeping starts. */
 export const KEEP_DELAY_MS = 10_000;

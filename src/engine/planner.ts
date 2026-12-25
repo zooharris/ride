@@ -1,4 +1,4 @@
-import { family, fixedNumbers, numbersSet, plannedScoring, type MetricFamily, type NumbersSet, type PlannedScoring } from './metrics';
+import { family, fixedNumbers, numbersSet, plannedScoring, shortDayRides, type MetricFamily, type NumbersSet, type PlannedScoring } from './metrics';
 import type { Assessment } from './assessment';
 import { hm } from './assessment';
 import { demand, type Demand, type Goal } from './goals';
@@ -16,7 +16,7 @@ import { LIBRARY } from '../library/workouts';
 import { readyMadeSessions } from '../library/sessions';
 import { knownFtp, knownLthr, numbersToFind } from './known';
 import type { Stc } from './stc';
-import { ADDED_FOR_STC } from '../library/batch3';
+import { ADDED_FOR_STC, SHORT_DAYS } from '../library/batch3';
 
 /**
  * The planner: an assessment of the rider and a model of the goal go in; a
@@ -115,6 +115,8 @@ export interface PlanRequest {
   doneToday?: SessionKind[];
   /** The rider's STC, once a test has measured it (24 Dec 2026): the plan then chooses no ride that would use more than the share in stcRule. Absent: chosen for as before. */
   stc?: Stc;
+  /** The test's length on its own card for this rider, in minutes (24 Dec 2026), for the sentence that says no day can hold it. Absent: as the Library writes it. */
+  testMinutes?: number;
   /** What the rider has actually done this week up to today, planned or not, so the days left can respond to it. */
   done?: Array<{ date: string; tss: number; seconds: number; intensity?: number; kind?: SessionKind }>;
 }
@@ -170,6 +172,8 @@ export interface Plan {
   scoring?: PlannedScoring;
   /** Which set of Antogo's fixed numbers it was built on (23 Dec 2026). Absent: the first, or a conventional plan, whose numbers are the same in both. */
   numbers?: NumbersSet;
+  /** Whether it chose from the rides added for short days (24 Dec 2026). Absent: it did not. */
+  shortDays?: boolean;
 }
 
 const DAY = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
@@ -286,6 +290,7 @@ export function generatePlan(req: PlanRequest): Plan {
   };
   const ftp = knownFtp(profile), rider = req.stc && ftp ? { ftp, stc: req.stc } : undefined;
   const library = shopLibrary(req.basis, av.equipment, req.ownWorkouts ?? []);
+  const everyRide = [...library.rides, ...(library.shortRides ?? [])];
   // Variety: what was picked in the last three weeks, from this run and from the calendar before it.
   const picks: Array<{ date: string; id: string }> = [...(req.recentPicks ?? [])];
   const recentFor = (weekStart: string) => {
@@ -365,8 +370,8 @@ export function generatePlan(req: PlanRequest): Plan {
     const coming = (req.onCalendar ?? []).filter((x) => x.date >= weekStart && x.date < addDays(weekStart, 7)).map((x) => x.id), keep = new Set(coming);
     // What the week holds twice, the days already ridden counted, is kept twice (shop.ts, onCalendarTwice).
     const inWeek = [...coming, ...fixedSessions.map((x) => x.workout.libraryId ?? x.workout.id)], twice = new Set(coming.filter((id) => inWeek.filter((x) => x === id).length > 1));
-    const shop = shopWeek(need, slots, { ...ctxBase, test, testBasis: findLthr ? 'hr' : undefined, recent: recentFor(weekStart), heldFamilies: held?.length ? held : undefined, onCalendar: keep.size ? keep : undefined, onCalendarTwice: twice.size ? twice : undefined, keepOn: req.keepBudgets && held?.length ? new Map((req.onCalendar ?? []).filter((x) => library.rides.some((w) => w.id === x.id)).map((x) => [x.date, x.id])) : undefined }, refit ? { before: req.notBefore!, sessions: fixedSessions } : undefined);
-    const shopped = keepDays(keepEasy(shop.sessions, req.onCalendar, library.rides, slots, need.budgetTss, fixedSessions.reduce((t, x) => t + x.tss, 0)), req.onCalendar);
+    const shop = shopWeek(need, slots, { ...ctxBase, test, testBasis: findLthr ? 'hr' : undefined, recent: recentFor(weekStart), heldFamilies: held?.length ? held : undefined, onCalendar: keep.size ? keep : undefined, onCalendarTwice: twice.size ? twice : undefined, calendarOn: req.onCalendar?.length ? new Map(req.onCalendar.filter((x) => everyRide.some((w) => w.id === x.id)).map((x) => [x.date, x.id])) : undefined, keepOn: req.keepBudgets && held?.length ? new Map((req.onCalendar ?? []).filter((x) => everyRide.some((w) => w.id === x.id)).map((x) => [x.date, x.id])) : undefined }, refit ? { before: req.notBefore!, sessions: fixedSessions } : undefined);
+    const shopped = keepDays(keepEasy(shop.sessions, req.onCalendar, everyRide, slots, need.budgetTss, fixedSessions.reduce((t, x) => t + x.tss, 0)), req.onCalendar);
     let sessions = refit ? [...fixedSessions, ...shopped] : shopped;
     const testHere = shopped.find((x) => x.workout.family === 'test');
     if (testHere) { testPending = undefined; checkPending = false; testOn ??= testHere; }
@@ -377,6 +382,7 @@ export function generatePlan(req: PlanRequest): Plan {
 
     if (refit) sessions = refitWeek(sessions, req);
     for (const x of sessions) picks.push({ date: x.date, id: x.workout.libraryId ?? x.workout.id });
+    for (const id of shop.stoodIn ?? []) picks.push({ date: weekStart, id });
     if (sessions.length === 0 && awayDays[i] === 0 && !isEvent) return;   // a first week already over; a week away stays, empty, so the timeline keeps its shape
     for (const s of sessions) if (s.kind === 'ride' && s.seconds > longestPlanned) longestPlanned = s.seconds;
     const total = sessions.reduce((s, x) => s + x.tss, 0);
@@ -407,7 +413,7 @@ export function generatePlan(req: PlanRequest): Plan {
   const testWords = (): string | undefined => {
     if (finder && wanted) return testOn
       ? `${wanted.test === 'ramp' ? 'The Ramp Test' : 'The threshold heart-rate test'} is on your first riding day, ${forDate(testOn.date, true)}, because ${wanted.why}. ${feel ? 'Your other rides that week are easy and go by feel. The harder rides, which need a target, start the week after.' : 'Until you have ridden it, your rides go by heart rate.'}`
-      : `Your plan needs ${wanted.test === 'ramp' ? 'the Ramp Test' : 'the threshold heart-rate test'}, because ${wanted.why}, but ${daysWithTime.some((i) => av.hours[i] * 60 + 2 >= contribution(finder).minutes) ? 'no riding day comes before the event that has' : 'no day in your week has'} the ${Math.round(contribution(finder).minutes)} minutes it takes.${feel ? ' Every ride is an easy one, ridden by feel, until that number is known.' : ''}`;
+      : `Your plan needs ${wanted.test === 'ramp' ? 'the Ramp Test' : 'the threshold heart-rate test'}, because ${wanted.why}, but ${daysWithTime.some((i) => av.hours[i] * 60 + 2 >= contribution(finder).minutes) ? 'no riding day comes before the event that has' : 'no day in your week has'} the ${wanted.test === 'ramp' && req.testMinutes || Math.round(contribution(finder).minutes)} minutes it takes.${feel ? ' Every ride is an easy one, ridden by feel, until that number is known.' : ''}`;
     const s = a.ftpStatus, byHr = testOn && testOn.workout.bases.length === 1 && testOn.workout.bases[0] === 'hr';
     if (testOn) return `A test is planned for ${forDate(testOn.date, true)}${findLthr ? ', because your threshold heart rate is not known yet, and this test finds it.' : s.value === 'stale' ? `, because no recent hard ride shows whether your ${byHr || !knownFtp(req.profile) ? 'threshold heart rate' : 'FTP'} is still right.` : `. ${s.note}`}`;
     return s.value === 'fresh' && s.confidence !== 'none' && goal.kind !== 'weight' ? `No test is planned. ${s.note}` : undefined;
@@ -427,7 +433,7 @@ export function generatePlan(req: PlanRequest): Plan {
   const over = overDay(weeks, av);
   if (over) decisions.push(over);
   const { advice, fix } = buildAdvice(verdict, d, projectedCtl, longestPlanned, formOnDay, goal, weeks.length, capTss, weeks, a.fitness.ctl);
-  return { weeks, demand: d, projection, goalDate, requiredCtl: d.requiredCtl, projectedCtl, formOnDay, longestPlanned, verdict, advice, ...(fix ? { fix } : {}), decisions, qualityScores, family: family(), scoring: plannedScoring(), ...(family() === 'effective' && numbersSet() !== 1 ? { numbers: numbersSet() } : {}) };
+  return { weeks, demand: d, projection, goalDate, requiredCtl: d.requiredCtl, projectedCtl, formOnDay, longestPlanned, verdict, advice, ...(fix ? { fix } : {}), decisions, qualityScores, family: family(), scoring: plannedScoring(), ...(family() === 'effective' && numbersSet() !== 1 ? { numbers: numbersSet() } : {}), ...(shortDayRides() ? { shortDays: true } : {}) };
 }
 
 /**
@@ -445,7 +451,8 @@ function projectFrom(a: Assessment, from: string, to: string, loads: Array<{ dat
 /**
  * The Library the plan shops from, for the rider's basis and equipment, with their own workouts alongside. The rides of
  * batch 3 are kept apart: the shopper turns to them only when the ride it would have chosen asks too much of the rider's
- * STC, so every other choice is made from the rides it always was.
+ * STC, so every other choice is made from the rides it always was. The eight of them for short days are
+ * choices for every rider in a plan built since 24 Dec 2026 (metrics shortDayRides), on the days they are for (shop, 7).
  */
 export function shopLibrary(basis: Basis, equipment: Equipment[], own: Workout[]): ShopLibrary {
   const eq = equipment.length ? equipment : (['bodyweight'] as Equipment[]);
@@ -455,6 +462,7 @@ export function shopLibrary(basis: Basis, equipment: Equipment[], own: Workout[]
     // Openers are power-only wherever they come from (one-minute efforts cannot be held by heart rate), so the basis does not restrict them.
     rides: [...own.filter((w) => w.kind === 'ride'), ...LIBRARY].filter((w) => (w.bases.includes(basis) || openers(w)) && !ADDED_FOR_STC.has(w.id)),
     insteadRides: LIBRARY.filter((w) => ADDED_FOR_STC.has(w.id) && w.bases.includes(basis)),
+    ...(shortDayRides() ? { shortRides: LIBRARY.filter((w) => SHORT_DAYS.has(w.id) && w.bases.includes(basis)) } : {}),
     strength: ready.filter((w) => w.kind === 'strength' && w.strength),
     mobility: [...own.filter((w) => w.kind === 'mobility'), ...ready.filter((w) => w.kind === 'mobility')],
     walks: ready.filter((w) => w.kind === 'walk'),
@@ -486,21 +494,27 @@ function keepEasy(sessions: PlannedSession[], onCalendar: Array<{ date: string; 
 /**
  * The same easy rides as the calendar has this week, on other days of it, are not a change: they stay on the days they
  * are on (22 Dec 2026). Fitting a week to its budget swaps easy rides one at a time, and a re-check, which starts from
- * the calendar's rides, can end with the same ones in another order.
+ * the calendar's rides, can end with the same ones in another order. The same goes for the week's strength sessions
+ * (24 Dec 2026), where each still fits the time its day now gives strength.
  */
 function keepDays(sessions: PlannedSession[], onCalendar: Array<{ date: string; id: string }> | undefined): PlannedSession[] {
   if (!onCalendar?.length) return sessions;
-  const easy = sessions.filter((x) => x.kind === 'ride' && (x.type === 'endurance' || x.type === 'recovery'));
+  const easy = sessions.filter((x) => x.kind === 'ride' && (x.type === 'endurance' || x.type === 'recovery')), lifting = sessions.filter((x) => x.kind === 'strength');
+  return keepOrder(keepOrder(sessions, easy, onCalendar), lifting, onCalendar, 5 * 60);
+}
+/** `easy`: the sessions looked at. `longer`: how much longer than the one it replaces a session put back may be, seconds; absent, any. */
+function keepOrder(sessions: PlannedSession[], easy: PlannedSession[], onCalendar: Array<{ date: string; id: string }>, longer = Infinity): PlannedSession[] {
   const idOf = (x: PlannedSession) => x.workout.libraryId ?? x.workout.id;
   const here = easy.map((x) => onCalendar.filter((c) => c.date === x.date && easy.some((y) => idOf(y) === c.id)).map((c) => c.id));
   if (easy.length < 2 || here.some((ids) => ids.length !== 1)) return sessions;
   const was = here.map((ids) => ids[0]), now = easy.map(idOf);
   if (was.join() === now.join() || [...was].sort().join() !== [...now].sort().join()) return sessions;
+  if (easy.some((x, i) => easy[now.indexOf(was[i])].seconds > x.seconds + longer)) return sessions;
   return sessions.map((x) => {
     const i = easy.indexOf(x);
     if (i < 0) return x;
-    const { workout, seconds, tss, type } = easy[now.indexOf(was[i])];
-    return { ...x, workout, seconds, tss, type };
+    const { workout, seconds, tss, type, reason } = easy[now.indexOf(was[i])];
+    return { ...x, workout, seconds, tss, type, ...(x.kind === 'strength' ? { reason } : {}) };
   });
 }
 

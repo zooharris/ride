@@ -1,5 +1,6 @@
 import { shownLoad } from '../../player/shown';
 import { RowLines } from '../RowLines';
+import { fullNameTip } from '../glossary';
 import { metricNames, midSentence } from '../../engine/metrics';
 import { useEffect, useMemo, useState } from 'preact/hooks';
 import { How } from '../lab/Scope';
@@ -160,7 +161,7 @@ export function PlanPage({ data, id, editing }: { data: AppData; id: string; edi
               <details class="panel" key={w.start} open={w.start === thisWeek || w.start === addDays(thisWeek, 7)} style="padding:10px 14px">
                 <summary class="row between" style="cursor:pointer;gap:8px">
                   <span class="small"><b>Week of {fmtDate(w.start, { month: 'short', day: 'numeric' })}</b> <span class="muted">· {w.label || w.phase}{away ? ' · away part of the week' : ''}</span></span>
-                  <span class="faint small" style="flex:none;text-align:right"><RowLines groups={[`${ws.length} session${ws.length === 1 ? '' : 's'}`, `${metricNames().load} ${w.tss}`]} /></span>
+                  <span class="faint small" style="flex:none;text-align:right"><RowLines title={fullNameTip('load')} groups={[`${ws.length} session${ws.length === 1 ? '' : 's'}`, `${metricNames().load} ${w.tss}`]} /></span>
                 </summary>
                 {w.summary && <p class="small muted" style="margin:8px 0 0">{w.summary.charAt(0).toUpperCase() + w.summary.slice(1)}</p>}
                 <div class="stack" style="gap:6px;margin-top:10px">

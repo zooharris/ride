@@ -37,7 +37,7 @@ export function rideFromParsed(p: ParsedActivity): Ride {
   return {
     id: `file-${p.startUnix}-${type}`, date: p.startLocal.slice(0, 10), startTime: p.startLocal, startUtc: new Date(p.startUnix * 1000).toISOString(), startFromFile: true,
     name: `${part} ${NOUN[sport]}`, type, sport,
-    seconds: durationFor(sport, p.movingS, p.elapsedS), movingSeconds: p.movingS, elapsedSeconds: p.elapsedS,
+    seconds: durationFor(sport, p.movingS, p.elapsedS), movingSeconds: p.movingS, elapsedSeconds: p.elapsedS, ...(p.movingS && p.movingS < p.elapsedS ? { timerSeconds: p.movingS } : {}),
     distanceM: p.distanceM, elevationM: p.ascentM != null ? Math.round(p.ascentM) : undefined, elevationLossM: p.descentM != null ? Math.round(p.descentM) : undefined,
     calories: p.calories, averageSpeedMs: avg, device: p.device, source: 'file', ...(p.ftp ? { ftpDevice: p.ftp } : {}),
   };

@@ -1,4 +1,6 @@
-import { fullNameTip } from '../glossary';
+import { fullNameTip, leadTerm } from '../glossary';
+import { timePlace } from '../axisLabels';
+import { agreedBand, bandWords } from '../../player/smooth';
 import { plural } from '../../engine/plural';
 import { HEALTH_SAVE, saveSession } from '../../health';
 import { appHealth } from '../../shell';
@@ -285,7 +287,7 @@ function PhoneSteps({ ride, profile, title }: { ride: ActiveRide; profile: Profi
   );
 }
 
-interface Cell { label: string; value: string | number; unit?: string; note?: string; cls?: string }
+interface Cell { label: string; value: string | number; unit?: string; note?: string; cls?: string; /** Its full name and what it is, on hover. */ tip?: string }
 /** One of the readings beside the big number: its live value, a line about it, and what the ride has made of it so far. */
 interface Reading extends Cell { key: string; /** The target, kept beside the name when there is no room for a line of its own. */ aim?: string; foot?: [string, string][]; brief?: string }
 
@@ -403,7 +405,10 @@ function RideBoard({ ride, profile, rider, shape }: { ride: ActiveRide; profile:
   const cadence = ride.live.cadence != null ? Math.round(ride.live.cadence) : undefined;
   const speed = ride.live.speedKmh != null ? mph(ride.live.speedKmh, profile) : undefined;
   const lthrKnown = !!knownLthr(profile);
-  const st = step && !step.step.allOut ? ride.band.state : undefined;
+  const settledAs = step && !step.step.allOut ? ride.band.state : undefined;
+  // By power, a number inside the range is never said to be under or over it (player/smooth).
+  const pb = settledAs && !byHr && !byBreath && ride.shownWatts != null && knownFtp(profile) ? targetBand(step!, 'power', profile, e.scale) : undefined;
+  const st = pb && agreedBand(ride.shownWatts!, ride.shownWatts, pb.low, pb.high) === 'on' ? 'on' : settledAs;
   const zoneWord = st === 'on' ? 'in zone' : st === 'under' ? 'below zone' : st === 'over' ? 'above zone' : undefined;
 
   // The live readings in brief, for the Workout page.
@@ -433,8 +438,8 @@ function RideBoard({ ride, profile, rider, shape }: { ride: ActiveRide; profile:
   const readings = (byBreath ? [pwR, hrR, cadR, spR] : byHr ? [pwR, brR, cadR, spR] : [hrR, brR, cadR, spR]).filter((c): c is Reading => !!c);
 
   // The ride so far: the totals that suit what the ride is ridden by.
-  const load: Cell = { label: shape === 'side' ? t.loadName : briefLoad(t.loadName), value: t.load ?? dash, unit: t.waiting ? NOT_KNOWN : planned ? `of ${planned.tss}` : '' }, m = metricNames();
-  const power3: Cell[] = [{ label: 'Avg power', value: t.avgPower ?? dash, unit: 'W' }, { label: shape !== 'side' ? m.powerShort : m.power, value: t.np ?? dash, unit: 'W' }, { label: shape !== 'side' ? m.intensityShort : m.intensity, value: t.intensity?.toFixed(2) ?? dash, unit: '' }];
+  const load: Cell = { label: shape === 'side' ? t.loadName : briefLoad(t.loadName), value: t.load ?? dash, unit: t.waiting ? NOT_KNOWN : planned ? `of ${planned.tss}` : '', tip: fullNameTip('load') }, m = metricNames();
+  const power3: Cell[] = [{ label: 'Avg power', value: t.avgPower ?? dash, unit: 'W' }, { label: shape !== 'side' ? m.powerShort : m.power, value: t.np ?? dash, unit: 'W', tip: `${m.power}: ${leadTerm('power').short}` }, { label: shape !== 'side' ? m.intensityShort : m.intensity, value: t.intensity?.toFixed(2) ?? dash, unit: '', tip: fullNameTip('intensity') }];
   const soFar: Cell[] = byBreath ? [{ label: 'Avg breathing', value: avgVe ?? dash, unit: 'L/min' }, power3[0], { label: 'Work done', value: t.kj ?? dash, unit: 'kJ' }, load]
     : byHr ? [...(zoneTime ? [{ label: 'In zone', value: mmss(zoneTime.seconds), unit: zoneTime.share != null ? pct(zoneTime.share) : '' }] : []), { label: 'Average', value: t.avgHr ?? dash, unit: 'bpm' }, { label: 'Highest', value: t.maxHr ?? dash, unit: 'bpm' }, load]
     : [...power3, load];
@@ -459,7 +464,7 @@ function RideBoard({ ride, profile, rider, shape }: { ride: ActiveRide; profile:
   const soFarRow = (
     <section class="rd-card rb-sofar" style={`--n:${soFar.length}`}>
       <span class="caption rb-sofar-h"><span>The ride so far</span><span>So far</span></span>
-      {soFar.map((c) => <div key={c.label}><span class="caption">{c.label}</span><div><b class="num">{c.value}</b>{c.unit && <small> {c.unit}</small>}</div></div>)}
+      {soFar.map((c) => <div key={c.label} title={c.tip}><span class="caption">{c.label}</span><div><b class="num">{c.value}</b>{c.unit && <small> {c.unit}</small>}</div></div>)}
     </section>
   );
   const chartCard = (
@@ -841,7 +846,7 @@ function Hero({ ride, profile, trainerOk, bare }: { ride: ActiveRide; profile: P
   const w = ride.shownWatts;
   // The marker and the label use the calmer reading (smooth.ts); the big number stays the rider's chosen average.
   const mw = ride.markerWatts ?? w;
-  const state = band && mw != null ? ride.band.state : undefined;
+  const settled = band && mw != null ? ride.band.state : undefined, state = settled && agreedBand(mw!, w, band!.low, band!.high) === 'on' ? 'on' : settled;
   const span = band ? Math.max(30, band.mid * 0.25) : 1;
   const pos = (x: number) => Math.max(0, Math.min(100, band ? ((x - (band.mid - span)) / (2 * span)) * 100 : 50));
   const ergNow = e.mode === 'erg' && trainerOk;
@@ -860,7 +865,7 @@ function Hero({ ride, profile, trainerOk, bare }: { ride: ActiveRide; profile: P
             <div class="rd-band-ok" style={`left:${pos(band.low)}%;width:${Math.max(2, pos(band.high) - pos(band.low))}%`} />
             {mw != null && <div class="rd-band-mark" style={`left:${pos(mw)}%`} />}
           </div>
-          <div class="rd-band-words"><span>Too easy</span><span>{mw != null ? (state === 'on' || (mw >= band.low && mw <= band.high) ? 'In the range' : `${Math.max(1, Math.round(mw < band.low ? band.low - mw : mw - band.high))} W ${mw < band.low ? 'under' : 'over'} the range`) : ''}</span><span>Too hard</span></div>
+          <div class="rd-band-words"><span>Too easy</span><span>{bandWords(state, mw, w, band.low, band.high)}</span><span>Too hard</span></div>
         </>
       ) : <div class="rd-target"><span class="muted">{e.workoutDone && ride.timeline.length ? 'Workout complete: ride on, or end the ride.' : step?.step.allOut ? ALL_OUT_WORDS : noNumber && step ? `Zone ${step.zone}, ${pct(step.mid * e.scale)} of FTP, by feel: your FTP is not known yet.` : 'Free ride: no target.'}</span></div>}
       {!bare && <><div class="rd-grow" /><PowerControls ride={ride} trainerOk={trainerOk} /></>}
@@ -1111,7 +1116,7 @@ export function RideChart({ timeline, samples, profile, position, live, by = 'po
         </svg>
       )}
       <div class="rd-chart-x" aria-hidden="true">
-        {ticks.filter((t) => !(nowX != null && live && Math.abs(x(t) - nowX) < W * (timeline.some((s) => s.open) ? 0.1 : 0.045))).map((t) => <span key={t} style={t === 0 ? 'left:0' : `left:${(t / total) * 100}%;transform:translateX(-50%)`}>{clock(t)}</span>)}
+        {ticks.filter((t) => !(nowX != null && live && Math.abs(x(t) - nowX) < W * (timeline.some((s) => s.open) ? 0.1 : 0.045))).map((t) => <span key={t} style={timePlace(t / total)}>{clock(t)}</span>)}
         {nowX != null && live && <span class="now" style={`left:${(nowX / W) * 100}%;transform:translateX(-50%)`}>Now</span>}
       </div>
     </div>
@@ -1241,7 +1246,7 @@ export function RideDone({ rec, workout, planned, timeline, profile, recovered, 
 
   // The ride's six numbers (five where one has nothing to show), by what the ride was ridden by.
   // With no FTP and no threshold heart rate yet there is nothing to score it with: said, never worked out on a stand-in.
-  const load: Cell = { label: brief ? briefLoad(t.loadName) : t.loadName, value: t.load ?? '—', unit: t.waiting ? 'not known yet' : rec.simulated ? '· practice' : plannedStats ? `of ${plannedStats.tss}` : undefined };
+  const load: Cell = { label: t.loadName, value: t.load ?? '—', unit: t.waiting ? 'not known yet' : rec.simulated ? '· practice' : plannedStats ? `of ${plannedStats.tss}` : undefined };
   const length: Cell = { label: 'Duration', value: clock(t.seconds) };
   const avgHr: Cell = { label: 'Average heart rate', value: t.avgHr ?? '—', unit: 'bpm' };
   const topHr: Cell = { label: 'Highest heart rate', value: t.maxHr ?? '—', unit: 'bpm' };

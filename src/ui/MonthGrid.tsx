@@ -53,13 +53,16 @@ export function shiftMonth(month: string, n: number): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
 }
 
+/** The leading load by its full name, on two lines where the week column needs them. */
+export const LoadName = () => <span class="faint mn-name" title={fullNameTip('load')}>{metricNames().load}</span>;
+
 /** The week column: training load done against planned, with a bar that fills as the week is done. */
 export function WeekNote({ done, planned, tag }: { done: number; planned: number; tag?: string }) {
   const share = planned > 0 ? Math.min(1, done / planned) : done > 0 ? 1 : 0;
   return (
     <>
       <span><b class="num">{done}</b>{planned > 0 && <span class="faint"> of {planned}</span>}</span>
-      <span class="faint" title={fullNameTip('load')}>load</span>
+      <LoadName />
       <span class="mn-bar" title={planned > 0 ? `${Math.round(share * 100)}% of the week's planned ${midSentence(metricNames().load)} done` : undefined}><i style={`width:${Math.round(share * 100)}%`} /></span>
       {tag && <span class="mn-tag">{tag}</span>}
     </>

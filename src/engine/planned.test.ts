@@ -67,11 +67,11 @@ describe('a plan built before is checked again as it was built', () => {
       expect(workoutStats(w.blocks).tss).toBe(51); expect(contribution(w).tss).toBe(51);
       expect(fixedNumbers().load).toMatchObject({ hardMinute: 1.25, hardDay: 20 }); expect(fixedNumbers().load.budgetHour).toBe({ conventional: 55, effective: 40 }[family]);   // and the first set of numbers
     });
-    expect(scaleNow()).toEqual({ family: 'conventional', scoring: 'simulated', numbers: 2 });
+    expect(scaleNow()).toMatchObject({ family: 'conventional', scoring: 'simulated', numbers: 2 });
     expect(contribution(w).tss).toBe(workoutStats(w.blocks).tss);         // nothing kept from one scale shows on the other
     expect(workoutStats(w.blocks).tss).not.toBe(51);
     expect(() => onScale({ family: 'effective', scoring: 'steps' }, () => { throw new Error('x'); })).toThrow();
-    expect(scaleNow()).toEqual({ family: 'conventional', scoring: 'simulated', numbers: 2 });
+    expect(scaleNow()).toMatchObject({ family: 'conventional', scoring: 'simulated', numbers: 2 });
   });
 });
 

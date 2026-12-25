@@ -4,7 +4,7 @@ import type { Article } from '../articles';
 import { Facts, Note, Sec, Step, Steps, Table } from '../parts';
 import { Shot } from '../Shot';
 import { EASY_MIDDLE, EASY_RIDDEN_PCT, EASY_TOP_PCT, EXAMPLE_FTP, LEAST_ROAD, LEAST_TRAINER, points, RANGE_KINDS, REAL_RPM, REAL_STEP_POINTS, SPRINT_SECONDS, STC_MOST, SWEET_MIDDLE, wattsAt } from '../figures';
-import { keyWords } from '../../dataWords';
+import { COACH_KEEPS, keyWords } from '../../dataWords';
 
 /**
  * The pages of "Your training" (23 Dec 2026): what used to be the long accounts folded away at the foot of Today, Plan,
@@ -1277,7 +1277,7 @@ export const TRAINING_PAGES: Article[] = [
           <Step title="Press Save">The coach is ready to use.</Step>
         </Steps>
         <Sec>Privacy and cost</Sec>
-        <p>{keyWords('the provider')} Your questions and training go straight from {APP_SHORT_NAME} to the provider and nowhere else. The provider charges you for what you use. A day’s views and a few questions usually cost a few cents, and your account with the provider shows exactly what you have spent. If you use Apple Health, {APP_SHORT_NAME} asks you before it shares those readings with the provider.</p>
+        <p>{keyWords('the provider')} Your questions and training go straight from {APP_SHORT_NAME} to the provider. What the coach writes back is kept with your data, so it also goes to your Antogo folder or your Intervals.icu note, if you use one. Settings, Connections, Your coach lists what the provider receives. {COACH_KEEPS} The provider charges you for what you use. A day’s views and a few questions usually cost a few cents, and your account with the provider shows exactly what you have spent. If you use Apple Health, {APP_SHORT_NAME} asks you before it shares those readings with the provider.</p>
       </>
     ),
   }),

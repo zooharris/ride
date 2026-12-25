@@ -162,7 +162,7 @@ function OnPhone({ s }: { s: HubState }) {
             <ol class="cx-ol">
               <li><span>1</span><span><b>Apple asks you</b> which readings Antogo may read. You choose each one.</span></li>
               <li><span>2</span><span><b>Antogo reads them</b> each time it opens, and shows which app or device wrote each one.</span></li>
-              <li><span>3</span><span><b>Your other devices receive them</b> through your Antogo folder, your Mac included.</span></li>
+              <li><span>3</span><span><b>They are kept in Antogo on {thisDevice()}.</b> If you use your Antogo folder, the readings and workouts are also written there, so your other devices receive them, your Mac included. They are in every backup file you make too. Antogo does not encrypt either copy.</span></li>
             </ol>
           </Card>
           <Card title="What Antogo asks to read, and why">

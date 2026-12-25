@@ -12,7 +12,7 @@ import { Crumbs, Glyph, HUB, Pill, Promise_, ROUTES_WORDS, Row, Section, Switch,
 import { onAuto, useHubState, type HubState } from './state';
 import { INTERVALS_IS, INTERVALS_STANDING } from '../intervalsWords';
 import { READING_KINDS } from '../../data/sources';
-import { garminKeyWords, keyWords } from '../dataWords';
+import { garminKeyWords, keyWords, MATCHED } from '../dataWords';
 
 /**
  * Settings › Connections (11 Dec 2026, boards 1 and 5): one page for everything Antogo can connect to, in the order the
@@ -63,7 +63,7 @@ function HubBody({ s }: { s: HubState }) {
           state={state(s.intervals, 'Connected', 'Not connected')} action={go(`${HUB}/intervals`, s.intervals ? 'Manage' : 'Connect')} last={false} />
         <Row icon="file" name="Files" last
           what={<><span class="long">Add any ride file by hand, or drop it in your Antogo folder. Always available.</span><span class="short">Add any ride file by hand</span></>}
-          explain="Any .fit, .tcx or .gpx file from any device or app, or your device maker's whole-account export. It needs nobody's permission and always works. A ride already here is never added twice."
+          explain={"Any .fit, .tcx or .gpx file from any device or app, or your device maker's whole-account export. It needs nobody's permission and always works. " + MATCHED}
           action={<AddFilesButton label="Add files" />} />
       </Section>
 

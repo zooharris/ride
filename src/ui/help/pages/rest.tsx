@@ -4,7 +4,7 @@ import { family, fixedNumbers, metricNames, midSentence } from '../../../engine/
 import { inApp } from '../../../shell';
 import type { Article } from '../articles';
 import { Note, Sec, Step, Steps, Table } from '../parts';
-import { keyWords } from '../../dataWords';
+import { keyWords, MATCHED, MATCH_CAN_BE_WRONG, NOTE_HOLDS } from '../../dataWords';
 
 /**
  * The pages of "Connect Intervals.icu", "Your first week", "Ride a workout outdoors", "Send a session to your device",
@@ -605,7 +605,7 @@ const SETTINGS_PAGES: Article[] = [
         <Table head={['Choice', 'What it does']} rows={[
           ['Antogo folder', 'Your devices exchange changes through your Antogo folder. It carries your plan and settings, your activities and your readings, and never your keys.'],
           ['Off', 'The device stands alone. You can move data with a backup file.'],
-          ['Through Intervals.icu', 'Riders who have connected Intervals.icu can keep using this earlier way. A private note named “App backup” in your calendar there, dated 31 December 2099, carries the plan, the calendar and settings only. This way will be removed in time.'],
+          ['Through Intervals.icu', `Riders who have connected Intervals.icu can keep using this earlier way. A private note named “App backup” in your calendar there, dated 31 December 2099, holds ${NOTE_HOLDS}. It does not hold your activities or daily readings. This way will be removed in time.`],
         ]} />
         <p>A device uses one way at a time. When one device starts to use your Antogo folder, any others still using the note are told, and stop writing to it.</p>
         <Sec>The buttons</Sec>
@@ -632,7 +632,7 @@ const SETTINGS_PAGES: Article[] = [
           ['Your Antogo folder could not be reached, a file is still arriving, or the storage service has made a second copy of a file', 'Today and Settings say so, and the device tries again by itself.'],
         ]} />
         <Sec>Activities and readings</Sec>
-        <p>Activities travel as their original files. Each device puts in the files it holds and takes in those it lacks, and nothing is added twice. Any ride file that you place in the “rides” folder inside your Antogo folder, under any name, is taken in too. An activity with no file does not travel. When you delete an activity, its file stays in your Antogo folder but is not taken in again unless you add it by hand.</p>
+        <p>Activities travel as their original files. Each device puts in the files it holds and takes in those it lacks. {MATCHED} Any ride file that you place in the “rides” folder inside your Antogo folder, under any name, is taken in too. An activity with no file does not travel. When you delete an activity, its file stays in your Antogo folder but is not taken in again unless you add it by hand.</p>
         <p>Sleep, weight, resting heart rate and other daily readings travel with the name of the source they came from. A device takes only the readings it lacks, and Sources decides which one is used for each day.</p>
       </>
     ),
@@ -664,7 +664,7 @@ const SETTINGS_PAGES: Article[] = [
         <Table head={['Control', 'What it does']} rows={[
           ['Back one year, Back two years', 'That much older history is loaded from Intervals.icu.'],
           ['A date, and Load', 'Everything from the date you choose is loaded.'],
-          ['Add activity files', 'You bring in .fit, .tcx or .gpx files from any device or app. An activity already here is never added twice.'],
+          ['Add activity files', `You bring in .fit, .tcx or .gpx files from any device or app. ${MATCHED}`],
         ]} />
         <Sec>While it loads</Sec>
         <p>History arrives two months at a time, with a bar that shows progress, and you can go on using the app. If loading stops partway, what arrived is kept. Press the button again to continue.</p>
@@ -743,7 +743,7 @@ const TROUBLE_PAGES: Article[] = [
           ['Is not on any platform you have connected', 'Get its file from your device’s own app, and bring it in with Add files on Activities.'],
           ['Was deleted at Intervals.icu', `The activity disappears from ${APP_SHORT_NAME} at the next sync.`],
         ]} />
-        <p>Adding a file is always safe. An activity that is already here is never added a second time.</p>
+        <p>Adding a file never removes an activity. {MATCHED} {MATCH_CAN_BE_WRONG}</p>
       </>
     ),
   }),

@@ -10,7 +10,7 @@ import { fetchGarmin } from '../../sync/garminAuto';
 import { APP_SHORT_NAME } from '../../appName';
 import { ask } from '../ask';
 import { Card, Crumbs, HUB, Pill, Step, Ticks } from '../connect/parts';
-import { garminKeyWords, keyWords } from '../dataWords';
+import { garminKeyWords, keyWords, MATCHED } from '../dataWords';
 
 /**
  * Test a Garmin personal key (22 Nov 2026, Stage 0). Garmin shows a key once, when it is made, so the page keeps it
@@ -173,7 +173,7 @@ function GarminSource() {
     <div class="garmin-source">
         {!g.on ? (
           <>
-            <p class="small muted" style="margin:0 0 10px">The app reads Garmin's list of your activities and fetches the original file of each one that isn't here yet, one at a time in the background, then your daily wellness (HRV, sleep, resting heart rate, steps and the like). An activity already here is never added twice, and Garmin's own readings are used over copies that passed through another service (see Sources). Nothing is written to Garmin. The first time it goes back through everything Garmin has; after that it asks only for what is new, a little after the app opens and every few hours.</p>
+            <p class="small muted" style="margin:0 0 10px">The app reads Garmin's list of your activities and fetches the original file of each one that isn't here yet, one at a time in the background, then your daily wellness (HRV, sleep, resting heart rate, steps and the like). {MATCHED} Garmin's own readings are used over copies that passed through another service (see Sources). Nothing is written to Garmin. The first time it goes back through everything Garmin has; after that it asks only for what is new, a little after the app opens and every few hours.</p>
             <button class="btn primary" onClick={on}>Bring my activities and wellness from Garmin</button>
             {any && <p class="faint small" style="margin:10px 0 0">Turned off. Brought in so far: {n(g.added, 'activity', 'activities')} added, {n(g.days, 'day', 'days')} of wellness filled in.</p>}
           </>
@@ -188,7 +188,7 @@ function GarminSource() {
               <button class="btn primary sm" disabled={g.running} onClick={() => { void fetchGarmin(); }}>{g.running ? 'Fetching…' : 'Fetch from Garmin now'}</button>
               <button class="btn sm" onClick={off}>Stop bringing from Garmin</button>
             </div>
-            <p class="faint small" style="margin:10px 0 0">An activity already here is never added twice; one that was here without its original file gains it. For your daily readings, Garmin's own copy is used over one that passed through another service, unless you choose otherwise in Sources. Everything brought in is kept in the app and is in Back up everything. Nothing is written to Garmin.</p>
+            <p class="faint small" style="margin:10px 0 0">{MATCHED} One that was here without its original file gains it. For your daily readings, Garmin's own copy is used over one that passed through another service, unless you choose otherwise in Sources. Everything brought in is kept in the app and is in Back up everything. Nothing is written to Garmin.</p>
           </>
         )}
     </div>

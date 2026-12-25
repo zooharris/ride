@@ -14,7 +14,7 @@ import { applyAthleteNumbers, fetchRides, testConnection, type AthleteNumbers, t
 import { syncAll } from '../../sync/syncService';
 import { backupSummaryOf, enterAgainWords, fetchAutoBackup, restoreBackup, restoreBackupFile } from '../../data/backup';
 import { INTERVALS_STANDING } from '../intervalsWords';
-import { keyWords } from '../dataWords';
+import { keyWords, NOTE_HOLDS } from '../dataWords';
 import { DEVICE_CHOICE, DEVICES_ASK } from '../../data/devicesync';
 import { backupMade } from '../../data/restoreWords';
 import { deviceWords } from '../../data/deviceWords';
@@ -313,7 +313,7 @@ export function Onboarding() {
           <p class="small" style="margin:6px 0 10px"><b>{APP_SHORT_NAME} found its saved copy in your Intervals.icu account.</b></p>
           <ul class="small muted" style="margin:0 0 16px;padding-left:18px">
             <li><b>What it is:</b> a private note in your own Intervals.icu calendar (dated 31 Dec 2099), written by {APP_SHORT_NAME} on {noteDevice ? <>another of your devices ({noteDevice})</> : 'another of your devices'}.</li>
-            <li><b>What it holds:</b> your profile, settings, plans, calendar and your own workouts.</li>
+            <li><b>What it holds:</b> {NOTE_HOLDS}.</li>
             <li><b>What it doesn't hold:</b> your rides and recordings. Each device fetches those for itself.</li>
             <li><b>Last saved:</b> {new Date(backup.exportedAt).toLocaleString()}.</li>
           </ul>

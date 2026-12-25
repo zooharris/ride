@@ -4,6 +4,7 @@ import type { Article } from '../articles';
 import { Flow } from '../Flow';
 import { Facts, Note, Sec, Step, Steps, Table } from '../parts';
 import { Shot } from '../Shot';
+import { MATCHED, MATCH_CAN_BE_WRONG } from '../../dataWords';
 
 /**
  * The pages of "Activities", "Fitness over time" and "Download and export" (23 Dec 2026): what used to be three long
@@ -855,12 +856,12 @@ export const AFTER_PAGES: Article[] = [
     ),
   }),
   page('export', IN, {
-    id: 'export-add-results', title: 'After you bring files in', summary: 'What the summary says, why nothing is added twice, and how to undo it.', related: ['export-add-files', 'export-ftp-history'],
+    id: 'export-add-results', title: 'After you bring files in', summary: 'What the summary says, how a copy is recognized, and how to undo it.', related: ['export-add-files', 'export-ftp-history'],
     body: () => (
       <>
         <p class="h-lead">When the files have been read, a summary says what was added, what was already here, and what could not be read, with the reason for each.</p>
         <Sec>Activities that are already here</Sec>
-        <p>An activity is never added twice. Two are treated as the same when they are the same kind, start within two minutes of each other, and last within a tenth of the same time. The file is then kept with the activity you already have. If an activity you brought in later arrives through a connected platform too, the two become one.</p>
+        <p>{MATCHED} {MATCH_CAN_BE_WRONG} The file is then kept with the activity you already have. If an activity you brought in later arrives through a connected platform too, the two become one.</p>
         <Sec>If the files say what FTP your device had</Sec>
         <p>Many files record the FTP that was set on the device. The summary then lists what they say, in periods, such as “230 W from May 2024, then 244 W from June 2026”. It also says which of the new rides will use those figures, and which will use your FTP history. Nothing has been scored at this point.</p>
         <Table head={['You press', 'What happens']} rows={[
@@ -893,7 +894,7 @@ export const AFTER_PAGES: Article[] = [
     id: 'export-history', title: 'Keep your whole history safe', summary: 'How your original files are kept, and what a browser may clear.', related: ['backup', 'export-garmin'],
     body: () => (
       <>
-        <p class="h-lead">Your history is on your own device, and not with us. {APP_SHORT_NAME} keeps the original file of each activity where it can, so that your record does not depend on another service.</p>
+        <p class="h-lead">Your history is on your own device, and not with us. If you use your Antogo folder, your cloud storage holds a copy too. {APP_SHORT_NAME} keeps the original file of each activity where it can, so that your record does not depend on another service.</p>
         <Sec>If you use Intervals.icu</Sec>
         <p>Garmin has changed what Intervals.icu may pass on to other apps, so Garmin activities may arrive from there without their detail. {APP_SHORT_NAME} prepares for this by itself. After each Sync, it goes back to the start of your record in Intervals.icu, brings in every activity and day of wellness, and keeps each original file. It does this one file at a time. Settings, History shows how far it has got.</p>
         <p>If an activity ever arrives without its detail, its page shows it from the file kept here. If no file was kept, the page says so and explains how to get the original from Garmin Connect.</p>
@@ -1065,7 +1066,7 @@ export const AFTER_PAGES: Article[] = [
           ['What reads it', 'Other training apps, bike computers and spreadsheets can read the files.', `Only ${APP_SHORT_NAME} can restore it.`],
         ]} />
         <Sec>Looking inside a backup</Sec>
-        <p>A backup is a .zip file. If you open it, each activity’s original file is inside, exactly as it was recorded. Your recordings are therefore never locked inside {APP_SHORT_NAME}, even in a backup.</p>
+        <p>A backup is a .zip file. If you open it, the original file of each activity is inside, exactly as it was recorded, where this device has kept one. A workout read from Apple Health has a file that Antogo made from it. Your recordings are therefore never locked inside {APP_SHORT_NAME}, even in a backup.</p>
         <p>Backups made in earlier versions were a single .json file. They still restore.</p>
         <Note kind="warn" title="A backup can hold your keys">A file made with <b>Back up everything</b> includes the keys for the services you have connected, in plain text, so keep it where you keep passwords. One made with <b>Back up without keys</b> does not. An export never contains a key.</Note>
       </>

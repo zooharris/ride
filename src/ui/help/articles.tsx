@@ -15,7 +15,7 @@ import { Shot, type ShotName } from './Shot';
 import { NewsList, WHATS_NEW } from './whatsNew';
 import { metricNames } from '../../engine/metrics';
 import { INTERVALS_IS, INTERVALS_STANDING } from '../intervalsWords';
-import { garminKeyWords, keyWords } from '../dataWords';
+import { COACH_KEEPS, garminKeyWords, keyWords } from '../dataWords';
 
 /**
  * Help's articles (26 Nov 2026). Help is a set of short pages, one task or one screen each, grouped into a few
@@ -118,7 +118,7 @@ export const ARTICLES: Article[] = [
           { title: 'It learns', text: `${APP_SHORT_NAME} studies each ride and your recovery, and changes the plan when you need it changed.` },
         ]} />
         <p>{APP_SHORT_NAME} is different because it measures you as an individual. Two test rides give your Verified FTP, the highest power you can hold in a steady state; your STC (Supra-Threshold Capacity), the work you can do above that power; and your Recovery, which shows how quickly that capacity returns. {APP_SHORT_NAME} then scores each ride recorded with power by its Effective Power, one figure for how demanding the ride was. This is a new approach, chosen because it is truer to each rider's physiology than methods built on population averages. <A to="what-antogo-measures">What Antogo measures, and why</A> explains it.</p>
-        <Note title="It stands alone, and your data stays with you">You can plan, ride, record and review with {APP_SHORT_NAME} alone, with no account to make. Everything is kept on your own devices, not with us. To connect another platform, see <A to="connections">Antogo and other platforms</A>.</Note>
+        <Note title="It stands alone, and your data stays with you">You can plan, ride, record and review with {APP_SHORT_NAME} alone, with no account to make. Everything is kept on your own devices, not with us, except the copies you choose to make. <A to="connections">Antogo and other platforms</A> says what those are.</Note>
         <Facts items={[
           { title: 'iPhone and iPad', text: `The ${APP_SHORT_NAME} app connects to your trainer through the device's own Bluetooth.` },
           { title: 'Mac', text: 'You can download the Mac app from the foot of Settings in the browser version. It is signed by its maker and checked by Apple, so it opens with a double-click.' },
@@ -167,7 +167,7 @@ export const ARTICLES: Article[] = [
     body: () => (
       <>
         <p class="h-lead">{APP_SHORT_NAME} works by itself. You can plan, ride in the player or with {BIKE_COMPUTER_NAME}, and build your history there. Every connection is optional, and you can add or remove one at any time in Settings, Connections.</p>
-        <Note title="Your data stays yours">Everything is kept on your own devices. Antogo, the company, never receives it.</Note>
+        <Note title="Your data stays yours">Everything is kept on your own devices, and copied elsewhere only where you choose. Antogo, the company, never receives it.</Note>
         <h3>Bring your training in</h3>
         <Facts items={[
           { title: 'Garmin', text: 'With a personal key, the apps for Mac, iPhone and iPad fetch your data straight from Garmin. This is the most complete copy.' },
@@ -297,7 +297,7 @@ export const ARTICLES: Article[] = [
           <Step title="Enter it in Settings, Connections, Your coach">Then press <b>Test</b>, which asks the provider one short question to prove that the key works.</Step>
           <Step title="Read the coach's view on Today">You can ask the coach anything about your training from there.</Step>
         </Steps>
-        <Note title="What the provider receives">The provider receives your profile, summaries of your training and wellness, and what you type. This goes from {thisDevice()} straight to the provider, and never to us.</Note>
+        <Note title="What the provider receives">The provider receives your name, age, numbers and zones, your daily body readings, your activities as figures, your plan and calendar, your day notes word for word, and what you ask. Settings, Connections, Your coach lists all of it. This goes from {thisDevice()} straight to the provider, and never to us. {COACH_KEEPS}</Note>
         <Note kind="warn">An AI can be wrong. The coach gives general training information, not medical advice.</Note>
       </>
     ),
@@ -558,11 +558,11 @@ export const ARTICLES: Article[] = [
           { title: 'Activities', text: 'Activities travel as their original files (.fit, .tcx or .gpx), each stored once.' },
           { title: 'Wellness days', text: 'These are your daily readings, such as weight, sleep and resting heart rate.' },
         ]} />
-        <Note title="How activities travel">Each device adds the files it has and takes in those it lacks. An activity is never added twice. A long history takes a while the first time, and Settings shows the progress.</Note>
+        <Note title="How activities travel">Each device adds the files it has and takes in those it lacks. An activity that matches one already there is not added again (<A to="export-add-results">how a match is made</A>). A long history takes a while the first time, and Settings shows the progress.</Note>
         <Note title="Rides from other apps">The {BIKE_COMPUTER_NAME} bike computer app for iPhone puts your rides in your Antogo folder for you. You or another app can also put a ride file, under any name, in the “rides” folder inside your Antogo folder. Every device takes it in.</Note>
         <Note title="How wellness days travel">A device takes only the days or readings it lacks. It never replaces a reading it already has.</Note>
         <Note title="How quickly a change arrives">Your storage service usually delivers a change within a minute. If a file is listed before it is delivered, the app waits for it and tells you.</Note>
-        <Note title="What happens when you delete something">A plan, session, workout or activity you delete on one device is deleted from the others too. If this would remove more than a few things from a device, the app asks you first. A deleted activity's file stays in your Antogo folder but is not taken in again. A record of the deletion stays there too, with the activity's name, kind, date, start time, length and distance, so that it does not come back. To bring the activity back everywhere, add the file with Add files.</Note>
+        <Note title="What happens when you delete something">A plan, session, workout or activity you delete on one device is deleted from the others too. If this would remove more than a few things from a device, the app asks you first. A deleted activity's file stays in your Antogo folder but is not taken in again. A record of the deletion stays there too (<A to="trouble-correct">what it holds</A>). To bring the activity back everywhere, add the file with Add files.</Note>
         <Note title="What does not travel">Your keys stay on each device. An activity that came from a service without its original file does not travel either.</Note>
       </>
     ),
@@ -582,7 +582,7 @@ export const ARTICLES: Article[] = [
         <h3>The other two settings</h3>
         <Facts items={[
           { title: 'Off', text: 'The device shares nothing with your others. You can move data with a backup file.' },
-          { title: 'Through Intervals.icu', text: 'This is the earlier way, for a rider who has connected Intervals.icu. It uses a private note in your own Intervals.icu calendar, and carries only the plan, calendar and settings.' },
+          { title: 'Through Intervals.icu', text: 'This is the earlier way: a private note in your Intervals.icu calendar. It holds your profile, plan, calendar, settings, day notes and your coach’s writing, but no activities or readings.' },
         ]} />
         <Note title="One way at a time">Choosing one setting turns the others off on that device. When one device starts to use your Antogo folder, any devices that still use the Intervals.icu note are told. They stop writing the note, and you can then choose your Antogo folder on them.</Note>
       </>

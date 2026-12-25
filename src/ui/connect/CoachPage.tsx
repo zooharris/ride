@@ -6,7 +6,7 @@ import { coachKey, FAILURES_SETTING, KEY_SETTING, MODEL_SETTING, PROVIDER_SETTIN
 import { fmtDate } from '../derived';
 import { HEALTH_READ } from '../../health';
 import { ask } from '../ask';
-import { keyWords } from '../dataWords';
+import { COACH_KEEPS, COACH_RECEIVES, COACH_WHEN, keyWords } from '../dataWords';
 import { PageHead } from '../PageHead';
 import { notify } from '../store';
 import { toast } from '../Toast';
@@ -79,6 +79,7 @@ export function CoachPage() {
         <Card title="What the coach does"><Ticks items={['Its view of each day, on Today, and answers to your questions', 'If you turn it on, it judges your plan and suggests changes, saying why', 'Nothing changes on your plan until you accept it']} /></Card>
         <Card title="How it works"><Ticks items={['Your device sends your training straight to the provider, under your own account. Antogo, the company, never receives it.', `${keyWords('the provider')} Each of your devices needs a key of its own to ask.`, 'It costs a few cents a day with the provider.']} /></Card>
       </div>
+      <Card title="What the provider receives"><Ticks items={COACH_RECEIVES} /><p>{COACH_WHEN} What comes from Apple Health is sent only if you say yes to it.</p><p>{COACH_KEEPS}</p></Card>
       <section class="cx-card">
         <h2>Provider and key</h2>
         <div class="field"><label for="cx-prov">Provider</label>

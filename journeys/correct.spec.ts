@@ -100,7 +100,7 @@ test('the FTP history: add an entry in the past, and a ride\'s numbers change; t
   await looksRight(s, info, 'A ride scored with the new entry');
   // Correct this ride's FTP, for this ride only.
   await page.locator('details.fix-ftp > summary').click();
-  await expect(why(page)).toContainText("230 W · Antogo's history (typed by you");
+  await expect(why(page)).toContainText("230 W · Antogo's history (entered by you");
   await page.getByLabel('FTP for this ride, in watts').fill('240');
   await page.locator('.fix-ftp').getByRole('button', { name: 'Save', exact: true }).click();
   const fixes = page.locator('.fixes-on');

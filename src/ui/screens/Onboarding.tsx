@@ -232,7 +232,7 @@ export function Onboarding() {
     // What the rider corrected on this screen, or said they do not know, is their answer: the same figures are not offered again.
     if (found) await settleNumbers(found, numberDiffs(prof, found).map((d) => d.key));
     // The app's start-up ran before there was a rider: what it sets up for one (the threshold histories) is set up now.
-    if (!found) await ensureHistories();
+    if (!found) await ensureHistories(true);
     dropSetup();
     notify();
     // Where the first screen's option said it would go next (Garmin's page, Apple Health's, the folder, files), else Today.

@@ -118,8 +118,8 @@ export async function ensureBreathLog(): Promise<BreathLog> {
   return log;
 }
 
-const startOf = (value: number | undefined, setOn: string | undefined): ThresholdHistory =>
-  value ? withEntry(EMPTY_HISTORY, { from: setOn ?? localDay(), value, source: 'start', at: FILLED_IN }) : EMPTY_HISTORY;
+const startOf = (value: number | undefined, setOn: string | undefined, typed = false): ThresholdHistory =>
+  value ? withEntry(EMPTY_HISTORY, { from: setOn ?? localDay(), value, source: typed ? 'typed' : 'start', at: FILLED_IN }) : EMPTY_HISTORY;
 
 /**
  * Make sure the histories exist on this device (A3, D2). Filled in once per rider: a device connected to the rider's
@@ -127,7 +127,7 @@ const startOf = (value: number | undefined, setOn: string | undefined): Threshol
  * left unstamped, so it never wins over a history the rider has changed elsewhere. Later, activities older than the
  * history's first entry (a longer history loaded since) are added in front. Returns whether anything changed.
  */
-export async function ensureHistories(): Promise<boolean> {
+export async function ensureHistories(/** The rider has just typed these numbers in set-up: the list says so (25 Dec 2026). */ typed = false): Promise<boolean> {
   const p = await db.profile.get('me');
   if (!p) return false;
   await ensureBreathLog();
@@ -142,7 +142,7 @@ export async function ensureHistories(): Promise<boolean> {
     const more = earlierSeed(ftp, await ftpSeed(p));
     if (!sameHistory(more, ftp)) { await writeHistory(FTP_HISTORY, more); changed = true; }
   }
-  if (!(await readHistory(LTHR_HISTORY))) await put(LTHR_HISTORY, startOf(p.unsure?.lthr ? undefined : knownLthr(p), p.lthrSetOn));
+  if (!(await readHistory(LTHR_HISTORY))) await put(LTHR_HISTORY, startOf(p.unsure?.lthr ? undefined : knownLthr(p), p.lthrSetOn, typed));
   if (!(await readHistory(FOOT_LTHR_HISTORY))) await put(FOOT_LTHR_HISTORY, startOf(p.footLthr, undefined));
   if (changed) await refreshThresholds();
   return changed;

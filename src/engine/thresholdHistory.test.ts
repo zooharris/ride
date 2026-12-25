@@ -64,7 +64,7 @@ describe('which FTP scores a ride (Part B)', () => {
     expect(usedWords({ value: 240, why: { kind: 'you' } }, 'W', t)).toBe('240 W · set by you for this ride');
     expect(usedWords({ value: 166, why: { kind: 'history', entry: { from: '2025-09-12', value: 166, source: 'settings', at: '' } } }, 'bpm', t)).toBe("166 bpm · Antogo's history (set in Settings, 12 Sep 2025)");
     expect(sourceWords({ source: 'test', note: 'Ramp Test' })).toBe('Ramp Test in Antogo');
-    expect(['settings', 'service', 'activities', 'device', 'typed'].map((s) => sourceWords({ source: s as never }))).toEqual(['set in Settings', 'from Intervals.icu', 'filled in from your activities', 'from your device', 'typed by you']);
+    expect(['settings', 'service', 'activities', 'device', 'typed'].map((s) => sourceWords({ source: s as never }))).toEqual(['set in Settings', 'from Intervals.icu', 'filled in from your activities', 'from your device', 'entered by you']);
   });
 });
 

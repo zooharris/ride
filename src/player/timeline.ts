@@ -2,13 +2,15 @@
  * A workout laid out as the player rides it: every step in order (repeats
  * unrolled), with when it starts and ends, its name and its target. Pure.
  */
+import { endOpen, stcBlocks, type OpenEnd, type StcSetup } from './stcTest';
 import type { Basis, Profile, Workout, WorkoutStep } from '../engine/types';
-import { flattenStepsWithSets, stepTargets } from '../engine/workout';
-import { breathTargetOf, breathTargetWords, hrZone, powerZone, rideHrZones, ridePowerZones } from '../engine/zones';
+import { flattenStepsWithSets, LET_GO, stepTargets, stepZone } from '../engine/workout';
+import { LEAST_WATTS, middleOf, rideVersion, type Where } from '../engine/ranges';
+import { breathTargetOf, breathTargetWords, hrRangeOf, rideHrZones, ridePowerZones, zoneAt } from '../engine/zones';
 
 export interface TimelineStep {
   index: number;
-  /** The step's share of threshold (its low end), for telling steady blocks from easy ones. */
+  /** The step's share of threshold (the middle of its range), for telling steady blocks from easy ones. */
   intensity: number;
   start: number;            // seconds from the start of the workout
   end: number;
@@ -20,9 +22,12 @@ export interface TimelineStep {
   rep?: number;
   reps?: number;
   zone: number;             // power zone 1..7, for colour
-  /** Target as a share of threshold: low and high (equal for a single value). */
+  /** Target as a share of threshold: the range's low and high, and its middle, which the trainer holds. */
   low: number;
   high: number;
+  mid: number;
+  /** The range in the rider's watts, never narrower than the least width (engine/ranges). Absent with no FTP. */
+  watts?: [low: number, high: number];
   noFloor: boolean;
   cadence?: number;
   /** A work step (not warm-up, recovery or cool-down): the ones the summary tables. */
@@ -32,48 +37,64 @@ export interface TimelineStep {
   ramp?: number;
   /** The Ramp Test's cool-down while the ramp is still open (before the test ends): it is moved up when it does. */
   rampOpen?: boolean;
+  /** One of the STC test's two efforts: ridden until the rider can't, so its length is never shown. */
+  open?: boolean;
 }
 
 /** A step without a name of its own: inside a set, the set's name for the work and "Recovery" for the easy part; elsewhere, its zone. */
 export function stepName(st: WorkoutStep, zone: number, setLabel?: string): string {
-  return st.label ?? (setLabel ? (st.intensity < 0.6 ? 'Recovery' : setLabel) : `Zone ${zone}`);
+  return st.label ?? (setLabel ? (middleOf(st) < 0.6 ? 'Recovery' : setLabel) : `Zone ${zone}`);
 }
 
 const EASY = /warm|cool|recover|easy|spin/i;
 
 export interface TimelineOptions {
+  /** Which version is ridden (engine/ranges): the trainer's unless said, or unless the ride given is already in one. */
+  where?: Where;
   /** The Ramp Test: watts added each minute (default 20). */
   rampStep?: number;
   /** The Ramp Test ended at this point of the workout (seconds): the ramp stops there and the cool-down follows. */
   rampEndAt?: number;
+  /** The STC test: what it is set from, and where each effort ended. */
+  stc?: StcSetup;
+  openEnds?: OpenEnd[];
 }
 
 export function buildTimeline(workout: Workout, profile: Profile, opts: TimelineOptions = {}): TimelineStep[] {
   if (workout.test === 'ramp') {
     const ref = rampRef(profile.ftp);
-    const tl = plainTimeline({ ...workout, blocks: rampBlocks(profile.ftp, opts.rampStep ?? 20, RAMP_STEPS_MAX) }, { ...profile, ftp: ref });
+    const tl = plainTimeline({ ...workout, shown: undefined, blocks: rampBlocks(profile.ftp, opts.rampStep ?? 20, RAMP_STEPS_MAX) }, { ...profile, ftp: ref });
     tl.forEach((s, i) => { if (i > 0 && i < tl.length - 1) s.ramp = i; });
     tl[tl.length - 1].rampOpen = true;
+    // With no FTP its watts are in no zone of the rider's: every step is drawn alike, in the plain color of the first (24 Dec 2026).
+    if (!(profile.ftp > 0)) tl.forEach((s) => { s.zone = 1; });
     if (opts.rampEndAt != null) { const at = stepAt(tl, opts.rampEndAt); if (at?.ramp) return endRamp(tl, opts.rampEndAt); }
     return tl;
   }
-  return plainTimeline(workout, profile);
+  if (workout.test === 'stc' && opts.stc) {
+    let tl = plainTimeline({ ...workout, shown: undefined, blocks: stcBlocks(opts.stc) }, { ...profile, ftp: opts.stc.rampFtp });
+    tl.forEach((s) => { if (/effort$/.test(s.name)) s.open = true; });
+    for (const e of opts.openEnds ?? []) { const i = tl.findIndex((s) => s.open && s.start <= e.at && e.at <= s.end); if (i >= 0) tl = endOpen(tl, i, e.at, e.to); }
+    return tl;
+  }
+  return plainTimeline(workout, profile, opts.where);
 }
 
-function plainTimeline(workout: Workout, profile: Profile): TimelineStep[] {
+function plainTimeline(workout: Workout, profile: Profile, where?: Where): TimelineStep[] {
   const ladder = ridePowerZones(profile);
   let t = 0;
-  return flattenStepsWithSets(workout.blocks).map(({ step, set }, index) => {
-    const zone = powerZone(step.intensity, ladder);
+  return flattenStepsWithSets(rideVersion(workout, where ?? workout.shown?.where ?? 'trainer', profile.ftp > 0 ? profile.ftp : 0).blocks).map(({ step, set }, index) => {
+    const zone = stepZone(step, ladder);
     const name = stepName(step, zone, set?.label);
     const low = step.intensity;
     const high = step.intensityHigh ?? step.intensity;
+    const mid = middleOf(step);
     const s: TimelineStep = {
-      index, intensity: step.intensity, start: t, end: t + step.seconds, seconds: step.seconds, name,
+      index, intensity: mid, start: t, end: t + step.seconds, seconds: step.seconds, name,
       setNote: set && set.times > 1 ? `set ${set.rep} of ${set.times}` : undefined,
       rep: set?.rep, reps: set?.times,
-      zone, low, high, noFloor: !!step.noFloor, cadence: step.cadence,
-      work: step.intensity >= 0.75 && !EASY.test(name),
+      zone, low, high, mid, ...(step.watts ? { watts: step.watts } : {}), noFloor: !!step.noFloor, cadence: step.cadence,
+      work: mid > 0.75 + 1e-6 && !EASY.test(name),
       step,
     };
     t += step.seconds;
@@ -88,51 +109,71 @@ export function stepAt(tl: TimelineStep[], at: number): TimelineStep | undefined
   return tl.find((s) => at >= s.start && at < s.end);
 }
 
+/** Whether the next step asks for the same target at another cadence: then the cadence is what a rider needs told (Build 2, 24 Dec 2026). */
+export const onlyCadenceChanges = (from: TimelineStep, to: TimelineStep): boolean =>
+  !!to.cadence && to.cadence !== from.cadence && to.low === from.low && to.high === from.high && to.noFloor === from.noFloor && !to.step.allOut && !to.step.letGo;
+/** What to say of a step that is coming: its target, or its cadence when that is all that changes. */
+export const comingWords = (from: TimelineStep | undefined, to: TimelineStep, target: string): string => (from && onlyCadenceChanges(from, to) ? `${to.cadence} rpm` : target);
+
 /**
- * What the trainer holds for a step in ERG, in watts: the middle of a range,
+ * What the trainer holds for a step in ERG, in watts: the middle of its range,
  * the expected effort for a no-minimum recovery step, scaled by the rider's
  * workout intensity.
  */
 export function ergWatts(s: TimelineStep, ftp: number, scale = 1): number {
-  const share = s.noFloor ? s.low : (s.low + s.high) / 2;
-  return Math.round(share * ftp * scale);
-}
-
-/** The band shown around a target, in watts or bpm: the range itself, or 5% either side of a single value. */
-export function targetBand(s: TimelineStep, basis: Basis, profile: Profile, scale = 1): { low: number; high: number; mid: number; text: string } {
-  // All out: no target, in any mode (12 Nov 2026).
-  if (s.step.allOut) return { low: 0, high: 0, mid: 0, text: 'All out' };
-  if (basis === 'power') {
-    const lo = s.low * profile.ftp * scale, hi = s.high * profile.ftp * scale;
-    const mid = ergWatts(s, profile.ftp, scale);
-    const low = Math.round(s.noFloor ? 0 : s.low === s.high ? mid * 0.95 : lo);
-    const high = Math.round(s.low === s.high ? mid * 1.05 : hi);
-    const text = s.noFloor ? `up to ${Math.round(hi)} W` : s.low === s.high ? `${mid} W` : `${Math.round(lo)}–${Math.round(hi)} W`;
-    return { low, high, mid, text };
-  }
-  const t = stepTargets(s.step, profile).bpm; // "136" or "130–142" or "up to 135"
-  const nums = (t.match(/\d+/g) ?? []).map(Number);
-  const low = s.noFloor ? 0 : nums[0] ?? 0;
-  const high = nums[nums.length - 1] ?? low;
-  return { low, high, mid: Math.round((low + high) / 2), text: `${t} bpm` };
+  return Math.round((s.noFloor ? s.low : s.mid) * ftp * scale);
 }
 
 /**
- * Step 5 (11 Nov 2026): a step's breathing band in litres a minute, from its power target (a single value is a band
- * of 3% either side, as on the ride's page), with its words and breathing zone; undefined with no breathing zones.
+ * The range a step is shown and judged in, in watts or bpm (Build 2, 23 Dec 2026: every target is a range, so there is
+ * no allowance around a single number any more). `mid` is what the trainer holds: the middle the ride was written at.
+ */
+export function targetBand(s: TimelineStep, basis: Basis, profile: Profile, scale = 1): { low: number; high: number; mid: number; text: string } {
+  // No target: all out (12 Nov 2026), the effort a test measures, and by heart rate a step too short for it (24 Dec 2026).
+  if (!hasTarget(s, basis)) return { low: 0, high: 0, mid: 0, text: s.step.allOut ? 'All out' : s.step.letGo ? LET_GO : `zone ${s.zone}, by feel` };
+  return heldBand(s, basis, profile, scale);
+}
+
+/** Whether a step has a number to ride to, in watts or in beats a minute. */
+export const hasTarget = (s: TimelineStep, basis: Basis): boolean => !s.step.allOut && !s.step.letGo && !(basis === 'hr' && s.step.noBpm);
+
+/**
+ * The band whether or not it is shown as a target: what the trainer works from while it adjusts to heart rate or
+ * breathing, which for a step too short for heart rate is steady watts from the zone the step is in.
+ */
+export function heldBand(s: TimelineStep, basis: Basis, profile: Profile, scale = 1): { low: number; high: number; mid: number; text: string } {
+  if (basis === 'power') {
+    const [lo, hi] = s.watts ?? [s.low * profile.ftp, s.high * profile.ftp];
+    const mid = ergWatts(s, profile.ftp, scale);
+    let low = Math.round(lo * scale), high = Math.round(hi * scale);
+    if (s.noFloor) return { low: 0, high, mid, text: `up to ${high} W` };
+    // A workout made easier keeps the least width: 15 watts in the trainer's version, 20 in the road's.
+    const short = Math.min(hi - lo, LEAST_WATTS.outdoor) - (high - low);
+    if (s.watts && short > 0) { low = Math.max(0, low - Math.floor(short / 2)); high += Math.ceil(short / 2); }
+    return { low, high, mid, text: s.step.single ? `${mid} W` : `${low}–${high} W` };
+  }
+  const { bpm } = stepTargets({ ...s.step, noBpm: undefined }, profile); // "130–142" or "up to 135"
+  if (s.noFloor) { const high = Number(bpm.match(/\d+/)?.[0] ?? 0); return { low: 0, high, mid: Math.round(high / 2), text: `${bpm} bpm` }; }
+  const r = hrRangeOf(s.low, s.high, profile);
+  return { ...r, mid: Math.round((r.low + r.high) / 2), text: `${bpm} bpm` };
+}
+
+/**
+ * Step 5 (11 Nov 2026): a step's breathing band in litres a minute, from its power range, with its words and
+ * breathing zone; undefined with no breathing zones.
  */
 export function breathBand(s: TimelineStep, profile: Profile, scale = 1): { low: number; high: number; mid: number; text: string; zone: number } | undefined {
-  const lo = s.low * scale, hi = s.high * scale;
-  const t = s.noFloor || s.low !== s.high ? breathTargetOf(lo, hi, s.noFloor, profile) : breathTargetOf(lo * 0.97, hi * 1.03, false, profile);
+  if (s.step.letGo) return undefined;
+  const t = breathTargetOf(s.low * scale, s.high * scale, s.noFloor, profile);
   if (!t) return undefined;
   return { low: t.lo, high: t.hi, mid: (t.lo + t.hi) / 2, text: breathTargetWords(t), zone: t.zone };
 }
 
 /** The heart-rate zone a step's band sits in (its middle), for colour and the zone pill on a ride by heart rate. */
 export function hrZoneOf(s: TimelineStep, profile: Profile): number {
-  const b = targetBand(s, 'hr', profile);
+  const b = heldBand(s, 'hr', profile);
   const mid = s.noFloor ? b.high * 0.97 : b.mid;
-  return hrZone(mid / profile.lthr, rideHrZones(profile));
+  return zoneAt(mid, profile.lthr, rideHrZones(profile));
 }
 
 /** The Ramp Test's first ramp step in watts: 46% of FTP plus one step, or a fixed 100 W with no FTP. */
@@ -161,6 +202,7 @@ export function rampBlocks(ftp: number, step: number, count: number): WorkoutSte
   const out: WorkoutStep[] = [{ kind: 'step', seconds: 300, intensity: warm, label: 'Warm up' }];
   for (let n = 1; n <= count; n++) out.push({ kind: 'step', seconds: 60, intensity: (first + (n - 1) * step) / ref, label: `Step ${n}` });
   out.push({ kind: 'step', seconds: 600, intensity: 0.4, label: 'Cool down' });
+  if (!(ftp > 0)) for (const s of out) s.fixedWatts = Math.round(s.intensity * ref);
   return out;
 }
 
@@ -170,6 +212,32 @@ export function rampExpectedSteps(ftp: number, step: number): number {
   const first = rampFirstStep(ftp, step);
   return Math.max(5, Math.ceil((ref * 1.35 - first) / step) + 1);
 }
+
+/** The standard step, watts a minute: the one the FTP calculation was worked out on. */
+export const RAMP_STEP = 20;
+/**
+ * A workout as it is drawn and measured before it is ridden (24 Dec 2026): the Ramp Test from the rider's FTP and step,
+ * as far as most riders get, and every other workout as it is written. The Library's page, its cards, the calendar and
+ * the ride player all take the test's length, load and intensity from here; the page and the player each had their own.
+ */
+export function laidOut<W extends Pick<Workout, 'test' | 'blocks'>>(w: W, ftp: number | undefined, step = RAMP_STEP): W {
+  return w.test === 'ramp' ? { ...w, blocks: rampBlocks(ftp ?? 0, step, rampExpectedSteps(ftp ?? 0, step)) } : w;
+}
+/** How the ramp starts and climbs, in words: the same wherever it is said. */
+export function rampWords(ftp: number | undefined, step: number): { climb: string; steps: string } {
+  const first = rampFirstStep(ftp ?? 0, step);
+  return {
+    climb: ftp ? `Your FTP is ${ftp} W, so the first step is ${first} W. The power then rises by ${step} W every minute until you can’t hold it.`
+      : `Your FTP is not known yet, so the first step is ${first} W whatever step size you choose. The power then rises by ${step} W every minute until you can’t hold it.`,
+    steps: `The standard step of ${RAMP_STEP} W suits most riders, whether or not their FTP is known. Smaller steps make a longer, gentler test that reads a little low.`,
+  };
+}
+/** What its length and load rest on: said beside them. */
+export const rampAbout = (ftp: number | undefined): string => (ftp
+  ? 'The test ends when you stop. Its length and load are shown as far as most riders get, so yours can be shorter or longer.'
+  : 'The test ends when you stop. Its length is shown as far as most riders get, so yours can be shorter or longer. Its load is not known until it has given you an FTP.');
+/** A ramp for a rider with no FTP yet: its steps are watts and nothing else. No percentage, zone or load can be said of them. */
+export const wattsOnly = (w: Pick<Workout, 'test'>, ftp: number | undefined): boolean => w.test === 'ramp' && !ftp;
 
 /**
  * The test is over at `at` (seconds into the workout): the step being ridden

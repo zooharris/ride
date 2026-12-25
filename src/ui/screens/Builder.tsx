@@ -1,8 +1,11 @@
+import { familyColor } from '../../library/tags';
+import { fullFigures } from '../../engine/metrics';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { AppData } from '../store';
 import { alreadyText, findWorkout, notify, scheduleWorkout } from '../store';
 import { WorkoutProfile, ZONE_VAR } from '../Profile';
-import { clock, newId, stepTargets, workoutStats } from '../../engine/workout';
+import { clock, newId, stepIntensity, stepTargets, workoutStats } from '../../engine/workout';
+import { kindOf, rideVersion } from '../../engine/ranges';
 import { powerZone, ridePowerZones } from '../../engine/zones';
 import type { Family, Workout, WorkoutBlock, WorkoutStep } from '../../engine/types';
 import { db } from '../../data/db';
@@ -18,34 +21,46 @@ import { TrainsLine } from '../RideTrains';
 import { ask } from '../ask';
 
 /** A row in the editor: either a single step or a repeated set of steps. */
-type Row = { id: string; kind: 'step'; minutes: number; pct: number; pctHigh?: number; label: string; cadence?: number }
-         | { id: string; kind: 'repeat'; times: number; label: string; steps: Array<{ id: string; minutes: number; pct: number; pctHigh?: number; label: string; cadence?: number }> };
+interface StepRow { minutes: number; pct: number; pctHigh?: number; label: string; cadence?: number; /** The step's target as it was stored, for a step opened from a saved workout or a Library ride. */ was?: Pick<WorkoutStep, 'intensity' | 'intensityHigh' | 'mid' | 'noFloor' | 'allOut'> }
+type Row = ({ id: string; kind: 'step' } & StepRow)
+         | { id: string; kind: 'repeat'; times: number; label: string; steps: Array<{ id: string } & StepRow> };
 
-function toBlocks(rows: Row[]): WorkoutBlock[] {
-  const st = (r: { minutes: number; pct: number; pctHigh?: number; label: string; cadence?: number }): WorkoutStep => ({
+/** What a stored target shows in the two percentage boxes. */
+const boxes = (s: Pick<WorkoutStep, 'intensity' | 'intensityHigh' | 'noFloor'>) => ({ pct: s.noFloor ? 0 : Math.round(s.intensity * 100), pctHigh: s.intensityHigh ? Math.round(s.intensityHigh * 100) : undefined });
+
+export function toBlocks(rows: Row[]): WorkoutBlock[] {
+  // Percentages nobody has changed keep the target exactly as it was stored: the easy effort an "up to" step is ridden
+  // at, an all-out sprint, a half percent. The boxes can't show those, so they were lost from a copy before (23 Dec 2026).
+  const kept = (r: StepRow) => r.was && boxes(r.was).pct === r.pct && boxes(r.was).pctHigh === r.pctHigh ? r.was : undefined;
+  const st = (r: StepRow): WorkoutStep => ({
     // A low of 0 means no minimum: the step is "up to" its high end (50% if none given), and the
     // load estimate assumes the rider sits around half of that.
     kind: 'step', seconds: Math.round(r.minutes * 60),
     intensity: r.pct === 0 ? (r.pctHigh || 50) / 200 : r.pct / 100,
     intensityHigh: r.pct === 0 ? (r.pctHigh || 50) / 100 : r.pctHigh ? r.pctHigh / 100 : undefined,
     noFloor: r.pct === 0 || undefined,
+    ...kept(r),
     label: r.label || undefined, cadence: r.cadence || undefined,
   });
   return rows.map((r) => r.kind === 'step' ? st(r) : { kind: 'repeat', times: r.times, label: r.label || undefined, steps: r.steps.map(st) });
 }
 
-function fromBlocks(blocks: WorkoutBlock[]): Row[] {
-  const row = (s: WorkoutStep) => ({ id: newId(), minutes: Math.round(s.seconds / 6) / 10, pct: s.noFloor ? 0 : Math.round(s.intensity * 100), pctHigh: s.intensityHigh ? Math.round(s.intensityHigh * 100) : undefined, label: s.label ?? '', cadence: s.cadence });
+export function fromBlocks(blocks: WorkoutBlock[]): Row[] {
+  const row = (s: WorkoutStep) => ({ id: newId(), minutes: Math.round(s.seconds / 6) / 10, ...boxes(s), label: s.label ?? '', cadence: s.cadence, was: { intensity: s.intensity, ...(s.intensityHigh != null ? { intensityHigh: s.intensityHigh } : {}), ...(s.mid != null ? { mid: s.mid } : {}), ...(s.noFloor ? { noFloor: true } : {}), ...(s.allOut ? { allOut: true } : {}) } });
   return blocks.map((b) => b.kind === 'step' ? { kind: 'step', ...row(b) } : { id: newId(), kind: 'repeat', times: b.times, label: b.label ?? '', steps: b.steps.map(row) });
 }
+
+/** The steps being edited as a ride, for the picture of it. */
+const MINE: Workout = { id: 'building', name: '', kind: 'ride', family: 'endurance', purpose: '', phases: ['any'], bases: ['power'], setting: 'any', blocks: [], source: 'mine' };
 
 const FAMILIES: Family[] = ['recovery', 'endurance', 'tempo', 'sweetspot', 'threshold', 'vo2max', 'anaerobic', 'test'];
 
 function guessFamily(blocks: WorkoutBlock[]): Family {
   const z = workoutStats(blocks).dominantZone;
   const steps = blocks.flatMap((b) => b.kind === 'step' ? [b] : b.steps);
-  const hasSweetSpot = steps.some((s) => s.intensity >= 0.84 && s.intensity < 0.95 && s.seconds >= 300);
-  if (z === 3 && hasSweetSpot) return 'sweetspot';
+  const has = (kind: ReturnType<typeof kindOf>) => steps.some((s) => kindOf(stepIntensity(s)) === kind && s.seconds >= 300);
+  // Sweet spot lies across the top of zone 3 and the bottom of zone 4.
+  if (has('sweetspot') && (z === 3 || (z === 4 && !has('threshold')))) return 'sweetspot';
   return (['recovery', 'endurance', 'tempo', 'threshold', 'vo2max', 'anaerobic', 'anaerobic'] as Family[])[z - 1];
 }
 
@@ -96,7 +111,7 @@ export function Builder({ data, id, copyId }: { data: AppData; id?: string; copy
   async function save(then?: 'today' | 'library') {
     if (!name.trim()) return;
     const w: Workout = {
-      id: existing?.id ?? `mine-${newId()}`, name: name.trim(), family: fam, purpose: purpose.trim() || `Built in the app: ${clock(stats.seconds)}, ${stats.tss} TSS.`,
+      id: existing?.id ?? `mine-${newId()}`, name: name.trim(), family: fam, purpose: purpose.trim() || `Built in the app: ${clock(stats.seconds)}.`,
       phases: ['any'], bases: stats.dominantZone >= 5 ? ['power'] : ['power', 'hr'], blocks, source: 'mine', setting: 'any', kind: 'ride',
     };
     await db.workouts.put(w);
@@ -121,14 +136,14 @@ export function Builder({ data, id, copyId }: { data: AppData; id?: string; copy
 
   return (
     <div>
-      <PageHead help="library" back={{ label: 'Library', onClick: cancel }} title={existing ? 'Edit workout' : 'New ride workout'} eyebrow={`${clock(stats.seconds)} · ${stats.tss} TSS · intensity ${stats.intensityFactor.toFixed(2)}`} />
+      <PageHead help="library" back={{ label: 'Library', onClick: cancel }} title={existing ? 'Edit workout' : 'New ride workout'} eyebrow={<span class="figs-line">{`${clock(stats.seconds)} · ${fullFigures(stats)}`.split(' · ').map((x, i, all) => <>{i > 0 && ' '}<span key={i}>{x}{i < all.length - 1 ? ' ·' : ''}</span></>)}</span>} />
 
       <div class="panel" style="padding:14px 16px 12px">
         <div class="row between" style="margin-bottom:8px">
-          <span class="tag" style={`--c:var(--z${stats.dominantZone})`}>{FAMILY_LABEL[fam]}</span>
+          <span class="tag" style={`--c:${familyColor(fam)}`}>{FAMILY_LABEL[fam]}</span>
           <span class="faint small">{knownFtp(profile) ? `intensity as % of FTP ${profile.ftp} W` : 'intensity as % of FTP (yours is not known yet)'}</span>
         </div>
-        <WorkoutProfile blocks={blocks} height={88} targets={{ profile, basis: profile.basis, touch: true }} />
+        <WorkoutProfile blocks={rideVersion({ ...MINE, blocks }, 'trainer', profile.ftp).blocks} height={88} targets={{ profile, basis: profile.basis, touch: true }} />
         {/* What the steps train, as on a ride's page, following each edit (13 Nov 2026). Tests are measured differently and say nothing. */}
         {fam !== 'test' && <div style="margin-top:10px"><TrainsLine w={{ blocks, family: fam, skills: source?.skills }} /></div>}
       </div>
@@ -146,7 +161,7 @@ export function Builder({ data, id, copyId }: { data: AppData; id?: string; copy
 
       <section class="section">
         <h2>Steps</h2>
-        <p class="faint small" style="margin-bottom:10px">Minutes, then intensity as a percentage of FTP. Give a high value for a range (88 to 93). Sets repeat their steps in order.</p>
+        <p class="faint small" style="margin-bottom:10px">Minutes, then intensity as a percentage of FTP. Give a high value for a range (88 to 93). A single number is kept as you typed it and shown as a range around it, as wide as that kind of effort needs. Sets repeat their steps in order.</p>
         <div class="stack">
           {rows.map((r, i) => (
             <div class="panel" key={r.id} style="padding:10px 12px">

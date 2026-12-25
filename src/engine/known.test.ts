@@ -103,23 +103,23 @@ describe('the first plan of a rider who doesn\'t know their numbers', () => {
     return generatePlan(req);
   };
   const week1 = (pl: ReturnType<typeof plan>) => pl.weeks[0].sessions.filter((s) => s.workout.family === 'test').map((s) => s.workout.id);
-  it('with power: a power test in week 1, and rides by heart rate meanwhile', () => {
+  it('with power: the Ramp Test on the first riding day', () => {
     const p = setupProfile(DEFAULT_PROFILE, allUnknown, 6, true, true, false);
-    expect(numbersToFind(p)).toMatchObject({ basis: 'power' });
+    expect(numbersToFind(p)).toMatchObject({ test: 'ramp' });
     const pl = plan(p);
-    expect(['lib-ramp', 'lib-20min']).toContain(week1(pl)[0]);
-    expect(week1(pl)).toHaveLength(1);
+    expect(week1(pl)).toEqual(['lib-ramp']);
+    expect(pl.weeks[0].sessions.find((s) => s.kind === 'ride')!.workout.id).toBe('lib-ramp');
     expect(pl.decisions.join(' ')).toMatch(/your FTP is not known yet .*this test finds it/);
   });
-  it('heart rate only: the threshold heart-rate test in week 1', () => {
-    const p = setupProfile(DEFAULT_PROFILE, allUnknown, 6, false, true, false);
-    expect(week1(plan(p))).toEqual(['lib-lthr-30']);
+  it('heart rate only: the threshold heart-rate test on the first riding day long enough for it', () => {
+    const pl = plan(setupProfile(DEFAULT_PROFILE, allUnknown, 6, false, true, false));
+    expect(week1(pl)).toEqual(['lib-lthr-30']);
+    expect(pl.weeks[0].sessions.find((s) => s.kind === 'ride')!.workout.id).toBe('lib-lthr-30');
   });
   it('no sensors at all: no test, and the plan says why', () => {
-    const p = setupProfile(DEFAULT_PROFILE, allUnknown, 6, false, false, false);
-    const pl = plan(p);
+    const pl = plan(setupProfile(DEFAULT_PROFILE, allUnknown, 6, false, false, false));
     expect(week1(pl)).toEqual([]);
-    expect(pl.decisions.join(' ')).toMatch(/nothing to measure it with/);
+    expect(pl.decisions.join(' ')).toMatch(/can be measured without a trainer, a power meter or a heart-rate sensor/);
     expect(pl.weeks[0].sessions.length).toBeGreaterThan(0);
   });
 });

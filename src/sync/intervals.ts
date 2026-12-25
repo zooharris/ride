@@ -18,7 +18,7 @@ import type { UnsureNumber } from '../engine/types';
 import { markMine } from '../engine/known';
 import type { Basis, Ride, SessionKind, Wellness, Workout } from '../engine/types';
 import { NO_FLOOR, renderIntervalsText, workoutStats } from '../engine/workout';
-import { defaultHrZoneTops, defaultZonePcts, footHrZones, footLthr as footThreshold, ladderPcts, ladderTops, rideHrZones, rideLadders, ridePowerZones, validTops } from '../engine/zones';
+import { defaultHrZoneTops, defaultZonePcts, footHrZones, footLthr as footThreshold, ladderPcts, hrCeiling, hrTopsUnder, ladderTops, rideHrZones, rideLadders, ridePowerZones, validTops, type Zone } from '../engine/zones';
 import type { Profile } from '../engine/types';
 import { EASY_WALK, bandFractions, hasNoFloor, recoveryBand, stepBand, walkBand, type FootBand } from '../engine/foot';
 import { packWords } from '../engine/units';
@@ -101,16 +101,22 @@ export interface AthleteNumbers {
  * not turned into fixed numbers by every sync; when it does differ, the
  * rider changed it in Intervals.icu, and it arrives in Intervals.icu's unit.
  */
-export function applyAthleteNumbers(p: Profile, a: AthleteNumbers): Profile {
+export function applyAthleteNumbers(p: Profile, a: AthleteNumbers, /** The rider has just said to use these: then one they had emptied is theirs again too. */ asked = false): Profile {
+  // A number the rider has said is not known (they emptied its box) is not brought back by a sync: they type it, or a test finds it (24 Dec 2026).
+  const said = (k: UnsureNumber) => !asked && !!p.removed?.[k] && !(p[k] > 0 && !p.unsure?.[k]);
+  a = { ...a, ...(said('ftp') ? { ftp: undefined } : {}), ...(said('lthr') ? { lthr: undefined } : {}), ...(said('maxHr') ? { maxHr: undefined } : {}), ...(said('weightKg') ? { weight: undefined } : {}) };
   // A number Intervals.icu holds is the rider's own: it replaces an unknown or an estimate (13 Nov 2026).
   const supplied = ([['ftp', a.ftp], ['lthr', a.lthr], ['maxHr', a.maxHr], ['weightKg', a.weight]] as Array<[UnsureNumber, number | undefined]>).filter(([, v]) => !!v).map(([k]) => k);
   const next: Profile = markMine({ ...p, ftp: a.ftp ?? p.ftp, lthr: a.lthr ?? p.lthr, maxHr: a.maxHr ?? p.maxHr, restingHr: a.restingHr ?? p.restingHr, weightKg: a.weight ?? p.weightKg, footLthr: a.footLthr ?? p.footLthr }, supplied);
   const same = (x?: number[], y?: number[]) => !!x && !!y && x.length === y.length && x.every((v, i) => Math.abs(v - y[i]) <= 1);
   if (a.powerZonePcts && !same(a.powerZonePcts, ladderPcts(ridePowerZones(next)))) { next.powerZoneMode = 'pct'; next.powerZonePcts = a.powerZonePcts; }
-  if (a.hrZoneTops && !same(a.hrZoneTops, ladderTops(rideHrZones(next), next.lthr))) { next.hrZoneMode = 'abs'; next.hrZoneTops = a.hrZoneTops; }
-  if (a.footHrZoneTops && !same(a.footHrZoneTops, ladderTops(footHrZones(next), footThreshold(next)))) { next.footHrZoneMode = 'abs'; next.footHrZoneTops = a.footHrZoneTops; }
+  if (a.hrZoneTops && !same(a.hrZoneTops, sentTops(rideHrZones(next), next.lthr, next.maxHr))) { next.hrZoneMode = 'abs'; next.hrZoneTops = a.hrZoneTops; }
+  if (a.footHrZoneTops && !same(a.footHrZoneTops, sentTops(footHrZones(next), footThreshold(next), next.maxHr))) { next.footHrZoneMode = 'abs'; next.footHrZoneTops = a.footHrZoneTops; }
   return next;
 }
+
+/** Heart-rate zone tops as they are sent, all under the max heart rate sent with them; what comes back is compared with the same. */
+export const sentTops = (zones: Zone[], threshold: number, max: number) => hrTopsUnder(ladderTops(zones, threshold), max > threshold ? max : 0);
 
 /** What Save sends: thresholds, and each table in the unit Intervals.icu keeps it in. */
 export function numbersToPush(p: Profile): Parameters<typeof pushAthleteNumbers>[1] {
@@ -120,9 +126,9 @@ export function numbersToPush(p: Profile): Parameters<typeof pushAthleteNumbers>
   return {
     ftp: mine('ftp') ? p.ftp : undefined, lthr: mine('lthr') ? p.lthr : undefined, maxHr: mine('maxHr') ? p.maxHr : undefined,
     powerZonePcts: ladderPcts(ridePowerZones(p)),
-    hrZoneTops: mine('lthr') && mine('maxHr') ? ladderTops(rideHrZones(p), p.lthr) : undefined,
+    hrZoneTops: mine('lthr') && mine('maxHr') ? sentTops(rideHrZones(p), p.lthr, p.maxHr) : undefined,
     footLthr: mine('lthr') || p.footLthr ? footThreshold(p) : undefined,
-    footHrZoneTops: (mine('lthr') || p.footLthr) && mine('maxHr') ? ladderTops(footHrZones(p), footThreshold(p)) : undefined,
+    footHrZoneTops: (mine('lthr') || p.footLthr) && mine('maxHr') ? sentTops(footHrZones(p), footThreshold(p), p.maxHr) : undefined,
   };
 }
 
@@ -203,7 +209,7 @@ function footSettings(athlete: Record<string, unknown>): Array<Record<string, un
 }
 
 /** Intervals.icu wants a name per zone whenever a table is written, the same count as the table. */
-const HR_ZONE_NAMES = ['Recovery', 'Endurance', 'Tempo', 'Threshold', 'VO2max', 'Anaerobic', 'Neuromuscular'];
+const HR_ZONE_NAMES = ['Recovery', 'Endurance', 'Tempo', 'Threshold', 'VO2max', 'Anaerobic', 'Sprint'];
 
 /**
  * Push FTP, LTHR and max HR to Intervals.icu. This matters: Intervals.icu turns
@@ -288,7 +294,7 @@ export function rideExtras(a: IcuActivity): Partial<Ride> {
     calories: pos(a.calories), workKj: pos(a.icu_joules, 1 / 1000), workAboveFtpKj: pos(a.icu_joules_above_ftp, 1 / 1000),
     variabilityIndex: pos(a.icu_variability_index), maxSpeedMs: pos(a.max_speed), coastingSeconds: pos(a.coasting_time),
     elevationLossM: pos(a.total_elevation_loss), rpe: pos(a.icu_rpe), carbsUsedG: pos(a.carbs_used),
-    reserveUsedKj: pos(a.icu_max_wbal_depletion, 1 / 1000), weatherTempC: anyNum(a.average_weather_temp), feelsLikeC: anyNum(a.average_feels_like),
+    weatherTempC: anyNum(a.average_weather_temp), feelsLikeC: anyNum(a.average_feels_like),
     windMs: pos(a.average_wind_speed), headwindPct: anyNum(a.headwind_percent), device: a.device_name?.trim() || undefined,
   };
   for (const k of Object.keys(out) as Array<keyof Ride>) if (out[k] === undefined) delete out[k];
@@ -475,23 +481,23 @@ export async function fetchWellness(c: IntervalsCredentials, oldest: string, new
  * Returns the event id, which is how the ride is later paired back.
  */
 /**
- * Send a workout to the Garmin through Intervals.icu. A ride with an outdoor version goes in the version `where`
- * names (10 Nov 2026): softened for the road, or as written for a trainer. The caller decides; the default keeps the
- * outdoor version, as before the choice existed.
+ * Send a workout to the Garmin through Intervals.icu. A ride goes in the version `where` names, the road's or the
+ * trainer's (engine/ranges), every target a range; one already put in a version by the caller goes in that. With
+ * nothing said it goes in the road's.
  */
 export async function sendWorkout(c: IntervalsCredentials, workout: Workout, date: string, basis: Basis, profile?: HrProfile, where: Where = 'outdoor'): Promise<number> {
   if (workout.trainerOnly) throw new Error(`${workout.name} is ridden on the trainer in Antogo, so it isn't sent to your devices.`);
   const body = workout.kind === 'walk' ? walkEvent(workout, date, profile)
     : workout.kind === 'run' ? runEvent(workout, date, profile)
     : workout.kind === 'strength' || workout.kind === 'mobility' ? sessionEvent(workout, date)
-    // A ride the Library rates adjusted for outdoors goes to the bike computer in its outdoor version (9 Nov 2026).
-    : rideEvent(versionFor(workout, where).workout, date, basis, profile);
+    : rideEvent(workout.shown ? workout : versionFor(workout, where, profile?.ftp), date, basis, profile);
   const ev = await call<{ id: number }>(c, `/athlete/${c.athleteId}/events`, { method: 'POST', body: JSON.stringify(body) });
   return ev.id;
 }
 
 function rideEvent(workout: Workout, date: string, basis: Basis, profile?: HrProfile) {
-  const stats = workoutStats(workout.blocks);
+  // Always the conventional figure, whichever family leads: Intervals.icu works in that scale.
+  const stats = workoutStats(workout.blocks, 'conventional');
   const zones = profile?.ftp ? rideLadders({ ...profile, ftp: profile.ftp }) : undefined;
   return {
     category: 'WORKOUT',
@@ -744,7 +750,7 @@ function walkEvent(workout: Workout, date: string, profile?: HrProfile) {
 function footTarget(b: FootBand, profile?: HrProfile): string {
   const f = bandFractions(b, profile);
   const lo = hasNoFloor(b) ? Math.round(NO_FLOOR.hr * 100) : Math.round(f.low * 100);
-  return `${lo}-${Math.round(f.high * 100)}% LTHR`;
+  return `${lo}-${Math.min(Math.round(f.high * 100), Math.floor((profile ? hrCeiling(profile, footThreshold(profile)) / footThreshold(profile) || Infinity : Infinity) * 100 + 1e-6))}% LTHR`;
 }
 
 /**

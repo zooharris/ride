@@ -1,6 +1,7 @@
+import { needsEffective } from '../engine/metrics';
 import { cachedRecording, corrected } from '../sync/ownService';
 import { db, getSetting } from '../data/db';
-import { readActivity, readWords, READ_DAYS, READ_VERSION, type ActivityRead, type Streams } from '../engine/reads';
+import { readActivity, readAgrees, readWords, READ_DAYS, READ_VERSION, type ActivityRead, type Streams } from '../engine/reads';
 import type { BreathNormal } from '../engine/breathOffset';
 import { addDays, today } from '../engine/load';
 import type { RideLap } from '../engine/analysis';
@@ -9,6 +10,7 @@ import { fetchIntervals, fetchPowerStream } from '../sync/intervals';
 import { breathFromRecording, hasBreathing } from '../player/breathRead';
 import { credentials } from '../sync/syncService';
 import { BREATH_NORMAL_KEY } from './powerCurves';
+import { riddenWhere, versionFor } from '../library/sendWhere';
 import { findWorkout } from './store';
 
 /**
@@ -49,13 +51,15 @@ function sessionMap(input: ReadsInput): Map<string, PlannedWorkout> {
 
 /** Reads that are missing or out of date for these activities. */
 export function readsToDo(rides: Ride[], have: Map<string, ActivityRead>, sessionOf: (id: string) => string | undefined, profile: Profile, from: string): Ride[] {
-  return rides.filter((r) => r.date >= from && !r.notTraining).filter((r) => {
+  // A ride still waiting for its Effective figures is read once it has them, so it is read only once.
+  return rides.filter((r) => r.date >= from && !r.notTraining && !needsEffective(r)).filter((r) => {
     const h = have.get(r.id);
     if (!h) return true;
     if (h.v !== READ_VERSION) return true;
     if (h.retry) return true;
     if ((h.planned?.workoutId ?? undefined) !== sessionOf(r.id)) return true;
     if (h.kind !== r.sport) return true;
+    if (!readAgrees(h, r)) return true;
     return h.ftpAtRead !== profile.ftp || h.lthrAtRead !== profile.lthr;
   }).sort((a, b) => b.date.localeCompare(a.date));
 }
@@ -79,7 +83,7 @@ async function run(input: ReadsInput, only?: string): Promise<number> {
     let retry = false;
     const full = await cachedRecording(r.id);
     try {
-      s = full?.time?.length ? { time: full.time, watts: full.watts, heartrate: full.heartrate, ve: full.ve, br: full.br, tv: full.tv }
+      s = full?.time?.length ? { time: full.time, watts: full.watts, heartrate: full.heartrate, ve: full.ve, br: full.br, tv: full.tv, ...(full.pauses ? { pauses: full.pauses } : {}) }
         : c ? await corrected(r.id, await fetchPowerStream(c, r.id)) : undefined;
     } catch {
       if (typeof navigator !== 'undefined' && navigator.onLine === false) break;
@@ -93,7 +97,7 @@ async function run(input: ReadsInput, only?: string): Promise<number> {
       const p = sessions.get(r.id);
       const w = p ? input.find(p.workoutId) : undefined;
       // Judged by the targets it was ridden to (10 Nov 2026 evening): the player's choice for a trainer ride, else the session's.
-      const session = p && w ? { workout: w, basis: local?.basis ?? p.basis, byBreath: (local ? !!local.byBreath : !!p.rodeByBreath) || !!p.sentBreath } : undefined;
+      const session = p && w ? { workout: versionFor(w, riddenWhere(r, p, !!local), profile.ftp), basis: local?.basis ?? p.basis, byBreath: (local ? !!local.byBreath : !!p.rodeByBreath) || !!p.sentBreath } : undefined;
       let laps: RideLap[] | undefined;
       if (session && w?.kind === 'ride' && s) { try { laps = full?.intervals ?? (c ? await fetchIntervals(c, r.id) : undefined); } catch { laps = undefined; } }
       const effort = p?.rpe ?? edits.get(r.id)?.rpe;

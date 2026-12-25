@@ -29,7 +29,7 @@ export function BluetoothChooser() {
     <div class="bt-back" onClick={() => pick('')}>
       <div class="bt-sheet panel" role="dialog" aria-modal="true" aria-label="Choose a device" onClick={(e) => e.stopPropagation()}>
         <h2 style="margin:0 0 4px">Choose a device</h2>
-        <p class="small muted" style="margin:0 0 12px">Devices found nearby that the box you clicked can use. Wake yours if it isn't here: pedal a few strokes, or put the strap on.</p>
+        <p class="small muted" style="margin:0 0 12px">Devices found nearby that the box you clicked can use. Wake yours if it isn't here: pedal a few strokes, or put the sensor on.</p>
         {found.length > 0
           ? <ul class="bt-list">{found.map((d) => (
               <li key={d.id}><button class="bt-item" onClick={() => pick(d.id)}>{named(d)}</button></li>

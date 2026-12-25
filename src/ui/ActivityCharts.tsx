@@ -1,11 +1,12 @@
 import { useMemo, useRef, useState } from 'preact/hooks';
 import { breathRatePlateau, brShown } from '../engine/breathThresholds';
 import { useWidth } from './useWidth';
+import { clearSpots, type Seg } from './refLabel';
 import type { StreamSet } from '../data/db';
 import { stepAt, stepReadout, type Analysis } from '../engine/analysis';
 import type { Profile, SessionKind } from '../engine/types';
 import { ZONE_VAR } from './Profile';
-import { footHrZones, footLthr, hrZone, powerZone, rideHrZones, ridePowerZones, type Zone } from '../engine/zones';
+import { footHrZones, footLthr, HR_ZONES, powerZone, rideHrZones, ridePowerZones, zoneAt, type Zone } from '../engine/zones';
 import { clock } from '../engine/workout';
 import { fahrenheit, miles } from '../engine/units';
 import { ActivityLarge, type LargeExtras } from './ActivityLarge';
@@ -42,7 +43,7 @@ export function resample(s: StreamSet, points = 600): Sample[] {
 
 /** The breathing chart's note when the strap froze (2E): "Breathing stopped at 0:24 · the strap's link to the Garmin dropped". */
 export function breathStopNote(at: number, garmin: boolean): string {
-  return `Breathing stopped at ${clock(Math.round(at))} · the strap's link${garmin ? ' to the bike computer' : ''} dropped`;
+  return `Breathing stopped at ${clock(Math.round(at))} · the sensor's link${garmin ? ' to the bike computer' : ''} dropped`;
 }
 
 /** A trailing mean over `seconds`, skipping gaps (NaN or absent); NaN where the window has nothing. */
@@ -59,6 +60,12 @@ export function trailingMean(time: number[], v: number[], seconds: number): numb
 }
 
 type Axis = 'time' | 'distance';
+/** Whether the last tenth of a line runs above a value, by its average there. */
+export function endsAbove(values: number[], v: number): boolean {
+  const last = values.slice(-Math.max(1, Math.round(values.length / 10)));
+  return last.reduce((a, b) => a + b, 0) / last.length > v;
+}
+
 export type PanelDef = { key: string; title: string; unit: string; color: string; get: (p: Sample) => number | undefined; area?: boolean; explain: string; refs?: Array<{ v: number; label: string }>;
   /** A second line on its own axis (breathing rate on the breathing chart). */
   second?: { get: (p: Sample) => number | undefined; color: string; unit: string };
@@ -73,7 +80,7 @@ export type PanelDef = { key: string; title: string; unit: string; color: string
  * and a readout of every value under the cursor. The same cursor index drives
  * the route map, so the parent owns it.
  */
-export function ActivityCharts({ samples, targets, profile, hover, onHover, kind = 'ride', indoor = false, breathStop, name = 'This activity', extras }: { /** The activity's name, for the head of a chart opened large. */ name?: string; /** What the chart opened large adds (22 Nov 2026). */ extras?: LargeExtras; samples: Sample[]; targets?: { watts?: Analysis; hr?: Analysis }; profile: Profile; hover: number | null; onHover: (i: number | null) => void; kind?: SessionKind; indoor?: boolean;
+export function ActivityCharts({ samples, targets, profile, hover, onHover, kind = 'ride', indoor = false, hasMap = false, breathStop, name = 'This activity', extras }: { /** The page shows the ride's route on a map above the charts. */ hasMap?: boolean; /** The activity's name, for the head of a chart opened large. */ name?: string; /** What the chart opened large adds (22 Nov 2026). */ extras?: LargeExtras; samples: Sample[]; targets?: { watts?: Analysis; hr?: Analysis }; profile: Profile; hover: number | null; onHover: (i: number | null) => void; kind?: SessionKind; indoor?: boolean;
   /** Where the breathing strap froze (2E): the second, and whether the link was to a Garmin. */
   breathStop?: { at: number; garmin: boolean } }) {
   const ride = kind === 'ride';
@@ -108,10 +115,10 @@ export function ActivityCharts({ samples, targets, profile, hover, onHover, kind
     const list: PanelDef[] = [];
     // The sensor's ceiling, if the ride's breathing-rate readings showed one; read from the ride, never assumed.
     const plateau = breathRatePlateau(samples.map((s) => s.br));
-    if (ride && samples.some((s) => s.watts != null)) list.push({ key: 'watts', title: 'Power', unit: 'W', color: 'var(--ink)', get: (p) => p.watts, explain: 'Watts at the pedals, smoothed to the chart’s resolution. The dashed line is your FTP. When the ride was from a plan, its steps are drawn underneath in their zone colors, up to each step’s target.', refs: [{ v: profile.ftp, label: `FTP ${profile.ftp}` }] });
-    if (samples.some((s) => s.hr != null)) list.push({ key: 'hr', title: 'Heart rate', unit: 'bpm', color: 'var(--z5)', get: (p) => p.hr, explain: ride ? 'Beats per minute. The dashed line is your threshold heart rate. When the ride was from a plan, its steps are drawn underneath, up to the heart rate that matches each step’s target.' : 'Beats per minute. The dashed line is your threshold heart rate.', refs: (ride ? profile.lthr : footLthr(profile)) ? [{ v: ride ? profile.lthr : footLthr(profile), label: `threshold ${ride ? profile.lthr : footLthr(profile)}` }] : [] });
+    if (ride && samples.some((s) => s.watts != null)) list.push({ key: 'watts', title: 'Power', unit: 'W', color: 'var(--ink)', get: (p) => p.watts, explain: `Watts at the pedals, smoothed to the chart’s resolution. ${profile.ftp > 0 ? 'The dashed line is your FTP. ' : ''}When the ride was from a plan, its steps are drawn underneath in their zone colors, up to each step’s target.`, refs: profile.ftp > 0 ? [{ v: profile.ftp, label: `FTP ${profile.ftp}` }] : [] });
+    if (samples.some((s) => s.hr != null)) list.push({ key: 'hr', title: 'Heart rate', unit: 'bpm', color: 'var(--z5)', get: (p) => p.hr, explain: `Beats per minute.${(ride ? profile.lthr : footLthr(profile)) ? ` The dashed line is your threshold heart rate.${ride ? ' When the ride was from a plan, its steps are drawn underneath, up to the heart rate that matches each step’s target.' : ''}` : ''}`, refs: (ride ? profile.lthr : footLthr(profile)) ? [{ v: ride ? profile.lthr : footLthr(profile), label: `threshold ${ride ? profile.lthr : footLthr(profile)}` }] : [] });
     if (ride && samples.some((s) => s.ve != null)) list.push({ key: 've', title: 'Breathing', unit: 'L/min', color: 'var(--z2)', get: (p) => p.ve, second: { get: (p) => p.br, color: 'var(--ink-3)', unit: 'breaths a minute' },
-      explain: 'From your breathing strap. The line is ventilation, the liters of air you breathe a minute, as a 30-second average; the thinner line is breaths a minute, on its own scale at the right.',
+      explain: 'From your breathing sensor. The line is ventilation, the liters of air you breathe a minute, as a 30-second average; the thinner line is breaths a minute, on its own scale at the right.',
       readout: (p) => [p.ve != null ? `ventilation ${plateau != null && p.br != null && p.br >= plateau - 0.05 ? 'at least ' : ''}${Math.round(p.ve)} L/min` : '', p.br != null ? `${brShown(p.br, plateau)} breaths a minute` : '', p.tv != null ? `breath size ${p.tv.toFixed(1)} L` : ''].filter(Boolean).join(' · ') || undefined,
       note: breathStop ? breathStopNote(breathStop.at, breathStop.garmin) : undefined });
     if (ride && samples.some((s) => s.cad != null)) list.push({ key: 'cad', title: 'Cadence', unit: 'rpm', color: 'var(--z3)', get: (p) => p.cad, explain: 'Pedal revolutions per minute; gaps are coasting.' });
@@ -140,7 +147,7 @@ export function ActivityCharts({ samples, targets, profile, hover, onHover, kind
           <b class="num">{fmtX(xOf(h))}</b>
           {planLine && <span><span class="faint">Plan</span> <b>{planLine}</b></span>}
           {panels.map((p) => { const v = p.get(h); if (p.readout) { const words = p.readout(h); return words ? <span key={p.key}><span class="faint">{p.title}</span> <b class="num">{words}</b></span> : null; } return v == null ? null : <span key={p.key}><span class="faint">{p.title}</span> <b class="num">{p.key === 'speed' ? v.toFixed(1) : Math.round(v)}</b> <span class="faint">{p.unit}</span></span>; })}
-        </> : <span class="faint">Move the mouse, or a finger, across any chart to read every value at that point; the map follows.</span>}
+        </> : <span class="faint">Move the mouse, or a finger, across any chart to read every value at that point{hasMap ? '; the map follows' : ''}.</span>}
       </div>
       <div class="stack" style="gap:4px">
         {panels.map((p, idx) => (
@@ -185,6 +192,14 @@ function Panel({ samples, panel, xOf, xMax, fmtX, hover, onHover, analysis, padR
   const y2 = (v: number) => padT + (1 - (v - lo2) / ((hi2 - lo2) || 1)) * (H - padT - padB);
   let d2 = '';
   samples.forEach((p, i) => { const v = vals2[i]; if (v == null || !isFinite(v)) return; d2 += `${d2 && vals2[i - 1] != null ? 'L' : 'M'}${x(xOf(p)).toFixed(1)} ${y2(v).toFixed(1)}`; });
+  // The thresholds' names stand clear of the ride's line. Worked out once for a width, not at every move of the pointer.
+  const spots = useMemo(() => {
+    if (!panel.refs?.length) return [];
+    const segs: Seg[] = []; let prev: [number, number] | undefined;
+    const trace = (get: (p: Sample) => number | undefined, at: (v: number) => number) => { prev = undefined; for (const p of samples) { const v = get(p); if (v == null || !isFinite(v)) { prev = undefined; continue; } const q: [number, number] = [x(xOf(p)), at(v)]; if (prev) segs.push([...prev, ...q]); prev = q; } };
+    trace(panel.get, (v) => y(Math.max(lo, v))); if (panel.second) trace(panel.second.get, y2);
+    return clearSpots(panel.refs.map((r) => ({ label: r.label, y: y(r.v) })), { left: padL, right: W - padR, top: 0, bottom: H - padB }, segs);
+  }, [samples, panel.key, W, xMax, padR, H, lo, hi]);
   const area = panel.area ? `M${x(xOf(samples[0])).toFixed(1)} ${H - padB} ${samples.map((p, i) => `L${x(xOf(p)).toFixed(1)} ${y(vals[i] ?? lo).toFixed(1)}`).join(' ')} L${x(xOf(samples[samples.length - 1])).toFixed(1)} ${H - padB} Z` : '';
   const step = (() => { const raw = (hi - lo) / 2; const p = Math.pow(10, Math.floor(Math.log10(raw || 1))); const r = raw / p; return (r <= 1 ? 1 : r <= 2 ? 2 : r <= 5 ? 5 : 10) * p; })();
   const ticks: number[] = [];
@@ -218,7 +233,7 @@ function Panel({ samples, panel, xOf, xMax, fmtX, hover, onHover, analysis, padR
         {analysis && byTime && analysis.steps.map((s) => {
           // The plan as the floor of the chart (31 Oct): each step a block in its zone colour, up to its target, with the ride drawn over it.
           if (s.endSec <= s.startSec) return null;
-          const zone = basis === 'power' ? powerZone(((s.targetLow + s.targetHigh) / 2) / ftp, powerZones) : hrZone(((s.targetLow + s.targetHigh) / 2) / (lthr || 1), hrZones);
+          const zone = basis === 'power' ? powerZone(((s.targetLow + s.targetHigh) / 2) / ftp, powerZones) : zoneAt((s.targetLow + s.targetHigh) / 2, lthr || 1, hrZones ?? HR_ZONES);
           const x1 = byTime(s.startSec), x2 = byTime(s.endSec);
           const top = y(Math.min(hi, s.targetHigh)), floor = H - padB;
           const on = hoverStep?.index === s.index;
@@ -228,11 +243,13 @@ function Panel({ samples, panel, xOf, xMax, fmtX, hover, onHover, analysis, padR
             {s.targetLow < s.targetHigh && s.targetLow > lo && <line x1={x1} x2={x2} y1={y(s.targetLow)} y2={y(s.targetLow)} stroke={colour} stroke-opacity="0.6" />}
           </g>;
         })}
-        {panel.refs?.map((r) => <g key={r.label}><line x1={padL} x2={W - padR} y1={y(r.v)} y2={y(r.v)} stroke="var(--line-2)" stroke-dasharray="3 4" /><text x={W - padR - 2} y={y(r.v) - 2} fill="var(--ink-3)" font-size="10" text-anchor="end">{r.label}</text></g>)}
+        {panel.refs?.map((r) => <g key={r.label}><line x1={padL} x2={W - padR} y1={y(r.v)} y2={y(r.v)} stroke="var(--line-2)" stroke-dasharray="3 4" /></g>)}
         {area && <path d={area} fill={panel.color} fill-opacity="0.18" />}
         {d2 && <path d={d2} fill="none" stroke={panel.second!.color} stroke-width="0.9" stroke-linejoin="round" />}
         {d2 && [lo2, (lo2 + hi2) / 2, hi2].map((t, i) => <text key={`r${i}`} x={W - 2} y={Math.min(H - padB, Math.max(padT + 8, y2(t) + 3))} fill="var(--ink-3)" font-size="10" text-anchor="end">{Math.round(t)}</text>)}
         <path d={d} fill="none" stroke={panel.color} stroke-width="1.4" stroke-linejoin="round" />
+        {/* Where the ride leaves a clear place; with none, on the side of its line that the ride's last part leaves free, so that the ride does not strike the words through (24 Dec 2026). */}
+        {panel.refs?.map((r, i) => <text key={r.label} x={spots[i]?.x ?? W - padR - 2} y={spots[i]?.y ?? y(r.v) + (endsAbove(present, r.v) ? 10 : -2)} fill="var(--ink-3)" font-size="10" text-anchor="end">{r.label}</text>)}
         {hover != null && <line x1={x(xOf(samples[hover]))} x2={x(xOf(samples[hover]))} y1={padT} y2={H - padB} stroke="var(--accent)" />}
         {hover != null && hv != null && <circle cx={x(xOf(samples[hover]))} cy={y(hv)} r="3" fill="var(--accent)" />}
       </svg>

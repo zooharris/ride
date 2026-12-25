@@ -1,3 +1,4 @@
+import { hasPosition, routePoints } from './routePoints';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { Map as MlMap, Marker } from 'maplibre-gl';
 import type { Sample } from './ActivityCharts';
@@ -33,7 +34,7 @@ export function RouteMap({ samples, hover, onHover, height = 320 }: { samples: S
   const hoverRef = useRef(onHover); hoverRef.current = onHover;
   const look = useMapLook();
   const lookRef = useRef(look);
-  const pts = useMemo(() => samples.map((s, i) => ({ i, lat: s.lat, lng: s.lng })).filter((p): p is Pt => typeof p.lat === 'number' && typeof p.lng === 'number' && !(p.lat === 0 && p.lng === 0)), [samples]);
+  const pts = useMemo(() => routePoints(samples), [samples]);
   // 'map': drawn; 'wait': coming; 'away': the map could not be reached (the line on a plain ground, drawn by the map
   // itself); 'none': this device cannot draw maps at all (the line drawn by the page).
   const [state, setState] = useState<'wait' | 'map' | 'away' | 'none'>(() => (canDrawMaps() ? 'wait' : 'none'));
@@ -110,7 +111,7 @@ export function RouteMap({ samples, hover, onHover, height = 320 }: { samples: S
     const mk = marker.current;
     if (!mk) return;
     const s = hover != null ? samples[hover] : null;
-    if (s && typeof s.lat === 'number' && typeof s.lng === 'number') { mk.setLngLat([s.lng, s.lat]); mk.getElement().style.visibility = 'visible'; }
+    if (hasPosition(s)) { mk.setLngLat([s.lng, s.lat]); mk.getElement().style.visibility = 'visible'; }
     else mk.getElement().style.visibility = 'hidden';
   }, [hover, samples, state]);
 
@@ -140,7 +141,7 @@ function PlainLine({ pts, hover, samples, look }: { pts: Pt[]; hover: number | n
   const [W, H] = size;
   const at = W && H ? placeIn({ lng: 0, lat: 0, zoom: 0, w: 0, h: 0 }, b, route, W, H) : undefined;
   const s = hover != null ? samples[hover] : null;
-  const here = at && s && typeof s.lat === 'number' && typeof s.lng === 'number' ? placeIn({ lng: 0, lat: 0, zoom: 0, w: 0, h: 0 }, b, [...route, [s.lat, s.lng]], W, H).points[route.length] : undefined;
+  const here = at && hasPosition(s) ? placeIn({ lng: 0, lat: 0, zoom: 0, w: 0, h: 0 }, b, [...route, [s.lat, s.lng]], W, H).points[route.length] : undefined;
   const ink = ROUTE_INK[look];
   return (
     <div ref={box} class="map-canvas plain">

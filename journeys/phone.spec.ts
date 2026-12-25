@@ -49,7 +49,8 @@ async function wear(page: Page): Promise<void> {
 /** While riding: the words a ride may bring that are longer than the day's ride happened to have. */
 async function stretch(page: Page): Promise<void> {
   await page.evaluate(() => {
-    for (const el of document.querySelectorAll('.rb-step .rd-cue')) el.textContent = 'Ease in. Let the legs find their rhythm before anything is asked of them today.';
+    for (const el of document.querySelectorAll('.rb-step .rd-cue')) el.textContent = 'After a hard start, the threshold minutes that follow feel harder. That is what you are practicing.';
+    for (const el of document.querySelectorAll('.rb-step .rd-zone')) el.textContent = 'Zone 2 · Endurance, lower cadence';
     for (const el of document.querySelectorAll('.rp-step.now b, .rp-step.next b')) el.textContent = 'Sweet spot, over and under the line';
     for (const el of document.querySelectorAll('.rp-name')) el.textContent = 'Cowpasture and Taylorstown';
   });

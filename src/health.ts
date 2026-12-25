@@ -17,13 +17,16 @@
  * Saving: off for everyone until the rider turns it on; then each session ridden in Antogo's player is written once,
  * when it is saved, marked as Cockpit marks its rides so no app counts it twice. Never a discarded or simulated one.
  */
-import { db, getSetting, setSetting } from './data/db';
+import { db, getSetting, setSetting, riderProfile } from './data/db';
 import { healthSource, takeReadings } from './data/sources';
 import type { Ride, Wellness } from './engine/types';
 import type { Recording } from './player/types';
 import { appHealth } from './shell';
 import { encodeFitActivity, type ActivityStreams } from './export/activityFiles';
 import { sameActivity } from './import/same';
+import { looksFilled, withoutFill } from './data/healthFill';
+import { HEALTH_REMOVED, HEALTH_REMOVED_APPLIED, removedAt } from './data/healthRemoved';
+import { dropRideHere } from './data/marks';
 
 export type HealthAllowed = 'allowed' | 'denied' | 'notAsked' | 'unavailable';
 export interface HealthStanding { available: boolean; read: 'notAsked' | 'asked'; save: HealthAllowed }
@@ -66,6 +69,8 @@ export interface HealthProgress {
   /** Workouts dealt with, by Apple's id. */
   seen: string[];
   added: number; matched: number;
+  /** Activities filled in from Apple Health before each kept a mark of it have been given theirs (24 Dec 2026). */
+  fillsMarked?: boolean;
 }
 const NO_PROGRESS: HealthProgress = { seen: [], added: 0, matched: 0 };
 /** How far back the first read goes. */
@@ -95,6 +100,7 @@ export async function turnReadOn(port: HealthPort | undefined = appHealth()): Pr
     const r = await port.healthAllowRead();
     if (r.available === false) return { on: false, said: HEALTH_WORDS.unavailable };
   } catch { return { on: false, said: HEALTH_WORDS.unavailable }; }
+  await applyHealthRemoval();   // one made on another device, not yet carried out here, comes before what is read now
   await setSetting(HEALTH_READ, true);
   void readHealth(port).catch(() => undefined);
   return { on: true };
@@ -122,7 +128,9 @@ export function readHealth(port: HealthPort | undefined = appHealth(), now = Dat
   return reading;
 }
 async function read(port: HealthPort | undefined, now: number): Promise<HealthReadResult> {
+  await applyHealthRemoval();
   if (!port || !(await getSetting<boolean>(HEALTH_READ, false))) return { ran: false, days: 0, added: 0, matched: 0 };
+  await markOldFills();
   const prog = await healthProgress();
   const from = prog.lastDay ? back(prog.lastDay, 2) : back(dayOf(now), FIRST_READ_DAYS);
   let reply: HealthReadReply;
@@ -134,9 +142,22 @@ async function read(port: HealthPort | undefined, now: number): Promise<HealthRe
   }
   const days = await takeHealthDays(reply.days ?? []);
   const w = await takeWorkouts(reply.workouts ?? [], port, prog);
-  const next: HealthProgress = { ...prog, seen: w.seen, added: prog.added + w.added, matched: prog.matched + w.matched, last: new Date(now).toISOString(), lastDay: dayOf(now), locked: undefined };
+  const next: HealthProgress = { ...prog, seen: w.seen, added: prog.added + w.added, matched: prog.matched + w.matched, fillsMarked: true, last: new Date(now).toISOString(), lastDay: dayOf(now), locked: undefined };
   await setSetting(HEALTH_PROGRESS, next);
   return { ran: true, days, added: w.added, matched: w.matched };
+}
+
+/**
+ * Once on a device that matched workouts before 24 Dec 2026: an average heart rate that can only have come from the
+ * match is marked as Apple Health's, so the coach's gate and the rider's removal see it. Whether or not reading is on.
+ */
+export async function markOldFills(): Promise<number> {
+  const prog = await healthProgress();
+  if (prog.fillsMarked) return 0;
+  let n = 0;
+  if (prog.matched > 0) for (const r of await db.rides.filter(looksFilled).toArray()) { await db.rides.update(r.id, { healthFill: { averageHr: r.averageHr } }); n++; }
+  if (prog.last || prog.matched) await setSetting(HEALTH_PROGRESS, { ...prog, fillsMarked: true });
+  return n;
 }
 
 /** The days' readings, each kept as its writer's. */
@@ -177,7 +198,7 @@ export function antogoMade(w: HealthWorkoutSummary): boolean {
 async function takeWorkouts(list: HealthWorkoutSummary[], port: HealthPort, prog: HealthProgress): Promise<{ seen: string[]; added: number; matched: number }> {
   const seen = new Set(prog.seen);
   let added = 0, matched = 0;
-  const profile = (await db.profile.get('me')) ?? undefined;
+  const profile = (await riderProfile()) ?? undefined;
   for (const w of list) {
     if (!w?.uuid || seen.has(w.uuid)) continue;
     const k = kindOf(w);
@@ -191,7 +212,7 @@ async function takeWorkouts(list: HealthWorkoutSummary[], port: HealthPort, prog
       const patch: Partial<Ride> = {};
       if (twin.calories == null && w.energyKcal) patch.calories = Math.round(w.energyKcal);
       if (twin.averageHr == null && w.avgHr) patch.averageHr = Math.round(w.avgHr);
-      if (Object.keys(patch).length) await db.rides.update(twin.id, patch);
+      if (Object.keys(patch).length) await db.rides.update(twin.id, { ...patch, healthFill: { ...twin.healthFill, ...(patch as Ride['healthFill']) } });
       seen.add(w.uuid); matched++; continue;
     }
     let detail: HealthWorkoutDetail;
@@ -260,18 +281,40 @@ export function fitFromHealth(w: HealthWorkoutSummary, d: HealthWorkoutDetail): 
 }
 
 /**
- * Everything read from Apple Health taken away from this device (the rider's choice, after turning reading off): its
- * readings, and the activities read from it. Returns how many of each.
+ * Everything read from Apple Health taken away (the rider's choice): the readings, the activities read from it and the
+ * figures filled into other activities, here at once and on the rider's other devices as each next opens. Reading is
+ * turned off, so the next opening does not read it all again. Returns how many of each went from this device.
  */
 export async function removeHealthReadings(): Promise<{ days: number; activities: number }> {
-  const { dropReadings, isHealth } = await import('./data/sources');
+  if (reading) await reading.catch(() => undefined);
+  await setSetting(HEALTH_REMOVED, { at: new Date().toISOString() });
+  return (await applyHealthRemoval()) ?? { days: 0, activities: 0 };
+}
+
+/** A removal made here or on another of the rider's devices, carried out on this one, once. */
+export async function applyHealthRemoval(): Promise<{ days: number; activities: number } | undefined> {
+  const at = await removedAt();
+  if (!at || ((await getSetting<string | null>(HEALTH_REMOVED_APPLIED, null)) ?? '') >= at) return undefined;
+  await setSetting(HEALTH_READ, false);
+  const { CHOICES, dropReadings, isHealth, resolveAll } = await import('./data/sources');
+  // A choice of Apple Health as a reading's source would leave the reading blank: the choice before it stands again.
+  const choices = await getSetting<import('./data/sources').SourceChoices | null>(CHOICES, null);
+  const left = (choices?.changes ?? []).filter((c) => !(isHealth(c.to) && c.at <= at));
+  const unchosen = left.length !== (choices?.changes ?? []).length;
+  if (unchosen) await setSetting(CHOICES, { changes: left });
   const rs = await db.readings.filter((r) => isHealth(r.source)).toArray();
   const bySource = new Map<string, Array<{ date: string; keys: string[] }>>();
   for (const r of rs) bySource.set(r.source, [...(bySource.get(r.source) ?? []), { date: r.date, keys: Object.keys(r.values) }]);
   for (const [s, items] of bySource) await dropReadings(s, items);
+  if (unchosen) await resolveAll();
   const rides = await db.rides.filter((r) => !!r.health).toArray();
-  for (const r of rides) await Promise.all([db.rides.delete(r.id), db.files.delete(r.id), db.own.delete(r.id), db.powerCurves.delete(r.id), db.streams.delete(r.id), db.thumbs.delete(r.id), db.reads.delete(r.id)]);
-  await setSetting(HEALTH_PROGRESS, { ...NO_PROGRESS });
+  for (const r of rides) await dropRideHere(r.id);
+  await markOldFills();
+  for (const r of await db.rides.filter((x) => !!x.healthFill).toArray()) { await db.rides.put(withoutFill(r)); await db.reads.delete(r.id); }
+  await setSetting(HEALTH_PROGRESS, { ...NO_PROGRESS, fillsMarked: true });
+  // What came through the folder is forgotten too, so the same workout read again later is taken in again.
+  await setSetting('folderHealth', null);
+  await setSetting(HEALTH_REMOVED_APPLIED, at);
   return { days: new Set(rs.map((r) => r.date)).size, activities: rides.length };
 }
 

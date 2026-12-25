@@ -7,12 +7,16 @@ import { useContext } from 'preact/hooks';
 export const Query = createContext('');
 
 /** The plain text of a piece of JSX, for search. */
+const NOT_WORDS = new Set(['class', 'href', 'name', 'shot', 'kind', 'id', 'to', 'style', 'ref', 'key', 'src', 'thumb', 'height', 'draw', 'answer', 'about']);
 export function textOf(node: unknown): string {
   if (node == null || typeof node === 'boolean') return '';
   if (typeof node === 'string' || typeof node === 'number') return String(node);
   if (Array.isArray(node)) return node.map(textOf).join(' ');
-  const v = node as VNode<{ children?: unknown; t?: string }>;
-  return `${v.props?.t ?? ''} ${textOf(v.props?.children)}`;
+  const v = node as VNode<Record<string, unknown>>;
+  // A page's words are also in what its parts are given: a table's rows, a step's title, a tile's text (23 Dec 2026).
+  if (v.props) return Object.entries(v.props).filter(([k]) => !NOT_WORDS.has(k)).map(([, x]) => textOf(x)).join(' ');
+  if (typeof node === 'object' && !('type' in (node as object))) return Object.values(node as object).map(textOf).join(' ');
+  return '';
 }
 export const shows = (q: string, children: unknown, extra = '') => !q || `${extra} ${textOf(children)}`.toLowerCase().includes(q);
 

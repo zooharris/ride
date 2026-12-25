@@ -1,9 +1,11 @@
 import 'fake-indexeddb/auto';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { analyseRide } from './analysis';
-import { climb, lapMarks, MIN_PART, namesThatFit, partNumbers, partZoneTime, playerAligned, readyQuestions, smoothedAt, targetBands, zoneBands } from './activityParts';
-import { POWER_ZONES } from './zones';
-import type { Profile, Workout } from './types';
+import { climb, lapMarks, MIN_PART, namesThatFit, partNumbers, partZones, partZoneTime, playerAligned, readyQuestions, smoothedAt, targetBands, zoneBands } from './activityParts';
+import { HR_ZONES, POWER_ZONES } from './zones';
+import { FAMILIES, inFamily, rideWatts, rideWattsPerBeat } from './metrics';
+import { ownNumbers } from './ownNumbers';
+import type { Profile, Ride, Workout } from './types';
 import { db } from '../data/db';
 import { askPart, lastPartAnswer, partCoachKey } from '../ui/partCoach';
 
@@ -57,13 +59,13 @@ describe('the planned target (C2)', () => {
     expect(t && 'bands' in t).toBe(true);
     const bands = (t as { bands: Array<{ start: number; low: number }> }).bands;
     expect(bands).toHaveLength(8);
-    expect(bands.find((b) => b.start === 600)!.low).toBe(275);
+    expect(bands.find((b) => b.start === 600)!.low).toBe(265);   // 106 to 114%
     expect(bands.some((b) => b.start === 2040)).toBe(false);   // the sprint
   });
   it('uses the FTP on record for the day of the ride', () => {
     const a = analyseRide(workout, { ...profile, ftp: 200 }, 'power', time, watts, hr, lapsFromSteps());
     const t = targetBands({ measure: 'watts', analysis: a, free: FREE }) as { bands: Array<{ start: number; low: number }> };
-    expect(t.bands.find((b) => b.start === 600)!.low).toBe(220);
+    expect(t.bands.find((b) => b.start === 600)!.low).toBe(212);
   });
   it('grayed, with one plain reason, when a device recording\'s laps do not line up', () => {
     const a = analyseRide(workout, profile, 'power', time, watts, hr, [{ start: 0, end: total }]);
@@ -130,7 +132,7 @@ describe('more numbers for the part (C5)', () => {
     const long = partNumbers(s, 0, MIN_PART.np + 10);
     expect(long.np).toBeGreaterThan(long.workKj! * 1000 / (MIN_PART.np + 10) - 1);
     expect(long.wattsPerBeat).toBeGreaterThan(0);
-    expect(long.driftPct).toBeDefined();
+    expect(long.driftPct).toBeUndefined();   // the first ten minutes are the warm-up: only ten steady ones are left (until 23 Dec 2026 this view had a rule of its own)
     expect(long.distanceM).toBeCloseTo((MIN_PART.np + 10) * 8, -1);
     expect(partNumbers(s, 0, MIN_PART.climb - 1).climbM).toBeUndefined();
   });
@@ -138,11 +140,41 @@ describe('more numbers for the part (C5)', () => {
     expect(partNumbers(s, 0, 2200, { test: true }).driftPct).toBeUndefined();
   });
   it('nothing a recording cannot give is shown', () => {
-    expect(partNumbers({ time, heartrate: hr }, 0, 2000)).toEqual({});
+    expect(Object.keys(partNumbers({ time, heartrate: hr }, 0, 2000))).toEqual(['avgHr']);
+    expect(partNumbers({ time }, 0, 2000)).toEqual({});
   });
   it('climb counts real rises, not the altitude\'s noise', () => {
     expect(climb([100, 100.4, 100.1, 100.5, 100.2])).toBe(0);
     expect(climb([100, 105, 102, 110])).toBe(13);
+  });
+});
+
+describe('one calculation for each figure, on the page and in the large view (23 Dec 2026)', () => {
+  // Two and a half hours: surges and coasting, heart rate drifting up, and a half-hour stop the device records through.
+  const n = 9000, stop: [number, number] = [3599, 5400], at = Array.from({ length: n }, (_, i) => i), still = (i: number) => i > stop[0] && i < stop[1];
+  const rec = { time: at, watts: at.map((i) => (still(i) || i % 100 < 10 ? 0 : i % 400 < 120 ? 290 : 170)), heartrate: at.map((i) => (still(i) ? 90 : 135 + Math.round(i / 700) + (i % 400 < 120 ? 8 : 0))), pauses: [stop] };
+  const own = ownNumbers(rec, { sport: 'ride', ftp: 250, lthr: 160, powerZones: POWER_ZONES, hrZones: HR_ZONES, has: {} });
+  const ride = { ...own, id: 'r', sport: 'ride' } as unknown as Ride;
+  it('over the whole activity the two agree on every figure, in both families', () => {
+    for (const f of FAMILIES) inFamily(f, () => {
+      const large = partNumbers(rec, 0, n - 1);
+      expect(large.wattsPerBeat).toBe(rideWattsPerBeat(ride));
+      expect(Math.round((f === 'effective' ? large.ep : large.np)!)).toBe(rideWatts(ride));
+      expect(large.driftPct).toBe(own.decoupling); expect(own.decoupling).toBeGreaterThan(0);
+      expect([Math.round(large.avgHr!), Math.round(large.avgWatts!)]).toEqual([own.averageHr, own.averagePower]);
+    });
+    expect(partZones(rec, rec.watts, 0, n - 1, zoneBands(POWER_ZONES, 250))).toEqual(own.powerZoneSeconds);
+    expect(partZones(rec, rec.heartrate, 0, n - 1, zoneBands(HR_ZONES, 160))).toEqual(own.hrZoneSeconds);
+  });
+  it('Watts per heartbeat comes from the power that leads, not from average power', () => {
+    const large = inFamily('effective', () => partNumbers(rec, 0, n - 1));
+    expect(large.wattsPerBeat).toBe(Math.round((Math.round(large.ep!) / Math.round(large.avgHr!)) * 100) / 100);
+    expect(large.wattsPerBeat).not.toBe(Math.round((large.avgWatts! / large.avgHr!) * 100) / 100);
+  });
+  it('a part holding the stop leaves it out, and a part inside the stop has no figures', () => {
+    const part = partNumbers(rec, 3000, 6000);
+    expect(part.avgHr).toBeGreaterThan(135);
+    expect(partNumbers(rec, 4000, 5000).avgHr).toBeUndefined(); expect(partNumbers(rec, 4000, 5000).avgWatts).toBeUndefined();
   });
 });
 

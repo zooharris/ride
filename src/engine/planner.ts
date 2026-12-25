@@ -1,15 +1,23 @@
+import { family, fixedNumbers, numbersSet, plannedScoring, shortDayRides, type MetricFamily, type NumbersSet, type PlannedScoring } from './metrics';
 import type { Assessment } from './assessment';
 import { hm } from './assessment';
-import { demand, hoursText, type Demand, type Goal } from './goals';
+import { demand, type Demand, type Goal } from './goals';
 import type { SessionType } from './generate';
-import { addDays, fitnessSeries } from './load';
+import { addDays, carryForward, fitnessSeries } from './load';
 import type { Basis, Equipment, Family, Fitness, Profile, SessionKind, Workout } from './types';
-import { planNeeds, type WeekNeeds } from './needs';
-import { DEFAULT_PREFS, hoursWords, shopWeek, type Prefs, type ShopLibrary, type Slot, type Unmet } from './shop';
+import { eventWeekNeeds, planNeeds, type WeekNeeds } from './needs';
+import { DEFAULT_PREFS, easyRides, hoursWords, LTHR_TEST, longWords, shopWeek, type Prefs, type ShopLibrary, type ShopResult, type Slot, type Unmet } from './shop';
+import { alreadyFitWords, fitnessWords, forDate, noStrengthWords, phaseNote, whenWords } from './planWords';
 import { contribution } from './contribution';
+import { withinStc, type RiderStc } from './stcRule';
+import { easyReason, holds, type EasyDay } from './rideReason';
+import { forTrainerOnly } from './workout';
 import { LIBRARY } from '../library/workouts';
 import { readyMadeSessions } from '../library/sessions';
-import { numbersToFind } from './known';
+import { knownFtp, knownLthr, numbersToFind } from './known';
+import type { Stc } from './stc';
+import { ADDED_FOR_STC, SHORT_DAYS } from '../library/batch3';
+import { NOT_PROPOSED } from '../library/batch4';
 
 /**
  * The planner: an assessment of the rider and a model of the goal go in; a
@@ -104,6 +112,12 @@ export interface PlanRequest {
    */
   planStart?: string;
   pastSessions?: PlannedSession[];
+  /** Re-checking: the kinds of the plan's own sessions already done today. Today's fitness holds them, so the projection does not add them again. */
+  doneToday?: SessionKind[];
+  /** The rider's STC, once a test has measured it (24 Dec 2026): the plan then chooses no ride that would use more than the share in stcRule. Absent: chosen for as before. */
+  stc?: Stc;
+  /** The test's length on its own card for this rider, in minutes (24 Dec 2026), for the sentence that says no day can hold it. Absent: as the Library writes it. */
+  testMinutes?: number;
   /** What the rider has actually done this week up to today, planned or not, so the days left can respond to it. */
   done?: Array<{ date: string; tss: number; seconds: number; intensity?: number; kind?: SessionKind }>;
 }
@@ -124,15 +138,17 @@ export function qualityMoved(a: QualityScores, b: QualityScores): boolean {
   return (Object.keys(a) as Array<keyof QualityScores>).some((k) => Math.abs((a[k] ?? 0) - (b[k] ?? 0)) >= HOLD_QUALITY - 1e-9);
 }
 
-export interface PlannedSession { date: string; kind: SessionKind; type: SessionType | 'strength' | 'mobility' | 'walk' | 'run'; workout: Workout; seconds: number; tss: number; reason: string }
+export interface PlannedSession { date: string; kind: SessionKind; type: SessionType | 'strength' | 'mobility' | 'walk' | 'run'; workout: Workout; seconds: number; tss: number; reason: string; /** Re-checking: it was on the calendar for a day now gone, and was not done. */ missed?: boolean; /** An easy ride's day: its reason is said again once its ride is settled. */ easyDay?: EasyDay }
 export interface PlanWeek {
   index: number; start: string; phase: Phase; label: string; targetTss: number; tss: number; hours: number; sessions: PlannedSession[]; note: string;
   /** What the week asked for (needs.ts). */
   needs?: WeekNeeds;
-  /** The week in one plain sentence: "Week 8: 3½ hours easy, a 3-hour long ride with tempo late, …". */
+  /** The week in one plain sentence: "Week 8: 3½ hours easy, a 3-hour long ride with tempo, …". */
   summary?: string;
   /** What the Library could not supply this week: for the developers' sweep only, never shown or stored. */
   unmet?: Unmet[];
+  /** Rides chosen though above the limit on the rider's STC, because none under it meets the need: for the tests only, never shown or stored. */
+  overStc?: string[];
 }
 
 export interface Plan {
@@ -146,9 +162,19 @@ export interface Plan {
   longestPlanned: number;    // seconds
   verdict: 'on-track' | 'close' | 'short' | 'no-target';
   advice: string;
+  /** For a plan that ends short of the goal: what would change that, in one or two sentences (24 Dec 2026). */
+  fix?: string;
   decisions: string[];       // the reasoning, in sentences
   /** The scores that decide each week's quality sessions, kept with the plan so a re-check holds them steady (Batch 6, C3). */
   qualityScores: QualityScores;
+  /** The family of metrics its budgets, projection and required fitness are in (Build 1, Stage 1). Absent: conventional. */
+  family?: MetricFamily;
+  /** How its rides were scored (Stage 2). Absent: by their steps. */
+  scoring?: PlannedScoring;
+  /** Which set of Antogo's fixed numbers it was built on (23 Dec 2026). Absent: the first, or a conventional plan, whose numbers are the same in both. */
+  numbers?: NumbersSet;
+  /** Whether it chose from the rides added for short days (24 Dec 2026). Absent: it did not. */
+  shortDays?: boolean;
 }
 
 const DAY = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
@@ -185,15 +211,24 @@ export function phaseSequence(n: number, d: Demand, a: Assessment, goal: Goal, m
     seq[n - 1] = 'recovery';
   }
   const count = (ph: Phase) => seq.filter((x) => x === ph).length;
-  decisions.push(`${count('base')} base week${count('base') === 1 ? '' : 's'}, ${count('build')} build, ${count('peak')} peak, ${count('recovery')} recovery${taper ? `, ${taper} taper` : ''}: the split follows what the goal rewards (${topEmphasis(d)}) and what your data flag as the limiter (${a.limiters[0]}).`);
+  decisions.push(`${count('base')} base week${count('base') === 1 ? '' : 's'}, ${count('build')} build, ${count('peak')} peak, ${count('recovery')} recovery${taper ? `, ${taper} taper, and the days before the event` : ''}: ${splitWords(d, a)}`);
   decisions.push(`A recovery week every ${cycle} weeks${masters ? ' for a masters rider' : ''}. Day to day, the coach (or, without one, the app) looks at how you are responding and recommends lighter days when your riding and your mornings call for them.`);
-  if (!taper && n >= 4) decisions.push('No event to taper for, so the last week is a recovery week: you finish the block with form back near zero and rising, and the fitness in the bank for the next one.');
   return { seq, decisions };
 }
 
+/** What the split of the weeks rests on: the goal, and what holds the rider back only where their rides show it (24 Dec 2026). */
+function splitWords(d: Demand, a: Assessment): string {
+  const goal = `the split follows what the goal rewards (${topEmphasis(d)})`, first = QUALITY_WORDS[a.limiters[0]] ?? a.limiters[0];
+  return a.limiterFrom === 'none' ? `${goal}. Your rides do not show yet what holds you back most, so the plan starts from ${first}.`
+    : a.limiterFrom === 'bests' ? `${goal} and what your best efforts suggest is holding you back most (${first}). Those efforts were probably not all-out, so this may change.`
+      : `${goal} and what your data show is holding you back most (${first}).`;
+}
+
+/** The qualities a goal rewards, and a rider is held back by, as a rider reads them. */
+const QUALITY_WORDS: Record<string, string> = { durability: 'lasting well on long rides', threshold: 'power near your FTP', vo2max: 'hard efforts of about five minutes', anaerobic: 'short, hard efforts', base: 'basic endurance' };
 function topEmphasis(d: Demand): string {
   const e = Object.entries(d.emphasis).sort((x, y) => y[1] - x[1])[0][0];
-  return { durability: 'durability', threshold: 'threshold power', vo2max: 'top-end power', anaerobic: 'sharp power', base: 'aerobic base' }[e] ?? e;
+  return QUALITY_WORDS[e] ?? e;
 }
 
 export function generatePlan(req: PlanRequest): Plan {
@@ -202,13 +237,18 @@ export function generatePlan(req: PlanRequest): Plan {
   const may = av.may!;
   const d = demand(goal, profile, a, req.longRideKmh);
   const fixed = req.layout?.length ? req.layout : undefined;
-  const n = fixed ? fixed.length : planWeeks(goal, req.start);
+  // The week the event falls in is a week of its own (24 Dec 2026): until then the plan ended with the last full week before
+  // it, so an event on a Saturday had five empty days before it and was itself nowhere. A plan placed before then keeps the
+  // weeks it was laid out with.
+  const before = goal.kind === 'event' ? Math.floor((Date.parse(goal.date) - Date.parse(req.start)) / (7 * 864e5)) : 0;
+  const eventIdx = goal.kind !== 'event' || before < 0 ? -1 : fixed ? (fixed.length === before + 1 ? before : -1) : before;
+  const n = fixed ? (eventIdx >= 0 ? before : fixed.length) : eventIdx >= 0 ? before : planWeeks(goal, req.start);
   const { seq, decisions } = fixed
-    ? { seq: fixed.map((w) => w.phase), decisions: ['The weeks keep the phases the plan was made with; only the sessions are fitted again to your latest data.'] }
-    : phaseSequence(n, d, a, goal, req.masters);
+    ? { seq: fixed.slice(0, n).map((w) => w.phase), decisions: ['The weeks keep the phases the plan was made with; only the sessions are fitted again to your latest data.'] }
+    : n ? phaseSequence(n, d, a, goal, req.masters) : { seq: [] as Phase[], decisions: [] as string[] };
   // Re-checking: weeks wholly past are history (they count for where each block stands but are
   // not rebuilt). The week under way is re-fitted around what was actually done in it (below).
-  const pastWeeks = fixed && req.notBefore ? seq.filter((_, i) => addDays(req.start, i * 7 + 7) <= req.notBefore!).length : 0;
+  const pastWeeks = fixed && req.notBefore ? fixed.filter((_, i) => addDays(req.start, i * 7 + 7) <= req.notBefore!).length : 0;
   const currentIdx = fixed && req.notBefore ? pastWeeks : -1;
   const pinOf = (dw: number): SessionKind | 'rest' | undefined => (av.pins ?? []).find((p) => p.dow === dw)?.kind;
   const never = (dw: number, kind: SessionKind) => pinOf(dw) !== kind && (av.never ?? []).some((x) => x.dow === dw && x.kind === kind);
@@ -221,15 +261,17 @@ export function generatePlan(req: PlanRequest): Plan {
   const off = (['strength', 'walk', 'run', 'mobility'] as const).filter((k) => !may[k] && (k !== 'run'));
   if (off.length && req.availability.may) decisions.push(`Not scheduled, as you asked: ${off.map((k) => (k === 'walk' ? 'walks' : k)).join(', ')}.`);
   const capMinutes = slotsAll.reduce((s, i) => s + av.hours[i] * 60, 0);
-  const capTss = capMinutes / 60 * 62;
+  const capTss = capMinutes / 60 * fixedNumbers().load.mostHour;
 
   // What each week needs (needs.ts), then the Library shopped to fill it (shop.ts).
   const bigSlots = slotsAll.map((i) => av.hours[i] * 60).sort((x, y) => y - x);
   const footMinutes = daysWithTime.filter((i) => av.noBike?.[i] || av.hours[i] * 60 < 45).reduce((s, i) => s + av.hours[i] * 60, 0);
-  const awayDays = seq.map((_, i) => awayDaysInWeek(addDays(req.start, i * 7), req.away));
+  const awayDays = [...seq, ...(eventIdx >= 0 ? [0] : [])].map((_, i) => awayDaysInWeek(addDays(req.start, i * 7), req.away));
   const needs = planNeeds({ goal, demand: d, assessment: a, availability: av, seq, masters: req.masters, start: req.start, pastWeeks, awayDays, capMinutes,
     rideDays: slotsAll.length, bigSlots, daysWithTime: daysWithTime.length, footMinutes,
     budgets: req.keepBudgets && fixed ? fixed.map((w) => w.budget) : undefined });
+  const phases: Phase[] = eventIdx >= 0 ? [...seq, 'taper'] : seq;
+  const fitnessAt = decisions.length;
   decisions.push(...needs.decisions);
 
   const qualityScores: QualityScores = {
@@ -240,14 +282,16 @@ export function generatePlan(req: PlanRequest): Plan {
     limiterTopEnd: a.limiters[0] === 'vo2max' || a.limiters[0] === 'anaerobic' ? 1 : 0,
   };
   const scoresMoved = req.keepQuality ? qualityMoved(req.keepQuality.scores, qualityScores) : true;
-  if (req.keepQuality && !scoresMoved) decisions.push('Quality sessions already on the calendar are kept: what decides them (the goal’s emphasis and your limiters) has not moved enough since the plan was made to justify a change.');
+  if (req.keepQuality && !scoresMoved) decisions.push('Quality sessions already on the calendar are kept: what decides them (what your goal asks for, and what holds you back) has not moved enough since the plan was made to justify a change.');
 
   const costs = {
     afterLong: a.afterLongRide.confidence === 'none' ? 0.3 : a.afterLongRide.value,
     afterHard: a.afterHardRide.confidence === 'none' ? 0.3 : a.afterHardRide.value,
     afterStrength: a.afterStrength.confidence === 'none' ? 0.3 : a.afterStrength.value,
   };
+  const ftp = knownFtp(profile), rider = req.stc && ftp ? { ftp, stc: req.stc } : undefined;
   const library = shopLibrary(req.basis, av.equipment, req.ownWorkouts ?? []);
+  const everyRide = [...library.rides, ...(library.shortRides ?? [])];
   // Variety: what was picked in the last three weeks, from this run and from the calendar before it.
   const picks: Array<{ date: string; id: string }> = [...(req.recentPicks ?? [])];
   const recentFor = (weekStart: string) => {
@@ -259,32 +303,57 @@ export function generatePlan(req: PlanRequest): Plan {
     }
     return m;
   };
-  const ctxBase = { basis: req.basis, equipment: av.equipment, may, prefs: { ...DEFAULT_PREFS, ...av.prefs, ...req.prefs }, costs, masters: req.masters, library,
+  const ctxBase = { basis: req.basis, equipment: av.equipment, may, prefs: { ...DEFAULT_PREFS, ...av.prefs, ...req.prefs }, costs, masters: req.masters, library, ...(rider ? { rider } : {}),
     eventDate: goal.kind === 'event' ? goal.date : undefined, requiredLongest: d.requiredLongest };
 
+  const goalDate = goal.kind === 'event' ? goal.date : addDays(req.start, n * 7 - 1);
   const weeks: PlanWeek[] = [];
   let longestPlanned = 0;
-  let saidHardDropped = false;
-  let saidTwoLongs = false;
-  // The test: wanted once, when the FTP in use looks unverified, in the first week that can hold it; a test already on
-  // the calendar since the plan's first day is the test.
-  // A number the rider doesn't know yet (13 Nov 2026) asks for the test that finds it, whatever the goal.
-  const toFind = numbersToFind(req.profile);
-  const findTest = toFind && 'basis' in toFind ? toFind : undefined;
-  // No sensor to measure with: no test, whatever the evidence says (it would measure nothing).
-  const nothingToMeasure = !!toFind && 'none' in toFind;
-  let testPending = !nothingToMeasure && (!!findTest || (a.ftpStatus.value !== 'fresh' && goal.kind !== 'weight')) && !(req.pastSessions ?? []).some((x) => x.workout.family === 'test');
-  if (toFind && 'none' in toFind && !req.layout) decisions.push(toFind.none);
-  let saidTest = false;
-  let firstShopped = true;
+  let hardStop: ShopResult['hardStop'];
+  const onDay = new Map<string, Set<string>>();
+  for (const c of req.onCalendar ?? []) onDay.set(c.date, (onDay.get(c.date) ?? new Set()).add(c.id));
+  // The test (24 Dec 2026). While the number the rider's targets rest on is not known, the first riding day is the test that
+  // finds it. When it is known, the plan is as before: an FTP that nothing recent confirms brings one test, on the first hard
+  // day that holds it. A test the calendar already holds stays where it is; one missed, with the number still not known, is
+  // wanted again.
+  const toFind = numbersToFind(req.profile, av.equipment);
+  const inLibrary = (id: string) => LIBRARY.find((w) => w.id === id);
+  const calendarTest = (req.onCalendar ?? []).map((c) => ({ date: c.date, workout: inLibrary(c.id) })).find((c): c is { date: string; workout: Workout } => c.workout?.family === 'test');
+  const pastTests = (req.pastSessions ?? []).filter((x) => x.workout.family === 'test');
+  const missedTest = pastTests.length > 0 && pastTests.every((x) => x.missed);
+  // Ridden, and the number is still not known: the test gave none, or the rider did not take it. Nothing may rest on it.
+  const stillUnknown = !!toFind && pastTests.length > 0 && !missedTest;
+  const wanted = toFind && 'test' in toFind ? toFind : undefined;
+  const finder = wanted && LIBRARY.find((w) => (wanted.test === 'ramp' ? w.test === 'ramp' : w.id === LTHR_TEST))!;
+  let testPending: { workout: Workout; date?: string } | undefined = calendarTest ?? (finder && (!fixed || missedTest) ? { workout: finder } : undefined);
+  // A rider by power whose threshold heart rate alone is missing: the hard-day test is one that finds it, if they can read heart rate.
+  const findLthr = !toFind && !!knownFtp(req.profile) && !knownLthr(req.profile);
+  let checkPending = !toFind && !calendarTest && !pastTests.length && (findLthr ? req.profile.hasHr !== false : a.ftpStatus.value !== 'fresh' && goal.kind !== 'weight');
+  // With no number to give a ride its target, every ride is easy, to the end of the test's week or, with no test possible,
+  // throughout. A plan placed before this keeps the harder rides its calendar holds.
+  const feel = !!toFind && ('none' in toFind || toFind.feel);
+  let feelNow = feel;
+  const byFeelIn = (weekStart: string) => feelNow && (!fixed || missedTest || stillUnknown || !req.keepQuality?.byWeek[weekStart]?.length);
+  if (toFind && 'none' in toFind && !fixed) decisions.push(toFind.none);
+  let testOn: PlannedSession | undefined;
+  const firstAt = decisions.length;
+  let first: { need: WeekNeeds; sessions: PlannedSession[] } | undefined;
 
-  seq.forEach((phase, i) => {
+  phases.forEach((phase, i) => {
     const weekStart = addDays(req.start, i * 7);
     if (i < pastWeeks) return;
+    const isEvent = i === eventIdx;
     // A test the first week could not hold (a plan starting late in the week) moves to the next.
-    const need = { ...needs.weeks[i], test: testPending, hardSessions: testPending ? Math.max(1, needs.weeks[i].hardSessions) : needs.weeks[i].hardSessions };
+    const test = testPending && (!testPending.date || (testPending.date >= weekStart && testPending.date < addDays(weekStart, 7))) ? testPending : undefined;
+    const byFeel = byFeelIn(weekStart);
+    const check = checkPending && !isEvent;
+    const asked = isEvent
+      ? eventWeekNeeds({ index: i, start: weekStart, daysBefore: Math.round((Date.parse(goalDate) - Date.parse(weekStart)) / 864e5), taperTss: needs.weeks[i - 1]?.budgetTss ?? 0, kept: fixed?.[i]?.budget, byFeel, mobility: may.mobility })
+      : needs.weeks[i];
+    const need: WeekNeeds = { ...asked, test: !!test || check, ...(byFeel ? { byFeel, openers: false, hardSessions: 0, minutes: { ...asked.minutes, tempo: 0, sweetspot: 0, threshold: 0, vo2: 0, anaerobic: 0 } } : test || check ? { hardSessions: Math.max(1, asked.hardSessions) } : {}) };
     const refit = i === currentIdx && addDays(weekStart, 7) > req.notBefore! && weekStart <= req.notBefore!;
-    const isAway = (date: string) => (req.away ?? []).some((r) => date >= r.from && date <= r.to);
+    // The event's day, and anything after it, is not training.
+    const isAway = (date: string) => (goal.kind === 'event' && date >= goal.date) || (req.away ?? []).some((r) => date >= r.from && date <= r.to);
     // Placing a plan, the days before today are gone. Re-checking the week under way, only the days before the plan's
     // first day are gone (as they were when it was placed); from then until today the calendar's sessions stand (below).
     const gone = (date: string) => (refit ? !!req.planStart && date < req.planStart : !!req.notBefore && date < req.notBefore) || isAway(date);
@@ -295,70 +364,107 @@ export function generatePlan(req: PlanRequest): Plan {
       const date = addDays(weekStart, k);
       const dw = dow(date);
       if (gone(date)) continue;
-      slots.push({ dow: dw, date, minutes: (av.hours[dw] ?? 0) * 60, outdoor: av.outdoor[dw] ?? false, noBike: !!av.noBike?.[dw], pin: pinOf(dw), never: (av.never ?? []).filter((x) => x.dow === dw).map((x) => x.kind) });
+      slots.push({ dow: dw, date, minutes: isEvent ? Math.min(60, (av.hours[dw] ?? 0) * 60) : (av.hours[dw] ?? 0) * 60, outdoor: av.outdoor[dw] ?? false, noBike: !!av.noBike?.[dw], pin: pinOf(dw), never: (av.never ?? []).filter((x) => x.dow === dw).map((x) => x.kind), ...(onDay.has(date) ? { has: onDay.get(date) } : {}) });
     }
     const held = req.keepQuality && !scoresMoved ? req.keepQuality.byWeek[weekStart]?.filter((q) => q !== 'test') as Family[] | undefined : undefined;
-    const fixedSessions = refit ? (req.pastSessions ?? []).filter((x) => x.date >= weekStart && x.date < req.notBefore! && !gone(x.date)) : [];
-    const keep = new Set((req.onCalendar ?? []).filter((x) => x.date >= weekStart && x.date < addDays(weekStart, 7)).map((x) => x.id));
-    const shop = shopWeek(need, slots, { ...ctxBase, testBasis: findTest?.basis, recent: recentFor(weekStart), heldFamilies: held?.length ? held : undefined, onCalendar: keep.size ? keep : undefined }, refit ? { before: req.notBefore!, sessions: fixedSessions } : undefined);
-    let sessions = refit ? [...fixedSessions, ...shop.sessions] : shop.sessions;
-    if (sessions.some((x) => x.type === 'test' || x.workout.family === 'test')) testPending = false;
-    if (need.test && sessions.some((x) => x.type === 'test') && !saidTest) {
-      saidTest = true;
-      decisions.push(findTest
-        ? `A test ${i === 0 ? 'in week 1' : 'in the first full week'} because ${findTest.why}. Until it is done, rides show zones without the missing number.`
-        : `A test ${i === 0 ? 'in week 1' : 'in the first full week'} because ${a.ftpStatus.note.charAt(0).toLowerCase()}${a.ftpStatus.note.slice(1)} Later tests are added only when your rides suggest the number has moved.`);
-    }
-    const hardPlaced = sessions.filter((x) => x.kind === 'ride' && ['tempo', 'sweetspot', 'threshold', 'vo2max', 'anaerobic', 'test'].includes(x.type)).length;
-    if (!saidHardDropped && hardPlaced < need.hardSessions && slotsAll.length >= 3) { saidHardDropped = true; decisions.push('Some weeks carry one hard session instead of two: the only free day for a second one sits right after a hard or long day, and zone 2 there does more good than a compromised interval session.'); }
-    if (firstShopped) { firstShopped = false; firstWeekDecisions(decisions, i, need, sessions, a, goal, av, may); }
-    const longs = sessions.filter((x) => x.type === 'long');
-    if (!saidTwoLongs && longs.length >= 2) {
-      saidTwoLongs = true;
-      const [h1, h2] = longs.map((x) => av.hours[dow(x.date)]).sort((p, q) => q - p);
-      decisions.push(`Two long rides a week: you have ${hoursText(h1)} and ${hoursText(h2)} on the two biggest days, the goal rewards durability, and ${a.afterLongRide.confidence === 'none' ? 'nothing in the data yet says long days cost you much, so the second is kept a little shorter until there is evidence' : costs.afterLong < 0.15 ? 'your mornings after long rides look like any other, so both can be full length' : 'your mornings after long rides are a little flatter, so the second is shorter'}.`);
-    }
+    const fixedSessions = refit ? (req.pastSessions ?? []).filter((x) => x.date >= weekStart && x.date < req.notBefore! && !gone(x.date) && !(x.missed && x.workout.family === 'test')) : [];
+    const coming = (req.onCalendar ?? []).filter((x) => x.date >= weekStart && x.date < addDays(weekStart, 7)).map((x) => x.id), keep = new Set(coming);
+    // What the week holds twice, the days already ridden counted, is kept twice (shop.ts, onCalendarTwice).
+    const inWeek = [...coming, ...fixedSessions.map((x) => x.workout.libraryId ?? x.workout.id)], twice = new Set(coming.filter((id) => inWeek.filter((x) => x === id).length > 1));
+    const shop = shopWeek(need, slots, { ...ctxBase, test, testBasis: findLthr ? 'hr' : undefined, recent: recentFor(weekStart), heldFamilies: held?.length ? held : undefined, onCalendar: keep.size ? keep : undefined, onCalendarTwice: twice.size ? twice : undefined, calendarOn: req.onCalendar?.length ? new Map(req.onCalendar.filter((x) => everyRide.some((w) => w.id === x.id)).map((x) => [x.date, x.id])) : undefined, keepOn: req.keepBudgets && held?.length ? new Map((req.onCalendar ?? []).filter((x) => everyRide.some((w) => w.id === x.id)).map((x) => [x.date, x.id])) : undefined }, refit ? { before: req.notBefore!, sessions: fixedSessions } : undefined);
+    const shopped = keepDays(keepEasy(shop.sessions, req.onCalendar, everyRide, slots, need.budgetTss, fixedSessions.reduce((t, x) => t + x.tss, 0), req.basis), req.onCalendar);
+    let sessions = refit ? [...fixedSessions, ...shopped] : shopped;
+    const testHere = shopped.find((x) => x.workout.family === 'test');
+    if (testHere) { testPending = undefined; checkPending = false; testOn ??= testHere; }
+    if (wanted && !testPending && !stillUnknown) feelNow = false;   // from the next week on, the test has given the rides their targets
+    if (!byFeel && !isEvent) hardStop ??= shop.hardStop;
+    if (rider) sessions = stayPut(sessions, req.onCalendar?.filter((x) => x.date >= weekStart && x.date < addDays(weekStart, 7)), rider, av, library.rides);
+    first ??= { need, sessions };
 
     if (refit) sessions = refitWeek(sessions, req);
     for (const x of sessions) picks.push({ date: x.date, id: x.workout.libraryId ?? x.workout.id });
-    if (sessions.length === 0 && awayDays[i] === 0) return;   // a first week already over; a week away stays, empty, so the timeline keeps its shape
-    for (const s of sessions) if (s.type === 'long' && s.seconds > longestPlanned) longestPlanned = s.seconds;
+    for (const id of shop.stoodIn ?? []) picks.push({ date: weekStart, id });
+    if (sessions.length === 0 && awayDays[i] === 0 && !isEvent) return;   // a first week already over; a week away stays, empty, so the timeline keeps its shape
+    for (const s of sessions) if (s.kind === 'ride' && s.seconds > longestPlanned) longestPlanned = s.seconds;
     const total = sessions.reduce((s, x) => s + x.tss, 0);
     weeks.push({
-      index: i + 1, start: weekStart, phase, label: weekLabel(phase, seq, i), targetTss: Math.round(need.budgetTss), tss: Math.round(total),
+      index: i + 1, start: weekStart, phase, label: isEvent ? 'Taper, event week' : weekLabel(phase, seq, i), targetTss: Math.round(need.budgetTss), tss: Math.round(total),
       hours: Math.round(sessions.reduce((s, x) => s + x.seconds, 0) / 360) / 10, sessions,
-      note: awayDays[i] >= 7 ? 'Away all week: nothing planned.' : need.mostlyAway ? `Away ${awayDays[i]} of 7 days: a light week.` : PHASE_NOTE[phase],
-      needs: need, summary: weekSummary(i + 1, sessions, shop.restDates.filter((dt) => !refit || dt >= req.notBefore!).length), unmet: shop.unmet,
+      note: '', needs: need, unmet: shop.unmet, ...(shop.overStc ? { overStc: shop.overStc } : {}),
+      summary: weekSummary(i + 1, sessions, shop.restDates.filter((dt) => (!refit || dt >= req.notBefore!) && !(goal.kind === 'event' && dt >= goal.date)).length, isEvent && goal.kind === 'event' ? goal.name || 'the event' : undefined),
     });
   });
 
+  sayLong(weeks, req.basis);
+  for (const x of weeks.flatMap((w) => w.sessions)) if (x.easyDay) x.reason = easyReason(x.workout, x.easyDay, req.basis);
+  for (const w of weeks) w.note = (awayDays[w.index - 1] ?? 0) >= 7 ? 'Away all week: nothing planned.' : w.needs?.mostlyAway ? `Away ${awayDays[w.index - 1]} of 7 days: a light week.` : phaseNote(w, weeks);
+
   // Projection and verdict.
-  const goalDate = goal.kind === 'event' ? goal.date : addDays(req.start, n * 7 - 1);
   const loads = weeks.flatMap((w) => w.sessions.map((s) => ({ date: s.date, tss: s.tss })));
   // Today's fitness is where the line starts: from the first day for a new plan, from today for a
   // plan under way (its past weeks are history, already in today's fitness, not days of zero load).
   // A plan placed mid-week starts its line today too (30 Oct 2026): from the Monday, today's fitness would be decayed
   // across days already gone, and the line would sit a few points under the rider from the first day.
   const projFrom = req.notBefore && req.notBefore > req.start ? req.notBefore : req.start;
-  const projection = fitnessSeries(loads, projFrom, goalDate, { ctl: a.fitness.ctl, atl: a.fitness.atl });
+  const projection = projectFrom(a, projFrom, goalDate, loads, weeks.flatMap((w) => w.sessions), req.doneToday);
   const taperStart = weeks.find((w) => w.phase === 'taper')?.start;
   const peakPoint = taperStart ? projection.find((f) => f.date === taperStart) : projection[projection.length - 1];
   const projectedCtl = Math.round(peakPoint?.ctl ?? a.fitness.ctl);
-  const formOnDay = Math.round(projection[projection.length - 1]?.tsb ?? 0);
+  const formOnDay = Math.round(projection[projection.length - 1]?.tsb ?? 0) || 0;
+  const testWords = (): string | undefined => {
+    if (finder && wanted) return testOn
+      ? `${wanted.test === 'ramp' ? 'The Ramp Test' : 'The threshold heart-rate test'} is on your first riding day, ${forDate(testOn.date, true)}, because ${wanted.why}. ${feel ? 'Your other rides that week are easy and go by feel. The harder rides, which need a target, start the week after.' : 'Until you have ridden it, your rides go by heart rate.'}`
+      : `Your plan needs ${wanted.test === 'ramp' ? 'the Ramp Test' : 'the threshold heart-rate test'}, because ${wanted.why}, but ${daysWithTime.some((i) => av.hours[i] * 60 + 2 >= contribution(finder).minutes) ? 'no riding day comes before the event that has' : 'no day in your week has'} the ${wanted.test === 'ramp' && req.testMinutes || Math.round(contribution(finder).minutes)} minutes it takes.${feel ? ' Every ride is an easy one, ridden by feel, until that number is known.' : ''}`;
+    const s = a.ftpStatus, byHr = testOn && testOn.workout.bases.length === 1 && testOn.workout.bases[0] === 'hr';
+    if (testOn) return `A test is planned for ${forDate(testOn.date, true)}${findLthr ? ', because your threshold heart rate is not known yet, and this test finds it.' : s.value === 'stale' ? `, because no recent hard ride shows whether your ${byHr || !knownFtp(req.profile) ? 'threshold heart rate' : 'FTP'} is still right.` : `. ${s.note}`}`;
+    return s.value === 'fresh' && s.confidence !== 'none' && goal.kind !== 'weight' ? `No test is planned. ${s.note}` : undefined;
+  };
+  // The reasons about the plan as it came out, each worked out from it (24 Dec 2026).
+  const said: string[] = [];
+  if (first && !fixed) firstWeekDecisions(said, first.need, first.sessions, weeks, a, av, may, testWords());
+  if (hardStop) said.push(`Some weeks carry fewer hard rides than the goal would ask for, because ${hardStop === 'beside' ? 'the only day left for another one is next to a hard or long day, and an easy ride there does more good' : 'no day is left with the 45 minutes that a hard ride needs'}.`);
+  const twoLongs = twoLongWords(weeks, a, costs.afterLong);
+  if (twoLongs) said.push(twoLongs);
+  decisions.splice(firstAt, 0, ...said);
+  decisions.splice(fitnessAt, 0, needs.alreadyFit ? alreadyFitWords(goal, a.fitness.ctl, d.requiredCtl, projectedCtl, !!taperStart)
+    : fitnessWords({ now: a.fitness.ctl, required: d.requiredCtl, projected: projectedCtl, from: projFrom, by: peakPoint?.date ?? goalDate, tapers: !!taperStart, max: needs.maxRamp, raised: needs.raised }));
+  if (goal.kind !== 'event' && phases[phases.length - 1] === 'recovery') decisions.push(`There is no event to taper for, so the last week is a recovery week. Your form is expected to be about ${formOnDay > 0 ? '+' : ''}${formOnDay} at the end of it.`);
   let verdict: Plan['verdict'] = 'no-target';
   if (d.requiredCtl > 0) verdict = projectedCtl >= d.requiredCtl ? 'on-track' : projectedCtl >= d.requiredCtl * 0.9 ? 'close' : 'short';
-  const advice = buildAdvice(verdict, d, projectedCtl, longestPlanned, formOnDay, goal, n, capTss, weeks);
-  return { weeks, demand: d, projection, goalDate, requiredCtl: d.requiredCtl, projectedCtl, formOnDay, longestPlanned, verdict, advice, decisions, qualityScores };
+  const over = overDay(weeks, av);
+  if (over) decisions.push(over);
+  const { advice, fix } = buildAdvice(verdict, d, projectedCtl, longestPlanned, formOnDay, goal, weeks.length, capTss, weeks, a.fitness.ctl);
+  return { weeks, demand: d, projection, goalDate, requiredCtl: d.requiredCtl, projectedCtl, formOnDay, longestPlanned, verdict, advice, ...(fix ? { fix } : {}), decisions, qualityScores, family: family(), scoring: plannedScoring(), ...(family() === 'effective' && numbersSet() !== 1 ? { numbers: numbersSet() } : {}), ...(shortDayRides() ? { shortDays: true } : {}) };
 }
 
-/** The Library the plan shops from, for the rider's basis and equipment, with their own workouts alongside. */
+/**
+ * The plan's fitness line from its first day. Where that day is the one today's fitness was worked out for, it is carried
+ * forward as everywhere else (load.ts carryForward). A plan that starts later starts from today's fitness unchanged.
+ */
+function projectFrom(a: Assessment, from: string, to: string, loads: Array<{ date: string; tss: number }>, sessions: PlannedSession[], doneToday: SessionKind[] = []): Fitness[] {
+  const { ctl, atl } = a.fitness;
+  if (from !== a.asOf) return fitnessSeries(loads, from, to, { ctl, atl });
+  const done = [...doneToday];
+  const toDo = sessions.filter((s) => { if (s.date !== from) return true; const i = done.indexOf(s.kind); if (i >= 0) done.splice(i, 1); return i < 0; });
+  return carryForward({ date: from, ctl, atl }, toDo, to);
+}
+
+/**
+ * The Library the plan shops from, for the rider's basis and equipment, with their own workouts alongside. The rides of
+ * batch 3 are kept apart: the shopper turns to them only when the ride it would have chosen asks too much of the rider's
+ * STC, so every other choice is made from the rides it always was. The eight of them for short days are
+ * choices for every rider in a plan built since 24 Dec 2026 (metrics shortDayRides), on the days they are for (shop, 7). The rides of
+ * batch 4 are left out until PROPOSE_BATCH4 is on.
+ */
 export function shopLibrary(basis: Basis, equipment: Equipment[], own: Workout[]): ShopLibrary {
   const eq = equipment.length ? equipment : (['bodyweight'] as Equipment[]);
   const ready = readyMadeSessions(eq);
   const openers = (w: Workout) => w.name === 'Openers' || w.subtitle === 'Openers';
   return {
     // Openers are power-only wherever they come from (one-minute efforts cannot be held by heart rate), so the basis does not restrict them.
-    rides: [...own.filter((w) => w.kind === 'ride'), ...LIBRARY].filter((w) => w.bases.includes(basis) || openers(w)),
+    rides: [...own.filter((w) => w.kind === 'ride'), ...LIBRARY].filter((w) => (w.bases.includes(basis) || openers(w)) && !ADDED_FOR_STC.has(w.id) && !NOT_PROPOSED.has(w.id)),
+    insteadRides: LIBRARY.filter((w) => ADDED_FOR_STC.has(w.id) && w.bases.includes(basis)),
+    ...(shortDayRides() ? { shortRides: LIBRARY.filter((w) => SHORT_DAYS.has(w.id) && w.bases.includes(basis)) } : {}),
     strength: ready.filter((w) => w.kind === 'strength' && w.strength),
     mobility: [...own.filter((w) => w.kind === 'mobility'), ...ready.filter((w) => w.kind === 'mobility')],
     walks: ready.filter((w) => w.kind === 'walk'),
@@ -366,25 +472,138 @@ export function shopLibrary(basis: Basis, equipment: Equipment[], own: Workout[]
   };
 }
 
-/** The reasoning for the first week planned: why strength, foot work and mobility sit where they do. */
-function firstWeekDecisions(decisions: string[], i: number, need: WeekNeeds, sessions: PlannedSession[], a: Assessment, goal: Goal, av: Availability, may: MaySchedule): void {
-  if (i === 0 && !need.test && a.ftpStatus.confidence !== 'none' && goal.kind !== 'weight') decisions.push(`No test scheduled: ${a.ftpStatus.note.charAt(0).toLowerCase()}${a.ftpStatus.note.slice(1)}`);
+/**
+ * A week's easy rides stay as the calendar has them when they serve the week's budget as well as the ones just chosen
+ * (22 Dec 2026): within the 5% the fitting aims for, or no further from it. Fitting goes one swap at a time from where it
+ * starts, and a re-check starts from the calendar's rides, so it can end on another set that is no better. A day just given a
+ * recovery ride keeps the calendar's zone 2 ride where that day may have one: not the day after the long ride (24 Dec 2026).
+ */
+function keepEasy(sessions: PlannedSession[], onCalendar: Array<{ date: string; id: string }> | undefined, rides: Workout[], slots: Slot[], budget: number, already: number, basis: Basis): PlannedSession[] {
+  if (!onCalendar?.length || !(budget > 0)) return sessions;
+  const kept = new Map<PlannedSession, PlannedSession>();
+  for (const x of sessions) {
+    if (x.kind !== 'ride' || (x.type !== 'endurance' && x.type !== 'recovery')) continue;
+    const here = onCalendar.filter((c) => c.date === x.date).map((c) => rides.find((w) => w.id === c.id)).filter((w): w is Workout => !!w && (w.family === 'endurance' || w.family === 'recovery'));
+    const slot = slots.find((s) => s.date === x.date);
+    if (here.length !== 1 || !slot || (x.type === 'recovery' && here[0].family !== 'recovery' && !easyRides([here[0]], slot, basis, !!x.easyDay?.afterLong).length) || (slot.outdoor && here[0].setting === 'indoor')) return sessions;
+    const c = contribution(here[0]), others = sessions.filter((y) => y !== x && y.date === x.date && y.kind !== 'mobility').reduce((t, y) => t + y.seconds / 60, 0);
+    if (c.minutes > slot.minutes - others + 2) return sessions;
+    kept.set(x, { ...x, workout: here[0], seconds: Math.round(c.minutes * 60), tss: Math.round(c.tss), type: here[0].family === 'recovery' ? 'recovery' : 'endurance' });
+  }
+  const next = sessions.map((x) => kept.get(x) ?? x), off = (xs: PlannedSession[]) => Math.abs(already + xs.reduce((t, x) => t + x.tss, 0) - budget);
+  return off(next) <= Math.max(budget * 0.05, off(sessions)) ? next : sessions;
+}
+
+/**
+ * The same easy rides as the calendar has this week, on other days of it, are not a change: they stay on the days they
+ * are on (22 Dec 2026). Fitting a week to its budget swaps easy rides one at a time, and a re-check, which starts from
+ * the calendar's rides, can end with the same ones in another order. The same goes for the week's strength sessions
+ * (24 Dec 2026), where each still fits the time its day now gives strength.
+ */
+function keepDays(sessions: PlannedSession[], onCalendar: Array<{ date: string; id: string }> | undefined): PlannedSession[] {
+  if (!onCalendar?.length) return sessions;
+  const easy = sessions.filter((x) => x.kind === 'ride' && (x.type === 'endurance' || x.type === 'recovery')), lifting = sessions.filter((x) => x.kind === 'strength');
+  return keepOrder(keepOrder(sessions, easy, onCalendar), lifting, onCalendar, 5 * 60);
+}
+/** `easy`: the sessions looked at. `longer`: how much longer than the one it replaces a session put back may be, seconds; absent, any. */
+function keepOrder(sessions: PlannedSession[], easy: PlannedSession[], onCalendar: Array<{ date: string; id: string }>, longer = Infinity): PlannedSession[] {
+  const idOf = (x: PlannedSession) => x.workout.libraryId ?? x.workout.id;
+  const here = easy.map((x) => onCalendar.filter((c) => c.date === x.date && easy.some((y) => idOf(y) === c.id)).map((c) => c.id));
+  if (easy.length < 2 || here.some((ids) => ids.length !== 1)) return sessions;
+  const was = here.map((ids) => ids[0]), now = easy.map(idOf);
+  if (was.join() === now.join() || [...was].sort().join() !== [...now].sort().join()) return sessions;
+  if (easy.some((x, i) => easy[now.indexOf(was[i])].seconds > x.seconds + longer)) return sessions;
+  return sessions.map((x) => {
+    const i = easy.indexOf(x);
+    if (i < 0) return x;
+    const { workout, seconds, tss, type, reason } = easy[now.indexOf(was[i])];
+    return { ...x, workout, seconds, tss, type, ...(x.kind === 'strength' ? { reason } : {}) };
+  });
+}
+
+/**
+ * A re-check never moves a ride that uses more of the rider's STC than the app proposes (stcRule) to another day of the
+ * week: to put it on a new day would be to propose it (24 Dec 2026). It goes back to its own day. The day it was moved to
+ * takes the ride the calendar has there, or the one the plan had chosen for the other day, whichever the week does not
+ * have yet and the day has time for; with neither, that day has no ride. `onCalendar`: that week's.
+ */
+export function stayPut(sessions: PlannedSession[], onCalendar: Array<{ date: string; id: string }> | undefined, rider: RiderStc, av: Pick<Availability, 'hours' | 'outdoor'>, rides: Workout[]): PlannedSession[] {
+  if (!onCalendar?.length) return sessions;
+  const idOf = (x: PlannedSession) => x.workout.libraryId ?? x.workout.id, on = (date: string, id: string) => onCalendar.some((c) => c.date === date && c.id === id);
+  let out = sessions;
+  for (const x of sessions) {
+    if (x.kind !== 'ride' || on(x.date, idOf(x)) || withinStc(x.workout, rider, av.outdoor[dow(x.date)] ? 'outdoor' : 'trainer')) continue;
+    const own = onCalendar.find((c) => c.id === idOf(x) && c.date !== x.date && !out.some((y) => y.date === c.date && idOf(y) === c.id))?.date;
+    if (!own || !out.includes(x)) continue;
+    const displaced = out.find((y) => y.date === own && y.kind === 'ride'), left = out.filter((y) => y !== x && y !== displaced);
+    const there = onCalendar.filter((c) => c.date === x.date).map((c) => rides.find((w) => w.id === c.id)).find((w): w is Workout => !!w);
+    const fits = (w: Workout) => contribution(w).minutes <= (av.hours[dow(x.date)] ?? 0) * 60 + 2 && !(av.outdoor[dow(x.date)] && forTrainerOnly(w)) && !left.some((y) => idOf(y) === (w.libraryId ?? w.id));
+    const w = [there, displaced?.workout].find((r): r is Workout => !!r && fits(r)), c = w && contribution(w);
+    const type = w && (w === displaced?.workout ? displaced.type : w.family as SessionType);
+    out = [...left, { ...x, date: own }, ...(w && c ? [{ ...x, workout: w, type: type!, seconds: Math.round(c.minutes * 60), tss: Math.round(c.tss), reason: w === displaced?.workout ? displaced.reason : 'The ride your calendar has on this day.' }] : [])]
+      .sort((a, b) => a.date.localeCompare(b.date) || Number(b.kind === 'ride') - Number(a.kind === 'ride'));
+  }
+  return out;
+}
+
+/** The reasoning for the first week planned: the test, and why strength, foot work and mobility sit where they do. `weeks`: the whole plan, for what is said of it. */
+function firstWeekDecisions(decisions: string[], need: WeekNeeds, sessions: PlannedSession[], weeks: PlanWeek[], a: Assessment, av: Availability, may: MaySchedule, test?: string): void {
+  if (test) decisions.push(test);
   const strength = sessions.filter((x) => x.kind === 'strength');
-  if (may.strength || strength.length) decisions.push(strength.length
-    ? `Strength ${strength.length === 2 ? 'twice' : strength.length === 1 ? 'once' : `${strength.length} times`} a week to start, placed on days that do not fight the rides (${strength.map((x) => DAY[dow(x.date)]).join(' and ')} this week), from the Library sessions your equipment allows. The day before a hard ride is avoided in proportion to ${a.afterStrength.confidence === 'none' ? 'an assumed mild cost; there is no data yet on how you recover from lifting' : 'what your mornings after lifting show'}.`
-    : 'No strength session fitted this week: every day with time is already carrying a hard or long ride. Adding 30 minutes on a rest day would make room.');
+  if (strength.length) decisions.push(`Strength ${strength.length === 2 ? 'twice' : strength.length === 1 ? 'once' : `${strength.length} times`} a week to start, placed on days that do not fight the rides (${strength.map((x) => DAY[dow(x.date)]).join(' and ')} this week), from the Library sessions your equipment allows. The day before a hard ride is avoided in proportion to ${a.afterStrength.confidence === 'none' ? 'an assumed mild cost; there is no data yet on how you recover from lifting' : 'what your mornings after lifting show'}.`);
+  else if (may.strength && need.strength.count > 0) decisions.push(noStrengthWords);
   const runs = sessions.filter((x) => x.kind === 'run');
   if (may.run) decisions.push(runs.length
     ? `Runs take the ${runs.length === 1 ? 'day' : 'days'} a ride cannot use (${runs.map((x) => DAY[dow(x.date)]).join(', ')}): easy, by heart rate, never the day before a hard ride or the day after the long one; at most two a week in base, one when the riding gets hard, none in the last week before the event.`
     : 'Runs are on, but no day this week has a run: a run needs a day of 25 minutes or more that a ride cannot use, not the day before a hard ride or the day after the long one.');
   const walks = sessions.filter((x) => x.kind === 'walk');
-  if (walks.length) decisions.push(`Walks fill the ${walks.length === 1 ? 'day' : 'days'} a ride cannot use (${walks.map((x) => DAY[dow(x.date)]).join(', ')}): easy, with no minimum heart rate and a ceiling at the top of zone 2, with a light pack later in the block.`);
-  if (may.mobility) decisions.push('Mobility is attached to the long ride and to strength days, while the muscles are warm, which is when stretching does the most and costs the least; a rest day takes a short session when the week needs more.');
+  const all = weeks.flatMap((w) => w.sessions);
+  if (walks.length) decisions.push(`Walks fill the ${walks.length === 1 ? 'day' : 'days'} a ride cannot use (${walks.map((x) => DAY[dow(x.date)]).join(', ')}): easy, with no minimum heart rate and a ceiling at the top of zone 2${all.some((x) => x.kind === 'walk' && !!contribution(x.workout).packKg) ? ', with a light pack later in the block' : ''}.`);
+  if (may.mobility && all.some((x) => x.kind === 'mobility')) {
+    const on = (reason: RegExp) => all.some((x) => x.kind === 'mobility' && reason.test(x.reason));
+    const after = [on(/^Mobility after the long ride/) ? 'the long ride' : '', on(/^Mobility after lifting/) ? 'strength sessions' : ''].filter(Boolean);
+    decisions.push(after.length ? `Mobility follows ${after.join(' and ')}, while the muscles are warm, which is when stretching does the most and costs the least. A day with little else takes a short session when the week needs more.` : 'Mobility goes on days with little else, in short sessions.');
+  }
   void av;
 }
 
-/** "Week 8: 3½ hours easy, a 3-hour long ride with tempo late, two hard days (threshold, VO2max), one strength session, mobility, one rest day." */
-export function weekSummary(index: number, sessions: PlannedSession[], restDays: number): string {
+/** The most a day of the plan goes past the time the rider gave it, said when it does: mobility is added after a long ride or strength that fills the day (24 Dec 2026). */
+function overDay(weeks: PlanWeek[], av: Availability): string | undefined {
+  const by = new Map<string, number>();
+  for (const s of weeks.flatMap((w) => w.sessions)) by.set(s.date, (by.get(s.date) ?? 0) + s.seconds / 60);
+  const most = Math.round(Math.max(0, ...[...by].map(([d, m]) => m - (av.hours[dow(d)] ?? 0) * 60)));
+  return most > 2 ? `Some days run past the time you gave them, by up to ${most} minutes. A long ride or strength can fill a day, and the short mobility session after it comes on top. You can leave the mobility out on a day without the time.` : undefined;
+}
+
+/** Two long rides a week, when the plan has them, and in how many of its training weeks. */
+function twoLongWords(weeks: PlanWeek[], a: Assessment, cost: number): string | undefined {
+  const training = weeks.filter((w) => w.phase !== 'recovery' && w.phase !== 'taper');
+  const pairs = training.map((w) => w.sessions.filter((x) => x.type === 'long').map((x) => x.seconds).sort((p, q) => q - p)).filter((x) => x.length >= 2);
+  if (!pairs.length) return undefined;
+  const shorter = pairs.every(([p, q]) => q <= p - 300);
+  const why = a.afterLongRide.confidence === 'none' ? 'There is no data yet on what long days cost you' : cost < 0.15 ? 'Your mornings after long rides look like any other' : 'Your mornings after long rides are a little flatter';
+  return `Two long rides ${pairs.length === training.length ? 'in every training week' : `in ${pairs.length} of the ${training.length} training weeks`}: your two biggest days have the time, and the goal rewards lasting well on long rides. ${why}${shorter ? `${cost < 0.15 ? ', and' : ', so'} the second one is kept shorter` : ''}.`;
+}
+
+/** Each long ride's reason said again from the plan as it came out: how long it is, and the longest one still ahead of it (24 Dec 2026). */
+function sayLong(weeks: PlanWeek[], basis: Basis): void {
+  let longestSaid = false;
+  const lengths = (w: PlanWeek) => w.sessions.filter((x) => x.kind === 'ride' && /long ride|long day|^Taper:/i.test(x.reason)).map((x) => x.seconds / 60);
+  weeks.forEach((w, i) => {
+    const ahead = Math.max(0, ...weeks.slice(i + 1).filter((x) => x.phase !== 'taper' && x.phase !== 'recovery').flatMap(lengths));
+    const longest = Math.max(0, ...weeks.flatMap(lengths)), many = weeks.flatMap(lengths).filter((m) => m >= longest - 1).length, last = i ? Math.max(0, ...lengths(weeks[i - 1])) : undefined;
+    for (const x of w.sessions) {
+      if (x.kind !== 'ride' || !/^(The long ride|The second long day|Recovery week: )/.test(x.reason)) continue;
+      // The longest length is said once, on the first ride that has it: it stood on eight rides of one plan (24 Dec 2026).
+      const top = contribution(x.workout).minutes >= longest - 1 && !longestSaid;
+      x.reason = longWords({ phase: w.phase, workout: x.workout, second: /second long day/.test(x.reason), byFeel: w.needs?.byFeel, basis, toward: ahead || undefined, last, longest: top ? (many > 1 ? 'first' : 'one') : undefined });
+      if (/the longest in this plan|as long as the rides/.test(x.reason)) longestSaid = true;
+    }
+  });
+}
+
+/** "Week 8: 3½ hours easy, a 3-hour long ride with tempo, two hard days (threshold, VO2max), one strength session, mobility, one rest day." */
+export function weekSummary(index: number, sessions: PlannedSession[], restDays: number, event?: string): string {
   const parts: string[] = [];
   const rides = sessions.filter((x) => x.kind === 'ride');
   const long = rides.filter((x) => x.type === 'long');
@@ -394,9 +613,9 @@ export function weekSummary(index: number, sessions: PlannedSession[], restDays:
   const count = (n: number, one: string, many = one + 's') => `${NUM[n] ?? n} ${n === 1 ? one : many}`;
   if (easyMin >= 20) parts.push(`${hoursWords(easyMin)} easy`);
   for (const l of long) {
-    const c = contribution(l.workout);
+    const t = holds(l.workout).minutes, late = { tempo: 'tempo', sweetspot: 'sweet spot', threshold: 'threshold' }, most = (['tempo', 'sweetspot', 'threshold'] as const).reduce((a, b) => (t[b] > t[a] ? b : a));
     const h = hoursWords(l.seconds / 60).replace(/ hours$/, '-hour').replace(/^an hour$/, 'one-hour');
-    parts.push(`a ${h} long ride${c.at.tempo + c.at.sweetspot >= 10 ? ' with tempo late' : ''}`);
+    parts.push(`a ${h} long ride${t[most] >= 10 ? ` with ${late[most]}` : ''}`);
   }
   const WORD: Record<string, string> = { tempo: 'tempo', sweetspot: 'sweet spot', threshold: 'threshold', vo2max: 'VO2max', anaerobic: 'sprints' };
   if (hard.length) parts.push(`${count(hard.length, 'hard day')} (${[...new Set(hard.map((x) => WORD[x.type]))].join(', ')})`);
@@ -410,6 +629,7 @@ export function weekSummary(index: number, sessions: PlannedSession[], restDays:
   if (runs) parts.push(count(runs, 'easy run'));
   if (sessions.some((x) => x.kind === 'mobility')) parts.push('mobility');
   if (restDays) parts.push(count(restDays, 'rest day'));
+  if (event) parts.push(parts.length ? `then ${event}` : event);
   return `Week ${index}: ${parts.length ? parts.join(', ') : 'nothing planned'}.`;
 }
 
@@ -428,29 +648,45 @@ function weekLabel(phase: Phase, seq: Phase[], i: number): string {
   return `${name} ${seq.slice(0, i + 1).filter((p) => p === phase).length}`;
 }
 
-const PHASE_NOTE: Record<Phase, string> = {
-  base: 'Long rides and sweet spot build the aerobic engine with manageable fatigue; each week adds a little.',
-  build: 'Threshold work raises FTP; a second quality day appears where the days allow; the long ride keeps growing.',
-  peak: 'Shorter, sharper work above threshold; volume eases so the hard days land fresh.',
-  taper: 'Volume drops by half, intensity stays in small doses, and form rises for the day.',
-  recovery: 'Load drops to about sixty percent so the last two weeks turn into fitness.',
-};
+/** The verdict's first sentence when fitness is already at or above what the goal needs (23 Dec 2026): it has nothing to "reach". Undefined otherwise. */
+export function alreadyThere(v: Plan['verdict'], fitness: number, projected: number, required: number, when = ''): string | undefined {
+  const now = Math.round(fitness);
+  if (v === 'no-target' || !(required > 0) || now < required) return undefined;
+  return `Your fitness is ${now}, already ${now > required ? 'above' : 'at'} the ${required} or so that the goal needs, ${v === 'on-track' ? 'and' : 'but'} it is expected to be about ${projected}${when}.`;
+}
 
-function buildAdvice(v: Plan['verdict'], d: Demand, projected: number, longest: number, form: number, goal: Goal, n: number, capTss: number, weeks: PlanWeek[]): string {
+function buildAdvice(v: Plan['verdict'], d: Demand, projected: number, longest: number, form: number, goal: Goal, n: number, capTss: number, weeks: PlanWeek[], fitness: number): { advice: string; fix?: string } {
   const parts: string[] = [];
+  let fix: string | undefined;
+  const tapers = weeks.some((w) => w.phase === 'taper'), when = whenWords(tapers);
+  const noTraining = !weeks.some((w) => w.phase !== 'taper');
+  const there = alreadyThere(v, fitness, projected, d.requiredCtl, when);
   if (v === 'no-target') parts.push(goal.kind === 'weight'
     ? 'No fitness target for a weight goal: the scoreboard is hours ridden and a modest, steady energy deficit you can keep. The plan keeps most riding easy and long so appetite stays level.'
     : 'No single number to hit for general fitness; the fitness chart is the scoreboard.');
-  else if (v === 'on-track') parts.push(`On track: fitness should reach about ${projected} at the start of the taper, and the goal wants roughly ${d.requiredCtl}.`);
+  else if (v === 'on-track') parts.push(there ?? `Your fitness is expected to reach about ${projected}${when}, and the goal needs about ${d.requiredCtl}.`);
   else {
     const gap = d.requiredCtl - projected;
+    const { perHour, perWeek } = fixedNumbers().fitness;
     const capped = weeks.some((w) => w.targetTss >= capTss * 0.98);
-    parts.push(`${v === 'close' ? 'Close' : 'Short'}: fitness should reach about ${projected} against a goal that wants roughly ${d.requiredCtl}.`);
-    parts.push(capped ? `Your available hours are the ceiling; about ${Math.ceil(gap / 4)} more hour${gap > 4 ? 's' : ''} a week would close the gap, or ${Math.ceil(gap / 2.5)} more week${gap > 2.5 ? 's' : ''} (${n} planned now).` : `Following the plan as written is the first fix; if that holds, ${Math.ceil(gap / 2.5)} more week${gap > 2.5 ? 's' : ''} would close the rest.`);
+    // With no week of training in the plan there is nowhere for fitness to get to: the two figures are given as they stand.
+    parts.push(there ?? (goal.kind === 'event' && noTraining ? `The goal needs fitness of about ${d.requiredCtl}, and yours is ${Math.round(fitness)} today.` : `Your fitness is expected to reach about ${projected}${when}, and the goal needs about ${d.requiredCtl}.`));
+    // Fitness that eases down from above is held by more training each week, not by more weeks.
+    fix = there ? `${capped ? 'Your available hours are the ceiling. ' : ''}About ${Math.ceil(gap / perHour)} more hour${gap > perHour ? 's' : ''} a week would keep it at what the goal wants.` : capped ? `Your available hours are the ceiling; about ${Math.ceil(gap / perHour)} more hour${gap > perHour ? 's' : ''} a week would close the gap, or ${Math.ceil(gap / perWeek)} more week${gap > perWeek ? 's' : ''} (${n} planned now).` : `Following the plan as written is the first fix; if that holds, ${Math.ceil(gap / perWeek)} more week${gap > perWeek ? 's' : ''} would close the rest.`;
+    // An event's date is fixed, so more weeks are not something the rider can add; and in a week or two no plan raises fitness (24 Dec 2026).
+    if (goal.kind === 'event' && !there) {
+      const training = weeks.filter((w) => w.phase !== 'taper').length;
+      fix = noTraining ? 'There is no full week of training before the event, which is too little time to raise your fitness. This plan does not try to: it keeps you riding a little and leaves you fresh for the day.'
+        : training < 4 ? `There ${training === 1 ? 'is one full week' : `are ${training} full weeks`} of training before the event, and fitness rises slowly, so most of what you will have on the day you have already. Doing every session as planned adds what the time allows.`
+          : capped ? `Your available hours are the ceiling. About ${Math.ceil(gap / perHour)} more hour${gap > perHour ? 's' : ''} a week would close the gap.`
+            : `Reaching it would take about ${Math.ceil(gap / perWeek)} more week${gap > perWeek ? 's' : ''} of training than there are before the event. Doing every session as planned brings you as close as the time allows.`;
+    }
+    parts.push(fix);
   }
-  if (d.requiredLongest) parts.push(longest >= d.requiredLongest * 0.95
+  if (d.requiredLongest && !noTraining) parts.push(longest >= d.requiredLongest * 0.95
     ? `The longest planned ride reaches ${hm(longest)}, which covers the ${hm(d.requiredLongest)} the goal wants.`
-    : `The longest planned ride is ${hm(longest)}; the goal wants about ${hm(d.requiredLongest)} before the taper, so a longer slot on the big day would help.`);
-  if (goal.kind === 'event') parts.push(form >= 5 && form <= 25 ? `Form on the day projects at ${form > 0 ? '+' : ''}${form}, inside the fresh window.` : `Form on the day projects at ${form > 0 ? '+' : ''}${form}; the taper will be adjusted as the date nears.`);
-  return parts.join(' ');
+    : `The longest planned ride is ${hm(longest)}; the goal wants about ${hm(d.requiredLongest)}${tapers ? ' before the taper' : ''}, so a longer slot on the big day would help.`);
+  const { fresh, top } = fixedNumbers().form;
+  if (goal.kind === 'event') parts.push(`Form on the day projects at ${form > 0 ? '+' : ''}${form}, ${form >= fresh && form <= top ? 'inside the fresh window' : `${form < fresh ? 'below' : 'above'} the fresh window of +${fresh} to +${top}`}.`);
+  return { advice: parts.join(' '), fix };
 }

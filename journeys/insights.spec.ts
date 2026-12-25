@@ -25,7 +25,7 @@ test('Insights for a rider with power: the questions, an explanation with its ev
   await expect(page).toHaveURL(/#\/insights\/fitter/);
   await expect(page.getByRole('heading', { name: 'Am I getting fitter?', level: 1 })).toBeVisible();
   await expect(page.locator('.in-sure')).toContainText(/This conclusion is (clear|likely, not certain):|The evidence is mixed:/);
-  await expect(page.locator('.in-ev-k').first()).toContainText('Supporting evidence 1');
+  await expect(page.locator('.in-ev-k').first()).toContainText('Evidence for this answer, 1');
   await expect(page.locator('[data-picture="built"]')).toContainText('What built your fitness');
   await expect(page.locator('[data-picture="built"]')).toContainText('How to read this');
   await looksRight(s, info, 'Insights, why Antogo says so');
@@ -57,7 +57,7 @@ test('Insights with a plan: the plan is asked about, the mix is not, and the wee
   await page.locator('.in-card[data-question="plan"]').click();
   await expect(page.locator('.in-sure')).toContainText('It is too early to conclude:');
   await expect(page.getByText('What Antogo needs')).toBeVisible();
-  await expect(page.locator('.in-ev-k', { hasText: /evidence/ })).toHaveCount(0);
+  await expect(page.locator('.in-ev-k', { hasText: /Evidence/ })).toHaveCount(0);
   await looksRight(s, info, 'Insights, too early');
 });
 
@@ -66,13 +66,13 @@ test('Insights for a rider by heart rate: no question that needs power, and the 
   await go(page, '#/insights');
   await expect(page.locator('.in-card[data-question="fitter"]')).toBeVisible();
   await expect(page.locator('.in-card[data-question="profile"]')).toHaveCount(0);
-  await expect(page.locator('[data-not-shown="profile"]')).toContainText('It needs a power meter');
+  await expect(page.locator('[data-not-shown="profile"]')).toContainText('It needs rides recorded with power');
   await looksRight(s, info, 'Insights, a rider without power');
   await go(page, '#/insights/fitter');
   await expect(page.locator('.in-ev-k').first()).toContainText('indirect');
   // The question that does not apply says why, if its address is opened.
   await go(page, '#/insights/profile');
-  await expect(page.getByText('It needs a power meter')).toBeVisible();
+  await expect(page.getByText('It needs rides recorded with power')).toBeVisible();
 });
 
 test('Insights for a new rider: every answer too early, with what is needed, and nothing drawn', async ({ page }, info) => {

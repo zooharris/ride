@@ -5,11 +5,13 @@
  * The AI reads `lines`; the app uses the structured fields. Everything here is
  * the app's own measurement: no FTP estimate from Intervals.icu is read.
  */
+import { plural } from './plural';
+import { hasRidePower } from './metrics';
 import type { Profile, Ride } from './types';
 import { addDays } from './load';
 import { CURVE_SECONDS, aerobicPoints } from './progress';
 import { breathHistory } from './breathHistory';
-import { breathZones, ladderTops, powerZone, rideHrZones, ridePowerZones } from './zones';
+import { breathZones, hrTopsShown, ladderTops, zoneAt, rideHrZones, ridePowerZones } from './zones';
 import type { VeAtPower } from './breathOffset';
 import { fitCp, FIT_SECONDS, FTP_OF_CP, W_PRIME, type CpFit } from './cpFit';
 const W_PRIME_MAX = W_PRIME.max;
@@ -44,7 +46,7 @@ export interface CurveInput {
   breathAtPower?: import('./breathOffset').BreathAtPower[];
 }
 export interface TestInput {
-  date: string; kind: 'ramp' | '20min'; ftpEstimate?: number; lthrEstimate?: number; vo2maxMlKgMin?: number; ftpAction?: 'updated' | 'kept';
+  date: string; kind: 'ramp' | '20min' | 'stc' | 'lthr'; ftpEstimate?: number; lthrEstimate?: number; vo2maxMlKgMin?: number; ftpAction?: 'updated' | 'kept';
   /** Step 4: the breathing thresholds the test found (power, heart rate, ventilation), and its peak ventilation. */
   vt1?: { watts: number; hr?: number; ve: number; certainty: 'clear' | 'unsure' };
   vt2?: { watts: number; hr?: number; ve: number; certainty: 'clear' | 'unsure' };
@@ -124,7 +126,7 @@ export function gatherEvidence(o: {
   const { profile: p, today } = o;
   const from = addDays(today, -EVIDENCE_WEEKS * 7);
   const rides = o.rides.filter((r) => r.date >= from && r.date <= today && r.sport === 'ride' && !r.notTraining);
-  const withPower = rides.filter((r) => (r.averagePower ?? r.normalizedPower ?? 0) > 0);
+  const withPower = rides.filter((r) => hasRidePower(r));
   const thin = withPower.length < THIN_RIDES;
   const curves = o.curves.filter((c) => c.date >= from && c.date <= today);
   const byId = new Map(o.rides.map((r) => [r.id, r]));
@@ -141,7 +143,11 @@ export function gatherEvidence(o: {
     if (b) bests.push({ label, seconds, ...b });
   }
   const fit = fitCp(bests.filter((x) => FIT_SECONDS.includes(x.seconds)));
-  const tests = o.tests.filter((t) => t.date >= addDays(today, -12 * 7) && t.date <= today).sort((a, b) => b.date.localeCompare(a.date));
+  // An STC test counts as a test (lastTestDate, below) but is no evidence here: its figures stay on the rider's devices.
+  const tests = o.tests.filter((t) => t.kind !== 'stc' && t.kind !== 'lthr' && t.date >= addDays(today, -12 * 7) && t.date <= today).sort((a, b) => b.date.localeCompare(a.date));
+
+  // The threshold heart-rate test says nothing about FTP, so it is never one of the tests above.
+  const byHeart = o.tests.filter((t) => t.kind === 'lthr' && t.lthrEstimate && t.date >= addDays(today, -12 * 7) && t.date <= today).sort((a, b) => b.date.localeCompare(a.date)), ofFtp = o.tests.filter((t) => t.kind !== 'lthr');
 
   const share = (key: 'powerZoneSeconds' | 'hrZoneSeconds') => {
     const sums: number[] = [];
@@ -154,7 +160,7 @@ export function gatherEvidence(o: {
   const zoneHr = new Map<number, number[]>();
   for (const r of withPower) {
     if (!r.averageHr || !r.averagePower || p.ftp <= 0 || r.seconds < 20 * 60) continue;
-    const z = powerZone(r.averagePower / p.ftp, ladder);
+    const z = zoneAt(r.averagePower, p.ftp, ladder);
     zoneHr.set(z, [...(zoneHr.get(z) ?? []), r.averageHr]);
   }
   const hrByPowerZone = [...zoneHr.entries()].sort((a, b) => a[0] - b[0]).map(([zone, hrs]) => ({ zone, rides: hrs.length, hr: Math.round(median(hrs)!) }));
@@ -217,22 +223,23 @@ export function gatherEvidence(o: {
   const pct = (x: number) => `${Math.round(x * 100)}%`;
   const lines: string[] = [
     `Window: ${from} to ${today} (${EVIDENCE_WEEKS} weeks). Rides with power in it: ${withPower.length}${thin ? ' (thin: too few to rely on)' : ''}.`,
-    `FTP setting now: ${p.ftp} W${p.ftpSetOn ? `, set ${p.ftpSetOn}` : ''}. Threshold heart rate: ${p.lthr} bpm${p.lthrSetOn ? `, set ${p.lthrSetOn}` : ''}. Max heart rate ${p.maxHr} bpm. Weight ${Math.round(p.weightKg)} kg.`,
-    `Power zone tops now (zones 1-6, watts): ${ladderTops(ladder, p.ftp).join(', ')} (${p.powerZoneMode === 'abs' ? 'set in watts' : 'set as shares of FTP'}).`,
-    `Heart-rate zone tops now (zones 1-6, bpm; zone 7 to max): ${ladderTops(rideHrZones(p), p.lthr).join(', ')} (${p.hrZoneMode === 'abs' ? 'set in bpm' : 'set as shares of threshold heart rate'}).`,
+    `FTP setting now: ${p.ftp > 0 ? `${p.ftp} W${p.ftpSetOn ? `, set ${p.ftpSetOn}` : ''}` : 'not known yet'}. Threshold heart rate: ${p.lthr > 0 ? `${p.lthr} bpm${p.lthrSetOn ? `, set ${p.lthrSetOn}` : ''}` : 'not known yet'}. Max heart rate ${p.maxHr > 0 ? `${p.maxHr} bpm` : 'not known yet'}. Weight ${p.weightKg > 0 ? `${Math.round(p.weightKg)} kg` : 'not known'}.`,
+    p.ftp > 0 ? `Power zone tops now (zones 1-6, watts): ${ladderTops(ladder, p.ftp).join(', ')} (${p.powerZoneMode === 'abs' ? 'set in watts' : 'set as shares of FTP'}).` : 'Power zones now: none, as there is no FTP yet.',
+    p.lthr > 0 ? `Heart-rate zone tops now (zones 1-6, bpm; zone 7 to max): ${hrTopsShown(rideHrZones(p), p).join(', ')} (${p.hrZoneMode === 'abs' ? 'set in bpm' : 'set as shares of threshold heart rate'}).` : 'Heart-rate zones now: none, as there is no threshold heart rate yet.',
     bz ? `Breathing thresholds now: first (VT1) ${p.vt1Ve ?? '?'} L/min, second (VT2) ${p.vt2Ve} L/min${p.breathSetOn ? `, set ${p.breathSetOn}` : ''}. Breathing zone tops now (zones 1-4, L/min; zone 5 open): ${bz.slice(0, 4).map((z) => z.high).join(', ')}.` : 'Breathing zones now: none set yet.',
     bests.length ? `Best power in the window: ${bests.map((b) => `${b.label} ${b.watts} W (${b.date}${b.rideName ? `, ${b.rideName}` : ''}${judgedDates.has(b.date) ? ', on the day of a planned hard session' : ''})`).join('; ')}.` : 'Best power in the window: none recorded.',
-    fit ? `The app's critical power fit through the best ${fit.points.map((x) => `${x.seconds / 60} min ${x.watts} W`).join(', ')}: sustainable level (critical power) ${fit.cp} W, reserve ${Math.round(fit.wPrime / 1000)} kJ, largest miss ${Math.round(fit.worstMiss * 100)}%; ${fit.ok ? `a good fit, FTP about ${fit.ftp} W (${Math.round(FTP_OF_CP * 100)}% of critical power)` : `not trustworthy: ${fit.problem}`}.` : 'Critical power fit: not enough hard efforts between 2 and 30 minutes to fit.',
+    fit ? `The app's critical power fit through the best ${fit.points.map((x) => `${x.seconds / 60} min ${x.watts} W`).join(', ')}: sustainable level (critical power) ${fit.cp} W, largest miss ${Math.round(fit.worstMiss * 100)}%; ${fit.ok ? `a good fit, FTP about ${fit.ftp} W (${Math.round(FTP_OF_CP * 100)}% of critical power)` : `not trustworthy: ${fit.problem}`}.` : 'Critical power fit: not enough hard efforts between 2 and 30 minutes to fit.',
     tests.length ? `Tests in the last 12 weeks: ${tests.map((t) => `${t.kind === 'ramp' ? 'ramp test' : '20-minute test'} ${t.date}: FTP estimate ${t.ftpEstimate ?? '?'} W${t.lthrEstimate ? `, threshold heart rate ${t.lthrEstimate} bpm` : ''}${t.vo2maxMlKgMin ? `, VO2max ${t.vo2maxMlKgMin} ml/kg/min` : ''}${t.vt1 || t.vt2 ? `; breathing thresholds: ${[vtWords('first (VT1)', t.vt1), vtWords('second (VT2)', t.vt2)].filter(Boolean).join('; ')}` : ''}${t.peakVe ? `; peak breathing ${t.peakVe} L/min` : ''}${t.breathMissing ? `; breathing: ${t.breathMissing}` : ''}${t.judgeLines?.length ? `; how the ramp went: ${t.judgeLines.join(' ')}` : ''}${t.ftpBasis ? `; FTP from ${t.ftpBasis}` : ''}${t.ftpAction ? ` (rider ${t.ftpAction} their FTP)` : ''}`).join(' | ')}.` : 'Tests in the last 12 weeks: none.',
+    byHeart.length ? `Threshold heart-rate tests in the last 12 weeks (thirty minutes all out, the last twenty averaged; no evidence of FTP): ${byHeart.map((t) => `${t.date}: ${t.lthrEstimate} bpm`).join('; ')}.` : '',
     (() => { const s = share('powerZoneSeconds'); return s ? `Riding time by power zone (1-7): ${s.map(pct).join(', ')}.` : ''; })(),
     (() => { const s = share('hrZoneSeconds'); return s ? `Riding time by heart-rate zone (1-7): ${s.map(pct).join(', ')}.` : ''; })(),
-    sessions.length ? `Planned hard sessions, judged against their own steps (held: every interval in its band, the last of a set within 8% of the first; fell short: an interval more than 5% under its band, or the last of a set more than 8% below the first; heart rate high means 105% of threshold heart rate or more on the last interval, low 95% or less): ${sessions.map((x) => `${x.date}${x.name ? ` ${x.name}` : ''}: ${verdictWords(x.verdict)}`).join('; ')}.` : 'Planned hard sessions judged in the window: none.',
-    trend.weeks.length ? `Power at a steady heart rate (70-80% of threshold heart rate, after the first 10 minutes), weekly median of rides with 15+ steady minutes, weeks with two such rides or more: ${trend.weeks.map((w) => `week of ${w.start} ${w.watts} W (${w.rides} rides)`).join('; ')}.${trend.recent != null ? ` Last three weeks ${trend.recent} W against ${trend.earlier} W six weeks before${trend.dropped ? ': down 5% or more' : ''}.` : ''}` : '',
+    sessions.length ? `Planned hard sessions, judged against their own steps (held: every interval within 3% of the bottom of its target or above it, the last of a set within 8% of the first; fell short: an interval more than 5% under the bottom of its target, or the last of a set more than 8% below the first; heart rate high means 105% of threshold heart rate or more on the last interval, low 95% or less): ${sessions.map((x) => `${x.date}${x.name ? ` ${x.name}` : ''}: ${verdictWords(x.verdict)}`).join('; ')}.` : 'Planned hard sessions judged in the window: none.',
+    trend.weeks.length ? `Power at a steady heart rate (70-80% of threshold heart rate, after the first 10 minutes), weekly median of rides with 15+ steady minutes, weeks with two such rides or more: ${trend.weeks.map((w) => `week of ${w.start} ${w.watts} W (${plural(w.rides, 'ride')})`).join('; ')}.${trend.recent != null ? ` Last three weeks ${trend.recent} W against ${trend.earlier} W six weeks before${trend.dropped ? ': down 5% or more' : ''}.` : ''}` : '',
     hrBands.length ? `Heart rate measured in each power band over the window (after the first 10 minutes of each ride): ${hrBands.map((b) => `${Math.round(b.lo * 100)}-${Math.round(b.hi * 100)}% of FTP (${Math.round(b.lo * p.ftp)}-${Math.round(b.hi * p.ftp)} W): ${b.hr} bpm over ${b.minutes} min`).join('; ')}.` : '',
     historyLine(o.curves, p.ftp, today),
-    breathCurves.length ? `Rides with breathing in the window: ${breathCurves.length}.${veBands.length ? ` Breathing measured in each power band (after the first 10 minutes of each ride, corrected for how the strap sat that day): ${veBands.map((b) => `${Math.round(b.lo * 100)}-${Math.round(b.hi * 100)}% of FTP (${Math.round(b.lo * p.ftp)}-${Math.round(b.hi * p.ftp)} W): ${b.ve} L/min over ${b.minutes} min`).join('; ')}.` : ''}` : 'Rides with breathing in the window: none.',
+    breathCurves.length ? `Rides with breathing in the window: ${breathCurves.length}.${veBands.length ? ` Breathing measured in each power band (after the first 10 minutes of each ride, corrected for how the breathing sensor sat that day): ${veBands.map((b) => `${Math.round(b.lo * 100)}-${Math.round(b.hi * 100)}% of FTP (${Math.round(b.lo * p.ftp)}-${Math.round(b.hi * p.ftp)} W): ${b.ve} L/min over ${b.minutes} min`).join('; ')}.` : ''}` : 'Rides with breathing in the window: none.',
     !hrBands.length && hrByPowerZone.length ? `Typical average heart rate on rides of 20 minutes or more whose average power fell in each power zone: ${hrByPowerZone.map((x) => `zone ${x.zone} ${x.hr} bpm (${x.rides} ride${x.rides === 1 ? '' : 's'})`).join('; ')}.` : '',
-    steady.length ? `Steady rides of an hour or more (efficiency factor, heart-rate drift): ${steady.map((x) => `${x.date} ${x.name}: EF ${x.ef?.toFixed(2) ?? '?'}, drift ${x.drift != null ? `${x.drift.toFixed(1)}%` : '?'}`).join('; ')}.` : '',
+    steady.length ? `Steady rides of an hour or more (watts per heartbeat, heart-rate drift): ${steady.map((x) => `${x.date} ${x.name}: ${x.ef?.toFixed(2) ?? '?'} W per heartbeat, drift ${x.drift != null ? `${x.drift.toFixed(1)}%` : '?'}`).join('; ')}.` : '',
     notes.length ? `The rider's notes mentioning illness or tiredness: ${notes.join(' | ')}.` : '',
     o.readinessBand ? `Readiness today: ${o.readinessBand}.` : '',
     // Part A7 (4 Nov 2026): the single best effort is a floor, never an estimate: ordinary riding cannot say how much higher FTP is.
@@ -245,7 +252,7 @@ export function gatherEvidence(o: {
     today, from, ridesWithPower: withPower.length, thin, bests, fit, basis, tests,
     powerZoneShare: share('powerZoneSeconds'), hrZoneShare: share('hrZoneSeconds'), hrByPowerZone, steady, notes,
     estimate, confidence, proven, sources, lines, signs, sessions, breathRides: breathCurves.length,
-    everTested: o.tests.some((t) => t.date <= today), lastTestDate: o.tests.map((t) => t.date).filter((d) => d <= today).sort().pop(),
+    everTested: ofFtp.some((t) => t.date <= today), lastTestDate: ofFtp.map((t) => t.date).filter((d) => d <= today).sort().pop(),
   };
 }
 
@@ -258,8 +265,8 @@ function historyLine(curves: CurveInput[], ftp: number, today: string): string {
   const h = breathHistory(curves, ftp, today);
   const used = h.bands.filter((b) => b.enough);
   if (!h.rides) return '';
-  const curve = used.length ? ` Breathing in 5% bands of FTP, joined across rides (ventilation and breath size corrected for how the strap sat each day): ${used.map((b) => `${b.watts} W: ${b.ve} L/min${b.br != null ? `, ${b.br} breaths a minute` : ''}${b.tv != null ? `, ${b.tv} L a breath` : ''}${b.hr != null ? `, ${b.hr} bpm` : ''} (${Math.round(b.seconds / 60)} min)`).join('; ')}.` : '';
+  const curve = used.length ? ` Breathing in 5% bands of FTP, joined across rides (ventilation and breath size corrected for how the breathing sensor sat each day): ${used.map((b) => `${b.watts} W: ${b.ve} L/min${b.br != null ? `, ${b.br} breaths a minute` : ''}${b.tv != null ? `, ${b.tv} L a breath` : ''}${b.hr != null ? `, ${b.hr} bpm` : ''} (${Math.round(b.seconds / 60)} min)`).join('; ')}.` : '';
   const first = h.vt1 ? ` Antogo's own read: first breathing threshold about ${h.vt1.watts} W${h.vt1.hr ? `, ${h.vt1.hr} bpm` : ''}, ${h.vt1.ve} L/min (${h.vt1.certainty === 'clear' ? 'clear' : 'less certain'}; read from ${h.vt1.readBy === 've' ? 'ventilation' : 'breathing rate'}).` : ` Antogo's own read: no first breathing threshold yet. ${h.notYet ?? ''}`;
   const second = h.vt2Check != null ? ` The rides put the second threshold at about ${h.vt2Check} W.` : '';
-  return `Antogo's read of the rides with the breathing strap over the last 12 weeks (${h.rides} rides, ${h.minutes} minutes).${curve}${first}${second} Where the liters a minute rise little against power while breathing rate climbs, the strap recorded breath size faintly: then breathing rate is the witness for the second threshold and breath size's leveling-off for the first.`;
+  return `Antogo's read of the rides with the breathing sensor over the last 12 weeks (${plural(h.rides, 'ride')}, ${plural(h.minutes, 'minute')}).${curve}${first}${second} Where the liters a minute rise little against power while breathing rate climbs, the sensor recorded breath size faintly: then breathing rate is the witness for the second threshold and breath size's leveling-off for the first.`;
 }

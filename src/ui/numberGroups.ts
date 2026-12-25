@@ -1,3 +1,4 @@
+import { family } from '../engine/metrics';
 import type { NumberRow } from './activityNumbers';
 
 /**
@@ -5,35 +6,50 @@ import type { NumberRow } from './activityNumbers';
  * layout only: every row the list showed is a cell here, with the same value, wording and rule for when it is hidden.
  */
 
-export const GROUPS = ['Time and distance', 'Power', 'Heart rate', 'Breathing', 'Cadence and speed', 'Conditions', 'Energy', 'About this recording'] as const;
-export type GroupName = typeof GROUPS[number];
+export type GroupName = "Antogo's metrics" | 'Conventional metrics' | 'Time and distance' | 'Power' | 'Heart rate' | 'Breathing' | 'Cadence and speed' | 'Conditions' | 'Energy' | 'About this recording';
+/** The family that leads comes first; the other is a quieter group after Power (Build 1, Stage 2). */
+export const leadGroup = (): GroupName => (family() === 'effective' ? "Antogo's metrics" : 'Conventional metrics');
+export const quietGroup = (): GroupName => (family() === 'effective' ? 'Conventional metrics' : "Antogo's metrics");
+export const groupOrder = (): GroupName[] => [leadGroup(), 'Time and distance', 'Power', quietGroup(), 'Heart rate', 'Breathing', 'Cadence and speed', 'Conditions', 'Energy', 'About this recording'];
+/** Numbers that stand with the family that leads: one follows it, and the other is what both are measured against. */
+const WITH_LEAD = new Set(['Watts per heartbeat', 'FTP used for this ride']);
+/** Which group a number is shown in. An activity with one load has it beside its time. */
+export function groupOf(label: string, labels: Set<string>): GroupName {
+  if (WITH_LEAD.has(label)) return labels.has('Weighted power') || labels.has('Effective Power') ? leadGroup() : GROUP_OF[label];
+  if (label === 'Training load' && !labels.has('Weighted power')) return 'Time and distance';
+  return GROUP_OF[label] ?? 'About this recording';
+}
 
 /** Which group each number belongs to. A number with no group of its own goes under About this recording. */
 export const GROUP_OF: Record<string, GroupName> = {
   'Moving time': 'Time and distance',
   'Elapsed time': 'Time and distance',
   Time: 'Time and distance',
-  'Moving time, as the watch judged it': 'Time and distance',
+  'Moving time, stops left out': 'Time and distance',
   Distance: 'Time and distance',
   'Average pace': 'Time and distance',
   'Total climbing': 'Time and distance',
   'Total descent': 'Time and distance',
-  'Training load (TSS)': 'Time and distance',
+  Load: 'Time and distance',
+  'Effective Power': "Antogo's metrics",
+  'Effective Intensity': "Antogo's metrics",
+  'Effective Load': "Antogo's metrics",
+  'Peak STC use': "Antogo's metrics",
+  'Weighted power': 'Conventional metrics',
+  'Training load': 'Conventional metrics',
   'Effort you rated': 'Time and distance',
-  'Normalized power': 'Power',
   'Average power': 'Power',
-  Intensity: 'Power',
+  Intensity: 'Conventional metrics',
   Steadiness: 'Power',
   'Work done': 'Power',
   'Work above FTP': 'Power',
-  'Deepest into your reserve': 'Power',
   'FTP used for this ride': 'Power',
   Power: 'Power',
   'Heart rate': 'Heart rate',
   'Threshold heart rate used': 'Heart rate',
   'Average heart rate': 'Heart rate',
   'Max heart rate': 'Heart rate',
-  'Efficiency factor': 'Heart rate',
+  'Watts per heartbeat': 'Heart rate',
   'Heart-rate drift': 'Heart rate',
   'Highest breathing': 'Breathing',
   'Highest breathing rate': 'Breathing',
@@ -66,16 +82,17 @@ export const shown = (v: NumberRow[1]): v is string | number => v !== undefined 
  */
 export function groupNumbers(rows: NumberRow[]): NumberGroup[] {
   const by = new Map<GroupName, NumberCell[]>();
+  const labels = new Set(rows.filter(([, v]) => shown(v)).map(([l]) => l));
   for (const [label, v, explain] of rows) {
     if (!shown(v)) continue;
     const value = String(v);
-    const g = GROUP_OF[label] ?? 'About this recording';
+    const g = groupOf(label, labels);
     // Weather with "felt like", wind with the share of the ride into it, or any long value: two cells wide.
     const wide = value.length > WIDE_AT || ((label === 'Weather' || label === 'Wind') && value.includes(','));
     by.set(g, [...(by.get(g) ?? []), { label, value, explain: explain || undefined, wide }]);
   }
   const out: NumberGroup[] = [];
-  for (const name of GROUPS) {
+  for (const name of groupOrder()) {
     const cells = by.get(name);
     if (!cells?.length) continue;
     if (cells.length === 1 && out.length) out[out.length - 1].cells.push(...cells);
@@ -88,6 +105,16 @@ export function groupNumbers(rows: NumberRow[]): NumberGroup[] {
 export function columnsFor(width: number): 2 | 3 {
   return width < 560 ? 2 : 3;
 }
+
+/** The strip of totals across the top of an activity: the metrics that have their full names there. */
+export const FULL_IN_STRIP = new Set(['Effective Load', 'Effective Power', 'Training load', 'Weighted power']);
+/**
+ * Every strip has the full names, an iPhone's too (23 Dec 2026). Its cells are never narrower than STRIP_CELL (.sum-strip in
+ * global.css): with their padding taken off, that leaves room for "Effective Load" on one line at any width.
+ */
+export const STRIP_CELL = 110, STRIP_PADDING = 28;
+/** The room for a name in a strip of this width: as many cells across as fit, 1 px between them and around them. */
+export const stripRoom = (width: number, cells: number): number => { const across = Math.min(cells, Math.max(1, Math.floor((width - 1) / (STRIP_CELL + 1)))); return (width - 2 - (across - 1)) / across - STRIP_PADDING; };
 
 /**
  * Where each cell of a group lands, as [row, column, span], laid left to right as a grid with dense packing would

@@ -1,0 +1,53 @@
+name: Checks on a working line (nothing is published)
+
+# 24 Dec 2026. Runs the unit tests and every whole-journey test, in Chrome and in Apple's engine, on the working lines
+# b1-* and b2-*. It builds nothing for release and publishes nothing: no pages, no Mac app, no iPhone app. It exists so
+# that the hour-long journeys can run on GitHub's machines while work goes on elsewhere.
+
+on:
+  push:
+    branches: ['b1-*', 'b2-*']
+    paths-ignore: ['docs/**', 'art/**', '**/*.md']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    # The journeys are shared between three machines (24 Dec 2026): the same journeys, a third of them on each.
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - if: matrix.part == 1
+        run: npm test
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium webkit
+      - run: npx playwright test --shard=${{ matrix.part }}/3
+        env:
+          CI: 'true'
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: journeys-report-${{ matrix.part }}
+          path: journeys-report
+          retention-days: 7
+      # The installed app's journeys run even when a journey in the browser has failed, so that one run tells of both.
+      - if: matrix.part == 1 && !cancelled()
+        run: xvfb-run -a npx playwright test -c playwright.shell.config.ts
+        env:
+          CI: 'true'

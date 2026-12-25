@@ -116,7 +116,7 @@ export async function runGarminTest(key: string, onStep: (s: StepResult) => void
   }
   if (all.length) {
     const dates = all.map((a) => a.startTimeLocal?.slice(0, 10)).filter((d): d is string => !!d).sort();
-    step({ name: 'Activities', ok: true, words: `Listed ${all.length}${stoppedEarly ? '+' : ''} activities, from ${dates[0]} to ${dates[dates.length - 1]}${stoppedEarly ? ' (the test stopped counting there; there are more)' : ''}.`, detail: `Newest: ${all[0].activityName ?? 'unnamed'} (${all[0].activityType?.typeKey ?? 'kind not given'}, ${all[0].startTimeLocal ?? ''})` });
+    step({ name: 'Activities', ok: true, words: `Listed ${all.length}${stoppedEarly ? '+' : ''} ${all.length === 1 && !stoppedEarly ? 'activity' : 'activities'}, from ${dates[0]} to ${dates[dates.length - 1]}${stoppedEarly ? ' (the test stopped counting there; there are more)' : ''}.`, detail: `Newest: ${all[0].activityName ?? 'unnamed'} (${all[0].activityType?.typeKey ?? 'kind not given'}, ${all[0].startTimeLocal ?? ''})` });
   }
   // 4. One original file: the newest activity's, opened and read.
   const newest = all.find((a) => a.activityId);

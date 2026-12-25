@@ -1,3 +1,6 @@
+import { drawn } from '../player/shown';
+import { fullNameTip } from './glossary';
+import { metricNames } from '../engine/metrics';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { PlannedWorkout, Ride, Workout } from '../engine/types';
 import { addDays, today } from '../engine/load';
@@ -68,7 +71,7 @@ export function SideBlocks({ data, page }: { data: AppData; page: string }) {
   useEffect(() => { let alive = true; getActivePlan().then((p) => alive && setPlan(p)).catch(() => {}); return () => { alive = false; }; }, [data.planned.length]);
 
   const main = mainSession(data, date);
-  const week = weekSummary(weekStart(date), data.planned, data.rides, data.mine);
+  const week = weekSummary(weekStart(date), data.planned, data.rides, data.mine, data.profile);
   const weekHas = week.plannedTss > 0 || week.doneTss > 0;
   const coming = [1, 2, 3].map((i) => addDays(date, i)).map((d) => ({ d, s: mainSession(data, d) }));
   const comingHas = coming.some((c) => c.s);
@@ -102,7 +105,7 @@ export function SideBlocks({ data, page }: { data: AppData; page: string }) {
   return (
     <div class="side" ref={box} aria-label="At a glance">
       {blocks.map((b) => {
-        if (b === 'today') return <TodayBlock key={b} main={main} />;
+        if (b === 'today') return <TodayBlock key={b} main={main && { ...main, w: drawn(main.w, data.profile) }} />;
         if (b === 'week') return <WeekBlock key={b} week={week} date={date} />;
         if (b === 'coming') return <ComingBlock key={b} coming={coming} />;
         if (b === 'goal') return <GoalBlock key={b} plan={goal!} date={date} ftp={data.profile && !isUnknown(data.profile, 'ftp') ? data.profile.ftp : 0} />;
@@ -114,7 +117,7 @@ export function SideBlocks({ data, page }: { data: AppData; page: string }) {
 
 export function SideStatus({ page }: { page: string }) {
   const sync = useSyncState();
-  if (STATUS_LEFT_OUT.includes(page)) return null;
+  if (STATUS_LEFT_OUT.includes(page) || !sync.connected) return null;
   const line = syncLine(sync, new Date());
   return (
     <div class="side-foot">
@@ -157,11 +160,11 @@ function WeekBlock({ week, date }: { week: ReturnType<typeof weekSummary>; date:
     return { date: d.date, done, planned };
   });
   const max = Math.max(1, ...days.map((d) => d.done + d.planned));
-  const head = week.plannedTss > 0 ? `${week.doneTss} of ${week.plannedTss}` : `${week.doneTss} done`;
+  const head = week.plannedTss > 0 ? `${week.ofPlanTss} of ${week.plannedTss}` : `${week.doneTss} done`;
   return (
     <a class="side-card" href="#/calendar?v=list">
       <div class="side-cap">This week · {head}</div>
-      <div class="side-week" role="img" aria-label={`This week: ${head} load`}>
+      <div class="side-week" role="img" aria-label={`This week: ${metricNames().load}, ${head}`} title={fullNameTip('load')}>
         {days.map((d) => {
           const isToday = d.date === date;
           const hDone = Math.round((d.done / max) * 30), hPlan = Math.round((d.planned / max) * 30);

@@ -17,6 +17,8 @@ export interface LabChart {
   /** The tile's picture (the rider's own chart in miniature) and its one headline figure. */
   tile: (L: LabData) => { mini: ComponentChildren; figure?: string; label?: string };
   Page: (p: { L: LabData }) => preact.JSX.Element;
+  /** Not offered at all: a chart about something this rider has never measured. */
+  hidden?: () => boolean;
   /** The Insights question this chart bears on, for "What does this mean?". */
   question?: string;
   /** The chart keeps its own period (a Progress card brought in whole), so the Lab's picker is not shown on its page. */

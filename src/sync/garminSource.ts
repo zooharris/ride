@@ -1,5 +1,5 @@
 import { takeReadings } from '../data/sources';
-import { db, getSetting, setSetting } from '../data/db';
+import { db, getSetting, setSetting, riderProfile } from '../data/db';
 import type { Ride, Wellness } from '../engine/types';
 import { addActivity, mergeFileCopies, pairAdded, withStarts } from '../import/importer';
 import { NOT_ACTIVITY, readActivityFile } from '../import/readers';
@@ -213,7 +213,7 @@ async function run(d: GarminDeps): Promise<GarminState> {
     prog.refused = undefined;
     emit({ phase: todo.length ? 'files' : 'wellness', toDo: todo.length });
     // 2. Each one new to this device: recognised as here already, or its file fetched.
-    const p = (await db.profile.get('me')) ?? undefined;
+    const p = (await riderProfile()) ?? undefined;
     let n = 0;
     for (const a of todo) {
       if (!(await getSetting<boolean>(GARMIN_ON, false))) break;   // turned off while running
@@ -290,9 +290,11 @@ async function run(d: GarminDeps): Promise<GarminState> {
       if (empty >= 3 || from < '2005-01-01') prog.wellnessWhole = true;
       await save();
     }
-    // 4. What was added is matched to planned sessions; second copies become one; anything out of step is worked out again.
+    // 4. Second copies become one; what was added is matched to planned sessions; anything out of step is worked out again.
+    // (In that order since 24 Dec 2026: a second copy matched first could complete another session planned that day.)
+    if (touched) await mergeFileCopies().catch(() => 0);
     if (fresh.length) await pairAdded(fresh.map((r) => r.id));
-    if (touched) { await mergeFileCopies().catch(() => 0); await d.settle().catch(() => {}); }
+    if (touched) await d.settle().catch(() => {});
     prog.last = now().toISOString();
     await save();
     emit({ running: false, phase: 'idle' });

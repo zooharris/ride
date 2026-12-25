@@ -25,6 +25,10 @@ export interface DaySession {
   minutes: number;
   done: boolean;
   handPlaced: boolean;
+  /** A ride that uses more of the rider's STC than the app proposes (engine/stcRule): never moved to another day (24 Dec 2026). */
+  stays?: boolean;
+  /** For the trainer only: never moved to a day ridden outdoors. */
+  trainerOnly?: boolean;
 }
 
 export interface DayOption { id: string; name: string; family: string; minutes: number; setting?: string }
@@ -52,6 +56,8 @@ export interface DayJudgeInput {
   /** Hours available on each day of the week (index 0 = Sunday), and which days allow a ride; without a plan, none. */
   hours?: number[];
   rideAllowed?: (date: string) => boolean;
+  /** Whether a day is ridden outdoors; without a plan, not known. */
+  outdoor?: (date: string) => boolean;
   /** Library rides that may go on today (the right setting for today). */
   rides: DayOption[];
 }
@@ -110,8 +116,8 @@ export function loadSignal(loads: Array<{ date: string; tss: number }>, date: st
   const pct = (r: number) => Math.round(r * 100);
   const weekday = new Date(y + 'T00:00:00').toLocaleDateString(undefined, { weekday: 'long' });
   const dayWords = day(y) === 0 ? 'yesterday was a rest day'
-    : byWeekday ? (r1 >= 0.8 ? `yesterday's training load (${Math.round(day(y))} TSS) was above your usual for a ${weekday}` : r1 <= 0.2 ? `yesterday's training load (${Math.round(day(y))} TSS) was below your usual for a ${weekday}` : `yesterday's training load (${Math.round(day(y))} TSS) was about your usual for a ${weekday}`)
-    : `yesterday's training load (${Math.round(day(y))} TSS) was more than ${pct(r1)}% of your days in the last 8 weeks`;
+    : byWeekday ? (r1 >= 0.8 ? `yesterday's load (${Math.round(day(y))}) was above your usual for a ${weekday}` : r1 <= 0.2 ? `yesterday's load (${Math.round(day(y))}) was below your usual for a ${weekday}` : `yesterday's load (${Math.round(day(y))}) was about your usual for a ${weekday}`)
+    : `yesterday's load (${Math.round(day(y))}) was more than ${pct(r1)}% of your days in the last 8 weeks`;
   const threeWords = r3 >= 0.8 ? 'the last three days together were among your heavier spells' : r3 <= 0.2 ? 'the last three days together were light for you' : 'the last three days together were about your usual';
   return { z, words: `${dayWords}, and ${threeWords}` };
 }
@@ -175,10 +181,11 @@ function changesFor(stance: Stance, input: DayJudgeInput, reasons: string[]): Re
   const pick = (family: string, near: number) => input.rides.filter((r) => r.family === family && r.minutes <= Math.min(cap, Math.max(near, 30) * 1.15) + 2).sort((a, b) => Math.abs(a.minutes - near) - Math.abs(b.minutes - near))[0];
   const easiest = () => input.rides.filter((r) => r.family === 'recovery' && !/openers/i.test(r.name) && r.minutes <= cap + 2).sort((a, b) => b.minutes - a.minutes)[0];
   /** The next free day this week for a ride: allowed, with the hours, and no undone ride already on it. */
-  const freeDay = (minutes: number): string | undefined => {
+  const freeDay = ({ minutes, trainerOnly }: DaySession): string | undefined => {
     const end = addDays(t, 7 - ((dowOf(t) + 6) % 7) - 1);   // the week's last day (Sunday)
     for (let d = addDays(t, 1); d <= end; d = addDays(d, 1)) {
       if (input.rideAllowed && !input.rideAllowed(d)) continue;
+      if (trainerOnly && input.outdoor?.(d)) continue;
       if (input.hours && input.hours[dowOf(d)] * 60 < minutes) continue;
       if (input.week.some((s) => s.date === d && s.kind === 'ride' && !s.done)) continue;
       return d;
@@ -194,14 +201,14 @@ function changesFor(stance: Stance, input: DayJudgeInput, reasons: string[]): Re
     return out;
   }
   // Easy or rest: a quality ride is kept for later this week if a day can hold it.
-  const later = quality ? freeDay(ride!.minutes) : undefined;
+  const later = quality && !ride!.stays ? freeDay(ride!) : undefined;
   if (stance === 'easy') {
     if (ride && ride.family !== 'recovery') {
       const spin = easiest();
       if (later) {
         out.push({ date: t, kind: 'ride', action: 'move', plannedId: ride.id, toDate: later, before: ride.name, after: ride.name, why: `${reason} ${ride.name} moves to later this week.`, ...hand(ride) });
         if (spin) out.push({ date: t, kind: 'ride', action: 'add', workoutId: spin.id, after: spin.name, why: reason });
-      } else if (spin) out.push({ date: t, kind: 'ride', action: 'replace', plannedId: ride.id, workoutId: spin.id, before: ride.name, after: spin.name, why: quality ? `${reason} No day later this week can hold ${ride.name}.` : reason, ...hand(ride) });
+      } else if (spin) out.push({ date: t, kind: 'ride', action: 'replace', plannedId: ride.id, workoutId: spin.id, before: ride.name, after: spin.name, why: ride.stays && quality ? `${reason} ${ride.name} is not moved to another day, because it would use more of your STC than Antogo proposes.` : quality ? `${reason} No day later this week can hold ${ride.name}.` : reason, ...hand(ride) });
     }
     return out;
   }

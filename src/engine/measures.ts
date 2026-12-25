@@ -1,8 +1,10 @@
+import { SOURCE_KIND_OF, sourceChangeDays } from './sourceMarks';
 import type { Fitness, Profile, Ride, Wellness } from './types';
 import { addDays, recordBegins } from './load';
 import { aerobicPoints, dailyLoad, ftpByDay, weeklyLoad, weeklyZones } from './progress';
 import { enduranceBreathRate } from './progressMore';
 import type { Zone } from './zones';
+import { metricNames, midSentence } from './metrics';
 
 /**
  * Every measure the large Progress view can draw, lay over another, compare and download (12 Nov 2026, large
@@ -72,13 +74,13 @@ export interface MeasureInput {
 const LB = 2.20462;
 
 export function measureDefs(i: Pick<MeasureInput, 'weightUnit' | 'distUnit'>): MeasureDef[] {
-  const kg = i.weightUnit, mi = i.distUnit === 'mi';
+  const kg = i.weightUnit, mi = i.distUnit === 'mi', load = metricNames().load, ofLoad = midSentence(load);
   return [
-    { id: 'fitness', name: 'Fitness', word: 'fitness', desc: 'The 42-day weighted average of your daily training load.', unit: '', group: 'Training', cadence: 'day', style: 'line', digits: 0 },
-    { id: 'fatigue', name: 'Fatigue', word: 'fatigue', desc: 'The 7-day weighted average of your daily training load.', unit: '', group: 'Training', cadence: 'day', style: 'line', digits: 0 },
+    { id: 'fitness', name: 'Fitness', word: 'fitness', desc: `The 42-day weighted average of your daily ${ofLoad}.`, unit: '', group: 'Training', cadence: 'day', style: 'line', digits: 0 },
+    { id: 'fatigue', name: 'Fatigue', word: 'fatigue', desc: `The 7-day weighted average of your daily ${ofLoad}.`, unit: '', group: 'Training', cadence: 'day', style: 'line', digits: 0 },
     { id: 'form', name: 'Form', word: 'form', desc: 'Fitness less fatigue: below zero after hard training, above it when fresh.', unit: '', group: 'Training', cadence: 'day', style: 'line', digits: 0 },
-    { id: 'load', name: 'Training load, each day', word: 'training load', desc: 'The training load (TSS) of everything you did each day; rest days count as nothing.', unit: 'TSS', group: 'Training', cadence: 'day', style: 'bars', digits: 0, family: 'load', ends: ['lightest days', 'hardest days'], isLoad: true },
-    { id: 'weekLoad', name: 'Training load, each week', word: 'weekly training load', desc: 'The training load (TSS) of each week, every kind of session together.', unit: 'TSS', group: 'Training', cadence: 'week', style: 'bars', digits: 0, family: 'load', ends: ['lightest weeks', 'hardest weeks'], isLoad: true },
+    { id: 'load', name: `${load}, each day`, word: ofLoad, desc: `The ${ofLoad} of everything you did each day; rest days count as nothing.`, unit: 'load', group: 'Training', cadence: 'day', style: 'bars', digits: 0, family: 'load', ends: ['lightest days', 'hardest days'], isLoad: true },
+    { id: 'weekLoad', name: `${load}, each week`, word: `weekly ${ofLoad}`, desc: `The ${ofLoad} of each week, every kind of session together.`, unit: 'load', group: 'Training', cadence: 'week', style: 'bars', digits: 0, family: 'load', ends: ['lightest weeks', 'hardest weeks'], isLoad: true },
     { id: 'weekHours', name: 'Hours trained, each week', word: 'hours trained', desc: 'Time spent training each week, every kind of session together.', unit: 'h', group: 'Training', cadence: 'week', style: 'bars', digits: 1, ends: ['shortest weeks', 'longest weeks'] },
     { id: 'zoneEasy', name: 'Ride time in zones 1–2', word: 'easy ride time', desc: 'Hours of riding each week in power zones 1 and 2 (heart-rate zones for rides without power).', unit: 'h', group: 'Training', cadence: 'week', style: 'bars', digits: 1 },
     { id: 'zoneMid', name: 'Ride time in zone 3', word: 'zone 3 time', desc: 'Hours of riding each week in zone 3, the middle of the range.', unit: 'h', group: 'Training', cadence: 'week', style: 'bars', digits: 1 },
@@ -95,14 +97,14 @@ export function measureDefs(i: Pick<MeasureInput, 'weightUnit' | 'distUnit'>): M
     { id: 'deviceReadiness', name: "Readiness, your device's", word: "your device's readiness", desc: "Your watch's or ring's own readiness score, when it sends one.", unit: '', group: 'Body', cadence: 'day', style: 'dots', digits: 0 },
     { id: 'weight', name: 'Weight', word: 'weight', desc: 'Your body weight, as your scale or app records it.', unit: kg, group: 'Body', cadence: 'day', style: 'dots', digits: 1, ends: ['lightest days', 'heaviest days'] },
     { id: 'bodyFat', name: 'Body fat', word: 'body fat', desc: 'Body fat, when your scale sends it.', unit: '%', group: 'Body', cadence: 'day', style: 'dots', digits: 1 },
-    { id: 'ftp', name: 'FTP', word: 'FTP', desc: 'The FTP on record each day: it changes when a test, you or Intervals.icu update it.', unit: 'W', group: 'Riding', cadence: 'day', style: 'line', digits: 0 },
+    { id: 'ftp', name: 'FTP', word: 'FTP', desc: 'The FTP on record each day: it changes when a test, you or a service you have connected updates it.', unit: 'W', group: 'Riding', cadence: 'day', style: 'line', digits: 0 },
     { id: 'wkg', name: 'Power to weight', word: 'power to weight', desc: 'FTP divided by your 7-day average weight.', unit: 'W/kg', group: 'Riding', cadence: 'day', style: 'line', digits: 2 },
     { id: 'vo2watch', name: "VO2max, your device's", word: "your device's VO2max", desc: "Your watch's own VO2max estimate, when it sends one.", unit: 'ml/kg/min', group: 'Riding', cadence: 'day', style: 'dots', digits: 1 },
-    { id: 'ef', name: 'Efficiency', word: 'efficiency', desc: 'Power per heartbeat on steady rides of an hour or more. Rising on the same kind of ride means a growing aerobic base.', unit: 'W/beat', group: 'Riding', cadence: 'day', style: 'dots', digits: 2 },
+    { id: 'ef', name: 'Watts per heartbeat', word: 'watts per heartbeat', desc: 'Power for each heartbeat on steady rides of an hour or more. A rise on the same kind of ride means that your endurance fitness is improving.', unit: 'W/beat', group: 'Riding', cadence: 'day', style: 'dots', digits: 2 },
     { id: 'drift', name: 'Heart-rate drift', word: 'heart-rate drift', desc: 'How much heart rate rises for the same power in the second half of a steady ride. Under 5% is a solid base.', unit: '%', group: 'Riding', cadence: 'day', style: 'dots', digits: 1 },
     { id: 'weekDistance', name: 'Distance, each week', word: 'weekly distance', desc: 'Distance each week, every kind of activity together.', unit: mi ? 'mi' : 'km', group: 'Riding', cadence: 'week', style: 'bars', digits: 0 },
     { id: 'weekClimbing', name: 'Climbing, each week', word: 'weekly climbing', desc: 'Height climbed each week, every kind of activity together.', unit: mi ? 'ft' : 'm', group: 'Riding', cadence: 'week', style: 'bars', digits: 0 },
-    { id: 'breath', name: 'Breathing at endurance power', word: 'breathing rate at endurance power', desc: 'Breaths a minute at 55–75% of FTP on each ride with a breathing strap. Fewer for the same power over time is a sign of aerobic fitness.', unit: 'br/min', group: 'Breathing', cadence: 'day', style: 'dots', digits: 1 },
+    { id: 'breath', name: 'Breathing at endurance power', word: 'breathing rate at endurance power', desc: 'Breaths a minute at 55–75% of FTP on each ride with a breathing sensor. Fewer for the same power over time is a sign of aerobic fitness.', unit: 'br/min', group: 'Breathing', cadence: 'day', style: 'dots', digits: 1 },
   ];
 }
 
@@ -143,6 +145,16 @@ export class Measures {
     for (const k of this.values(id).keys()) if ((!from || k >= from) && (!to || k <= to)) n++;
     return n;
   }
+
+  /** The days this measure's source changed (Sources), for a measure read from the morning's numbers or the scale; else none. */
+  sourceChanges(id: string): string[] {
+    const kind = SOURCE_KIND_OF[id];
+    if (!kind) return [];
+    let d = this.sources.get(id);
+    if (!d) { const v = this.values(id); d = sourceChangeDays(this.input.wellness, kind, (x) => v.has(x)); this.sources.set(id, d); }
+    return d;
+  }
+  private sources = new Map<string, string[]>();
 
   /** The "your normal" band on each day: the average and usual spread of the 28 mornings before it, as readiness works it out. */
   normal(id: string): Map<string, [number, number]> | undefined {
@@ -194,7 +206,7 @@ export class Measures {
       case 'readiness': return this.input.readiness ? this.input.readiness() : out;
       case 'ftp': {
         if (!rides.length) return out;
-        for (const x of ftpByDay(rides, this.start, today, profile.ftp)) out.set(x.date, x.ftp);
+        for (const x of ftpByDay(rides, this.start, today, profile.ftp)) if (x.ftp > 0) out.set(x.date, x.ftp);
         return out;
       }
       case 'wkg': {
@@ -265,7 +277,7 @@ export function rollingNormal(values: Values, id: string): Map<string, [number, 
 /** A measure's values in a range, in date order. */
 export function inRange(values: Values, from: string, to: string): Array<[string, number]> {
   const out: Array<[string, number]> = [];
-  for (const [k, v] of values) if (k >= from && k <= to) out.push([k, v]);
+  for (const [k, v] of values) if (k >= from && k <= to && Number.isFinite(v)) out.push([k, v]);
   return out.sort((a, b) => a[0].localeCompare(b[0]));
 }
 
@@ -276,5 +288,7 @@ export function fmtValue(def: MeasureDef, v: number | undefined | null, withUnit
   if (def.id === 'form') { const r = Math.round(v); return r > 0 ? `+${r}` : r < 0 ? `−${-r}` : '0'; }
   const n = def.digits === 0 ? Math.round(v).toLocaleString() : v.toFixed(def.digits);
   const s = n.replace(/^-/, '−');
-  return withUnit && def.unit ? `${s}${def.unit === '%' ? '%' : ` ${def.unit}`}` : s;
+  // A unit that is a word is singular for one: "1 ride", "1 day", "1 step" (24 Dec 2026).
+  const unit = n === '1' && ['rides', 'days', 'steps', 'sessions'].includes(def.unit) ? def.unit.slice(0, -1) : def.unit;
+  return withUnit && unit ? `${s}${unit === '%' ? '%' : ` ${unit}`}` : s;
 }

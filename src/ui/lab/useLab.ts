@@ -1,3 +1,5 @@
+import { shownLoad } from '../../player/shown';
+import { loadsOf } from '../../engine/metrics';
 import { useEffect, useMemo, useState } from 'preact/hooks';
 import type { AppData } from '../store';
 import { findWorkout } from '../store';
@@ -9,9 +11,9 @@ import { labExtra, periodDays, recordBegins, type LabPeriod } from '../../engine
 import { dayKind } from '../../engine/mornings';
 import type { Fitness, Profile, Ride } from '../../engine/types';
 import { miles, pounds } from '../../engine/units';
+import { useCoachShares } from '../useCoachShares';
 import { getActivePlan, type ActivePlan } from '../planService';
-import { plannedTss } from '../week';
-import { hrNumbers, pageFacts, useCurves, useTests, type TestEntry } from '../screens/Progress';
+import { coachPage, dayNumbers, hrNumbers, pageFacts, useCurves, useTests, type TestEntry } from '../screens/Progress';
 import { useProgressCoach, type ProgressCoachState } from '../ProgressCoach';
 import { readQuery, replaceQuery } from '../router';
 import type { RangeKey } from '../FitnessChart';
@@ -27,6 +29,8 @@ export interface LabData {
   t: string;
   series: Fitness[];
   measures: Measures;
+  /** The measures worked out from what the coach may have (coach/gate). */
+  coachMeasures: Measures;
   curves: PowerCurve[];
   /** The per-ride cache is still being read: charts built on it may yet fill in. */
   building: boolean;
@@ -72,43 +76,48 @@ export function useLab(data: AppData): LabData {
   };
   const { from, to } = periodDays(period, t, { earliest, plan: plan ? { start: plan.start, end: plan.goalDate } : undefined, custom });
 
-  const measures = useMemo(() => {
-    const hr = hrNumbers(profile);
+  const measuresOf = (data: AppData, series: Fitness[], curves: PowerCurve[], tests: TestEntry[]) => {
+    const hr = hrNumbers(profile), loads = loadsOf(data.rides);
     return new Measures({
       rides: data.rides, wellness: data.wellness, series, profile, today: t, weekStartOf: (d) => weekStart(d),
-      breath: curvesState.curves.filter((c) => c.breathAtPower?.length),
+      breath: curves.filter((c) => c.breathAtPower?.length),
       isEndurance: (r) => { const p = data.planned.find((x) => x.activityId === r.id); const w = p ? findWorkout(data.mine, p.workoutId) : undefined; return w ? (w.family === 'endurance' || w.family === 'recovery') : undefined; },
       hrZones: hr.ladders?.hr,
       weightUnit: pounds(profile) ? 'lb' : 'kg', distUnit: miles(profile) ? 'mi' : 'km',
-      readiness: () => new Map(readinessSeries(data.wellness, series, data.rides, data.wellness.reduce((m, w) => (!m || w.date < m ? w.date : m), t), t).map((x) => [x.date, x.score])),
+      readiness: () => new Map(readinessSeries(data.wellness, series, loadsOf(data.rides), data.wellness.reduce((m, w) => (!m || w.date < m ? w.date : m), t), t).map((x) => [x.date, x.score])),
     }, labExtra({
       distUnit: miles(profile) ? 'mi' : 'km', weightUnit: pounds(profile) ? 'lb' : 'kg',
-      curves: curvesState.curves,
+      curves,
       tests: tests.map((x) => ({ date: x.date, ftpEstimate: x.result?.ftpEstimate, vo2: x.result?.vo2maxMlKgMin, vt1: x.result?.breath?.vt1?.watts, vt2: x.result?.breath?.vt2?.watts })),
       plannedWeeks: () => {
         const out = new Map<string, number>();
-        for (const p of data.planned) { if (!p.planId) continue; const w = findWorkout(data.mine, p.workoutId); if (!w) continue; const s = weekStart(p.plannedFor ?? p.date); out.set(s, (out.get(s) ?? 0) + plannedTss(w)); }
+        for (const p of data.planned) { if (!p.planId) continue; const w = findWorkout(data.mine, p.workoutId); if (!w) continue; const s = weekStart(p.plannedFor ?? p.date); out.set(s, (out.get(s) ?? 0) + shownLoad(w, profile, p)); }
         return out;
       },
-      loadRatio: (d) => loadRatio(data.rides, d),
+      loadRatio: (d) => loadRatio(loads, d),
       lthr: profile.lthr,
     }));
-  }, [data.rides, data.wellness, series, profile, t, curvesState.curves, tests, data.planned, data.mine]);
+  };
+  const measures = useMemo(() => measuresOf(data, series, curvesState.curves, tests), [data.rides, data.wellness, series, profile, t, curvesState.curves, tests, data.planned, data.mine]);
 
   const hardDays = useMemo(() => {
     const by = new Map<string, Ride[]>();
     for (const r of data.rides) { const l = by.get(r.date) ?? []; l.push(r); by.set(r.date, l); }
-    const out = new Set<string>();
-    for (const [d, l] of by) if (dayKind(l, profile.lthr ?? 0, hrNumbers(profile)) === 'hard') out.add(d);
+    const out = new Set<string>(), hr = dayNumbers(profile, data.rides);
+    for (const [d, l] of by) if (dayKind(l, profile.lthr ?? 0, hr) === 'hard') out.add(d);
     return out;
   }, [data.rides, profile]);
 
   // The coach reads the same facts the Progress page gives it; without an AI connected it is simply absent.
   const range: RangeKey = period === '4w' ? '6w' : period === 'plan' || period === 'custom' ? '3m' : period;
   const facts = useMemo(() => pageFacts({ data, from, to, range, series, curves: curvesState.curves, tests, plan, earliest }), [data, from, to, range, series, curvesState.curves, tests, plan, earliest]);
-  const coach = useProgressCoach({ data, range, from, to, facts });
+  // Through its gate for Apple Health (coach/gate), as there: until 24 Dec 2026 this page's facts went to it ungated.
+  const coachShares = useCoachShares();
+  const given = useMemo(() => coachPage({ data, shares: coachShares, facts, from, to, range, curves: curvesState.curves, tests, plan, earliest }), [data, coachShares, facts]);
+  const coach = useProgressCoach({ data: given.data, range, from: given.from, to, facts: given.facts, mayUse: given.mayUse });
+  const coachMeasures = useMemo(() => (given.data === data ? measures : measuresOf(given.data, fitnessFromRides(given.data.rides), given.curves, given.tests)), [measures, given]);
 
-  return { data, profile, t, series, measures, curves: curvesState.curves, building: curvesState.building, tests, plan, hardDays, coach, earliest, rides: data.rides, imperial: miles(profile), period, from, to, custom, setPeriod };
+  return { data, profile, t, series, measures, coachMeasures, curves: curvesState.curves, building: curvesState.building, tests, plan, hardDays, coach, earliest, rides: data.rides, imperial: miles(profile), period, from, to, custom, setPeriod };
 }
 
 // ---------- pins, and where this part of the app opens ----------

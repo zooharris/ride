@@ -14,7 +14,8 @@ import { StepWays } from '../StepWays';
 import { notify } from '../store';
 import { toast } from '../Toast';
 import { folderLine } from '../stepWords';
-import { Card, Crumbs, HUB, Pill, Ticks } from './parts';
+import { Card, Crumbs, HUB, Pill, ROUTES_WORDS, Ticks } from './parts';
+import { NOTE_HOLDS } from '../dataWords';
 
 /** The saved copy's size as Intervals.icu stores it, in words: a measure only, since no limit is published to compare it with. */
 export const noteSizeWords = (chars: number): string => (chars < 1024 ? 'under 1 KB in size' : chars < 1024 * 1024 ? `${Math.round(chars / 1024)} KB in size` : `${(chars / 1048576).toFixed(1)} MB in size`);
@@ -63,17 +64,17 @@ export function FolderPage() {
     <div class="cx">
       <PageHead back={{ label: 'Connections', href: HUB }} title="Keep your devices in step" help="connections" />
       <Crumbs parts={[{ label: 'Settings', href: '#/settings' }, { label: 'Connections', href: HUB }, { label: 'Your devices' }]} />
-      <p class="cx-lead">Pick one folder in cloud storage you already have, and choose the same folder on each device. Whatever one device brings in, the others receive. {line ? <Pill kind={line.tone === 'ok' ? 'on' : 'warn'}>{line.words}</Pill> : null}</p>
+      <p class="cx-lead">To keep your devices in step, connect each one to your Antogo folder, which is a folder you choose in your own cloud storage, such as iCloud Drive or Dropbox. Whatever one device brings in, the others receive. {line ? <Pill kind={line.tone === 'ok' ? 'on' : 'warn'}>{line.words}</Pill> : null}</p>
       <div class="cx-two">
         <Card title="What it keeps in step"><Ticks items={['Your plan, calendar, workouts, day notes and settings', 'Your rides, as their original files', 'Your sleep and recovery readings, with where each came from']} /></Card>
         <Card title="How it works"><Ticks items={['iCloud Drive and Dropbox work on Mac, iPhone and iPad; OneDrive and Google Drive on a Mac only.', `Each device writes only its own file; ${APP_SHORT_NAME} never holds a key or a password there.`, 'Nothing passes through Antogo, the company.']} /></Card>
       </div>
-      {cockpit && <Card title={BIKE_COMPUTER_NAME}><p><b>Connected through this folder.</b> Workouts and routes you send go straight to it, and the rides you record on it come back. Last seen {new Date(cockpit.at).toLocaleString()}. To disconnect it, choose another folder in {BIKE_COMPUTER_NAME}'s own settings, or none.</p></Card>}
+      {cockpit && <Card title={BIKE_COMPUTER_NAME}><p><b>Connected through your Antogo folder.</b> Today's planned ride and any workout you send go straight to it, and the rides you record on it come back. {ROUTES_WORDS} Last seen {new Date(cockpit.at).toLocaleString()}. To disconnect it, open {BIKE_COMPUTER_NAME}, go to Menu, then Settings, then Antogo, and tap “Stop using your Antogo folder”.</p></Card>}
       <section class="cx-card">
         <h2>On {thisDevice()}</h2>
         <StepWays connected={connected} credentials={async () => { const c = await getSetting<IntervalsCredentials | null>('intervals', null); return c?.apiKey ? c : null; }} onChanged={look}>
           <>
-          <p class="muted small" style="margin-bottom:12px"><b>Keeping your devices in step, through Intervals.icu.</b> {APP_SHORT_NAME} keeps a private saved copy in your own Intervals.icu account: a note in your calendar dated 31 Dec 2099. It holds your profile, settings, plans, calendar, workouts and day notes; not your rides and recordings, which each device fetches for itself, and never your keys. A device kept in step reads and writes that note when the app opens, comes back to the front, syncs, and a few seconds after any change; the newest change to each thing wins, and deletions carry across. A device kept separate never reads or writes it.</p>
+          <p class="muted small" style="margin-bottom:12px"><b>Keeping your devices in step, through Intervals.icu.</b> {APP_SHORT_NAME} keeps a private saved copy in your own Intervals.icu account: a note in your calendar dated 31 Dec 2099. It holds {NOTE_HOLDS}; not your rides and recordings, which each device fetches for itself, and never your keys. A device kept in step reads and writes that note when the app opens, comes back to the front, syncs, and a few seconds after any change; the newest change to each thing wins, and deletions carry across. A device kept separate never reads or writes it.</p>
           {standing === 'waiting' && devices?.waiting ? (
             <div class="panel accent" style="margin-bottom:12px">
               <b>{APP_SHORT_NAME} found its saved copy from another device</b>

@@ -1,9 +1,9 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
-import { cachedRecording, corrected } from '../sync/ownService';
+import { cachedRecording, corrected, keepThumb, onThumbKept, thumbHasPicture } from '../sync/ownService';
 import { db, STREAMS_VERSION } from '../data/db';
 import { buildThumb, THUMB_VERSION, type Thumb } from '../data/thumbs';
 import type { Profile, Ride, Workout } from '../engine/types';
-import { hrZone, powerZone, rideHrZones, ridePowerZones } from '../engine/zones';
+import { rideHrZones, ridePowerZones, zoneAt } from '../engine/zones';
 import { credentials } from '../sync/syncService';
 import { fetchThumbStreams } from '../sync/intervals';
 import { ZONE_VAR } from './Profile';
@@ -14,11 +14,13 @@ import { MAP_CREDIT } from '../map/look';
 import { askPicture, fingerprint, holdPicturesWhile, shownPicture, type Picture } from '../map/pictures';
 import { useMapLook } from './useMapLook';
 
-/* ---------- getting an activity's picture: from this device, else once from Intervals.icu ---------- */
+/* ---------- getting an activity's picture: from this device (its recording or its own file), else once from Intervals.icu ---------- */
 
 const pictured = (r: Ride) => !r.notTraining && r.sport !== 'strength' && r.sport !== 'mobility';
 const memo = new Map<string, Thumb | null>();
 const waiting = new Map<string, Set<(t: Thumb | null) => void>>();
+/** Every box on screen, by activity: told when a picture is kept for it later (a file arriving while the list is open). */
+const showing = new Map<string, Set<(t: Thumb | null) => void>>();
 const failed = new Set<string>();
 const queue: string[] = [];
 let running = 0;
@@ -30,12 +32,31 @@ function settle(id: string, t: Thumb | null) {
   waiting.delete(id);
 }
 
+// A picture kept from a file as it came in (any route) replaces whatever the box had.
+onThumbKept((t) => { failed.delete(t.id); memo.set(t.id, t); showing.get(t.id)?.forEach((fn) => fn(t)); });
+
+/**
+ * In order (15 Dec 2026): a picture already kept; the recording cached on this device; the activity's own file kept on
+ * this device (a ride that came as a file, by any route, has nothing at Intervals.icu); and only then, once, Intervals.icu.
+ * A kept picture with nothing in it (Intervals.icu passed the activity on without its detail) is tried again from the
+ * file, never from Intervals.icu again.
+ */
 async function load(id: string): Promise<Thumb | null> {
   const kept = await db.thumbs.get(id);
-  if (kept && kept.v === THUMB_VERSION) return kept;
+  const current = kept && kept.v === THUMB_VERSION ? kept : undefined;
+  if (current && thumbHasPicture(current)) return current;
   // A recording already opened on this device has everything needed.
   const st = await cachedRecording(id);
-  if (st && (st.v ?? 0) >= 2 && (st.v ?? 0) <= STREAMS_VERSION) { const t = buildThumb(id, st); await db.thumbs.put(t); return t; }
+  let empty = current;
+  if (st && (st.v ?? 0) >= 2 && (st.v ?? 0) <= STREAMS_VERSION) {
+    const t = buildThumb(id, st);
+    if (thumbHasPicture(t)) { await db.thumbs.put(t); return t; }
+    empty = t;
+  }
+  const fromFile = await keepThumb(id);
+  if (fromFile) return fromFile;
+  // Known to have nothing to draw: kept as such, and Intervals.icu is not asked again.
+  if (empty) { if (empty !== current) await db.thumbs.put(empty); return empty; }
   const c = await credentials();
   if (!c) return null;
   const t = buildThumb(id, await corrected(id, await fetchThumbStreams(c, id)));
@@ -60,14 +81,17 @@ export function useThumb(r: Ride | undefined): Thumb | null | undefined {
   const [t, setT] = useState<Thumb | null | undefined>(id ? memo.get(id) : null);
   useEffect(() => {
     if (!id) { setT(null); return; }
-    if (memo.has(id)) { setT(memo.get(id)); return; }
-    if (failed.has(id)) { setT(null); return; }
-    setT(undefined);
     let alive = true;
     const fn = (x: Thumb | null) => { if (alive) setT(x); };
+    if (!showing.has(id)) showing.set(id, new Set());
+    showing.get(id)!.add(fn);
+    const done = () => { alive = false; waiting.get(id)?.delete(fn); showing.get(id)?.delete(fn); if (!showing.get(id)?.size) showing.delete(id); };
+    if (memo.has(id)) { setT(memo.get(id)); return done; }
+    if (failed.has(id)) { setT(null); return done; }
+    setT(undefined);
     if (!waiting.has(id)) { waiting.set(id, new Set()); queue.push(id); pump(); }
     waiting.get(id)!.add(fn);
-    return () => { alive = false; waiting.get(id)?.delete(fn); };
+    return done;
   }, [id]);
   return t;
 }
@@ -148,18 +172,19 @@ export function RouteThumb({ thumb, height, width }: { thumb: Thumb & { route: A
 export function EffortThumb({ thumb, profile, height }: { thumb: NonNullable<Thumb['profile']>; profile: Profile; height: number }) {
   const v = thumb.values, N = v.length;
   const threshold = thumb.basis === 'power' ? profile.ftp : profile.lthr;
-  if (!threshold || !N) return null;
-  const zones = thumb.basis === 'power' ? ridePowerZones(profile) : rideHrZones(profile);
+  if (!v.some((x) => x > 0)) return null;
+  // With no threshold known the ride is in no zone: the same shape against its own highest value, in one plain color, with no line for a threshold (24 Dec 2026).
+  const zones = !threshold ? undefined : thumb.basis === 'power' ? ridePowerZones(profile) : rideHrZones(profile);
   const top = Math.max(threshold * (thumb.basis === 'power' ? 1.25 : 1.08), ...v);
-  const floor = thumb.basis === 'hr' ? threshold * 0.55 : 0;   // heart rate never falls to zero: start the scale where easy riding sits
+  const floor = thumb.basis !== 'hr' ? 0 : threshold ? threshold * 0.55 : Math.min(...v.filter((x) => x > 0)) * 0.75;   // heart rate never falls to zero: start the scale where easy riding sits
   return (
     <div class="profile effort-thumb" aria-hidden="true">
       <svg viewBox={`0 0 ${N} ${height}`} preserveAspectRatio="none" style={`height:${height}px`}>
-        <line x1="0" x2={N} y1={height - ((threshold - floor) / (top - floor)) * height} y2={height - ((threshold - floor) / (top - floor)) * height} stroke="var(--line-2)" stroke-dasharray="3 4" vector-effect="non-scaling-stroke" />
+        {zones && <line x1="0" x2={N} y1={height - ((threshold - floor) / (top - floor)) * height} y2={height - ((threshold - floor) / (top - floor)) * height} stroke="var(--line-2)" stroke-dasharray="3 4" vector-effect="non-scaling-stroke" />}
         {v.map((x, i) => {
           if (!x) return null;
           const h = Math.max(1.5, ((x - floor) / (top - floor)) * height);
-          const zone = thumb.basis === 'power' ? powerZone(x / threshold, zones) : hrZone(x / threshold, zones);
+          const zone = zones ? zoneAt(x, threshold, zones) : 1;
           return <rect key={i} x={i} y={height - h} width={1.04} height={h} fill={ZONE_VAR[zone - 1]} />;
         })}
       </svg>

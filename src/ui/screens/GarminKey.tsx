@@ -10,6 +10,7 @@ import { fetchGarmin } from '../../sync/garminAuto';
 import { APP_SHORT_NAME } from '../../appName';
 import { ask } from '../ask';
 import { Card, Crumbs, HUB, Pill, Step, Ticks } from '../connect/parts';
+import { garminKeyWords, keyWords, MATCHED } from '../dataWords';
 
 /**
  * Test a Garmin personal key (22 Nov 2026, Stage 0). Garmin shows a key once, when it is made, so the page keeps it
@@ -92,7 +93,7 @@ export function GarminKey() {
       {app && !canSeal && <div class="cx-note"><span class="cx-ib" aria-hidden="true">i</span><span><b>The password store on {thisDevice()} isn't available to the app,</b> so a key can't be kept here.</span></div>}
       <div class="cx-two">
         <Card title="What this brings in"><Ticks items={['Every ride and activity, with its full recording', 'Sleep, HRV, resting heart rate and breathing rate', 'Your history, as far back as Garmin holds it']} /></Card>
-        <Card title="How it works"><Ticks items={['Your device asks Garmin directly. Nothing passes through Antogo, the company.', app ? `The key is kept in ${thisDevice()}'s password store, never in your folder or a backup.` : 'The key is kept in this browser, and in Back up everything; never in your folder.', 'What it fetches reaches your other devices through your folder.']} /></Card>
+        <Card title="How it works"><Ticks items={['Your device asks Garmin directly. Nothing passes through Antogo, the company.', app ? garminKeyWords(thisDevice()) : keyWords('Garmin'), 'What it fetches reaches your other devices through your Antogo folder.']} /></Card>
       </div>
       <section class="cx-card" style="padding-bottom:6px">
         <h2>Set up in three steps</h2>
@@ -172,7 +173,7 @@ function GarminSource() {
     <div class="garmin-source">
         {!g.on ? (
           <>
-            <p class="small muted" style="margin:0 0 10px">The app reads Garmin's list of your activities and fetches the original file of each one that isn't here yet, one at a time in the background, then your daily wellness (HRV, sleep, resting heart rate, steps and the like). An activity already here is never added twice, and Garmin's own readings are used over copies that passed through another service (see Sources). Nothing is written to Garmin. The first time it goes back through everything Garmin has; after that it asks only for what is new, a little after the app opens and every few hours.</p>
+            <p class="small muted" style="margin:0 0 10px">The app reads Garmin's list of your activities and fetches the original file of each one that isn't here yet, one at a time in the background, then your daily wellness (HRV, sleep, resting heart rate, steps and the like). {MATCHED} Garmin's own readings are used over copies that passed through another service (see Sources). Nothing is written to Garmin. The first time it goes back through everything Garmin has; after that it asks only for what is new, a little after the app opens and every few hours.</p>
             <button class="btn primary" onClick={on}>Bring my activities and wellness from Garmin</button>
             {any && <p class="faint small" style="margin:10px 0 0">Turned off. Brought in so far: {n(g.added, 'activity', 'activities')} added, {n(g.days, 'day', 'days')} of wellness filled in.</p>}
           </>
@@ -187,7 +188,7 @@ function GarminSource() {
               <button class="btn primary sm" disabled={g.running} onClick={() => { void fetchGarmin(); }}>{g.running ? 'Fetching…' : 'Fetch from Garmin now'}</button>
               <button class="btn sm" onClick={off}>Stop bringing from Garmin</button>
             </div>
-            <p class="faint small" style="margin:10px 0 0">An activity already here is never added twice; one that was here without its original file gains it. For your daily readings, Garmin's own copy is used over one that passed through another service, unless you choose otherwise in Sources. Everything brought in is kept in the app and is in Back up everything. Nothing is written to Garmin.</p>
+            <p class="faint small" style="margin:10px 0 0">{MATCHED} One that was here without its original file gains it. For your daily readings, Garmin's own copy is used over one that passed through another service, unless you choose otherwise in Sources. Everything brought in is kept in the app and is in Back up everything. Nothing is written to Garmin.</p>
           </>
         )}
     </div>

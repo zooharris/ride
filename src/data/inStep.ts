@@ -6,6 +6,7 @@ import { folderRound, leaveFolder, type FolderState } from './folderSync';
 import { forgetRides, ridesProgress, ridesPump } from './folderRides';
 import { wellnessPass } from './folderWellness';
 import { healthPass } from './folderHealth';
+import { inBackground, later, type Later } from './background';
 import type { IntervalsCredentials } from '../sync/intervals';
 
 /**
@@ -27,7 +28,7 @@ export async function keepInStep(c: IntervalsCredentials | null | undefined): Pr
     if (store) { await beforeRound().catch(() => undefined); const s = await folderRound(store); afterRound(store, s); }
     return;
   }
-  if (via === 'note' && c) await syncDevices(c);
+  if (via === 'note' && c) { await syncDevices(c); const { applyHealthRemoval } = await import('../health'); if (await applyHealthRemoval().catch(() => undefined)) tellDeviceSync(); }
 }
 
 /**
@@ -36,24 +37,26 @@ export async function keepInStep(c: IntervalsCredentials | null | undefined): Pr
  */
 export function afterRound(store: FolderStore, s: FolderState | undefined): void {
   if (!s?.joined || s.fault || s.waiting || s.held) return;
-  void (async () => {
+  inBackground(async () => {
     let arrived = false;
+    // A removal of Apple Health's readings heard of in this round comes before any are taken in or written (24 Dec 2026).
+    try { const { applyHealthRemoval } = await import('../health'); if (await applyHealthRemoval()) { arrived = true; tellDeviceSync(); } } catch { return; /* tried again at the next round */ }
     try { const w = await wellnessPass(store); if (w.filled) { arrived = true; tellDeviceSync(); } } catch { /* tried again at the next round */ }
     // Activities read from Apple Health travel apart from rides/ (11 Dec 2026, data/folderHealth).
     try { const h = await healthPass(store); if (h.taken) { arrived = true; tellDeviceSync(); } } catch { /* tried again at the next round */ }
-    await ridesPump(store, tellDeviceSync);
+    try { await ridesPump(store, tellDeviceSync); } catch { /* tried again at the next round */ }
     // Rides or wellness days that arrived change how the day is judged: the read is worked out again and written.
     if (arrived || ridesProgress().taken > 0) {
       try { await beforeRound(); await folderRound(store); } catch { /* written at the next round */ }
     }
-  })();
+  });
 }
 
 /** A round a few seconds after the last change here, so edits reach the other devices without a press. */
-let timer: ReturnType<typeof setTimeout> | undefined;
+let timer: Later | undefined;
 export function stepSoon(getCredentials: () => Promise<IntervalsCredentials | null>, delayMs = 4000): void {
-  clearTimeout(timer);
-  timer = setTimeout(async () => { await keepInStep(await getCredentials()).catch(() => undefined); }, delayMs);
+  timer?.cancel();
+  timer = later(async () => keepInStep(await getCredentials()), delayMs);   // one that fails is tried again at the next change or round
 }
 
 /**
@@ -67,7 +70,7 @@ export async function chooseWay(via: DeviceVia, o: { store?: FolderStore | null;
   const was = await deviceVia();
   if (via === 'folder') {
     const store = o.store ?? await heldFolder();
-    if (!store) throw new Error('No folder is chosen on this device.');
+    if (!store) throw new Error('You have not chosen your Antogo folder on this device yet.');
     if (was === 'note' && o.credentials) {
       const moved: Moved = { at: new Date().toISOString(), device: await deviceId(), name: await deviceName() };
       await setSetting(MOVED, moved);

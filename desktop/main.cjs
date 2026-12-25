@@ -119,22 +119,29 @@ app.whenReady().then(() => {
   // The folder that keeps the rider's devices in step (2 Dec 2026): chosen in the Mac's own window, and from then on
   // the pages may list, read and write only inside it. A fault carries its kind, so the pages can say it plainly.
   const chooseFolderWindow = async (title) => {
-    // For the app's own tests only: the folder is given, since nobody is there to choose it.
+    // For the app's own tests only: the folder is given, since nobody is there to choose it; or named in a file the test
+    // can change, to choose a second folder.
+    if (!app.isPackaged && process.env.ANTOGO_FOLDER_FROM) { try { return fs.readFileSync(process.env.ANTOGO_FOLDER_FROM, 'utf8').trim() || null; } catch { return null; } }
     if (!app.isPackaged && process.env.ANTOGO_FOLDER) return process.env.ANTOGO_FOLDER;
     const r = await dialog.showOpenDialog(BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows()[0], { title, buttonLabel: 'Use this folder', properties: ['openDirectory', 'createDirectory'] });
     return r.canceled || !r.filePaths[0] ? null : r.filePaths[0];
   };
   const download = (full) => require('node:child_process').execFile('/usr/bin/brctl', ['download', full], () => {});
-  // Two holds: the folder the rider keeps in step through, and another one being tried by the folder check only.
+  // Three holds: the folder the rider keeps in step through; one newly chosen for that, held apart until the rider goes
+  // on with it (15 Dec 2026: "Not now" after the OneDrive or Google Drive warning, or a folder that fails its check,
+  // leaves the folder in use as it was); and another one being tried by the folder check only.
   const folders = {
-    main: createFolder({ fs, keptFile: path.join(app.getPath('userData'), 'devices-folder'), choose: () => chooseFolderWindow('Choose the folder that keeps your devices in step'), download }),
+    main: createFolder({ fs, keptFile: path.join(app.getPath('userData'), 'devices-folder'), choose: () => chooseFolderWindow('Choose your Antogo folder'), download }),
+    next: createFolder({ fs, keptFile: path.join(app.getPath('userData'), 'devices-folder-next'), choose: () => chooseFolderWindow('Choose your Antogo folder'), download }),
     probe: createFolder({ fs, keptFile: path.join(app.getPath('userData'), 'devices-folder-check'), choose: () => chooseFolderWindow('Choose a folder to check'), download }),
   };
   const guarded = (fn) => async (e, ...args) => { fromApp(e); try { return { ok: true, value: await fn(...args) }; } catch (err) { return { ok: false, kind: err.kind || 'unreachable', message: err.message }; } };
-  const slot = (name) => (name === 'probe' ? folders.probe : folders.main);
+  const slot = (name) => (name === 'probe' ? folders.probe : name === 'next' ? folders.next : folders.main);
   ipcMain.handle('folder:choose', guarded((a, b, s) => slot(s).choose()));
   ipcMain.handle('folder:held', guarded((a, b, s) => slot(s).held()));
   ipcMain.handle('folder:forget', guarded((a, b, s) => slot(s).forget()));
+  // The folder newly chosen is taken up: the folder in use becomes it.
+  ipcMain.handle('folder:adopt', guarded(() => folders.main.adopt(folders.next)));
   ipcMain.handle('folder:list', guarded((dir, b, s) => slot(s).list(dir)));
   ipcMain.handle('folder:read', guarded((rel, b, s) => slot(s).read(rel)));
   ipcMain.handle('folder:write', guarded((rel, text, s) => slot(s).write(rel, text)));

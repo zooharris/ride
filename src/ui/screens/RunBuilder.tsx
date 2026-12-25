@@ -1,3 +1,5 @@
+import { oneLoadName } from '../activityNumbers';
+import { midSentence } from '../../engine/metrics';
 import { useRef, useState } from 'preact/hooks';
 import type { AppData } from '../store';
 import { alreadyText, findWorkout, notify, scheduleWorkout } from '../store';
@@ -88,7 +90,7 @@ export function RunBuilder({ data, id, copyId }: { data: AppData; id?: string; c
 
   return (
     <div>
-      <PageHead help="library" back={{ label: 'Library', onClick: cancel }} title={existing ? 'Edit run' : 'New run'} eyebrow={<span title="Estimated training stress from each step's heart-rate band; it counts toward fitness and fatigue the way a ride's TSS does.">{minutes} min · ≈ {tss} TSS</span>} />
+      <PageHead help="library" back={{ label: 'Library', onClick: cancel }} title={existing ? 'Edit run' : 'New run'} eyebrow={<span title="Worked out from each step's heart-rate band; it counts toward fitness and fatigue the way a ride's load does.">{minutes} min · {oneLoadName()} about {tss}</span>} />
       <div class="form">
         <div class="field" style="grid-column:1/-1"><label>Name</label><input value={name} placeholder="Thursday easy run" onInput={(e) => setName((e.target as HTMLInputElement).value)} /></div>
         <div class="field" style="grid-column:1/-1"><label>What it is for (optional)</label><input value={purpose} onInput={(e) => setPurpose((e.target as HTMLInputElement).value)} /></div>
@@ -98,7 +100,7 @@ export function RunBuilder({ data, id, copyId }: { data: AppData; id?: string; c
 
       <section class="section">
         <h2>Steps <span class="muted" style="font-weight:400">· {rows.length}</span></h2>
-        <p class="muted small" style="margin:6px 0 10px;max-width:68ch">Each step is a time and a heart-rate band, named by zone on your foot table (threshold {footLthr(profile)} bpm); your device holds you in it. A repeated step runs its recovery between repeats.{profile.thresholdPaceSec ? ' The pace beside each band comes from your threshold pace and is a guide only.' : ' Set a threshold run pace in Settings to see the pace each band implies.'}</p>
+        <p class="muted small" style="margin:6px 0 10px;max-width:68ch">Each step is a time and a heart-rate band, named by zone on your foot table{footLthr(profile) > 0 ? ` (threshold ${footLthr(profile)} bpm)` : ''}; your device holds you in it. A repeated step runs its recovery between repeats.{profile.thresholdPaceSec ? ' The pace beside each band comes from your threshold pace and is a guide only.' : ' Set a threshold run pace in Settings to see the pace each band implies.'}</p>
         <div class="stack">
           {rows.map((r, i) => (
             <div class="panel" key={i} style="padding:10px 12px">
@@ -130,12 +132,12 @@ export function RunBuilder({ data, id, copyId }: { data: AppData; id?: string; c
           ))}
         </div>
         <button class="btn sm" style="margin-top:10px" onClick={addStep}>Add a step</button>
-        <p class="small" style="margin-top:10px"><b>{minutes} min</b> in all ({Math.round(runSeconds(spec))} s), about <b>{tss} TSS</b>.</p>
+        <p class="small" style="margin-top:10px"><b>{minutes} min</b> in all ({Math.round(runSeconds(spec))} s), {midSentence(oneLoadName())} about <b>{tss}</b>.</p>
       </section>
 
       <div class="row wrap" style="margin-top:22px;gap:8px;align-items:center">
         <button class="btn primary" onClick={() => save('library')} disabled={!name.trim() || !rows.length}>Save to My Workouts</button>
-        <button class="btn" onClick={() => save('date')} disabled={!name.trim() || !rows.length}>Save and put on {date === today() ? 'today' : fmtDate(date)}</button>
+        <button class="btn" onClick={() => save('date')} disabled={date < today() || !name.trim() || !rows.length}>Save and put on {date === today() ? 'today' : fmtDate(date)}</button>
         <input type="date" value={date} min={today()} onInput={(e) => setDate((e.target as HTMLInputElement).value || today())} style="width:auto" aria-label="Date to put it on" />
         <button class="btn quiet" onClick={reset} disabled={!dirty}>Reset</button>
         <button class="btn quiet" onClick={cancel}>Cancel</button>

@@ -1,14 +1,17 @@
 import type { DayLoad, Fitness, Ride } from './types';
+import { FAMILIES, FIXED, holdsBoth, inFamily, intensityFamily, intensityLine, knownRatio, loadsOf, rideLoad, ridePowerIntensity, type MetricFamily } from './metrics';
 import { hrToPowerFraction, type Ladders } from './zones';
+import { loadOf } from './ridePower';
+
+/** The rules activities are scored by, as one word: when it changes, each device scores its activities again once. b: runs became their own kind (were "other"). */
+export const SCORING_RULES = '2026-10-21b';
 
 /**
  * Training Stress Score from power: (seconds × NP × IF) / (FTP × 3600) × 100,
  * which simplifies to seconds × IF² / 36.
  */
 export function powerTss(seconds: number, normalizedPower: number, ftp: number): number {
-  if (!ftp || !normalizedPower || !seconds) return 0;
-  const IF = normalizedPower / ftp;
-  return Math.round((seconds * IF * IF) / 36);
+  return Math.round(loadOf(seconds, normalizedPower, ftp) ?? 0);
 }
 
 /**
@@ -30,23 +33,46 @@ export function hrIntensity(averageHr: number, lthr: number, ladders?: Ladders):
 }
 
 /**
- * The intensity of a ride as a fraction of FTP: the recorded intensity factor
- * when there is one (power), else the heart-rate equivalent, else unknown.
+ * The intensity of a ride as a fraction of FTP: from power when there is some (in the family that leads), else the
+ * heart-rate equivalent, else unknown.
  */
-export function rideIntensity(r: Pick<Ride, 'intensityFactor' | 'averageHr'>, lthr: number, ladders?: Ladders): number | undefined {
-  if (r.intensityFactor != null) return r.intensityFactor;
+export function rideIntensity(r: Partial<Ride>, lthr: number, ladders?: Ladders): number | undefined {
+  const power = ridePowerIntensity(r);
+  if (power != null) return power;
   if (r.averageHr && lthr) return hrIntensity(r.averageHr, lthr, ladders);
   return undefined;
 }
 
 /**
+ * Whether a ride's intensity reaches one of the fixed lines ('hard', 'ftpCurrent'). Intensity from heart rate is on the
+ * conventional scale in both families, as its load is, so it is held against the conventional line. `ratio`: the
+ * rider's own rate between the families (ridingRatio), which sets their line in Effective Intensity.
+ */
+export function reachesIntensity(r: Partial<Ride>, line: 'hard' | 'ftpCurrent', lthr = 0, ladders?: Ladders, ratio?: number): boolean {
+  const power = ridePowerIntensity(r);
+  if (power != null) return power >= intensityLine(intensityFamily(r), line, ratio);
+  return !!r.averageHr && !!lthr && hrIntensity(r.averageHr, lthr, ladders) >= FIXED.conventional.intensity[line];
+}
+
+/**
+ * The rider's own rate between Effective and conventional load, over their rides with power: the fitness each gives, one
+ * over the other. Activities with one load for both say nothing about how evenly the rider rides, so they are left out.
+ * Undefined with too little to go on (the rule in engine/metrics knownRatio).
+ */
+export function ridingRatio(rides: Ride[], on: string): number | undefined {
+  const own = rides.filter((r) => r.sport === 'ride' && !r.notTraining && r.date <= on && holdsBoth(r));
+  const from = historyStart(own.map((r) => r.date), on), recent = addDays(on, -41);
+  const [effective, conventional] = FAMILIES.map((f) => inFamily(f, () => fitnessSeries(loadsOf(own), from, on).pop()?.ctl ?? 0));
+  return knownRatio({ effective, conventional, days: new Set(own.filter((r) => r.date >= recent && (rideLoad(r) ?? 0) > 0).map((r) => r.date)).size });
+}
+
+/**
  * A ride with neither power nor heart rate still cost something. About the
- * load of an easy endurance hour (45 an hour), marked as an estimate by the
+ * load of an easy endurance hour (45 an hour; 31 in Effective Load), marked as an estimate by the
  * caller. Only the duration speaks, so nothing finer is pretended.
  */
-export const ESTIMATED_RIDE_TSS_PER_HOUR = 45;
-export function estimatedRideTss(seconds: number): number {
-  return Math.round((seconds / 3600) * ESTIMATED_RIDE_TSS_PER_HOUR);
+export function estimatedRideTss(seconds: number, f: MetricFamily = 'conventional'): number {
+  return Math.round((seconds / 3600) * FIXED[f].load.rideNoSensor);
 }
 
 /**
@@ -90,6 +116,19 @@ export function fitnessSeries(loads: DayLoad[], from: string, to: string, start 
     out.push({ date, ctl: round1(ctl), atl: round1(atl), tsb: round1(ctl - atl) });
   }
   return out;
+}
+
+/**
+ * Fitness, fatigue and form carried forward from today over sessions still to do: the one projection, used by the plan
+ * before it is placed, the calendar's dashed lines and Insights (24 Dec 2026; they each had their own, and disagreed).
+ * `now` already holds whatever was done today, so today's sessions still to do are added to it and the days are stepped
+ * from tomorrow. The first point is today with those sessions done.
+ */
+export function carryForward(now: Pick<Fitness, 'date' | 'ctl' | 'atl'>, toDo: DayLoad[], to: string): Fitness[] {
+  const today = toDo.filter((l) => l.date === now.date).reduce((t, l) => t + l.tss, 0);
+  const start = { ctl: now.ctl + today / 42, atl: now.atl + today / 7 };
+  const first = { date: now.date, ctl: round1(start.ctl), atl: round1(start.atl), tsb: round1(start.ctl - start.atl) };
+  return to <= now.date ? [first] : [first, ...fitnessSeries(toDo.filter((l) => l.date > now.date), addDays(now.date, 1), to, start)];
 }
 
 export function* eachDay(from: string, to: string): Generator<string> {

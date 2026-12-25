@@ -244,6 +244,8 @@ p { margin: 0; }
 .btn.block { width: 100%; }
 .btn:disabled { opacity: 0.5; cursor: default; }
 .field { display: flex; flex-direction: column; gap: 6px; }
+/* A choice of two or three is as wide as its words, not stretched across the form with an empty end (23 Dec 2026). */
+.field > .seg:not(.tseg) { align-self: flex-start; max-width: 100%; }
 .field label { font-size: 13px; color: var(--ink-2); }
 .field input, .field select {
   background: var(--bg); border: 1px solid var(--line-2); border-radius: var(--radius-s);
@@ -273,6 +275,10 @@ p { margin: 0; }
 .seg.tseg button.on b { color: var(--sel-ink); }
 .seg.tseg button small { font-size: 10.5px; font-weight: 400; line-height: 1.15; color: var(--ink-3); white-space: nowrap; }
 @container tseg (max-width: 352px) { .seg.tseg button small { display: none; } }
+/* A box that answers to its own width has none of its own to give: beside other things in a row it must be told what to
+   take, or it closes up to a line and the choice can't be seen (a computer's ride screens, 22 Dec 2026). */
+.pl-runs-row > .tseg { flex: 1 1 230px; max-width: 420px; }
+.rd-controls > .tseg { flex: 1 1 100%; }
 .chips { display: flex; gap: 6px; flex-wrap: wrap; }
 .chip { padding: 5px 10px; border-radius: 999px; border: 1px solid var(--line-2); font-size: 13px; background: transparent; color: var(--ink-2); cursor: pointer; }
 .chip.on { background: color-mix(in srgb, var(--accent) 13%, var(--bg-2)); color: var(--sel-ink); font-weight: 600; border-color: color-mix(in srgb, var(--accent) 50%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 45%, transparent); }
@@ -293,7 +299,7 @@ p { margin: 0; }
 .wcard h3 { font-size: 15px; }
 
 /* calendar */
-.cal-week { display: grid; grid-template-columns: 44px 1fr; gap: 0; border-top: 1px solid var(--line); }
+.cal-week { display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 0; border-top: 1px solid var(--line); }
 .cal-day { display: contents; }
 .cal-day .d { padding: 12px 0; border-bottom: 1px solid var(--line); font-size: 12px; color: var(--ink-3); line-height: 1.2; }
 .cal-day .d b { display: block; font-size: 16px; color: var(--ink-2); font-weight: 600; }
@@ -511,6 +517,8 @@ a.eyebrow:hover, button.eyebrow:hover { color: var(--accent); }
 .ph-back { display: inline-flex; align-items: center; gap: 2px; margin: 0 0 8px -2px; padding: 5px 12px 5px 9px; min-height: 30px; border: 1px solid var(--line); border-radius: 999px; background: var(--bg-2); color: var(--ink); font: inherit; font-size: 13px; font-weight: 600; line-height: 18px; text-decoration: none; cursor: pointer; white-space: nowrap; }
 .ph-back:hover { border-color: var(--accent); color: var(--accent); }
 .ph-back:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* A page's figures under its title: wrapped between figures, never inside one. */
+.figs-line > span { white-space: nowrap; }
 .page-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px 16px; flex-wrap: wrap; margin-bottom: 24px; }
 .ph-title { min-width: 0; }
 .ph-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
@@ -653,6 +661,7 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); outline
   .month.with-notes { grid-template-columns: repeat(7, 1fr) 76px; }
   .month-note, .month-note-head { display: flex; }
   .month-note { flex-direction: column; justify-content: center; align-items: flex-end; gap: 1px; padding: 4px 2px 4px 6px; font-size: 12px; line-height: 1.25; }
+  .month-note .mn-name { text-align: right; }
   .month-note .mn-tag { margin-top: 3px; font-size: 10px; text-transform: uppercase; letter-spacing: .06em; color: var(--accent); }
   .month-note-head { justify-content: flex-end; }
 }
@@ -700,7 +709,7 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); outline
 .wcard-main { display: flex; flex-direction: column; gap: 2px; padding: 12px 14px 12px; text-decoration: none; color: inherit; flex: 1; }
 .wcard-main .profile { margin: 10px 0 10px; }
 .wcard-main h3 { font-size: 16px; line-height: 22px; }
-.wc-sub { color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wc-sub { color: var(--ink-2); }
 .wc-stats { display: flex; flex-wrap: wrap; gap: 2px 12px; margin-top: 6px; font-size: 12px; color: var(--ink-3); }
 .wc-stats b { color: var(--ink-2); font-weight: 600; }
 .wcard-actions { display: flex; gap: 6px; padding: 0 14px 12px; }
@@ -728,7 +737,9 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); outline
 
 /* first run */
 .main.onboard { max-width: 600px; margin: 0 auto; padding-top: max(32px, var(--safe-t)); }
-.ob-brand { color: var(--ink); margin: 8px 0 18px; display: inline-flex; flex-direction: column; align-items: center; }
+.ob-brand { color: var(--ink); margin: 8px 0 18px -6px; display: inline-flex; flex-direction: column; align-items: center; }
+/* The logo's first letter stands on the column's left edge (24 Dec 2026): the picture has 6px of its own room there, and the first page's text begins 20px in. */
+.main.onboard:has(.ob-start) .ob-brand { margin-left: 14px; }
 .ob-tagline, .help-tagline { margin: 12px 0 0; font-size: 15px; font-weight: 600; color: var(--ink-3); }
 .help-about { color: var(--ink); padding-top: 18px; border-top: 1px solid var(--line); display: flex; flex-direction: column; align-items: center; }
 .ob-lede { font-size: 17px; line-height: 26px; color: var(--ink-2); margin-bottom: 22px; }
@@ -865,6 +876,8 @@ body.dragging-session, body.dragging-session * { cursor: grabbing !important; us
 @media (max-width: 599px) { .ochip { height: 40px; } }
 #fitness-card { scroll-margin-top: 16px; }
 @media (min-width: 700px) { #fitness-card { scroll-margin-top: 104px; } }
+/* A plan just built opens at its verdict, clear of the header pinned above it (its height is set by PageHead). */
+#plan-result { scroll-margin-top: calc(var(--sticky-top, 0px) + var(--safe-t, 0px)); }
 
 /* Today: readiness rows, the dial and the fitness tiles open Progress with that metric on the chart. */
 a.rd-row { color: inherit; text-decoration: none; margin: 0 -8px; padding-left: 8px; padding-right: 8px; border-radius: var(--radius-s); min-height: 44px; box-sizing: border-box; }
@@ -944,7 +957,7 @@ a.stat-link:hover .l, a.stat-link:focus-visible .l { color: var(--ink-2); }
   .zone-ed td { padding: 8px 4px; }
   .zone-ed .zone-top { width: 60px; }
   /* Both target columns on a phone (10 Nov 2026), so no one flips the switch just to read the other; the share of FTP gives way. */
-  .steps .share-col { display: none; }
+  .steps:not(.shares-only) .share-col { display: none; }
   .steps td { padding-left: 4px; padding-right: 4px; }
   /* Breathing (Step 5, 11 Nov 2026): share above litres, and units in the headings, so three targets fit a phone. */
   .steps .breath-col .breath-l { display: block; }
@@ -985,10 +998,13 @@ a.stat-link:hover .l, a.stat-link:focus-visible .l { color: var(--ink-2); }
 .pl-title-row { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
 .pl-title-row h1 { margin: 0; font-size: clamp(30px, 2.7vw, 38px); line-height: 1.1; letter-spacing: -0.025em; }
 .pl-sub { margin: 4px 0 0; font-size: 16px; color: var(--ink-2); }
-.pl-figures { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin-top: 18px; flex: none; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.pl-figures { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)) minmax(max-content, 1fr) minmax(0, 1fr); margin-top: 18px; flex: none; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
 .pl-figures > div { padding: 11px 0 11px 20px; border-left: 1px solid var(--line); min-width: 0; }
 .pl-figures > div:first-child { padding-left: 0; border-left: 0; }
+.pl-figures > div:nth-child(3) { padding-right: 20px; }
 .pl-fig { font-size: 26px; font-weight: 600; letter-spacing: -0.02em; margin-top: 2px; font-stretch: 112%; white-space: nowrap; }
+/* "not known yet" where a figure would be: two short lines where four stand side by side on a phone. */
+.pl-fig.nk { font-size: 15px; }
 .pl-fig small, .pl-tile-v small { font-size: 14px; font-weight: 500; color: var(--ink-3); letter-spacing: 0; font-stretch: 100%; }
 .pl-chart { display: grid; grid-template-columns: 52px minmax(0, 1fr); margin-top: 22px; flex: none; }
 .pl-chart-y { position: relative; height: 150px; font-size: 11px; color: var(--ink-3); font-variant-numeric: tabular-nums; }
@@ -1179,7 +1195,7 @@ a.stat-link:hover .l, a.stat-link:focus-visible .l { color: var(--ink-2); }
 .rd-dial > .rd-grow { flex: 1 1 8px; }
 /* The ring is the one part of the dial card that gives way when the window is short (10 Nov 2026 review, Part A):
    it shrinks to its minimum before anything is clipped, so Next always has its room. */
-.rd-dial > .rd-ring { flex: 0 1 auto; }
+.rd-dial > .rd-ring { flex: 0 1 auto; container: ring / size; }
 .rd-cue-inline { font-size: inherit; }
 /* A short window: the ring shrinks first; below this the "Then" line goes before anything is cut off. */
 @media (max-height: 760px) {
@@ -1193,12 +1209,17 @@ a.stat-link:hover .l, a.stat-link:focus-visible .l { color: var(--ink-2); }
 .rd-ring svg { width: 100%; height: 100%; }
 .rd-ring-text span.small { max-width: 72%; line-height: 1.35; }
 .rd-ring-text { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding-bottom: 8%; text-align: center; }
-.rd-dial-time { font-size: clamp(46px, 7.5vh, 72px); line-height: 1; font-weight: 600; letter-spacing: -0.03em; font-stretch: 112%; }
+.rd-dial-time { font-size: clamp(30px, 28cqh, 72px); line-height: 1; font-weight: 600; letter-spacing: -0.03em; font-stretch: 112%; }
+/* The words in the ring go by the ring's own size, which gives way to a long cue and long step names (24 Dec 2026). */
+@container ring (max-height: 165px) { .rd-ring-text span.small { display: none; } .rd-ring-text span.muted { font-size: 12.5px; max-width: 70%; line-height: 1.2; } }
 .rd-cue { margin: 0; text-align: center; font-size: 15px; }
+/* A long step name ("Sweet spot, quicker legs") takes a line of its own rather than being cut (24 Dec 2026). */
+.rd-dial > .row { flex-wrap: wrap; gap: 4px 8px; }
+.rd-dial > .row > .caption, .rd-dial .rd-zone { white-space: nowrap; } .rd-dial > .row > .rd-zone { max-width: 100%; }
 .rd-next { align-self: stretch; border-top: 1px solid var(--line); padding-top: 12px; display: flex; flex-direction: column; gap: 8px; }
 .rd-next > div { display: grid; grid-template-columns: 44px 10px minmax(0, 1fr) auto; gap: 10px; align-items: center; font-size: 14.5px; }
 .rd-next i { width: 10px; height: 10px; border-radius: 3px; }
-.rd-next b, .rd-next > div > span:nth-child(3) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rd-next b, .rd-next > div > span:nth-child(3) { min-width: 0; line-height: 1.2; }
 .rd-dial-done { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; text-align: center; }
 .rd-tile-foot { display: flex; justify-content: space-between; gap: 10px; font-size: 13.5px; color: var(--ink-2); border-top: 1px solid var(--line); padding-top: 10px; }
 .rd-spark { width: 100%; height: 40px; display: block; margin-bottom: 4px; }
@@ -1213,6 +1234,7 @@ a.stat-link:hover .l, a.stat-link:focus-visible .l { color: var(--ink-2); }
 .rd-strip.tight .caption { display: block; line-height: 1.25; }
 .rd-breath > .row > .caption { flex: none; white-space: nowrap; }
 @media (max-width: 1439px) { .rd-strip.tight > div { padding: 10px 11px; } .rd-strip.tight b { font-size: 20px; } .rd-strip.tight small { font-size: 12px; } }
+.rd-strip.seven { grid-template-columns: repeat(7, minmax(0, 1fr)); }
 .rd-strip.tight > div > div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .rd-breath-from { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .rd-breath .rd-big2 { color: color-mix(in srgb, var(--accent) 70%, var(--ink)); }
@@ -1222,11 +1244,12 @@ a.stat-link:hover .l, a.stat-link:focus-visible .l { color: var(--ink-2); }
 .rd-key i { display: inline-block; width: 14px; }
 .rd-key i.ln { height: 2px; background: var(--ink); }
 .rd-key i.ln.hr { background: var(--z6); }
-.rd-key i.bx { height: 8px; border-radius: 2px; background: color-mix(in srgb, var(--z4) 55%, transparent); }
+/* Targets are drawn in their zones' colors, so the key shows several (24 Dec 2026: it was gold beside targets of green, blue and gray). */
+.rd-key i.bx { height: 8px; border-radius: 2px; opacity: .8; background: linear-gradient(90deg, var(--z2) 0 33%, var(--z3) 33% 67%, var(--z4) 67%); }
 .rd-chart { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 4px; }
 .rd-chart-pw { position: relative; flex: 1; min-height: 60px; }
 .rd-chart-p { position: absolute; inset: 0; width: 100%; height: 100%; }
-.rd-ftp { position: absolute; right: 0; font-size: 11px; color: var(--ink-3); }
+.rd-ftp { position: absolute; right: 0; font-size: 11px; line-height: 1; color: var(--ink-3); }
 .rd-chart-h { width: 100%; height: 36px; flex: none; border-radius: 4px; }
 .rd-chart-x { position: relative; height: 14px; font-size: 11px; color: var(--ink-3); flex: none; font-variant-numeric: tabular-nums; }
 .rd-chart-x span { position: absolute; top: 0; white-space: nowrap; }
@@ -1270,7 +1293,8 @@ a.stat-link:hover .l, a.stat-link:focus-visible .l { color: var(--ink-2); }
   .player.ride { height: auto; overflow: visible; }
   .rd-top { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   .rd-top > .rd-hero { grid-column: 1 / -1; }
-  .rd-strip { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .rd-strip, .rd-strip.seven { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .rd-strip.seven > div:nth-child(3n + 1) { border-left: 0; }
   .rd-strip > div:nth-child(4) { border-left: 0; }
   .rd-strip > div:nth-child(n + 4) { border-top: 1px solid var(--line); }
   .rd-chartcard { min-height: 220px; }
@@ -1282,7 +1306,8 @@ a.stat-link:hover .l, a.stat-link:focus-visible .l { color: var(--ink-2); }
 }
 @media (max-width: 600px) {
   .rd-top { grid-template-columns: minmax(0, 1fr); }
-  .rd-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .rd-strip, .rd-strip.seven { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .rd-strip.seven > div:nth-child(3n + 1):nth-child(even) { border-left: 1px solid var(--line); }
   .rd-strip > div:nth-child(odd) { border-left: 0; }
   .rd-strip > div:nth-child(n + 3) { border-top: 1px solid var(--line); }
   .rd-figs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -1462,6 +1487,8 @@ a.stat-link:hover .l, a.stat-link:focus-visible .l { color: var(--ink-2); }
 .month-item .mi-pic { display: block; width: 100%; }
 .month-item .mi-diag .profile svg { height: 30px; }
 .month-item .act-pic.eff { height: 40px !important; }
+/* The picture is drawn to its box, whole: until 23 Dec 2026 a taller one was cut off at the foot, and an easy ride on an iPhone showed nothing. */
+.month-item .act-pic.eff .profile svg { height: 36px !important; }
 .month-cell { gap: 6px; }
 .month-cell.past:not(.today) { background: color-mix(in srgb, var(--bg-2) 45%, var(--bg)); }
 .month-item:hover .route-thumb, .month-item:hover .profile { filter: brightness(1.06); }
@@ -1470,7 +1497,12 @@ a.stat-link:hover .l, a.stat-link:focus-visible .l { color: var(--ink-2); }
   .month-item .mi-diag .profile svg { height: 16px; }
   .month-item .route-thumb { height: 34px !important; }
   .month-item .act-pic.eff { height: 22px !important; padding: 2px 2px 0; }
+  .month-item .act-pic.eff .profile svg { height: 20px !important; }
 }
+/* A plan's base weeks, always told from its build weeks: in the dark the two colors they are drawn from are one and the same (23 Dec 2026). */
+:root { --phase-base: color-mix(in srgb, var(--info) 52%, var(--bg-2)); }
+:root[data-theme="light"] { --phase-base: var(--info); }
+@media (prefers-color-scheme: light) { :root:not([data-theme="dark"]) { --phase-base: var(--info); } }
 /* week column: load done against planned, and a bar */
 .month-note .mn-bar { display: block; width: 52px; height: 4px; border-radius: 2px; background: var(--line); overflow: hidden; margin-top: 4px; }
 .month-note .mn-bar i { display: block; height: 100%; background: var(--accent); border-radius: 2px; }
@@ -1628,6 +1660,8 @@ a.stat-link:hover .l, a.stat-link:focus-visible .l { color: var(--ink-2); }
 .send-sheet-row:last-child { border-bottom: 0; }
 .send-sheet-picks { display: inline-flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; margin-left: auto; }
 @media (max-width: 520px) { .send-pop.right { right: auto; left: 0; } }
+/* Never past the edge of the screen: no wider than the button it opens from, which keeps to its card (24 Dec 2026). */
+@media (max-width: 520px) { .send-pop { max-width: max(100%, 260px); } }
 /* A long "Send to Garmin by power, outdoor version" wraps inside a phone's width rather than pushing past it. */
 .send-wrap, .split { max-width: 100%; }
 .split .split-main { white-space: normal; min-width: 0; text-align: left; flex: 0 1 auto; }
@@ -1920,6 +1954,7 @@ body {
 .rtable td, .rtable th, .mtable2 td, .mtable2 th { white-space: nowrap; }
 .rtable .r { padding-left: 6px; }
 
+.rd-key i.bx.plain { opacity: 1; background: color-mix(in srgb, var(--z1) 70%, transparent); }
 .rd-key i.ln.br { background: var(--aqua); }
 
 /* Export at any time (12 Nov 2026): the download sheet's format choices, and the Export page. */
@@ -2121,7 +2156,8 @@ body.lv-open { overflow: hidden; }
 .ng-label > span { min-width: 0; }
 .ng-i { width: 18px; height: 18px; font-size: 11px; }
 .ng-value { display: block; font-size: 16px; line-height: 1.3; margin-top: 2px; color: var(--ink); overflow-wrap: anywhere; }
-.ng-pop { position: absolute; left: 8px; top: 34px; width: min(300px, 78vw); max-height: 260px; overflow: auto; margin: 0; }
+/* Under the figure it explains, never over it (23 Dec 2026). */
+.ng-pop { position: absolute; left: 8px; top: calc(100% - 4px); width: min(300px, 78vw); max-height: 260px; overflow: auto; margin: 0; }
 .ng-pop.right { left: auto; right: 8px; }
 /* "What your data say": a line's value when the plan was built, fainter, under today's (22 Nov 2026). */
 .finding-was { display: block; margin-top: 2px; }
@@ -2158,6 +2194,10 @@ body.lv-open { overflow: hidden; }
 .th-history .seg.wrap button { white-space: normal; text-align: left; }
 .th-row { padding: 4px 0; border-top: 1px solid var(--line); }
 .th-list > :first-child { border-top: 0; }
+/* An entry in a history is a line of its own, not a row of the table above: its words, and its buttons at the end (23 Dec 2026). */
+.th-list .th-row { display: flex; align-items: center; padding: 6px 0; cursor: default; }
+.th-list .th-row > span:first-child { flex: 1 1 0; min-width: 200px; }
+.th-list .th-row:hover { background: none; }
 .th-edit input[type="date"] { min-height: 36px; }
 .import-ftp { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); }
 
@@ -2301,6 +2341,82 @@ body { padding-left: var(--safe-l); padding-right: var(--safe-r); }
 .h-fact { display: flex; flex-direction: column; gap: 3px; padding: 14px 16px; border: 1px solid var(--line-2); border-radius: 12px; background: var(--bg-2); font-size: 14px; line-height: 1.5; color: var(--ink-2); }
 .h-fact b { color: var(--ink); font-size: 15px; }
 
+.h-table { width: 100%; max-width: 720px; border-collapse: collapse; margin: 14px 0 18px; font-size: 14.5px; line-height: 1.5; }
+.h-table th, .h-table td { text-align: left; vertical-align: top; padding: 10px 16px 10px 0; border-bottom: 1px solid var(--line); }
+.h-table thead th { font-size: 12px; font-weight: 500; color: var(--ink-3); padding-top: 0; }
+.h-table tbody th { font-weight: 600; color: var(--ink); width: 32%; }
+.h-table td { color: var(--ink-2); }
+.h-table tr > :last-child { padding-right: 0; }
+
+/* Help's index: a column beside the page where there is room, a menu at its top on an iPhone (help/HelpIndex.tsx). */
+.h-with-index { display: grid; grid-template-columns: minmax(0, 1fr); }
+.hx-side { display: none; }
+.hx-side ul, .hx-menu ul { list-style: none; margin: 0; padding: 0; }
+.hx-up { display: block; padding: 0 10px 10px; font-size: 13px; color: var(--ink-2); text-decoration: none; }
+.hx-up:hover { color: var(--accent); }
+.hx-menu .hx-up { padding: 8px 10px; font-size: 15px; }
+.hx-others { margin-top: 18px; padding-top: 12px; border-top: 1px solid var(--line); }
+.hx-others .hx-group-h { padding-bottom: 4px; }
+.hx-topic { display: block; padding: 0 10px 8px; font-size: 15px; font-weight: 700; color: var(--ink); text-decoration: none; }
+.hx-pages a { display: block; padding: 6px 10px; border-radius: var(--radius-s); font-size: 13.5px; line-height: 1.35; color: var(--ink-2); text-decoration: none; }
+.hx-pages a:hover { color: var(--ink); background: var(--bg-3); }
+.hx-pages a.on { color: var(--ink); font-weight: 600; background: var(--bg-3); }
+.hx-pages > li.open > a { color: var(--ink); font-weight: 600; }
+.hx-group { margin: 8px 0 0 10px; padding-left: 6px; border-left: 1px solid var(--line); }
+.hx-group:last-child { margin-bottom: 10px; }
+.hx-group-h { display: block; padding: 2px 10px; font-size: 11.5px; color: var(--ink-3); }
+.hx-secs { margin: 2px 0 8px 10px !important; padding-left: 6px !important; border-left: 1px solid var(--line); }
+.hx-pages .hx-secs a { font-size: 13px; padding: 4px 10px; }
+.hx-pages .hx-secs a.on { background: none; color: var(--accent); }
+.hx-menu { margin: 0 0 16px; border: 1px solid var(--line-2); border-radius: 12px; background: var(--bg-2); }
+.hx-menu summary { cursor: pointer; display: flex; align-items: baseline; gap: 8px; padding: 12px 14px; font-size: 14px; list-style: none; }
+.hx-menu summary::-webkit-details-marker { display: none; }
+.hx-menu summary::after { content: ''; margin-left: auto; align-self: center; width: 8px; height: 8px; border-right: 2px solid var(--ink-3); border-bottom: 2px solid var(--ink-3); transform: translateY(-2px) rotate(45deg); }
+.hx-menu[open] summary::after { transform: translateY(2px) rotate(225deg); }
+.hx-menu summary span { color: var(--ink-3); }
+.hx-menu nav { padding: 6px 6px 10px; border-top: 1px solid var(--line); }
+.hx-menu .hx-pages a { padding-top: 10px; padding-bottom: 10px; font-size: 15px; }
+@media (min-width: 780px) and (min-height: 500px) {
+  .h-with-index { grid-template-columns: 190px minmax(0, 1fr); gap: 28px; align-items: start; }
+  .hx-side { display: block; position: sticky; top: calc(20px + var(--safe-t)); max-height: calc(100dvh - 40px - var(--safe-t)); overflow-y: auto; }
+  .hx-menu { display: none; }
+}
+@media (min-width: 1100px) and (min-height: 500px) { .h-with-index { grid-template-columns: 236px minmax(0, 1fr); gap: 40px; } }
+.h-article .h-sec { scroll-margin-top: calc(24px + var(--safe-t)); }
+.h-pages { margin-top: 30px; }
+.h-pages > h2 { font-size: 19px; margin: 0 0 12px; }
+.h-pages-groups { columns: 260px 2; column-gap: 14px; }
+.h-pages-group { padding: 14px 16px 6px; break-inside: avoid; margin-bottom: 14px; }
+.h-pages-group h3 { margin: 0 0 4px; font-size: 13px; font-weight: 600; color: var(--ink-3); }
+.h-pages-group a { display: flex; flex-direction: column; gap: 1px; padding: 9px 0; border-top: 1px solid var(--line); text-decoration: none; font-size: 13px; line-height: 1.45; color: var(--ink-2); }
+.h-pages-group h3 + a { border-top: 0; }
+.h-pages-group a b { font-size: 15px; font-weight: 600; color: var(--ink); }
+.h-pages-group a:hover b { color: var(--accent); }
+@media (max-width: 620px) {
+  .h-table, .h-table tbody, .h-table tr, .h-table tbody th, .h-table td { display: block; width: auto; }
+  .h-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .h-table tr { padding: 10px 0; border-bottom: 1px solid var(--line); }
+  .h-table tbody th, .h-table td { padding: 0; border: 0; }
+  .h-table td { margin-top: 3px; }
+  .h-table td:nth-of-type(2)::before { content: attr(data-h) ': '; color: var(--ink-3); }
+}
+
+/* A lesson: sections, and the diagrams (help/lessons). */
+.h-sec { margin: 26px 0 6px; font-size: 19px; line-height: 1.3; }
+.h-lesson .h-article p { margin: 0 0 14px; }
+.h-lesson .h-article .h-lead { margin-bottom: 18px; }
+.h-ol { margin: 8px 0 14px; padding-left: 22px; max-width: 66ch; display: grid; gap: 8px; }
+.h-dia { margin: 22px 0; max-width: 720px; }
+.h-dia-h { font-size: 13px; line-height: 1.4; margin-bottom: 8px; }
+.h-dia-h span { color: var(--ink-3); }
+.h-dia-k { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 12px; line-height: 1.4; color: var(--ink-2); margin-bottom: 6px; }
+.h-dia-k span { display: inline-flex; align-items: center; gap: 6px; }
+.h-dia-k i { width: 11px; height: 11px; border-radius: 3px; flex: none; }
+.h-dia svg { display: block; max-width: 100%; }
+.h-dia-t { paint-order: stroke; stroke: var(--bg-2); stroke-width: 3px; stroke-linejoin: round; }
+.h-dia figcaption { margin-top: 8px; font-size: 13px; line-height: 1.5; color: var(--ink-2); max-width: 66ch; }
+.h-terms { margin: 12px 0 0; font-size: 13.5px; color: var(--ink-2); }
+
 .h-detail { margin: 26px 0 0; border: 1px solid var(--line-2); border-radius: 12px; padding: 0 16px; }
 .h-detail > summary { cursor: pointer; padding: 14px 0; font-weight: 700; }
 .h-detail[open] > summary { border-bottom: 1px solid var(--line-2); margin-bottom: 12px; }
@@ -2352,9 +2468,13 @@ body::before { content: ''; position: fixed; top: 0; left: 0; right: 0; height: 
    Ride, Numbers, Workout: swiped sideways, each fitting the screen upright or on its side, clear of the clock,
    the notch and the home bar. The cards inside are the wide screen's own, resized here. */
 .player.rp { height: 100dvh; overflow: hidden; --uh: calc(100dvh - var(--safe-t) - var(--safe-b)); }
-.rp-bar { flex: none; box-sizing: border-box; display: flex; align-items: center; gap: 8px; min-height: 52px; padding: calc(var(--safe-t) + 4px) 12px 4px 12px; }
-.rp-title { flex: 1 1 0; min-width: 0; }
-.rp-name { font-size: 16px; font-weight: 700; line-height: 1.15; overflow-wrap: anywhere; }
+/* The name keeps room for a word or two (17 Dec 2026): where the buttons leave it less, they move under it as a group,
+   right-aligned, and the name has the line to itself. It breaks only between words (a single word too long for the
+   whole line aside), and never to a letter a line, as it did on an iPhone during the Ramp Test. */
+.rp-bar { flex: none; box-sizing: border-box; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-height: 52px; padding: calc(var(--safe-t) + 4px) 12px 4px 12px; }
+.rp-title { flex: 1 1 8.5em; min-width: 0; }
+.rp-name { font-size: 16px; font-weight: 700; line-height: 1.15; overflow-wrap: break-word; }
+.rp-acts { flex: none; display: flex; align-items: center; gap: 8px; margin-left: auto; }
 .rp-sub { font-size: 11.5px; color: var(--ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .rp-bar .btn { flex: none; min-height: 44px; padding: 0 14px; }
 .rp-live { display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(0, 1fr); gap: 8px 14px; }
@@ -2397,10 +2517,11 @@ body::before { content: ''; position: fixed; top: 0; left: 0; right: 0; height: 
 .rp .rd-dial > .row { flex-wrap: wrap; gap: 4px 8px; }
 .rp .rd-dial > .row > .caption { white-space: nowrap; }
 .rp .rd-zone { display: inline-block; max-width: 100%; line-height: 26px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@media (orientation: landscape) and (max-width: 720px) { .rp .rd-zone { padding: 0 7px; font-size: 11.25px; letter-spacing: -.01em; } }
 .rp .rd-msg { min-height: calc(2 * 1.35em + 2px); margin-top: 4px; font-size: 15px; line-height: 1.35; }
 .rp .rd-next { padding-top: 8px; gap: 5px; }
 .rp .rd-next > div { font-size: 13px; gap: 8px; grid-template-columns: 34px 9px minmax(0, 1fr) auto; }
-.rp .rd-next b, .rp .rd-next > div > span:nth-child(3) { white-space: normal; overflow: visible; line-height: 1.15; }
+.rp .rd-next b, .rp .rd-next > div > span:nth-child(3) { line-height: 1.15; }
 .rp .rd-free-v { font-size: clamp(48px, calc(var(--uh) * 0.0945), 96px); }
 .rp .rd-free-body { gap: 6px; }
 .rp .rd-free-btns .btn { height: 44px; }
@@ -2501,6 +2622,8 @@ body::before { content: ''; position: fixed; top: 0; left: 0; right: 0; height: 
 .pp .pl-figures > div { padding: 0; border: 0; }
 .pp .pl-figures .caption { font-size: 9.5px; letter-spacing: .02em; white-space: nowrap; }
 .pp .pl-fig { font-size: 17px; margin-top: 1px; white-space: nowrap; }
+.pp .pl-fig.nk { font-size: 12px; line-height: 1.15; white-space: normal; max-width: 60px; letter-spacing: 0; }
+.pp.pad .pl-fig.nk { font-size: 15px; white-space: nowrap; max-width: none; }
 .pp .pl-fig small { font-size: 10px; }
 .pp-chart { display: block; width: 100%; margin: 8px 0 2px; padding: 0; background: none; border: 0; color: inherit; text-align: left; cursor: pointer; font: inherit; }
 .pp .pl-chart { margin-top: 0; grid-template-columns: minmax(0, 1fr); }
@@ -2606,6 +2729,25 @@ body::before { content: ''; position: fixed; top: 0; left: 0; right: 0; height: 
   .pp-runs { gap: 6px; }
   .pp .pl-start { min-height: 46px; }
 }
+/* The STC test's five steps in place of a chart: closer together on a phone, so that Start is on the screen (23 Dec 2026). */
+.pp:not(.pad) .stc-steps td { padding-top: 3px; padding-bottom: 3px; font-size: 13px; }
+.pp:not(.pad) .stc-lead { font-size: 12px; line-height: 1.3; }
+.pp:not(.pad) .stc-stop { display: none; }   /* the ride says it, as the effort begins */
+.pp:not(.pad) .pl-workout:has(.stc-steps) ~ .pp-right .pp-only { min-height: 0; }
+.pp:not(.pad) .pl-workout:has(.stc-steps) ~ .pp-right .pp-runs { gap: 4px; }
+@container pp (orientation: portrait) and (max-height: 745px) {
+  .pp:not(.pad) .stc-lead { display: none; }
+  .pp:not(.pad) .stc-steps td { padding-top: 2px; padding-bottom: 2px; }
+}
+@container pp (orientation: landscape) {
+  .pp:not(.pad) .stc-lead { display: none; }
+  .pp:not(.pad) .stc-steps { margin-top: 6px; }
+  .pp:not(.pad) .stc-steps td { padding: 3px 2px; font-size: 10.5px; line-height: 1.25; white-space: nowrap; }
+  .pp:not(.pad) .stc-steps td:nth-child(2) { white-space: normal; }
+  .pp:not(.pad) .stc-steps td:last-child { padding-right: 0; }
+  .pp:not(.pad) .stc-steps td:first-child { padding-left: 0; }
+}
+@container pp (orientation: landscape) and (max-width: 700px) { .pp:not(.pad) .stc-steps td:nth-child(3) { white-space: normal; } }
 /* The shortest: the line saying what the trainer does gives way too (it is behind the trainer's own choice). */
 @container pp (orientation: portrait) and (max-height: 625px) {
   .pp { gap: 6px; padding-top: 2px; padding-bottom: 6px; }
@@ -2633,7 +2775,10 @@ body::before { content: ''; position: fixed; top: 0; left: 0; right: 0; height: 
   .pp .pl-dev-k .brief { display: inline; }
   .pp-ride { display: flex; flex-direction: column; min-height: 0; overflow: hidden; background: var(--bg-2); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; }
   .pp-ride > .pp-profile { flex: 1; min-height: 0; display: flex; flex-direction: column; margin-top: 6px; padding: 0; border: 0; background: none; }
-  .pp .pl-figures { grid-template-columns: repeat(2, minmax(0, 1fr)); justify-content: normal; }
+  /* Each column as wide as its words: "Effective Intensity" is wider than half of a small phone's card. */
+  .pp .pl-figures { grid-template-columns: repeat(2, auto); justify-content: space-between; }
+  .pp .pl-figures .caption { letter-spacing: 0; }
+  .pp .pl-figures { column-gap: 6px; }
   .pp-devices > .pl-card { flex: none; }
   .pp .pl-devgrid { max-height: none; }
   .pp-chart { margin-top: auto; padding-top: 8px; }
@@ -2666,6 +2811,7 @@ body::before { content: ''; position: fixed; top: 0; left: 0; right: 0; height: 
   .pp .pl-start, .pp .pl-blocked { margin-top: 0; }
   .pp .pl-start-note { display: none; }
 }
+@media (orientation: landscape) and (max-width: 700px) { .pp .pl-figures .caption { font-size: 8.5px; } }
 @media (orientation: landscape) and (max-height: 460px) {
   .pp .pl-note { display: none; }
 }
@@ -2756,6 +2902,11 @@ body::before { content: ''; position: fixed; top: 0; left: 0; right: 0; height: 
   .rc .rd-fig-note { display: block; }
   .rc .rd-fig-note i { display: none; }
 }
+/* The four figures before a ride, on the narrowest phone: "Effective Intensity" over "0.67 of threshold" has no room to spare. */
+@media (orientation: portrait) and (max-width: 380px) {
+  .pp .pl-figures { gap: 8px 4px; }
+  .pp .pl-figures .caption { font-size: 9px; letter-spacing: 0; }
+}
 @media (orientation: landscape) and (max-width: 720px) {
   .rp-skip-more { display: none; }
   .pp-head .btn { padding: 0 8px; }
@@ -2798,10 +2949,10 @@ body::before { content: ''; position: fixed; top: 0; left: 0; right: 0; height: 
 .pp.pad .pp-few { display: none; }
 .pp-padsteps { flex: 1 1 0; min-height: 120px; display: flex; flex-direction: column; gap: 2px; padding-top: 8px; border-top: 1px solid var(--line); }
 .pp-padsteps .caption { flex: none; font-size: 10.5px; padding: 0 8px; }
-.pp-padlist { flex: 1 1 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: grid; grid-template-columns: 1fr 1fr; grid-auto-flow: column; grid-template-rows: repeat(var(--rows, 6), minmax(28px, 1fr)); column-gap: 24px; align-items: center; font-size: 13.5px; }
-.pp-padlist > div { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 0 8px; max-height: 44px; }
+.pp-padlist { flex: 1 1 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: grid; grid-template-columns: 1fr 1fr; grid-auto-flow: column; grid-template-rows: repeat(var(--rows, 6), minmax(min-content, 1fr)); column-gap: 24px; align-items: center; font-size: 13.5px; }
+.pp-padlist > div { display: flex; align-items: center; gap: 8px; min-width: 0; min-height: 28px; padding: 0 8px; max-height: 44px; }
 .pp-padlist i { flex: none; width: 9px; height: 9px; border-radius: 2px; }
-.pp-padlist b { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pp-padlist b { min-width: 0; font-weight: 600; line-height: 1.15; }
 .pp-padlist span { margin-left: auto; color: var(--ink-2); white-space: nowrap; }
 .pp.pad .pp-devices { flex: none; }
 .pp.pad .pl-devgrid { grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: auto; max-height: none; gap: 8px; }
@@ -2881,6 +3032,8 @@ body::before { content: ''; position: fixed; top: 0; left: 0; right: 0; height: 
 .rb-note, .rb-brief { font-style: normal; font-size: 11.5px; line-height: 1.25; color: var(--ink-3); }
 .rb-note { white-space: nowrap; }
 .rb-brief { display: none; }
+.rb-aim { display: none; font-style: normal; text-transform: none; letter-spacing: 0; color: var(--ink-2); }
+.rp-step-cad { color: var(--ink-3); }
 .rb-foot { display: flex; flex-wrap: wrap; gap: 0 12px; margin-top: 5px; padding-top: 5px; border-top: 1px solid var(--line); font-size: 11.5px; color: var(--ink-2); }
 .rb-foot span { white-space: nowrap; }
 .rb-foot b { color: var(--ink); }
@@ -2917,9 +3070,9 @@ body::before { content: ''; position: fixed; top: 0; left: 0; right: 0; height: 
 .rphone .rb-card { padding: 4px 12px; }
 .rphone .rp-workout > .rb-list { flex: 1 1 40%; }
 @container rbc (max-height: 236px) { .rb-foot, .rb-note { display: none; } .rb-brief { display: block; white-space: nowrap; } }
-@container rbc (max-height: 148px) { .rb-brief { display: none; } }
+@container rbc (max-height: 148px) { .rb-brief { display: none; } .rb-card .caption:has(.rb-aim) { display: flex; justify-content: space-between; } .rb-aim { display: inline; } }
 /* A very short phone: each reading on one line, its name on the left and its value on the right. */
-@container rbc (max-height: 104px) { .rb-card { flex-direction: row; align-items: center; justify-content: space-between; gap: 8px; } }
+@container rbc (max-height: 104px) { .rb-card { flex-direction: row; align-items: center; justify-content: space-between; gap: 8px; } .rb-card .caption:has(.rb-aim) { flex-direction: column; gap: 1px; } }
 @media (orientation: landscape) and (max-width: 720px) { .rp-away .rp-live-bar > div:nth-child(3), .rp-away .rp-sub { display: none; } }
 .rphone .rd-big { font-size: clamp(56px, calc(var(--uh) * .105), 92px); }
 @media (orientation: portrait) and (max-height: 720px) {
@@ -3033,6 +3186,7 @@ body::before { content: ''; position: fixed; top: 0; left: 0; right: 0; height: 
 .rcpad .rd-fig-note { display: block; }
 .rcpad .rd-fig-note i { display: none; }
 .rcpad-body > .rd-chartcard { flex: none; height: calc((100vw - 72px) / 4.6 + 78px); min-height: 0; padding: 10px 16px 8px; gap: 4px; }
+.rcpad-body:has(.stc-res) > .rd-chartcard { height: calc((100vw - 72px) / 7 + 78px); }
 .rcpad-two { flex: none; display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 12px; align-items: stretch; }
 .rcpad-detail { flex: 1 1 0; min-height: 0; grid-template-rows: minmax(0, 1fr); }
 .rcpad-detail.one { grid-template-columns: minmax(0, 1fr); }
@@ -3169,6 +3323,8 @@ body::before { content: ''; position: fixed; top: 0; left: 0; right: 0; height: 
 .cx-src-card .cx-select { width: 100%; min-height: 44px; }
 .cx-src-card > small { font-size: 13px; line-height: 1.4; color: var(--ink-2); }
 .cx-src-card > small b { color: var(--ink); }
+/* On an upright iPad the page is narrower than the table's 720, and its last column was cut off: there it takes the page's width (23 Dec 2026). */
+@media (max-width: 860px) { .cx-table { min-width: 0; } .cx-table .cx-select { min-width: 0; width: 100%; } }
 @media (max-width: 700px) { .cx-table-wrap { display: none; } .cx-src-cards { display: flex; } }
 /* The coach's question: a sheet from the bottom on a phone, a dialog on a wider screen */
 .cx-sheet-back { position: fixed; inset: 0; z-index: 60; background: rgba(0, 0, 0, .55); display: flex; align-items: flex-end; justify-content: center; }
@@ -3228,3 +3384,158 @@ body::before { content: ''; position: fixed; top: 0; left: 0; right: 0; height: 
 .cx-reading > b { flex: 0 0 34%; } .cx-reading > span { flex: 1 1 auto; text-align: left; }
 /* The Connections card on Settings keeps its distance from the section below (11 Dec 2026, Todd). */
 .settings-connections { margin-bottom: 28px; }
+
+/* The family of metrics that does not lead, on an activity's page: the same cells, quieter (Build 1, Stage 2). */
+.ng-group.quiet .ng-value { color: var(--ink-2); font-weight: 500; font-size: 15px; }
+/* A row's detail: on an iPhone each group has a line of its own, and no line ends at a dot. */
+@media (max-width: 619px) {
+  .row-lines .row-line { display: block; }
+  .row-lines .row-line-dot { display: none; }
+}
+
+/* The STC test, verified FTP and the thresholds page (Build 1, Stage 3). */
+.tag.ftp-mark { font-size: 11.5px; font-weight: 500; vertical-align: 2px; }
+.tag.ftp-mark.verified { --c: var(--good); }
+.th-stc .tag.ftp-mark { margin-left: 10px; }
+.th-row.th-stc { cursor: default; align-items: baseline; }
+.th-row.th-stc:hover { background: none; }
+.th-stc .cx-i { margin-left: 6px; vertical-align: 1px; }
+.th-go { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+.th-go:hover { color: var(--ink); text-decoration: underline; }
+.th-range { display: block; font-size: 12.5px; font-weight: 400; color: var(--ink-3); margin-top: 1px; }
+.th-more { grid-column: 2 / -1; font-size: 13px; color: var(--ink-2); }
+.th-more .btn { margin-left: 10px; }
+.th-pop { grid-column: 1 / -1; }
+.th-pop .cx-pop, .stc-from .cx-pop, .stc-hold .cx-pop, .stc-demand .cx-pop { margin-left: 0; }
+.th-pop .cx-pop { margin-top: 6px; }
+.th-invite { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; padding: 10px 14px 12px; border-top: 1px solid var(--line); }
+.th-invite span { flex: 1 1 260px; max-width: 560px; }
+@media (max-width: 619px) { .th-more { grid-column: 1 / -1; } .th-stc .th-ask { white-space: normal; text-align: right; } .th-row.th-stc { grid-template-columns: auto minmax(0, 1fr); } .th-stc .th-end { justify-self: end; } }
+@media (max-width: 619px) { .th-stc .th-end { text-align: right; } }
+/* The invitation to take the STC test has a line of its own on a phone, under the name, the same for STC and Recovery. */
+@media (max-width: 619px) { .th-stc .th-ask-line { grid-column: 1 / -1; justify-self: start; text-align: left; } }
+.stc-from { margin: 2px 0 16px; }
+.stc-from label { display: block; margin-bottom: 6px; }
+.stc-from label .cx-i, .stc-hold h3 .cx-i { margin-left: 6px; vertical-align: 1px; }
+.stc-from .cx-pop { margin: 4px 0 10px; }
+.stc-from .seg { width: fit-content; max-width: 100%; }
+.stc-from .seg button { flex: none; }
+.stc-hold { border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; margin: 0 0 16px; background: var(--bg-2); }
+.stc-hold-h { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin-bottom: 6px; }
+.stc-hold h3 { margin: 0; font-size: 15px; }
+.stc-hold table { width: 100%; max-width: 420px; border-collapse: collapse; font-size: 14px; }
+.stc-hold th { text-align: left; font-weight: 500; font-size: 12.5px; color: var(--ink-3); padding: 4px 0; }
+.stc-hold td { padding: 6px 0; border-top: 1px solid var(--line); font-weight: 600; }
+.zone-two td { vertical-align: middle; }
+.zone-two td.zt-hold { color: var(--ink-2); padding-left: 18px; white-space: nowrap; line-height: 1.35; }
+.zone-two .zt-hold-in { display: none; }
+.zone-two b { font-weight: 600; color: var(--ink); }
+@media (max-width: 619px) {
+  .stc-from .seg { display: flex; flex-direction: column; width: 100%; height: auto; }
+  .stc-from .seg button { text-align: left; }
+  .zone-two td { font-size: 13px; padding-left: 4px; padding-right: 4px; }
+  .zone-two td:nth-child(2) { white-space: nowrap; }
+  .zone-two td.zt-hold { display: none; }
+  .zone-two .zt-hold-in { display: block; font-size: 11.5px; font-weight: 400; color: var(--ink-2); line-height: 1.3; margin-top: 2px; white-space: nowrap; }
+}
+.th-stc-history { margin-top: 14px; border-top: 1px solid var(--line); padding-top: 12px; }
+.stc-about { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px 24px; margin-top: 14px; padding: 14px 16px; }
+.stc-about h3 { margin: 0 0 6px; font-size: 15px; }
+.stc-about p { margin: 0; font-size: 14.5px; line-height: 1.5; }
+.stc-about ul { margin: 0; padding-left: 18px; display: grid; gap: 3px; font-size: 14.5px; line-height: 1.45; }
+.stc-gate { margin-top: 16px; padding: 14px 16px; max-width: 640px; }
+.stc-change { border-collapse: collapse; margin-top: 4px; font-size: 14.5px; }
+.stc-change td { padding: 6px 12px 6px 0; border-top: 1px solid var(--line); white-space: nowrap; }
+.stc-change tr:first-child td { border-top: 0; }
+.stc-res .test-lead + .test-lead { margin-top: 6px; }
+/* The words and their "i" on one line, and the explanation under them, not beside them. */
+.stc-demand { margin: -8px 0 12px; }
+.stc-demand .cx-i { margin-left: 8px; vertical-align: 1px; }
+.stc-demand .cx-pop { margin-top: 6px; }
+.tag.stc-beyond { --c: var(--bad); }
+.wcard h3 .tag.stc-beyond { vertical-align: 3px; margin: 0; font-size: 11.5px; padding: 1px 8px; }
+.stc-beyond-line { display: block; margin-top: 3px; }
+.stc-beyond-line .tag { color: color-mix(in srgb, var(--bad) 78%, var(--ink)); font-size: 11.5px; padding: 1px 8px; }
+.rd-ftp.at-left { right: auto; left: 0; }
+
+/* Names are shown whole (24 Dec 2026): a name too long for its line takes a second one, in lists and in the month. */
+.cal-item .t b, .ride-row-t b, .ride-row-t span { white-space: normal; overflow-wrap: anywhere; }
+.month-item .mi-name { white-space: normal; overflow-wrap: break-word; hyphens: auto; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 5; line-clamp: 5; }
+.side-name { white-space: normal; }
+.month-item .mi-top { align-items: flex-start; }
+.month-item .mi-top > :first-child { flex: 0 0 auto; }
+@media (max-width: 599px) {
+  .month-cell { padding-left: 2px; padding-right: 2px; }
+  .month-item .mi-top { flex-wrap: wrap; gap: 2px 3px; }
+  .month-item .mi-top .mi-name { flex: 1 0 100%; font-size: 9px; letter-spacing: -0.02em; }
+  .month-item.has-pic { border-left-width: 0; }
+}
+/* A week of a plan just built: its pictures go under its words where the two do not fit side by side. */
+@media (max-width: 599px) {
+  .plan-week { flex-wrap: wrap; gap: 8px; }
+  .plan-week > :first-child { flex: 1 1 200px; min-width: 0; }
+  .plan-week > .row { flex-wrap: wrap; }
+}
+/* The ride's own title in the player's head: whole, on a second line where one is not enough. */
+@media (orientation: portrait) { .rp .rp-sub { white-space: normal; line-height: 1.2; } }
+/* The smallest iPhones, 320 to 374 points wide (24 Dec 2026). Nothing here applies to a wider screen. */
+@media (max-width: 374px) {
+  /* The month has no room for a name in a day this narrow: the mark, the kind and the picture stay, and the name is read out. */
+  .month-item .mi-top .mi-name { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .month-item .mi-top .kind-tile { width: 14px !important; flex-basis: 14px !important; }
+  /* A session's row: its picture first, then its words across the whole row. */
+  .cal-item, .cal-item > a.row { flex-wrap: wrap; row-gap: 6px; }
+  .cal-item:has(> a.row) { flex-wrap: nowrap; }
+  .cal-item .t { flex: 1 1 100%; order: 3; }
+  .cal-item .t ~ * { order: 4; }
+  .cal-item.act .act-load { order: 2; margin-left: auto; }
+  .seg { flex-wrap: wrap; max-width: 100%; }
+  .seg button { padding-left: 9px; padding-right: 9px; }
+  .seg.kinds { flex-wrap: nowrap; }
+  .seg.kinds button { padding: 8px 2px; }
+  .seg.kinds button svg { display: none; }
+  .send-row { flex-wrap: wrap; }
+  .week-row { grid-template-columns: 32px 48px minmax(0, 1fr); gap: 6px; }
+  .week-row > * { min-width: 0; }
+  .week-row .seg button { padding: 7px 3px; font-size: 11.5px; }
+  .plan-edit-btns { flex-wrap: wrap; }
+  .stat-boxes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .kn-h, .kn-r { grid-template-columns: minmax(60px, 1fr) 46px 40px 40px 30px; gap: 3px; }
+  .kn-t svg { width: 30px; }
+  .th-row.th-stc { grid-template-columns: minmax(0, 1fr) auto; }
+  .th-row.th-stc > :first-child { white-space: normal; }
+  /* The dial first, and what it means under it, across the card. */
+  .readiness .rd-top { flex-wrap: wrap; }
+  .readiness .rd-top .rd-advice { flex: 1 1 100%; }
+  .chip { white-space: normal; text-align: left; max-width: 100%; }
+  .kn-m { white-space: normal; overflow: visible; font-size: 12px; }
+}
+
+/* The player where there is little room (24 Dec 2026). */
+/* A small window beside others: the chart keeps its time line inside its card. */
+@media (max-height: 770px) { .rside .rd-chart { gap: 2px; } .rside .rd-chart-h { height: 18px; } .rside .rd-chart-pw { min-height: 36px; } }
+/* A long choice at set-up takes a second line inside the card. */
+.onboard .chip { white-space: normal; text-align: left; max-width: 100%; }
+/* The smallest iPhones, held upright: every card keeps the height its contents need, and a page longer than the screen scrolls. */
+@media (orientation: portrait) and (max-width: 374px) and (max-height: 640px) {
+  .rphone { --ring: 74px; }
+  .rphone .rp-sub { display: none; }
+  .rphone .rp-ride > .rd-hero, .rphone .rp-ride > .rb-step, .rphone .rp-ride > .rb-sofar { flex: none; }
+  .rphone .rd-big { font-size: 46px; }
+  .rphone .rb-ring-text span, .rphone .rb-ring-text small { font-size: 8.5px; margin-top: 1px; }
+  .rphone .rp-ride > .rb-cards { flex: none; height: 96px; }
+  .rphone .rp-ride > .rb-cards.n3, .rphone .rp-ride > .rb-cards.n4 { height: 100px; }
+  .rphone .rp-workout > .rd-chartcard { flex: none; height: 168px; }
+  .rphone .rp-workout > .rb-list { flex: none; height: 150px; }
+}
+@media (orientation: portrait) and (max-width: 374px) { .pp .pl-figures { grid-template-columns: repeat(2, auto); gap: 6px 12px; } }
+/* The page before the ride and the player's short messages, on the same phones: nothing passes the edge, and what does not fit is scrolled to. */
+@media (orientation: portrait) and (max-width: 374px) {
+  .pp:not(.pad) > .pp-right, .pp:not(.pad) .pl-blocked, .pp:not(.pad) > .pp-devices { flex: none; }
+  .pp:not(.pad) .pl-blocked { overflow: visible; flex-wrap: wrap; }
+  .pp:not(.pad) .pp-tune { flex-wrap: wrap; }
+  .pl-head:not(:has(.rd-pause)) { height: auto; min-height: 56px; flex-wrap: wrap; gap: 4px 10px; padding-left: 12px; padding-right: 12px; }
+  .pl-head > .pl-head-name, .pl-head > .pl-head-sep { display: none; }
+  .pl-empty { padding: 16px 12px; }
+  .pl-empty > * { min-width: 0; max-width: 100%; }
+}

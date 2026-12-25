@@ -4,7 +4,7 @@
  * sentence saying why.
  */
 import type { Profile, Workout } from '../engine/types';
-import { versionFor, type SendBasis, type Where } from '../library/sendWhere';
+import type { SendBasis, Where } from '../library/sendWhere';
 import { shapedForSend } from '../library/breathSend';
 import type { BreathPowerTable } from '../player/breathControl';
 import { encodeFitWorkout, fitWorkoutKind } from './fitWorkout';
@@ -42,13 +42,19 @@ export const ACTIVITY_FORMAT_WHAT: Record<ActivityFormat, string> = {
   gpx: 'The route, with heart rate, cadence and power where recorded. For mapping apps; only for activities with a route.',
 };
 
+/** A file for a trainer app, which holds one number for each step. */
+export const trainerFile = (f: WorkoutFormat): boolean => f === 'zwo' || f === 'mrc' || f === 'erg';
+/** What the rider is told when a ride goes into one. */
+export const MIDDLE_ONLY = 'This kind of file holds one number for each step, so each target goes in as the middle of its range.';
+
 export interface Offer<F> { format: F; ok: boolean; why?: string }
 
 const RAMP_WHY = 'The Ramp Test is ridden in Antogo’s ride player only: it keeps climbing until you stop, which no workout file can describe.';
+const STC_WHY = 'The STC test is ridden in Antogo’s ride player only: each effort goes on until you stop, which no workout file can describe.';
 
 /** Whether a session can be downloaded as a workout at all, and if not, why. */
 export function workoutExportable(w: Workout): { ok: boolean; why?: string } {
-  if (w.kind === 'ride' && w.test === 'ramp') return { ok: false, why: RAMP_WHY };
+  if (w.kind === 'ride' && (w.test === 'ramp' || w.test === 'stc')) return { ok: false, why: w.test === 'ramp' ? RAMP_WHY : STC_WHY };
   if (w.kind === 'other') return { ok: false, why: 'This kind of session has nothing to put in a file.' };
   if (w.kind === 'ride' && !w.blocks.length) return { ok: false, why: 'This ride has no steps yet.' };
   return { ok: true };
@@ -71,8 +77,7 @@ export function workoutOffers(w: Workout, basis: SendBasis = 'power'): Array<Off
 
 /** The ride exactly as it should go into a file: the chosen version, shaped for breathing when chosen, and the targets the file holds. */
 export function preparedRide(w: Workout, basis: SendBasis, where: Where | undefined, profile: Profile, table: BreathPowerTable): { workout: Workout; targets: 'power' | 'hr' } {
-  const shaped = shapedForSend(w, basis, profile, table);
-  return { workout: versionFor(shaped.workout, where ?? 'trainer').workout, targets: shaped.targets };
+  return shapedForSend(w, basis, profile, table, where);
 }
 
 export interface FileOut { name: string; data: Uint8Array | string; mime: string }
@@ -90,5 +95,6 @@ export function workoutFile(w: Workout, format: WorkoutFormat, choice: { basis: 
   const { workout, targets } = preparedRide(w, choice.basis, choice.where, profile, table);
   if (format === 'fit') return { name, data: encodeFitWorkout(workout, targets, profile), mime: MIME.fit };
   if (format === 'zwo') return { name, data: encodeZwo(workout), mime: MIME.zwo };
+  if (format === 'erg' && !(profile.ftp > 0)) throw new Error('this type of file holds watts, and your FTP is not known yet');
   return { name, data: encodeMrcErg(workout, format, profile.ftp), mime: MIME[format] };
 }

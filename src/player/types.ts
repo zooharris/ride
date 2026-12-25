@@ -74,6 +74,9 @@ export interface Recording {
   rampStep?: number;
   /** The Ramp Test: where in the workout (seconds) the ramp ended, by the rider or by itself; the cool-down follows from there. */
   rampEndAt?: number;
+  /** The STC test: what it was set from, and where in the workout each effort ended. */
+  stc?: import('./stcTest').StcSetup;
+  openEnds?: import('./stcTest').OpenEnd[];
   /** Any second has breathing (a breathing strap was connected), and the strap's name. */
   breathing?: boolean;
   breathSensor?: string;

@@ -1,3 +1,4 @@
+import { fixedNumbers, metricNames, midSentence } from './metrics';
 import type { Wellness } from './types';
 
 export type ReadinessInput = 'HRV' | 'Sleep' | 'Resting HR' | 'Sleeping HR' | 'Breathing rate';
@@ -15,6 +16,14 @@ export interface Readiness {
   missing: ReadinessInput[];
   /** True when none of the rider's overnight inputs is in today's score: it rests on form alone. */
   formOnly: boolean;
+  /**
+   * Whether there is enough to say anything (24 Dec 2026): one overnight reading this morning with a normal of the
+   * rider's own to hold it against (MIN_BASELINE mornings), or form that rests on MIN_TRAINING days of training. Without
+   * either, `score` is 0 and means nothing: Today and Insights both say it is too early to say (earlyReadiness).
+   */
+  known: boolean;
+  /** Days of training on record, when the caller counted them. */
+  trainingDays?: number;
 }
 
 /**
@@ -46,6 +55,10 @@ export function oneHrvSource(day: Wellness | undefined, baseline: Wellness[]): W
 /** Days of normal the score compares against, and the fewest that make a normal. */
 export const BASELINE_DAYS = 28;
 export const MIN_BASELINE = 7;
+/** The fewest days of training on record before form means anything. */
+export const MIN_TRAINING = 7;
+/** What readiness needs before it can say anything, and what there is so far: the same words on Today and in Insights. */
+export const earlyReadiness = (r: Pick<Readiness, 'trainingDays'>): string => `Antogo needs a week of training on record before form means anything, or a week of overnight readings before it knows your normal. ${r.trainingDays === 1 ? 'One day of training counts' : `${r.trainingDays || 'No'} days of training count`} toward your fitness so far.`;
 
 /** The bands: a morning at the rider's normal scores about 70, which is Ready. */
 export function bandOf(score: number): Readiness['band'] {
@@ -61,6 +74,8 @@ export interface ReadinessExtra {
   yesterdayBaseline?: Wellness[];
   /** Average daily load over the last 7 days divided by the average over the last 28. */
   loadRatio?: number;
+  /** Days of training on record up to this day. Under MIN_TRAINING, form is left out of the score. Absent: not counted by the caller. */
+  trainingDays?: number;
 }
 
 type Key = 'hrv' | 'sleepSeconds' | 'sleepScore' | 'restingHr' | 'avgSleepingHr' | 'respiration';
@@ -99,11 +114,19 @@ function zOf(today: number, n: Normal, key: Key): number {
 const scoreOfZ = (z: number) => clamp(70 + 12 * z, 0, 100);
 const effectOf = (z: number): ReadinessDriver['effect'] => (z >= 0.75 ? 'up' : z <= -0.75 ? 'down' : 'flat');
 
-/** Form scores 70 across an ordinary training state (TSB −10 to +5), rising when fresh, falling as fatigue deepens. */
+/** Form scores 70 across an ordinary training state (the balanced band), rising when fresh, falling as fatigue deepens. */
 export function formScore(tsb: number): number {
-  if (tsb > 5) return clamp(70 + (tsb - 5) * 3, 0, 100);
-  if (tsb < -10) return clamp(70 + (tsb + 10) * 2, 0, 100);
+  const { fresh, building, up, fall } = fixedNumbers().form;
+  if (tsb > fresh) return clamp(70 + (tsb - fresh) * up, 0, 100);
+  if (tsb < building) return clamp(70 + (tsb - building) * fall, 0, 100);
   return 70;
+}
+
+/** The lowest form, as a whole number, that reads as Ready by itself. */
+export function READY_FORM(): number {
+  let n = Math.ceil(fixedNumbers().form.building);
+  while (bandOf(Math.round(formScore(n - 1))) === 'go') n--;
+  return n;
 }
 
 /** One input's score for a morning, or undefined when it has no value or no normal. */
@@ -188,22 +211,24 @@ export function readiness(todayW: Wellness | undefined, baseline: Wellness[], ts
   drivers.sort((a, b) => ORDER.indexOf(a.name) - ORDER.indexOf(b.name));
   missing.sort((a, b) => ORDER.indexOf(a) - ORDER.indexOf(b));
 
+  const formKnown = extra.trainingDays == null || extra.trainingDays >= MIN_TRAINING;
   const fs = formScore(tsb);
-  parts.push({ score: fs, weight: 0.15 });
-  drivers.push({ name: 'Form', value: `${tsb > 0 ? '+' : ''}${tsb.toFixed(0)}`, effect: tsb > 5 ? 'up' : tsb < -20 ? 'down' : 'flat', today: `${tsb > 0 ? '+' : ''}${tsb.toFixed(0)}`, score: Math.round(fs) });
+  const overnight = parts.length > 0;
+  if (formKnown) parts.push({ score: fs, weight: 0.15 });
+  if (formKnown) drivers.push({ name: 'Form', value: `${tsb > 0 ? '+' : ''}${tsb.toFixed(0)}`, effect: tsb > fixedNumbers().form.fresh ? 'up' : tsb < fixedNumbers().form.down ? 'down' : 'flat', today: `${tsb > 0 ? '+' : ''}${tsb.toFixed(0)}`, score: Math.round(fs) });
 
   const weight = parts.reduce((a, p) => a + p.weight, 0);
-  let final = parts.reduce((a, p) => a + p.score * p.weight, 0) / weight;
-  const formOnly = parts.length === 1 && missing.length > 0;
-  const overnight = parts.length > 1;
+  const known = weight > 0;
+  let final = known ? parts.reduce((a, p) => a + p.score * p.weight, 0) / weight : 0;
+  const formOnly = known && !overnight && missing.length > 0;
   if (overnight && extra.loadRatio != null && extra.loadRatio > 1.3) {
     final -= 5;
-    drivers.push({ name: 'Load climbing fast', value: `last 7 days ${extra.loadRatio.toFixed(1)}× your 4-week average`, effect: 'down', note: 'training load over the last week is well above the last four weeks' });
+    drivers.push({ name: 'Load climbing fast', value: `last 7 days ${extra.loadRatio.toFixed(1)}× your 4-week average`, effect: 'down', note: `${midSentence(metricNames().load)} over the last week is well above the last four weeks` });
   }
   final = Math.round(clamp(final, 0, 100));
   let band = bandOf(final);
   if (forceDown) band = stepDown(band);
-  return { score: final, band, drivers, missing, formOnly };
+  return { score: final, band, drivers, missing, formOnly, known, ...(extra.trainingDays != null ? { trainingDays: extra.trainingDays } : {}) };
 }
 
 function clamp(n: number, lo: number, hi: number): number {

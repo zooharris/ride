@@ -1,3 +1,8 @@
+import { fixedNumbers, metricNames, midSentence, rideLoad } from '../../engine/metrics';
+import { getThresholdCtx } from '../../engine/thresholdCtx';
+import { entryOn } from '../../engine/thresholdHistory';
+import { ftpStatus } from '../../engine/thresholdStatus';
+import { StatusTag } from '../StcThresholds';
 import { useMemo, useState } from 'preact/hooks';
 import { addDays } from '../../engine/load';
 import { CURVE_LABELS, CURVE_SECONDS, bestCurve, dailyLoad } from '../../engine/progress';
@@ -6,14 +11,18 @@ import { boardRow, recordLines } from '../../engine/recordBoard';
 import { RecordsPage, recordValue } from './Records';
 import { DurabilityPage, HOLDS } from './Durability';
 import { fitCp, FIT_SECONDS } from '../../engine/cpFit';
-import { formZone, FORM_EDGES, FORM_ZONES } from '../../engine/formZones';
+import { kj } from '../../engine/stc';
+import { stcNow } from '../stcService';
+import { loadUnknownOn } from '../week';
+import { formZone, formEdges, FORM_ZONES } from '../../engine/formZones';
 import { hasPowerHistory } from '../../engine/hrRecords';
 import { periodBefore, PERIOD_LABEL } from '../../engine/lab';
-import { RAMP_WISE, weeklyGain } from '../../engine/labMore';
-import { knownFtp } from '../../engine/known';
+import { rampWise, weeklyGain } from '../../engine/labMore';
+import { knownFtp, NOT_KNOWN } from '../../engine/known';
 import { findWorkout } from '../store';
 import { weekStart } from '../derived';
-import { plannedTss, projectFitness } from '../week';
+import { shownLoad } from '../../player/shown';
+import { projectFitness } from '../week';
 import { useWidth } from '../useWidth';
 import { ChartShell, Kv, Legend, Pill, Scope, type Band, type Series } from './Scope';
 import { C, FORM_C } from './look';
@@ -32,6 +41,7 @@ function FitnessPage({ L }: { L: LabData }) {
   const [at, setAt] = useState<number | null>(null);
   const s = fitnessIn(L);
   const load = useMemo(() => dailyLoad(L.rides), [L.rides]);
+  const loadName = metricNames().load, ofLoad = midSentence(loadName);
   const x = (d: string) => dayN(L.from, d);
   const first = s[0], last = s[s.length - 1];
   // What the calendar holds from tomorrow, carried forward from today's figures: shown only when the period ends today.
@@ -42,8 +52,8 @@ function FitnessPage({ L }: { L: LabData }) {
     if (!lastPlanned) return { proj: [], tss: new Map<string, number>() };
     const to = lastPlanned < far ? lastPlanned : far;
     const tss = new Map<string, number>();
-    for (const p of L.data.planned) { if (p.date <= L.t || p.date > to || !(p.status === 'planned' || p.status === 'sent')) continue; const w = findWorkout(L.data.mine, p.workoutId); if (w) tss.set(p.date, (tss.get(p.date) ?? 0) + plannedTss(w)); }
-    return { proj: projectFitness(last, L.data.planned, L.data.mine, to), tss };
+    for (const p of L.data.planned) { if (p.date <= L.t || p.date > to || !(p.status === 'planned' || p.status === 'sent')) continue; const w = findWorkout(L.data.mine, p.workoutId); if (w) tss.set(p.date, (tss.get(p.date) ?? 0) + shownLoad(w, L.data.profile, p)); }
+    return { proj: projectFitness(last, L.data.planned, L.data.mine, to, L.data.profile), tss };
   }, [L.data.planned, L.data.mine, L.to, L.t, last?.date, last?.ctl]);
   const proj = ahead.proj;
   const x1 = dayN(L.from, proj.length ? proj[proj.length - 1].date : L.to);
@@ -58,21 +68,26 @@ function FitnessPage({ L }: { L: LabData }) {
   const ticks = dayTicks(L.from, addDays(L.from, x1));
   const gains = useMemo(() => weeklyGain(L.series, L.from, L.to, (d) => weekStart(d)), [L.series, L.from, L.to]);
   const lastGain = gains[gains.length - 1];
+  // The weekly chart keeps a fifth of its height clear above the dashed line, so the line's figure stands between it and the frame (23 Dec 2026).
+  const gLo = Math.min(0, ...gains.map((g) => g.gain)), gHi = Math.max(rampWise(), ...gains.map((g) => g.gain)), gPad = (gHi - gLo) * 0.06;
+  const gMin = gLo < 0 ? gLo - gPad : 0, gMax = Math.max(gHi + gPad, (rampWise() - 0.21 * gMin) / 0.79);
   const todayRule = proj.length ? [{ x: x(L.t), label: 'Today', color: C.white, dash: '2 3' }] : [];
   const join = (k: 'ctl' | 'atl' | 'tsb') => [[x(last.date), last[k]] as [number, number], ...proj.map((p) => [x(p.date), p[k]] as [number, number])];
   const top: Series[] = [
-    { name: 'Training stress, each day', kind: 'bars', pts: s.map((p) => [x(p.date), Math.round(load.get(p.date)?.tss ?? 0)] as [number, number]), color: C.bar, axis: 1, barW: 0.7, opacity: 0.22 },
-    ...(proj.length ? [{ name: 'Planned stress', kind: 'bars' as const, pts: proj.map((p) => [x(p.date), Math.round(ahead.tss.get(p.date) ?? 0)] as [number, number]), color: C.grey2, axis: 1 as const, barW: 0.7, opacity: 0.7 }] : []),
+    { name: `${loadName}, each day`, kind: 'bars', pts: s.map((p) => [x(p.date), Math.round(load.get(p.date)?.tss ?? 0)] as [number, number]), color: C.bar, axis: 1, barW: 0.7, opacity: 0.22 },
+    ...(proj.length ? [{ name: `Planned ${ofLoad}`, kind: 'bars' as const, pts: proj.map((p) => [x(p.date), Math.round(ahead.tss.get(p.date) ?? 0)] as [number, number]), color: C.grey2, axis: 1 as const, barW: 0.7, opacity: 0.7 }] : []),
     { name: 'Fatigue', kind: 'line', pts: s.map((p) => [x(p.date), p.atl]), color: C.violet, width: 1.1 },
     { name: 'Fitness', kind: 'line', pts: s.map((p) => [x(p.date), p.ctl]), color: C.gold, width: 2.2, glow: true, area: 0.16 },
     ...(proj.length ? [{ name: 'Fatigue, if the plan is ridden', kind: 'line' as const, pts: join('atl'), color: C.violet, width: 1, dash: '3 4' }, { name: 'Fitness, if the plan is ridden', kind: 'line' as const, pts: join('ctl'), color: C.gold, width: 2, dash: '6 5' }] : []),
   ];
   const change = last.ctl - first.ctl;
-  const tsbs = all.map((p) => p.tsb), fLo = Math.min(-32, ...tsbs) - 3, fHi = Math.max(14, ...tsbs) + 3;
+  const tsbs = all.map((p) => p.tsb), fHi = Math.max(14, ...tsbs) + 3;
+  // The lane always reaches far enough under "Too much" for the band to hold its name (23 Dec 2026): 15% of its height.
+  const much = formEdges().much, fLo = Math.min(Math.min(-32, ...tsbs) - 3, (much - 0.15 * fHi) / 0.85);
   return (
     <ChartShell
       context={<>Fitness, fatigue and form · {periodWords(L)}</>}
-      lead={<>Fitness is <b>{Math.round(last.ctl)}</b>, {Math.abs(change) < 1 ? 'level' : change > 0 ? `up ${Math.round(change)}` : `down ${Math.round(-change)}`} over {periodWords(L)}. Form is <b style={`color:${formColor(last.tsb)}`}>{sg(last.tsb)}, {z.name.toLowerCase()}</b>: {z.says}.</>}
+      lead={<>Fitness is <b>{Math.round(last.ctl)}</b>, {Math.abs(change) < fixedNumbers().fitness.change ? 'level' : change > 0 ? `up ${Math.round(change)}` : `down ${Math.round(-change)}`} over {periodWords(L)}. Form is <b style={`color:${formColor(last.tsb)}`}>{sg(last.tsb)}, {z.name.toLowerCase()}</b>: {z.says}.</>}
       readout={f && <>
         <div class="lc-when">{future ? `${longDay(f.date)} · if the plan is ridden` : at == null ? 'Today' : longDay(f.date)}</div>
         <div class="lc-big">{Math.round(f.ctl)} <small>fitness</small></div>
@@ -81,33 +96,33 @@ function FitnessPage({ L }: { L: LabData }) {
           { name: 'Fitness', value: f.ctl.toFixed(1), color: C.gold },
           { name: 'Fatigue', value: f.atl.toFixed(1), color: C.violet },
           { name: 'Form', value: sg(f.tsb), color: formColor(f.tsb), kind: 'block' },
-          { name: future ? 'Planned stress that day' : 'Training stress that day', value: `${Math.round(future ? ahead.tss.get(f.date) ?? 0 : day?.tss ?? 0)} TSS`, color: C.bar, kind: 'block' },
+          { name: future ? `Planned ${ofLoad}` : `${loadName} that day`, value: future && loadUnknownOn(f.date, L.data.planned, L.data.mine, L.profile) ? NOT_KNOWN : `${Math.round(future ? ahead.tss.get(f.date) ?? 0 : day?.tss ?? 0)}`, color: C.bar, kind: 'block' },
           { name: 'Fitness gained in the 7 days to it', value: wk ? sg(f.ctl - wk.ctl, 1) : '–' },
         ]} />
         {!future && (day?.names.length ? <><ul class="lc-acts">{L.rides.filter((q) => q.date === f.date).map((q) => <li key={q.id}><a href={`#/rides/${q.id}`}>{q.name} ›</a></li>)}</ul><p><a href={`#/calendar?d=${f.date}`}>This day on the calendar ›</a></p></> : <p>Nothing recorded that day.</p>)}
         <hr /><p>Highest fitness in this period: {Math.round(peak.ctl)}, on {short(peak.date)}. Lowest: {Math.round(low.ctl)}, on {short(low.date)}.</p>
       </>}
-      legend={<Legend items={[{ name: 'Fitness', color: C.gold }, { name: 'Fatigue', color: C.violet }, { name: 'Training stress each day (right-hand scale)', color: C.bar, kind: 'block' }, ...(proj.length ? [{ name: 'If the plan is ridden', color: C.gold, dash: '6 5' }] : []), ...FORM_ZONES.map((q, k) => ({ name: q.name, color: FORM_C[k], kind: 'block' as const })).reverse()]} />}
-      how={<>Three lanes share one span of days. On top, the gold line is fitness, your average daily training stress over about six weeks; the thin violet line is fatigue, the same over one week; the faint bars are each day’s stress.{proj.length ? ' Right of “Today”, the dashed lines are where both go if the rides on your calendar are ridden as written.' : ''} In the middle, form is fitness less fatigue, colored by the band it sits in. At the bottom, each bar is the fitness gained or lost in a week; the dashed line marks +{RAMP_WISE}, above which a week is building faster than is wise for long. Run a finger across any lane to read a day in all three.</>}
-      plain={<>Fitness climbs when the weeks are steady and falls when they stop. Form below zero is normal while you are building; it is “too much” only when it stays under {FORM_EDGES.much}. A week that adds more than {RAMP_WISE} to fitness is a general sign of building faster than is wise for long.</>}
+      legend={<Legend items={[{ name: 'Fitness', color: C.gold }, { name: 'Fatigue', color: C.violet }, { name: `${loadName} each day (right-hand scale)`, color: C.bar, kind: 'block' }, ...(proj.length ? [{ name: 'If the plan is ridden', color: C.gold, dash: '6 5' }] : []), ...FORM_ZONES.map((q, k) => ({ name: q.name, color: FORM_C[k], kind: 'block' as const })).reverse()]} />}
+      how={<>Three lanes share one span of days. On top, the gold line is fitness, your average daily {ofLoad} over about six weeks; the thin violet line is fatigue, the same over one week; the faint bars are each day’s {ofLoad}.{proj.length ? ' Right of “Today”, the dashed lines are where both go if the rides on your calendar are ridden as written.' : ''} In the middle, form is fitness less fatigue, colored by the band it sits in. At the bottom, each bar is the fitness gained or lost in a week; the dashed line marks +{rampWise()}, above which a week is building faster than is wise for long. Run a finger across any lane to read a day in all three.</>}
+      plain={<>Fitness climbs when the weeks are steady and falls when they stop. Form below zero is normal while you are building; it is called Too much only at {formEdges().much} or lower. A week that adds more than {rampWise()} to fitness is a general sign of building faster than is wise for long.</>}
       tiles={[
-        { name: 'Fitness', value: Math.round(last.ctl), note: `${Math.abs(change) < 1 ? 'level' : sg(change)} over ${periodWords(L)}`, color: C.gold },
-        { name: 'Fatigue', value: Math.round(last.atl), note: 'the last week’s average daily stress', color: C.violet },
+        { name: 'Fitness', value: Math.round(last.ctl), note: `${Math.abs(change) < fixedNumbers().fitness.change ? 'level' : sg(change)} over ${periodWords(L)}`, color: C.gold },
+        { name: 'Fatigue', value: Math.round(last.atl), note: `the last week’s average daily ${ofLoad}`, color: C.violet },
         { name: 'Form', value: sg(last.tsb), note: z.name, color: formColor(last.tsb) },
-        ...(lastGain ? [{ name: 'Gained this week', value: sg(lastGain.gain, 1), note: lastGain.gain > RAMP_WISE ? `above +${RAMP_WISE}: more than is wise for long` : lastGain.gain < 0 ? 'fitness is falling' : 'a steady build', color: lastGain.gain > RAMP_WISE ? C.vo2 : lastGain.gain < 0 ? C.grey : C.good }] : []),
+        ...(lastGain ? [{ name: 'Gained this week', value: sg(lastGain.gain, 1), note: lastGain.gain > rampWise() ? `above +${rampWise()}: more than is wise for long` : lastGain.gain < 0 ? 'fitness is falling' : 'a steady build', color: lastGain.gain > rampWise() ? C.vo2 : lastGain.gain < 0 ? C.grey : C.good }] : []),
       ]}
-      table={{ name: `Fitness fatigue form ${L.from} to ${L.to}`, head: ['Date', 'Fitness', 'Fatigue', 'Form', 'Stress (TSS)'], rows: s.map((p) => [p.date, p.ctl.toFixed(1), p.atl.toFixed(1), p.tsb.toFixed(1), Math.round(load.get(p.date)?.tss ?? 0)]).reverse() }}
+      table={{ name: `Fitness fatigue form ${L.from} to ${L.to}`, head: ['Date', 'Fitness', 'Fatigue', 'Form', loadName], rows: s.map((p) => [p.date, p.ctl.toFixed(1), p.atl.toFixed(1), p.tsb.toFixed(1), Math.round(load.get(p.date)?.tss ?? 0)]).reverse() }}
       question={{ id: 'fitter', ask: 'Am I getting fitter?' }}
     >
-      <Scope title="Fitness and fatigue" label="Fitness and fatigue, with each day’s training stress behind" x0={0} x1={x1} xTicks={ticks} series={top} y2Unit="TSS" yMin={0} y2Min={0} rules={todayRule}
+      <Scope title="Fitness and fatigue" label={`Fitness and fatigue, with each day’s ${ofLoad} behind`} x0={0} x1={x1} xTicks={ticks} series={top} y2Unit="load" yMin={0} y2Min={0} rules={todayRule}
         snap={all.map((p) => x(p.date))} at={at} onAt={setAt} />
       <Scope title="Form" label="Form, colored by its named band" height={170} x0={0} x1={x1} xTicks={ticks} yMin={fLo} yMax={fHi}
         series={[{ name: 'Form', kind: 'line', pts: s.map((p) => [x(p.date), p.tsb]), color: C.white, width: 2.2, colorAt: (y) => formColor(y) }, ...(proj.length ? [{ name: 'Form, if the plan is ridden', kind: 'line' as const, pts: join('tsb'), color: C.grey, width: 1.6, dash: '5 4' }] : [])]}
-        bands={clearOfLine([{ y0: fLo, y1: FORM_EDGES.much, color: FORM_C[0], label: 'Too much', opacity: 0.13 }, { y0: FORM_EDGES.much, y1: FORM_EDGES.building, color: FORM_C[1], label: 'Building', opacity: 0.11 }, { y0: FORM_EDGES.building, y1: FORM_EDGES.fresh, color: FORM_C[2], label: 'Balanced', opacity: 0.12 }, { y0: FORM_EDGES.fresh, y1: fHi, color: FORM_C[3], label: 'Fresh', opacity: 0.12 }], [...s.map((p) => [x(p.date), p.tsb] as [number, number]), ...(proj.length ? join('tsb') : [])], x1, fHi - fLo)}
+        bands={clearOfLine([{ y0: fLo, y1: formEdges().much, color: FORM_C[0], label: 'Too much', opacity: 0.13 }, { y0: formEdges().much, y1: formEdges().building, color: FORM_C[1], label: 'Building', opacity: 0.11 }, { y0: formEdges().building, y1: formEdges().fresh, color: FORM_C[2], label: 'Balanced', opacity: 0.12 }, { y0: formEdges().fresh, y1: fHi, color: FORM_C[3], label: 'Fresh', opacity: 0.12 }], [...s.map((p) => [x(p.date), p.tsb] as [number, number]), ...(proj.length ? join('tsb') : [])], x1, fHi - fLo)}
         rules={todayRule.map((r) => ({ ...r, label: undefined }))} snap={all.map((p) => x(p.date))} at={at} onAt={setAt} yFmt={(v) => sg(v)} />
-      {gains.length > 1 && <Scope title="Fitness gained each week" label="Fitness gained or lost each week" height={140} x0={0} x1={x1} xTicks={ticks}
-        series={[{ name: 'Gained in the week', kind: 'bars', pts: gains.map((g) => [x(g.start) + 3, g.gain] as [number, number]), color: C.good, barW: 5, opacity: 0.9, colorAt: (y) => (y > RAMP_WISE ? C.vo2 : y < 0 ? C.grey : C.good) }]}
-        rules={[{ y: RAMP_WISE, color: C.vo2, dash: '3 4' }, { y: 0, color: C.grey2, dash: '0' }, ...todayRule.map((r) => ({ ...r, label: undefined }))]} yFmt={(v) => sg(v)} />}
+      {gains.length > 1 && <Scope title="Fitness gained each week" label="Fitness gained or lost each week" height={140} yMin={gMin} yMax={gMax} x0={0} x1={x1} xTicks={ticks}
+        series={[{ name: 'Gained in the week', kind: 'bars', pts: gains.map((g) => [x(g.start) + 3, g.gain] as [number, number]), color: C.good, barW: 5, opacity: 0.9, colorAt: (y) => (y > rampWise() ? C.vo2 : y < 0 ? C.grey : C.good) }]}
+        rules={[{ y: rampWise(), label: `+${rampWise()}`, color: C.vo2, dash: '3 4' }, { y: 0, color: C.grey2, dash: '0' }, ...todayRule.map((r) => ({ ...r, label: undefined }))]} yFmt={(v) => sg(v)} />}
     </ChartShell>
   );
 }
@@ -115,7 +130,7 @@ function FitnessPage({ L }: { L: LabData }) {
 export const fitnessChart: LabChart = {
   id: 'fitness', name: 'Fitness, fatigue and form', about: 'How much training you carry, and how fresh you are.', question: 'fitter', words: 'ctl atl tsb load pmc ramp projection plan',
   ready: (L) => {
-    const withLoad = new Set(L.rides.filter((r) => (r.tss ?? 0) > 0).map((r) => r.date)).size;
+    const withLoad = new Set(L.rides.filter((r) => (rideLoad(r) ?? 0) > 0).map((r) => r.date)).size;
     return withLoad >= 7 ? { state: 'ok' } : withLoad ? { state: 'some', so: `Your data so far: ${plural(withLoad, 'day')} of training. Fitness needs about a week to mean anything.` } : { state: 'none', why: 'Needs recorded activities' };
   },
   tile: (L) => {
@@ -194,7 +209,9 @@ function PowerPage({ L }: { L: LabData }) {
     ...(fit?.ok ? [{ name: 'What your best efforts predict', kind: 'line' as const, pts: [120, 180, 300, 450, 600, 900, 1200, 1800].map((s) => [s, model(s) / div] as [number, number]), color: C.white, width: 1.4, dash: '1 5', smooth: true }] : []),
     { name: 'This period', kind: 'line', pts: nowPts, color: C.gold, width: 3.5, smooth: true, glow: true, area: 0.16, stops: CURVE_STOPS },
   ];
-  const ftp = knownFtp(L.profile);
+  const ftp = knownFtp(L.profile), stc = stcNow();
+  // The FTP in force and where it came from, said as Settings › Thresholds and zones says it.
+  const entry = entryOn(getThresholdCtx()?.ftp, L.t), from = ftp && entry?.value === Math.round(ftp) ? ftpStatus(entry, short) : undefined;
   return (
     <ChartShell
       context={<>The power curve · {plural(c.rides, 'ride')} with power in {periodWords(L)}</>}
@@ -223,8 +240,10 @@ function PowerPage({ L }: { L: LabData }) {
       plain={<>Where the colored line sits on the gray ones, this period holds your best on record. Where it dips under the dotted line, you have probably not gone all-out at that length lately. A dim cell in the strip is an old best: it may be out of date.{perKg ? ` Watts per kilo uses the weight in your settings, ${kg} kg.` : ''}</>}
       tiles={[
         ...(c.now[i5s] ? [{ name: 'Sprint · best 5 seconds', value: f(c.now[i5s]), note: c.when[i5s] ? `set ${short(c.when[i5s])}` : undefined, color: C.sprint }] : []),
-        ...(fit?.ok ? [{ name: 'Critical power', value: f(fit.cp), note: 'what you could hold for a long time', color: C.tempo }, { name: 'Reserve above it', value: `${(fit.wPrime / 1000).toFixed(1)} kJ`, note: 'work you can do above critical power', color: C.vo2 }] : []),
-        ...(ftp ? [{ name: 'Your FTP', value: f(ftp), note: 'as set in your profile', color: C.end }] : []),
+        ...(fit?.ok ? [{ name: 'Critical power', value: f(fit.cp), note: 'what you could hold for a long time', color: C.tempo }] : []),
+        stc ? { name: 'Your STC', value: `${kj(stc.value)} kJ`, note: stc.source === 'rides' ? `raised by your ride of ${short(stc.from)}` : `from your STC test of ${short(stc.tested)}`, color: C.vo2 }
+          : { name: 'Your STC', value: '–', note: <a href="#/workout/lib-stc">Take the STC test</a>, color: C.vo2 },
+        ...(ftp ? [{ name: 'Your FTP', value: f(ftp), note: from ? <StatusTag s={from} /> : L.profile.ftpSetOn ? `set ${short(L.profile.ftpSetOn)}` : undefined, color: C.end, last: true }] : []),
       ]}
       table={{ name: `Power curve ${L.from} to ${L.to}`, head: ['Length', 'This period (W)', 'Set on', 'Period before (W)', 'All time (W)', ...(kg ? ['This period (W/kg)'] : [])], rows: CURVE_SECONDS.map((s, i) => [CURVE_LABELS[i], Math.round(c.now[i] ?? 0) || '', c.when[i], Math.round(c.before[i] ?? 0) || '', Math.round(c.all[i] ?? 0) || '', ...(kg ? [c.now[i] ? (c.now[i] / kg).toFixed(2) : ''] : [])]) }}
       question={{ id: 'profile', ask: 'What am I good at, and what holds me back?' }}
@@ -240,7 +259,7 @@ function PowerPage({ L }: { L: LabData }) {
 export const powerChart: LabChart = {
   id: 'power', name: 'The power curve', about: 'Your best power for every length of effort.', question: 'profile', words: 'mmp best efforts critical power watts per kilo',
   ready: (L) => {
-    if (!hasPowerHistory(L.rides)) return { state: 'none', why: 'Needs a power meter' };
+    if (!hasPowerHistory(L.rides)) return { state: 'none', why: 'Needs rides recorded with power' };
     const n = L.curves.filter((c) => c.w?.some((v) => v > 0)).length;
     return n >= 3 ? { state: 'ok' } : n ? { state: 'some', so: `Your data so far: ${plural(n, 'ride')} with power` } : { state: 'none', why: L.building ? 'Your rides are still being read' : 'Needs rides with a power meter' };
   },
@@ -263,9 +282,12 @@ export const recordsChart: LabChart = {
     const rows = lines.map((l) => boardRow(l, L.from, L.to, L.earliest));
     const whole = L.from <= L.earliest, n = rows.filter((r) => r.isNew).length;
     const newest = [...rows].sort((a, b) => (a.record.date < b.record.date ? 1 : -1))[0];
+    // A load record says which load in its words, so its figure is the number alone. The line is worded to fit two rows of
+    // the narrowest iPhone's card with its date (23 Dec 2026).
+    const load = newest?.line.unit === 'load', what = !newest ? '' : load ? `biggest ${midSentence(metricNames().load)}` : newest.line.label.toLowerCase();
     return { mini: <Mini label="This period's best for each record, as a share of the record" bars={{ vals: rows.map((r) => (r.share ?? 0) * 100), colors: rows.map((r) => (r.period && r.period.value >= r.record.value ? C.gold : C.grey2)) }} />,
-      figure: whole || !n ? (newest ? recordValue(newest.record.value, newest.line.unit, L.imperial).filter(Boolean).join(' ') : undefined) : `${n}`,
-      label: whole || !n ? (newest ? `your newest record: ${newest.line.label.toLowerCase()}${newest.line.group === 'power' ? ' of power' : ''}, ${short(newest.record.date)}` : 'no records yet') : `new ${n === 1 ? 'best' : 'bests'} in this period` };
+      figure: whole || !n ? (newest ? recordValue(newest.record.value, newest.line.unit, L.imperial).slice(0, load ? 1 : 2).filter(Boolean).join(' ') : undefined) : `${n}`,
+      label: whole || !n ? (newest ? `newest record: ${what}${newest.line.group === 'power' ? ' of power' : ''}, ${short(newest.record.date)}` : 'no records yet') : `new ${n === 1 ? 'best' : 'bests'} in this period` };
   },
   Page: RecordsPage,
 };
@@ -275,7 +297,7 @@ export const recordsChart: LabChart = {
 export const durabilityChart: LabChart = {
   id: 'durability', name: 'Durability', about: 'How well your power holds late in a ride.', question: 'profile', words: 'fatigue resistance fade late stamina',
   ready: (L) => {
-    if (!hasPowerHistory(L.rides)) return { state: 'none', why: 'Needs a power meter' };
+    if (!hasPowerHistory(L.rides)) return { state: 'none', why: 'Needs rides recorded with power' };
     const n = L.curves.filter((c) => (c.late?.a20 && c.late?.b20) || (c.late?.a5 && c.late?.b5) || (c.late?.a10 && c.late?.b10) || (c.late?.a1 && c.late?.b1)).length;
     return n >= DURABILITY_MIN_RIDES ? { state: 'ok' } : n ? { state: 'some', so: `Your data so far: ${n} of ${DURABILITY_MIN_RIDES} long rides with a hard effort early and late` } : { state: 'none', why: L.building ? 'Your rides are still being read' : 'Needs long rides with a hard effort early and late' };
   },

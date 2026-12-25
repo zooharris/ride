@@ -59,9 +59,16 @@ describe('all-out sprints', () => {
     expect(mrc.ok).toBe(false);
     expect(mrc.why).toMatch(/all-out sprints/);
   });
-  it('the Library sprints with a percentage target became all-out steps', () => {
-    const converted = LIBRARY.filter((w) => !w.id.startsWith('g-') && flattenSteps(w.blocks).some((s) => s.allOut)).map((w) => w.id).sort();
-    expect(converted).toEqual(['b1-mix-crit-70', 'b1-mix-fastgroup-135', 'b1-mix-granfondo-150', 'b2-breakaway', 'b2-roadrace', 'b2-sprint-flying', 'b2-sprint-standing', 'b2-sprint-tired', 'b2-z2-sprints-70', 'b3-group-sim-100', 'in-race-sim', 'lib-sprints', 'trail-group-150'].sort());
+  it('all out is for the sprints of 15 seconds or less; the five longer ones have a range', () => {
+    const sprints = LIBRARY.filter((w) => !w.id.startsWith('g-') && flattenSteps(w.blocks).some((s) => s.allOut)).map((w) => w.id).sort();
+    expect(sprints).toEqual(['b1-mix-fastgroup-135', 'b2-sprint-flying', 'b2-sprint-standing', 'b2-sprint-tired', 'b2-z2-sprints-70', 'c-sprint-2x4x6', 'c-sprint-6x8', 'c-sprint-8x6', 'c-sprint-ss-70', 'd-crit-45', 'd-late-sprints-180', 'd-openers-45', 'd-road-race-90', 'd-sprint-30', 'd-sprint-starts-65', 'd-taper-60', 'd-tempo-sprints', 'd-z2-four-hours', 'd-z2-sprinkles',
+      'in-race-sim', 'lib-sprints', 'trail-group-150']);
+    for (const id of ['b1-mix-crit-70', 'b1-mix-granfondo-150', 'b2-breakaway', 'b2-roadrace', 'b3-group-sim-100']) {
+      const last = flattenSteps(libraryById(id)!.blocks).filter((s) => /sprint/i.test(s.label ?? '')).pop()!;
+      // Manassas has its sprint three times, each straight after nine hard minutes, so it asks a little less (24 Dec 2026).
+      expect([last.allOut, last.intensity, last.intensityHigh], id).toEqual(id === 'b2-breakaway' ? [undefined, 1.45, 1.6] : [undefined, 1.625, 1.775]);
+      expect([20, 30]).toContain(last.seconds);
+    }
     for (const s of flattenSteps(libraryById('lib-sprints')!.blocks).filter((x) => x.allOut)) { expect(s.intensity).toBe(ALL_OUT_STANDIN); expect(s.intensityHigh).toBeUndefined(); }
   });
 });

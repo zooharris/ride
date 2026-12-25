@@ -60,6 +60,12 @@ describe('E: the app\'s own day judge, every signal against the rider\'s own nor
     expect(j.reasons.join(' ')).toMatch(/mornings after a long ride usually dip/);
     expect(j.reasons.join(' ')).toMatch(/7 bpm above your usual/);
   });
+  it('a ride above the STC limit is never moved: an easy day takes an easy spin in its place, and says why (24 Dec 2026)', () => {
+    const morning = { readiness: lowMorning, loads: loads(230) }, moves = judgeTheDay(input(morning)), stays = judgeTheDay(input({ ...morning, week: [{ ...tempo, stays: true }] }));
+    expect(moves.changes.some((c) => c.action === 'move')).toBe(true);
+    expect(stays.stance).toBe(moves.stance); expect(stays.changes.some((c) => c.action === 'move')).toBe(false);
+    expect(stays.changes).toHaveLength(1); if (stays.stance === 'easy') expect(stays.changes[0].why).toContain('is not moved to another day, because it would use more of your STC than Antogo proposes.');
+  });
   it('a lighter day takes the ride one family down, of similar length', () => {
     const j = judgeTheDay(input({ readiness: { ...normalMorning, score: 55 }, loads: loads(60) }));
     if (j.stance !== 'lighter') return;

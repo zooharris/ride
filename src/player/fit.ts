@@ -5,10 +5,13 @@
  * file id, timer events, one record a second, a lap per workout step, the
  * session and the activity. A ride with a breathing strap (Step 3, 30 Oct)
  * carries breathing as developer fields in Tymewear's own layout, so
- * Intervals.icu, Tymewear's dashboard and any FIT tool read them alike.
+ * Intervals.icu, Tymewear's dashboard and any FIT tool read them alike. The session's standard places hold the
+ * conventional figures; Antogo's metrics are Antogo's own added fields on the session and laps (export/ownFields).
  */
 import type { Recording } from './types';
-import type { Totals } from './summary';
+import { stopsOf, type Totals } from './summary';
+import { effectivePower, loadOf, ridePower } from '../engine/ridePower';
+import { ANTOGO_APP_ID, EFFECTIVE_FIELDS, effectiveValues, withEffective } from '../export/ownFields';
 
 /** FIT time: seconds since 31 December 1989, 00:00 UTC. */
 const FIT_EPOCH_MS = Date.UTC(1989, 11, 31, 0, 0, 0);
@@ -145,6 +148,17 @@ export function encodeFit(rec: Recording, t: Totals): Uint8Array {
     define(w, FIELD_DESC);
     for (const f of TYME_FIELDS) data(w, FIELD_DESC, { 0: 0, 1: f.num, 2: FLOAT32, 3: f.name, 8: f.units });
   }
+  // Antogo's metrics on the laps and the session, for a ride with power.
+  const own = t.effective ? (breathing ? 1 : 0) : undefined;
+  if (own != null) {
+    define(w, DEV_DATA_ID);
+    data(w, DEV_DATA_ID, { 1: hexBytes(ANTOGO_APP_ID), 3: own });
+    define(w, FIELD_DESC);
+    for (const f of EFFECTIVE_FIELDS) data(w, FIELD_DESC, { 0: own, 1: f.num, 2: FLOAT32, 3: f.name, 8: f.units });
+  }
+  const lapDef = own != null ? withEffective(LAP, own) : LAP, sessionDef = own != null ? withEffective(SESSION, own) : SESSION;
+  // Each lap takes the ride's running calculation in; none starts it again.
+  const lapPower = own != null ? ridePower({ time: rec.samples.map((s) => s.t), watts: rec.samples.map((s) => s.w), stops: stopsOf(rec.events) }, rec.laps.map((l) => ({ from: l.start, to: l.end - 1 }))).parts : [];
   const recordDef = breathing ? RECORD_BREATH : RECORD;
   define(w, recordDef);
   const pauses = rec.events.filter((e) => e.type === 'pause' || e.type === 'resume');
@@ -158,7 +172,7 @@ export function encodeFit(rec: Recording, t: Totals): Uint8Array {
       breathing ? [s.br, s.tv, s.ve, s.ie] : []);
   }
 
-  define(w, LAP);
+  define(w, lapDef);
   rec.laps.forEach((lap, i) => {
     const xs = rec.samples.filter((s) => s.t >= lap.start && s.t < lap.end);
     const ws = xs.map((s) => s.w).filter((x): x is number => x != null);
@@ -166,25 +180,26 @@ export function encodeFit(rec: Recording, t: Totals): Uint8Array {
     const cs = xs.map((s) => s.cad).filter((x): x is number => x != null && x > 0);
     const avg = (a: number[]) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : undefined);
     const dist = xs.length ? (xs[xs.length - 1].d ?? 0) - (rec.samples.find((s) => s.t >= lap.start)?.d ?? 0) : 0;
-    data(w, LAP, {
+    const ep = lapPower[i] && effectivePower(lapPower[i]);
+    data(w, lapDef, {
       254: i, 253: at(lap.end), 0: EV_LAP, 1: ET_STOP, 2: at(lap.start),
       7: (lap.end - lap.start) * 1000, 8: xs.length * 1000, 9: Math.max(0, dist) * 100,
       15: avg(hs), 16: hs.length ? Math.max(...hs) : undefined, 17: avg(cs),
       19: avg(ws), 20: ws.length ? Math.max(...ws) : undefined, 24: lap.manual ? 0 : 2, 25: SPORT_CYCLING,
-    });
+    }, own != null ? effectiveValues(ep ? { power: Math.round(ep), ...(rec.ftp ? { intensity: ep / rec.ftp, load: loadOf(xs.length, ep, rec.ftp) } : {}) } : undefined) : []);
   });
 
   define(w, EVENT);
   data(w, EVENT, { 253: at(end), 0: EV_TIMER, 1: ET_STOP_ALL });
 
-  define(w, SESSION);
-  data(w, SESSION, {
+  define(w, sessionDef);
+  data(w, sessionDef, {
     254: 0, 253: at(end), 0: EV_SESSION, 1: ET_STOP, 2: at(0), 5: SPORT_CYCLING, 6: SUB_INDOOR,
     7: end * 1000, 8: t.seconds * 1000, 9: t.distanceM * 100,
     16: t.avgHr, 17: t.maxHr, 18: t.avgCadence, 20: t.avgPower, 21: t.maxPower,
     25: 0, 26: rec.laps.length, 28: 0, 34: t.np, 35: t.tss * 10, 36: t.intensity != null ? t.intensity * 1000 : undefined,
     45: rec.basis === 'power' || t.np ? rec.ftp : undefined, 48: t.kj != null ? t.kj * 1000 : undefined,
-  });
+  }, own != null ? effectiveValues(t.effective) : []);
 
   define(w, ACTIVITY);
   const offset = -new Date(rec.startMs).getTimezoneOffset() * 60;

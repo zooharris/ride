@@ -1,3 +1,4 @@
+import { leadingWatts } from './metrics';
 import type { PowerCurve } from '../data/db';
 import { lateAt, type LateEfforts, type LateLength } from './progressMore';
 import { CURVE_SECONDS } from './progress';
@@ -151,7 +152,7 @@ export function lateLine(curves: Array<{ id: string; date: string; late?: LateEf
   return out;
 }
 
-const perBeat = (r: Ride) => { const w = r.normalizedPower || r.averagePower || 0; return w > 0 && (r.averageHr ?? 0) > 0 ? w / r.averageHr! : 0; };
+const perBeat = (r: Ride) => { const w = leadingWatts(r); return w > 0 && (r.averageHr ?? 0) > 0 ? w / r.averageHr! : 0; };
 
 function repeatLine(rides: Ride[], links: Map<string, string>, now: [string, string], before: [string, string]): ImprovedLine {
   const groups = repeatGroups(rides.filter((r) => r.sport === 'ride' && r.date >= before[0] && r.date <= now[1]), links).map((group) => {

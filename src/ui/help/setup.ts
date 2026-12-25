@@ -1,7 +1,9 @@
-import { db, getSetting } from '../../data/db';
+import { plural } from '../../engine/plural';
+import { db, getSetting, loadProfile } from '../../data/db';
 import { deviceStanding, type DeviceSyncState } from '../../data/devicesync';
 import { ageWords } from '../../data/restoreWords';
 import { testConnection, type IntervalsCredentials } from '../../sync/intervals';
+import { sideReport } from '../../safeSides';
 import { appBluetoothStanding, appKey, appKind, inApp, thisDevice } from '../../shell';
 import { bluetoothAvailable } from '../../player/ble/web';
 import { platform } from '../../player/platform';
@@ -19,6 +21,8 @@ export interface SetupLine {
   /** 'ok' works; 'note' is fine but worth knowing; 'bad' needs the rider; 'off' is not set up, which is allowed. */
   state: 'ok' | 'note' | 'bad' | 'off';
   words: string;
+  /** The same without the account's name, for the report a rider sends to someone. */
+  report?: string;
   /** A Help section that explains or fixes it. */
   help?: string;
   /** A screen where it is set. */
@@ -48,7 +52,7 @@ export async function checkSetup(now = Date.now()): Promise<SetupLine[]> {
   } else {
     try {
       const a = await testConnection(c);
-      out.push({ what: 'Intervals.icu', state: 'ok', words: `Connected${a.name ? ` as ${a.name}` : ''}, and it answered just now.` });
+      out.push({ what: 'Intervals.icu', state: 'ok', words: `Connected${a.name ? ` as ${a.name}` : ''}, and it answered just now.`, report: 'Connected, and it answered just now.' });
     } catch (e) {
       out.push({ what: 'Intervals.icu', state: 'bad', words: `It did not answer as expected: ${(e as Error).message}`, help: 'fix-intervals', go: { label: 'Intervals.icu', href: '#/settings/connections/intervals' } });
     }
@@ -128,21 +132,37 @@ export async function checkSetup(now = Date.now()): Promise<SetupLine[]> {
 }
 
 /**
+ * What may stand in a message a service sent back (a failed sync's, say) and is the rider's own: their name, their account
+ * at Intervals.icu, and any key.
+ */
+async function withoutNames(text: string): Promise<string> {
+  const c = await getSetting<IntervalsCredentials | null>('intervals', null), p = await loadProfile();
+  const keys = await Promise.all([KEY_SETTING, 'garminPersonalKey'].map((k) => getSetting<unknown>(k, '')));
+  const own = [c?.apiKey, c?.athleteId, ...keys, p?.name].filter((x): x is string => typeof x === 'string' && x.trim().length > 1).map((x) => x.trim());
+  let out = text;
+  for (const x of own) out = out.replace(new RegExp(`(?<![\\p{L}\\p{N}])${x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\p{L}\\p{N}])`, 'gu'), '(left out)');
+  return out;
+}
+
+/**
  * The report a rider can read, edit and send when asking for help. It names no key, no account and no health number:
  * what version this is, what kind of device, what is connected (yes or no), and what Check my setup found.
  */
 export async function diagnosticReport(lines?: SetupLine[]): Promise<string> {
   const l = lines ?? await checkSetup();
   const counts = await Promise.all([db.rides.count(), db.planned.count(), db.workouts.count(), db.plans.count()]).catch(() => [0, 0, 0, 0]);
+  const found = await withoutNames(l.map((x) => `- ${x.what}: ${x.state === 'ok' ? 'fine' : x.state === 'bad' ? 'PROBLEM' : x.state === 'off' ? 'not set up' : 'note'}. ${x.report ?? x.words}`).join('\n'));
   return [
     `${APP_NAME} report, ${new Date().toLocaleString()}`,
     `Version: ${appKind() === 'mac' ? 'the Mac app' : appKind() === 'ios' ? 'the iPhone and iPad app' : 'a browser'}, built ${buildTime()}`,
     `Device: ${navigator.userAgent}`,
     `Window: ${innerWidth} by ${innerHeight}`,
-    `On this device: ${counts[0]} activities, ${counts[1]} calendar entries, ${counts[2]} of my own workouts, ${counts[3]} plans`,
+    // What the device reports about its screen, for a page that does not fit (it stood at the foot of Settings until 24 Dec 2026).
+    `Screen: ${sideReport()}`,
+    `On this device: ${plural(counts[0], 'activity', 'activities')}, ${plural(counts[1], 'calendar entry', 'calendar entries')}, ${plural(counts[2], 'workout')} of my own, ${plural(counts[3], 'plan')}`,
     '',
     'Check my setup found:',
-    ...l.map((x) => `- ${x.what}: ${x.state === 'ok' ? 'fine' : x.state === 'bad' ? 'PROBLEM' : x.state === 'off' ? 'not set up' : 'note'}. ${x.words}`),
+    found,
     '',
     'What I was doing, and what happened:',
     '',

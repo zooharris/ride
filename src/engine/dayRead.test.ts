@@ -3,7 +3,7 @@ import { DAY_READ, dayReadOf, phaseOn, withRead, type DayReadInput } from './day
 import { generateSession } from './generate';
 
 const D = '2026-12-05';
-const ride = (date: string, minutes: number, intensityFactor?: number) => ({ date, seconds: minutes * 60, ...(intensityFactor != null ? { intensityFactor } : {}) });
+const ride = (date: string, minutes: number, intensity = 0) => ({ date, seconds: minutes * 60, hard: intensity >= 0.85 });
 const base = (o: Partial<DayReadInput> = {}): DayReadInput => ({
   date: D, at: '2026-12-05T08:00:00.000Z', stance: 'as planned', band: 'go', reasons: ['this morning\'s numbers are within your normal'],
   inPlan: false, plannedRideToday: false, rodeToday: false, qualityTomorrow: false,

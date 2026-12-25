@@ -1,30 +1,38 @@
-import { forCoach } from '../../coach/gate';
+import { drawn, figuresLine, loadFigure, shown } from '../../player/shown';
+import { plural } from '../../engine/plural';
+import { loadWords, oneLoadName } from '../activityNumbers';
+import { PURPOSE_LABEL, purposeColor, tagsOf } from '../../library/tags';
+import { fullNameTip } from '../glossary';
+import { holdsBoth, metricNames } from '../../engine/metrics';
+import { RowLines } from '../RowLines';
+import { rideLoad, rideWatts, loadsOf, midSentence, NAMES, intensityFamily, rideWattsWord } from '../../engine/metrics';
+import { coachContext } from '../coachContext';
 import { useCoachShares } from '../useCoachShares';
 import { StepNotice } from '../StepNotice';
 import { EmptyArrivals } from '../EmptyArrivals';
 import { How } from '../lab/Scope';
 import { StoppedReadings } from '../StoppedReadings';
 import { APP_SHORT_NAME } from '../../appName';
-import { inApp } from '../../shell';
 import { useEffect, useState } from 'preact/hooks';
 import type { AppData } from '../store';
 import { GettingStarted } from './Help';
 import { findWorkout } from '../store';
 import { WorkoutProfile } from '../Profile';
 import { FAMILY_LABEL } from '../../library/workouts';
-import { type PlanDays } from '../../library/sendWhere';
+import { planSays, trainerOnlyWords, type PlanDays } from '../../library/sendWhere';
 import { SendButton } from '../SendButton';
-import { clock, workoutStats } from '../../engine/workout';
+import { clock } from '../../engine/workout';
 import { today } from '../../engine/load';
-import { distance, fitnessFromRides, fitnessOn, fmtDate, missedThisWeek, plannedOn, missingText, readinessToday, splitToday, syncLine, weekStart } from '../derived';
+import { distance, fitnessFromRides, fitnessOn, fmtDate, plannedOn, missingText, readinessToday, splitToday, syncLine, weekStart } from '../derived';
 import { getSetting, setSetting } from '../../data/db';
 import { credentials, syncAll } from '../../sync/syncService';
 import { notify, saveDayNote, sessionHref, subscribe, useSyncState } from '../store';
 import { onDeviceSync } from '../../data/devicesync';
-import { durationWords, noteSignature, type CoachContext } from '../../coach/claude';
+import { durationWords, noteSignature } from '../../coach/claude';
 import { runBandText } from '../../engine/run';
 import { CoachPanel } from '../CoachPanel';
 import { FtpCheckPanel } from '../FtpCheckPanel';
+import { MaxHrPanel } from '../MaxHrPanel';
 import { BreathNoticePanel } from '../ThresholdStatus';
 import { FitnessChart, RangePicker, valueDaysAgo, type RangeKey } from '../FitnessChart';
 import { ReadinessDial, Sparkline, WeekStrip } from '../Glance';
@@ -34,19 +42,24 @@ import { addDays } from '../../engine/load';
 import { KIND_LABEL, ReplanView } from './Plan';
 import { useRecommended } from '../useRecommended';
 import { StatusPill, statusOf } from '../StatusMark';
-import { changeSig, coachPlan, recentWeeks, tomorrowLines, freshData, getActivePlan, markChecked, recentNoteLines, rejectChanges, replan, getPlans, type ActivePlan } from '../planService';
+import { changeSig, coachPlan, freshData, getActivePlan, eventName, eventOn, markChecked, rejectChanges, replan, getPlans, type ActivePlan } from '../planService';
 import { acceptRecommended, getJudgment, onJudgment } from '../judgeService';
 import { STANCE_TEXT, type Judgment } from '../../coach/judge';
 import type { Change, Replan } from '../../engine/adapt';
 import type { DayNote } from '../../engine/types';
 import type { ReadinessDriver } from '../../engine/readiness';
+import { NOT_KNOWN } from '../../engine/known';
+import { READY_FORM } from '../../engine/readiness';
+import { reasonFor } from '../../engine/rideReason';
 import { toast } from '../Toast';
 import { Empty, PageHead } from '../PageHead';
 import { RideNotices } from '../RideNotices';
+import { WorkingOut } from '../Metrics';
 import { Icon } from '../icons';
 import { ChangeSheet } from '../ChangeSheet';
 import { PictureStrip } from '../ExercisePictures';
 import { ActivityPicture, RouteThumb, EffortThumb, useThumb } from '../Thumbs';
+import { SOURCE_CHANGED } from '../../engine/sourceMarks';
 import { PlanPicture } from './Calendar';
 import type { Profile, Ride } from '../../engine/types';
 import { GLOSSARY, READINESS_HELP } from '../glossary';
@@ -63,7 +76,7 @@ export function Today({ data }: { data: AppData }) {
   const coachShares = useCoachShares();
   const series = fitnessFromRides(data.rides);
   const fit = fitnessOn(series, date);
-  const ready = readinessToday(data.wellness, fit, date, data.rides);
+  const ready = readinessToday(data.wellness, fit, date, loadsOf(data.rides));
   const todayNote = data.dayNotes.find((n) => n.date === date);
   const wellnessSetAside = !!todayNote?.badWellness && data.wellnessAll.some((w) => w.date === date);
   const plans = plannedOn(data.planned, date, (id) => findWorkout(data.mine, id)?.kind ?? 'ride');
@@ -72,9 +85,9 @@ export function Today({ data }: { data: AppData }) {
   const { hero: ridePlan, rest, rideCount } = splitToday(withW);
   const rideNo = (p: PlannedWorkout) => withW.filter((x) => x.w!.kind === 'ride').findIndex((x) => x.p.id === p.id) + 1;
   const plan = ridePlan?.p;
-  const workout = ridePlan?.w;
+  // Today's ride in the version its day is ridden in (Build 2); `workout` is the ride as written, which is what a send starts from.
+  const workout = ridePlan?.w, stats = workout && shown(workout, profile, plan);
   const doneRide = plan?.status === 'completed' && plan.activityId ? data.rides.find((r) => r.id === plan.activityId) : undefined;
-  const stats = workout ? workoutStats(workout.blocks) : undefined;
   // What is on today's calendar, in one string: the coach note is remade when this changes.
   const recOf = (p: { activityId?: string }) => (p.activityId ? data.rides.find((r) => r.id === p.activityId) : undefined);
   // Everything done today that was not on the calendar (7 Nov 2026): Today shows what was done, not only what was planned.
@@ -167,24 +180,14 @@ export function Today({ data }: { data: AppData }) {
 
   // What the coach is given passes the coach's gate for Apple Health (coach/gate): without the rider's yes, its readings
   // and activities are taken out, and fitness and readiness are worked out for the coach from what is left.
-  const cdata = forCoach(data, coachShares);
-  const cfit = cdata === data ? fit : fitnessOn(fitnessFromRides(cdata.rides), date);
-  const cready = cdata === data ? ready : readinessToday(cdata.wellness, cfit, date, cdata.rides);
-  const coachCtx: CoachContext = {
-    profile, date, fitness: cfit, readiness: cready,
-    todaySessions: withW.map((x) => ({ planned: x.p, workout: x.w!, recorded: recOf(x.p) })),
-    recentRides: cdata.rides, missedThisWeek: missedThisWeek(data.planned),
-    riderNote: todayNote?.text, wellnessSetAside,
-    recentNotes: recentNoteLines(data.dayNotes.filter((n) => n.date !== date), date, 90),
-    plan: coachPlan(active, date), tomorrow: tomorrowLines(cdata, date), recentWeeks: recentWeeks(cdata, date),
-  };
+  const coachCtx = coachContext(data, coachShares, date, active);
 
   async function sync() {
     setBusy('sync');
     try {
       const r = await syncAll();
       notify();
-      setMsg({ ok: true, text: `Synced ${r.rides} activities and ${r.wellness} days of wellness.${r.newIds.length ? ` ${r.newIds.length} new.` : ''}` });
+      setMsg({ ok: true, text: `Synced ${plural(r.rides, 'activity', 'activities')} and ${plural(r.wellness, 'day')} of wellness.${r.newIds.length ? ` ${r.newIds.length} new.` : ''}` });
     } catch (e) {
       setMsg({ ok: false, text: `Sync failed: ${(e as Error).message} Your calendar and activities here are unchanged; try again, or run the connection checks in Settings.` });
     } finally { setBusy(null); }
@@ -192,13 +195,16 @@ export function Today({ data }: { data: AppData }) {
 
   const last = series[series.length - 1];
   const projEnd = lastPlannedDate(data.planned, date);
-  const projection = last && projEnd ? projectFitness(last, data.planned, data.mine, projEnd > addDays(date, 180) ? addDays(date, 180) : projEnd) : [];
+  const projection = last && projEnd ? projectFitness(last, data.planned, data.mine, projEnd > addDays(date, 180) ? addDays(date, 180) : projEnd, data.profile) : [];
+  const event = active && eventOn([active], date);
   const events = active && active.goal.kind === 'event' ? [{ date: active.goalDate, label: 'event' }] : [];
 
+  // With nothing on record, fitness, fatigue and form have no figure: a nought would read as a measurement (24 Dec 2026).
+  const onRecord = data.rides.length ? series : [];
   const line = syncLine(syncState, new Date());
   // Batch 9 B: say plainly when the score does not rest on every input.
   const gap = missingText(ready, wellnessSetAside);
-  const waiting = wellnessSetAside || ready.formOnly;
+  const waiting = !ready.known || wellnessSetAside || ready.formOnly;
   // With the coach's judgment of today, its stance; otherwise the score's own advice.
   const judgedToday = judgment && !judgment.failed && judgment.date === date ? judgment : null;
   const bandText = judgedToday ? STANCE_TEXT[judgedToday.stance] : readinessAdvice(ready.band, withW.filter((x) => x.p.status !== 'completed').map((x) => x.w!.kind));
@@ -208,13 +214,15 @@ export function Today({ data }: { data: AppData }) {
       <PageHead help="today" eyebrow={fmtDate(date)} title={profile.name ? `Hello, ${profile.name.split(' ')[0]}` : 'Today'}>
         <div class="sync-stack">
           <button class="btn sm" onClick={sync} disabled={busy === 'sync' || syncState.running || connected === false}><Icon.sync size={15} />{busy === 'sync' || syncState.running ? 'Syncing…' : 'Sync'}</button>
+          {connected === false && <span class="sync-when">Nothing is connected to sync with</span>}
           {connected && <span class={`sync-when${line.failed ? ' failed' : ''}`}>{line.text}</span>}
         </div>
       </PageHead>
 
       <RideNotices />
+      <WorkingOut />
 
-      <WeekStrip week={weekSummary(weekStart(date), data.planned, data.rides, data.mine)} />
+      <WeekStrip week={weekSummary(weekStart(date), data.planned, data.rides, data.mine, profile)} />
 
       <div class="today-grid">
       <div class="today-main">
@@ -255,7 +263,7 @@ export function Today({ data }: { data: AppData }) {
       {active && (
         <section class="panel" style="margin-bottom:14px;padding:12px 16px">
           <div class="row between">
-            <a class="small plain-link" href={`#/plan/${active.id}`} title="Open the plan"><b>{active.name}</b>{active.start > date ? <span class="muted"> · starts {fmtDate(active.start, { month: 'short', day: 'numeric' })}</span> : null}{plan?.note ? <span class="muted"> · {plan.note}</span> : rest[0]?.p.note ? <span class="muted"> · {rest[0].p.note}</span> : null}{active.goal.kind === 'event' ? <span class="muted"> · {Math.ceil((Date.parse(active.goalDate) - Date.parse(date)) / 864e5)} days to go</span> : null} <span class="faint">›</span></a>
+            <a class="small plain-link" href={`#/plan/${active.id}`} title="Open the plan"><b>{active.name}</b>{active.start > date ? <span class="muted"> · starts {fmtDate(active.start, { month: 'short', day: 'numeric' })}</span> : null}{plan?.note ? <span class="muted"> · {plan.note}</span> : rest[0]?.p.note ? <span class="muted"> · {rest[0].p.note}</span> : null}{active.goal.kind === 'event' ? <span class="muted"> · {plural(Math.ceil((Date.parse(active.goalDate) - Date.parse(date)) / 864e5), 'day')} to go</span> : null} <span class="faint">›</span></a>
           </div>
           {coachChecking && <div class="small muted row" style="gap:8px;margin-top:8px"><span class="spinner" aria-hidden="true" />Checking your plan…</div>}
           {!coachChecking && check && rec && rec.changes.length > 0 && (
@@ -264,7 +272,7 @@ export function Today({ data }: { data: AppData }) {
               <button class="btn sm" aria-expanded={showSuggestions} onClick={() => setShowSuggestions(!showSuggestions)}>{showSuggestions ? 'Hide' : 'Review'}</button>
             </div>
           )}
-          {!coachChecking && check && rec && rec.changes.length > 0 && showSuggestions && <ReplanView check={check} rec={rec} onAccept={acceptChanges} onReject={rejectSuggested} busy={checking} mine={data.mine} />}
+          {!coachChecking && check && rec && rec.changes.length > 0 && showSuggestions && <ReplanView check={check} rec={rec} onAccept={acceptChanges} onReject={rejectSuggested} busy={checking} mine={data.mine} rider={profile} />}
         </section>
       )}
 
@@ -274,22 +282,22 @@ export function Today({ data }: { data: AppData }) {
             <span class="small"><b>{rec.changes.length === 1 ? '1 recommended change' : `${rec.changes.length} recommended changes`}</b> <span class="muted">to your calendar.</span></span>
             <button class="btn sm" aria-expanded={showSuggestions} onClick={() => setShowSuggestions(!showSuggestions)}>{showSuggestions ? 'Hide' : 'Review'}</button>
           </div>
-          {showSuggestions && <ReplanView check={NO_CHECK} rec={rec} onAccept={acceptChanges} onReject={rejectSuggested} busy={checking} mine={data.mine} />}
+          {showSuggestions && <ReplanView check={NO_CHECK} rec={rec} onAccept={acceptChanges} onReject={rejectSuggested} busy={checking} mine={data.mine} rider={profile} />}
         </section>
       )}
 
       {workout && plan && stats ? (
         <section class="panel accent" style="padding:18px 18px 16px">
           <div class="row between">
-            <span class="row" style="gap:8px"><span class="tag" style={`--c:var(--z${stats.dominantZone})`}>{FAMILY_LABEL[workout.family]}</span>{rideCount > 1 && <span class="faint small">Ride {rideNo(plan)} of {rideCount}</span>}</span>
+            <span class="row" style="gap:8px"><span class="tag" style={`--c:${purposeColor(tagsOf(workout).purpose)}`}>{PURPOSE_LABEL[tagsOf(workout).purpose]}</span>{rideCount > 1 && <span class="faint small">Ride {rideNo(plan)} of {rideCount}</span>}</span>
             <StatusPill status={statusOf(plan.status)} />
           </div>
           <h2 style="font-size:28px;line-height:32px;font-weight:700;letter-spacing:-0.02em;margin:12px 0 2px">{workout.name}</h2>
           {workout.subtitle && <div style="color:var(--ink-2);font-size:15px">{workout.subtitle}</div>}
-          {!doneRide && <p class="muted small">{durationWords(stats.seconds)} · {stats.tss} TSS · intensity {stats.intensityFactor.toFixed(2)}</p>}
+          {!doneRide && <p class="muted small" title={workout.kind === 'ride' ? `${fullNameTip('load')}. ${fullNameTip('intensity')}.` : undefined}>{plan.status === 'completed' ? doneWords(plan) : `${durationWords(stats.seconds)} · ${figuresLine(stats)}`}</p>}
           {doneRide ? <DoneHero ride={doneRide} profile={profile} fallback={<WorkoutProfile blocks={workout.blocks} height={96} />} />
-            : <div style="margin:14px 0 12px"><WorkoutProfile blocks={workout.blocks} height={96} hero targets={{ profile, basis: plan.basis, breath: workout.bases.includes('hr'), touch: true }} /></div>}
-          {plan.reason && <p style="font-size:14px;margin:0 0 4px">{plan.reason}</p>}
+            : <div style="margin:14px 0 12px"><WorkoutProfile blocks={stats.w.blocks} height={96} hero targets={{ profile, basis: plan.basis, breath: workout.bases.includes('hr'), touch: true }} /></div>}
+          {reasonFor(plan, workout) && <p style="font-size:14px;margin:0 0 4px">{reasonFor(plan, workout)}</p>}
           <p class="muted" style="font-size:14px">{workout.purpose}</p>
           <div class="row wrap" style="margin-top:14px;gap:8px">
             {plan.status !== 'completed' && playerOffered() && <a class="btn primary" href={`#/play/planned/${plan.id}`}>Ride indoors on the trainer</a>}
@@ -301,10 +309,12 @@ export function Today({ data }: { data: AppData }) {
             {plan.status !== 'completed' && <button class="icon-btn" style="margin-left:auto" onClick={() => setChanging(plan)} title="Move, replace or remove" aria-label="Move, replace or remove"><Icon.more /></button>}
           </div>
           {workout.trainerOnly && plan.status !== 'completed' && !playerOffered() && <p class="faint small" style="margin:10px 0 0">{TRAINER_ONLY_ELSEWHERE}</p>}
-          {showSteps && <div style="margin-top:14px"><StepsTable blocks={workout.blocks} basis={plan.basis} profile={profile} breath={workout.bases.includes('hr')} /></div>}
+          {workout.indoorWhy && plan.status !== 'completed' && <p class="faint small" style="margin:10px 0 0"><b>Trainer only:</b> {trainerOnlyWords(workout, planSays(plan, planDays) === 'outdoor')}</p>}
+          {showSteps && <div style="margin-top:14px"><StepsTable blocks={stats.w.blocks} basis={plan.basis} profile={profile} breath={workout.bases.includes('hr')} /></div>}
         </section>
       ) : rest.length === 0 && extras.length === 0 ? (
-        <Empty title="Nothing planned today." action={<a class="btn primary sm" href="#/library">Choose a workout</a>}>Pick something from the library, build a plan, or take the day.</Empty>
+        event ? <Empty title={`Today is ${eventName(event)}.`} action={<a class="btn sm" href={`#/plan/${event.id}`}>Open the plan</a>}>This is the day your plan has been leading to. Nothing else is planned.</Empty>
+        : <Empty title="Nothing planned today." action={<a class="btn primary sm" href="#/library">Choose a workout</a>}>Pick something from the library, build a plan, or take the day.</Empty>
       ) : null}
 
       {(rest.length > 0 || extras.length > 0) && (
@@ -314,17 +324,17 @@ export function Today({ data }: { data: AppData }) {
             {extras.map((r) => (
               <a class="cal-item completed" key={r.id} href={`#/rides/${r.id}`}>
                 <ActivityPicture ride={r} profile={profile} height={52} width={88} />
-                <div class="t"><b>{r.name}</b><span>{clock(r.seconds)} · {r.tss ?? '–'} TSS{r.normalizedPower ? ` · ${r.normalizedPower} W normalized` : r.averageHr ? ` · ${r.averageHr} bpm` : ''} · unscheduled · tap for the recording</span></div>
+                <div class="t"><b>{r.name}</b><RowLines title={fullNameTip('load')} groups={[`${clock(r.seconds)} · ${loadWords(r)}${rideWatts(r) ? ` · ${rideWatts(r)} W ${rideWattsWord(r)}` : r.averageHr ? ` · ${r.averageHr} bpm` : ''}`, 'unscheduled · tap for the recording']} /></div>
                 <StatusPill status="done" />
               </a>
             ))}
-            {rest.map(({ p, w }) => { const rs = w!.kind === 'ride' ? workoutStats(w!.blocks) : undefined; return (
+            {rest.map(({ p, w }) => { const rs = w!.kind === 'ride' ? shown(w!, profile, p) : undefined; return (
               <div class={`cal-item ${p.status}`} key={p.id}>
               <a class="row" style="flex:1;min-width:0;text-decoration:none" href={sessionHref(p, w!.id, 'today', date, data.rides)}>
-                {(() => { const r = p.status === 'completed' && p.activityId ? data.rides.find((x) => x.id === p.activityId) : undefined; return r ? <ActivityPicture ride={r} w={w} profile={profile} height={52} width={88} /> : <PlanPicture w={w!} />; })()}
-                <div class="t"><b>{w!.name}</b>{rs ? <span>{clock(rs.seconds)} · {rs.tss} TSS · {w!.subtitle ?? FAMILY_LABEL[w!.family]}{p.status === 'completed' ? ' · done' : ''}{rideCount > 1 ? ` · Ride ${rideNo(p)} of ${rideCount}` : ''}</span> : <span>{KIND_LABEL[w!.kind]}{w!.minutes ? ` · ${w!.minutes} min` : ''}{w!.kind === 'run' ? ` · ${runBandText(w!, profile)}` : ''}{p.status === 'completed' ? (p.activityId && data.rides.some((r) => r.id === p.activityId) ? ' · tap for the recording' : ' · logged by hand') : ' · tap to see it or log it'}</span>}</div>
+                {(() => { const r = p.status === 'completed' && p.activityId ? data.rides.find((x) => x.id === p.activityId) : undefined; return r ? <ActivityPicture ride={r} w={w} profile={profile} height={52} width={88} /> : <PlanPicture w={drawn(w!, profile, p)} />; })()}
+                <div class="t"><b>{w!.name}</b>{p.status === 'completed' ? <span title={fullNameTip('load')}>{doneWords(p, recOf(p))}{rideCount > 1 && rs ? ` · Ride ${rideNo(p)} of ${rideCount}` : ''}</span> : rs ? <span title={fullNameTip('load')}>{[clock(rs.seconds), loadFigure(rs)].filter(Boolean).join(' · ')} · {w!.subtitle ?? FAMILY_LABEL[w!.family]}{rideCount > 1 ? ` · Ride ${rideNo(p)} of ${rideCount}` : ''}</span> : <span>{KIND_LABEL[w!.kind]}{w!.minutes ? ` · ${w!.minutes} min` : ''}{w!.kind === 'run' ? ` · ${runBandText(w!, profile)}` : ''} · tap to see it or log it</span>}</div>
                 <StatusPill status={statusOf(p.status)} />
-                {p.reason && p.status !== 'completed' && <span class="small muted cal-why">{p.reason}</span>}
+                {p.reason && p.status !== 'completed' && <span class="small muted cal-why">{reasonFor(p, w)}</span>}
                 {(w!.kind === 'strength' || w!.kind === 'mobility') && w!.exercises && <PictureStrip exercises={w!.exercises} max={5} under />}
               </a>
               {p.status !== 'completed' && <button class="icon-btn" onClick={() => setChanging(p)} title="Move, replace or remove" aria-label={`Move, replace or remove ${w!.name}`}><Icon.more /></button>}
@@ -339,6 +349,7 @@ export function Today({ data }: { data: AppData }) {
 
       {planRead && <CoachPanel ctx={coachCtx} date={date} daySig={daySig} data={data} check={check} />}
       {date === today() && <FtpCheckPanel data={data} />}
+      {date === today() && <MaxHrPanel data={data} />}
       {date === today() && <BreathNoticePanel data={data} />}
       </div>
       <div class="today-side">
@@ -346,16 +357,16 @@ export function Today({ data }: { data: AppData }) {
         <h2 style="margin-bottom:12px">Readiness</h2>
         <div class="panel readiness">
           <div class="rd-top">
-            <a href="#/lab/chart/overlay?on=readiness,fatigue,load&r=6w" class="rd-dial-link" aria-label="Readiness over time"><ReadinessDial score={ready.score} band={ready.band} waiting={waiting} /></a>
+            <a href="#/lab/chart/overlay?on=readiness,fatigue,load&r=6w" class="rd-dial-link" aria-label="Readiness over time"><ReadinessDial score={ready.known ? ready.score : undefined} band={ready.band} waiting={waiting} /></a>
             <p class="rd-advice">{waiting ? gap : <>{bandText}.{gap && <> <span class="faint">{gap}</span></>}</>}</p>
           </div>
-          <ReadinessRows data={data} date={date} series={series} drivers={ready.drivers} />
+          <ReadinessRows data={data} date={date} series={onRecord} drivers={ready.drivers} />
           {wellnessSetAside ? (
             <p class="small" style="margin-top:10px;color:var(--warn)">The day is also left out of your four-week normal.</p>
           ) : (
-            <p class="faint small" style="margin-top:10px">Each number is compared with your own normal range over the last four weeks; a morning at your normal is Ready. The score weighs HRV most, then sleep, heart rate overnight, breathing rate and form. Lines show the last two weeks; green is better than normal, red worse. Tap the dial for readiness over time.</p>
+            <p class="faint small" style="margin-top:10px">{ready.drivers.some((d) => d.normal != null) ? 'Each overnight reading is compared with your own normal range over the last four weeks, and a morning at your normal is Ready. ' : ready.known ? 'This score comes from your form alone, because there are no overnight readings to compare with your normal. ' : ''}{ready.known ? `Form is read on its own scale, where ${signed(READY_FORM())} or higher is Ready. ` : ''}The score weighs HRV most, then sleep, heart rate overnight, breathing rate and form. Lines show the last two weeks. Green is better than normal and red is worse. Tap the dial for readiness over time.</p>
           )}
-          {data.wellnessAll.length === 0 && <p class="faint small" style="margin-top:10px">HRV, sleep and resting heart rate appear once Intervals.icu is connected and has wellness data from whatever you use to record it{inApp() ? ', or once this app brings them from Garmin with your personal key (Settings, History)' : ''}.</p>}
+          {data.wellnessAll.length === 0 && <p class="faint small" style="margin-top:10px">HRV, sleep and resting heart rate appear once {APP_SHORT_NAME} has a source of overnight readings: a watch, ring or service you connect in <a href="#/settings/connections">Settings, Connections</a>.</p>}
           <DayNoteEditor date={date} note={todayNote} hasWellness={data.wellnessAll.some((w) => w.date === date)} />
         </div>
       </section>
@@ -366,7 +377,7 @@ export function Today({ data }: { data: AppData }) {
           <RangePicker value={range} onChange={pickRange} />
         </div>
         <div class="panel">
-          <FitnessTiles series={series} />
+          <FitnessTiles series={onRecord} />
           <FitnessChart series={series} range={range} projection={projection} events={events} />
         </div>
         <How>Hover or touch the chart to read any day. Form is fitness minus fatigue. It runs below zero while fitness is being built (the blue band), returns toward zero in a recovery week, and should sit above zero on an event day. Dashed lines carry all three forward over what is on your calendar, every session done as planned; form is the mirror of fatigue because fitness moves slowly. Tap or hover over a band or a line for more.</How>
@@ -375,6 +386,12 @@ export function Today({ data }: { data: AppData }) {
       </div>
     </div>
   );
+}
+
+/** A done session's line: what was done, never what was planned (24 Dec 2026). */
+export function doneWords(p: PlannedWorkout, rec?: Ride): string {
+  if (rec) return `${clock(rec.seconds)} · ${loadWords(rec)} · done, tap for the recording`;
+  return `${p.loggedSeconds ? `${clock(p.loggedSeconds)} · ` : ''}done, logged by hand`;
 }
 
 function NextUp({ data, date }: { data: AppData; date: string }) {
@@ -390,8 +407,8 @@ function NextUp({ data, date }: { data: AppData; date: string }) {
       <div class="stack" style="margin-top:8px">
         {items.map(({ p, w }) => (
           <a class={`cal-item ${p.status}`} key={p.id} href={sessionHref(p, w!.id, 'today', nextDate, data.rides)}>
-            <PlanPicture w={w!} />
-            <div class="t"><b>{w!.name}</b><span>{w!.kind === 'ride' ? `${clock(workoutStats(w!.blocks).seconds)} · ${workoutStats(w!.blocks).tss} TSS` : `${KIND_LABEL[w!.kind]}${w!.minutes ? ` · ${w!.minutes} min` : ''}`}{p.note ? ` · ${p.note}` : ''}{p.userEdited ? ' · changed by you' : ''}</span></div>
+            <PlanPicture w={drawn(w!, data.profile, p)} />
+            <div class="t"><b>{w!.name}</b><span title={w!.kind === 'ride' ? fullNameTip('load') : undefined}>{w!.kind === 'ride' ? [clock(shown(w!, data.profile, p).seconds), loadFigure(shown(w!, data.profile, p))].filter(Boolean).join(' · ') : `${KIND_LABEL[w!.kind]}${w!.minutes ? ` · ${w!.minutes} min` : ''}`}{p.note ? ` · ${p.note}` : ''}{p.userEdited ? ' · changed by you' : ''}</span></div>
             <StatusPill status={statusOf(p.status)} />
           </a>
         ))}
@@ -467,6 +484,8 @@ export function readinessAdvice(band: 'go' | 'ease' | 'easy' | 'rest', kinds: st
 }
 
 
+
+const signed = (n: number) => (n < 0 ? `−${-n}` : n > 0 ? `+${n}` : '0');
 
 /** Fitness, fatigue and form today, each with its change over the last seven days. */
 function FitnessTiles({ series }: { series: ReturnType<typeof fitnessFromRides> }) {
@@ -556,14 +575,14 @@ function ReadinessRows({ data, date, series, drivers }: { data: AppData; date: s
         return (
           <a class="rd-row" key={r.name} title={drv?.note ? `${r.help} Today: ${drv.note}.` : r.help} href={RD_LINK[r.name]} aria-label={`${r.name} over time`}>
             <span class="rd-name">{r.name}</span>
-            <span class="rd-spark"><Sparkline values={vals} width={56} color={r.name === 'Form' ? 'var(--ink-3)' : 'var(--aqua)'} label={`${r.name}, last two weeks${marksOf(r.name)?.length ? '; its source changed' : ''}`} marks={marksOf(r.name)} /></span>
+            <span class="rd-spark"><Sparkline values={vals} width={56} color={r.name === 'Form' ? 'var(--ink-3)' : 'var(--aqua)'} label={`${r.name}, last two weeks${marksOf(r.name)?.length ? `; ${SOURCE_CHANGED}` : ''}`} marks={marksOf(r.name)} /></span>
             <span class="rd-val num">{todayV != null ? r.fmt(todayV) : '–'}{todayV != null && r.unit ? <span class="rd-unit">{r.unit}</span> : null}</span>
             <span class="rd-delta small" style={`color:${color}`}>{shown}<span class="rd-go" aria-hidden="true"> ›</span></span>
           </a>
         );
       })}
       {ramp && (
-        <a class="rd-row" title="Your training load over the last week is well above your last four weeks. The score takes 5 off until it settles." href={RD_LINK['Load climbing fast']} aria-label="Readiness over time">
+        <a class="rd-row" title={`Your ${midSentence(metricNames().load)} over the last week is well above your last four weeks. The score takes 5 off until it settles.`} href={RD_LINK['Load climbing fast']} aria-label="Readiness over time">
           <span class="rd-name wide">Load climbing fast</span>
           <span class="rd-val num small">{ramp.value.replace('last 7 days ', '').replace(' your 4-week average', '')}</span>
           <span class="rd-delta small" style="color:var(--bad)">−5<span class="rd-go" aria-hidden="true"> ›</span></span>
@@ -579,9 +598,9 @@ function DoneHero({ ride, profile, fallback }: { ride: Ride; profile: Profile; f
   const numbers: Array<[string, string]> = [
     ['time', clock(ride.seconds)],
     ride.distanceM ? ['distance', distance(ride.distanceM, profile)] : ride.averageHr ? ['average heart rate', `${ride.averageHr} bpm`] : ['', ''],
-    ['training load', ride.tss != null ? `${ride.tss} TSS` : '–'],
+    [midSentence(holdsBoth(ride) ? metricNames().load : oneLoadName()), rideLoad(ride) != null ? `${rideLoad(ride)}` : ride.tssBasis === 'waiting' ? NOT_KNOWN : '–'],
   ];
-  if (ride.normalizedPower) numbers.splice(2, 0, ['normalized power', `${ride.normalizedPower} W`]);
+  if (rideWatts(ride)) numbers.splice(2, 0, [midSentence(NAMES[intensityFamily(ride)].power), `${rideWatts(ride)} W`]);
   const pic = t?.route ? <RouteThumb thumb={t as typeof t & { route: Array<[number, number]> }} height={150} /> : t?.profile ? <div class="act-pic eff" style="height:96px"><EffortThumb thumb={t.profile} profile={profile} height={90} /></div> : t === undefined ? <div class="skeleton" style="height:150px;border-radius:8px" /> : fallback;
   return (
     <div class="done-hero">

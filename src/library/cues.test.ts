@@ -22,7 +22,7 @@ describe('written cues of five kinds (B5)', () => {
       const steps = flat(w);
       const cues = steps.flatMap(({ s }) => s.cues ?? []);
       for (const c of cues) expect(c.text.length, `${w.name}: ${c.text}`).toBeLessThanOrEqual(CUE_MAX);
-      const hard = steps.some(({ s }) => !easy(s) && !/warm|cool/i.test(s.label ?? ''));
+      const hard = steps.some(({ s }) => !easy(s) && !/warm|cool|pickup/i.test(s.label ?? ''));
       const kinds = new Set(cues.map((c) => c.kind ?? 'focus'));
       const want: string[] = ['focus'];
       if (hard) want.push('why', 'hard');

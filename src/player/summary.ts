@@ -4,8 +4,11 @@
  * Pure, so they are tested.
  */
 import { hrTss, powerTss } from '../engine/load';
+import { averagePower, effectivePower, ridePower, weightedPower, type Stops } from '../engine/ridePower';
+import { averagesOver } from '../engine/laps';
+import { family } from '../engine/metrics';
 import type { Ladders } from '../engine/zones';
-import type { Sample } from './types';
+import type { RideEvent, Sample } from './types';
 import type { TimelineStep } from './timeline';
 
 export interface Totals {
@@ -17,6 +20,8 @@ export interface Totals {
   /** Training load, from power when there is power, else from heart rate. */
   tss: number;
   intensity?: number;
+  /** Antogo's metrics: Effective Power, its load and its intensity. A ride by heart rate has one load, `tss`. */
+  effective?: { power: number; load: number; intensity?: number };
   kj?: number;
   avgHr?: number;
   maxHr?: number;
@@ -26,19 +31,15 @@ export interface Totals {
 
 const mean = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : undefined);
 
-/** Normalized power: the fourth-power mean of 30-second rolling averages. Short rides fall back to the average. */
-export function normalizedPower(watts: number[]): number | undefined {
-  if (!watts.length) return undefined;
-  if (watts.length < 30) return mean(watts);
-  let sum = 0;
-  for (let i = 0; i < 30; i++) sum += watts[i];
-  let acc = 0, n = 0;
-  for (let i = 29; i < watts.length; i++) {
-    if (i > 29) sum += watts[i] - watts[i - 30];
-    acc += Math.pow(sum / 30, 4);
-    n++;
+/** When the ride was paused and carried on again, from its events. A pause it ended in has no end. */
+export function stopsOf(events: RideEvent[] | undefined): Stops {
+  const out: Stops = [];
+  let from: number | undefined;
+  for (const e of events ?? []) {
+    if (e.type === 'pause') from ??= e.t;
+    else if (e.type === 'resume' && from != null) { if (e.t > from) out.push([from, e.t]); from = undefined; }
   }
-  return Math.pow(acc / n, 0.25);
+  return out;
 }
 
 /**
@@ -46,29 +47,41 @@ export function normalizedPower(watts: number[]): number | undefined {
  * else from heart rate; a ride by heart rate (`basis` 'hr') takes it from
  * heart rate whenever there is heart rate, since that is what it was ridden to.
  */
-export function totals(samples: Sample[], ftp: number, lthr: number, ladders?: Ladders, basis: 'power' | 'hr' = 'power'): Totals {
+export function totals(samples: Sample[], ftp: number, lthr: number, ladders?: Ladders, basis: 'power' | 'hr' = 'power', stops: Stops = []): Totals {
   const watts = samples.map((s) => s.w ?? 0);
   const hasPower = samples.some((s) => s.w != null);
   const hrs = samples.map((s) => s.hr).filter((x): x is number => x != null && x > 0);
   const cads = samples.map((s) => s.cad).filter((x): x is number => x != null && x > 0);
   const seconds = samples.length;
-  const np = hasPower ? normalizedPower(watts) : undefined;
+  // The calculation the whole app uses, so the figures here are the ones the saved ride is given.
+  const power = hasPower ? ridePower({ time: samples.map((s) => s.t), watts: samples.map((s) => s.w), stops }).ride : undefined;
+  const np = power && weightedPower(power), avg = power && averagePower(power);
   const avgHr = mean(hrs);
   const tss = basis === 'hr' && avgHr ? hrTss(seconds, avgHr, lthr, ladders) : np ? powerTss(seconds, np, ftp) : avgHr ? hrTss(seconds, avgHr, lthr, ladders) : 0;
+  const ep = power && effectivePower(power);
   const last = [...samples].reverse().find((s) => s.d != null);
   return {
     seconds,
-    avgPower: hasPower ? Math.round(mean(watts)!) : undefined,
+    avgPower: avg != null ? Math.round(avg) : undefined,
     maxPower: hasPower ? Math.max(...watts) : undefined,
     np: np != null ? Math.round(np) : undefined,
     tss,
     intensity: np && ftp ? np / ftp : undefined,
+    ...(np && ep ? { effective: { power: Math.round(ep), load: basis === 'hr' && avgHr ? tss : powerTss(seconds, ep, ftp), ...(ftp ? { intensity: ep / ftp } : {}) } } : {}),
     kj: hasPower ? Math.round(watts.reduce((a, b) => a + b, 0) / 1000) : undefined,
     avgHr: avgHr != null ? Math.round(avgHr) : undefined,
     maxHr: hrs.length ? Math.max(...hrs) : undefined,
     avgCadence: cads.length ? Math.round(mean(cads)!) : undefined,
     distanceM: last?.d ?? 0,
   };
+}
+
+/**
+ * The totals as the screens show them: power, load and intensity in the family of metrics that leads. The ride's file is
+ * written from the totals themselves, which always hold the conventional figures in their usual places.
+ */
+export function shownTotals(t: Totals): Totals {
+  return family() === 'effective' && t.effective ? { ...t, np: t.effective.power, tss: t.effective.load, intensity: t.effective.intensity } : t;
 }
 
 export interface StepStats {
@@ -79,13 +92,26 @@ export interface StepStats {
   maxHr?: number;
   /** Average ventilation, L/min (Step 5, 11 Nov 2026), when the strap was worn. */
   avgVe?: number;
-  /** Share of the step's seconds inside its band (0..1): power on a power ride, heart rate on a heart-rate ride. */
+  /** Share of the step's seconds inside its band (0..1): power on a power ride, heart rate on a heart-rate ride. None for an all-out step. */
   onTarget?: number;
 }
 
-/** Each step ridden: its averages and how much of it was on target. `band(step)` gives the step's band, in watts (by 'power') or bpm (by 'hr'). */
-export function stepStats(samples: Sample[], tl: TimelineStep[], band: (s: TimelineStep) => { low: number; high: number }, by: 'power' | 'hr' | 'breath' = 'power'): StepStats[] {
+/** Each step's average power and heart rate, by the calculation the activity's page uses (engine/laps). A step gone back to is ridden in more than one stretch. */
+function stepAverages(samples: Sample[], tl: TimelineStep[], stops: Stops): Array<{ watts?: number; hr?: number }> {
+  const runs: Array<{ step?: number; start: number; end: number; n: number }> = [];
+  for (const s of samples) { const r = runs[runs.length - 1]; if (r && r.step === s.s) { r.end = s.t + 1; r.n++; } else runs.push({ step: s.s, start: s.t, end: s.t + 1, n: 1 }); }
+  const got = averagesOver({ time: samples.map((s) => s.t), watts: samples.map((s) => s.w), heartrate: samples.map((s) => s.hr), pauses: stops }, runs);
   return tl.map((step) => {
+    const mine = runs.map((r, i) => ({ n: r.n, ...got[i], step: r.step })).filter((r) => r.step === step.index);
+    const over = (of: 'watts' | 'hr') => { const xs = mine.filter((r) => r[of] != null), n = xs.reduce((a, r) => a + r.n, 0); return n ? xs.reduce((a, r) => a + r[of]! * r.n, 0) / n : undefined; };
+    return { watts: over('watts'), hr: over('hr') };
+  });
+}
+
+/** Each step ridden: its averages and how much of it was on target. `band(step)` gives the step's band, in watts (by 'power') or bpm (by 'hr'). */
+export function stepStats(samples: Sample[], tl: TimelineStep[], band: (s: TimelineStep) => { low: number; high: number }, by: 'power' | 'hr' | 'breath' = 'power', stops: Stops = []): StepStats[] {
+  const ridden = stepAverages(samples, tl, stops);
+  return tl.map((step, k) => {
     const xs = samples.filter((s) => s.s === step.index);
     if (!xs.length) return { step, seconds: 0 };
     const w = xs.map((s) => s.w).filter((x): x is number => x != null);
@@ -95,11 +121,12 @@ export function stepStats(samples: Sample[], tl: TimelineStep[], band: (s: Timel
     return {
       step,
       seconds: xs.length,
-      avgPower: w.length ? Math.round(mean(w)!) : undefined,
-      avgHr: h.length ? Math.round(mean(h)!) : undefined,
+      avgPower: ridden[k].watts != null ? Math.round(ridden[k].watts!) : undefined,
+      avgHr: ridden[k].hr != null ? Math.round(ridden[k].hr!) : undefined,
       maxHr: h.length ? Math.max(...h) : undefined,
       avgVe: v.length ? Math.round(mean(v)! * 10) / 10 : undefined,
-      onTarget: by === 'breath'
+      // A sprint is all out and has no target, so no part of it was on or off one.
+      onTarget: step.step.allOut ? undefined : by === 'breath'
         ? (v.length ? v.filter((x) => x >= b.low && x <= b.high).length / v.length : undefined)
         : by === 'hr'
         ? (h.length ? h.filter((x) => x >= b.low && x <= b.high).length / h.length : undefined)

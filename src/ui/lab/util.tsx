@@ -1,5 +1,5 @@
 import { addDays } from '../../engine/load';
-import { fmtDate } from '../derived';
+import { fmtDate, monthYear } from '../derived';
 
 export const dayN = (from: string, d: string) => Math.round((Date.parse(d + 'T00:00:00Z') - Date.parse(from + 'T00:00:00Z')) / 864e5);
 export const short = (d: string) => fmtDate(d, { month: 'short', day: 'numeric' });
@@ -9,7 +9,7 @@ export const median = (l: number[]) => { const s = [...l].sort((a, b) => a - b);
 /** A signed figure with a real minus sign. */
 export const sg = (v: number, digits = 0) => { const r = Math.round(v * 10 ** digits) / 10 ** digits; return r > 0 ? `+${r.toFixed(digits)}` : r < 0 ? `−${Math.abs(r).toFixed(digits)}` : '0'; };
 export const hm = (h: number) => `${Math.floor(h)} h ${String(Math.round((h % 1) * 60)).padStart(2, '0')}`;
-export const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+export { plural } from '../../engine/plural';
 
 /** Tick marks for a span of days: weeks for a short span, months for a longer one, then quarters, half-years and years. */
 export function dayTicks(from: string, to: string): Array<[number, string]> {
@@ -24,7 +24,7 @@ export function dayTicks(from: string, to: string): Array<[number, string]> {
     m += 1; if (m > 12) { m = 1; y += 1; }
     const d = `${y}-${String(m).padStart(2, '0')}-01`;
     if (d > to) break;
-    if ((m - 1) % step === 0) out.push([dayN(from, d), fmtDate(d, m === 1 || out.length === 0 ? { month: 'short', year: '2-digit' } : { month: 'short' })]);
+    if ((m - 1) % step === 0) out.push([dayN(from, d), m === 1 || out.length === 0 ? monthYear(d) : fmtDate(d, { month: 'short' })]);
   }
   return out;
 }

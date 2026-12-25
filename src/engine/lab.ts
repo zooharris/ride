@@ -1,3 +1,4 @@
+import { rideLoad, ridePowerIntensity, rideSteadiness, rideWatts, metricNames, midSentence } from './metrics';
 import type { Ride } from './types';
 import { addDays } from './load';
 import { CURVE_SECONDS, weeklyZones } from './progress';
@@ -24,23 +25,24 @@ export const LAB_FAMILIES: Array<{ id: LabFamily; name: string; about: string }>
   { id: 'durability', name: 'Durability measures', about: 'Each measure of how your power holds late in a ride, on its own.' },
   { id: 'volume', name: 'Volume and consistency', about: 'How much you do, and how regularly.' },
   { id: 'body', name: 'Body and recovery', about: 'Your mornings: sleep, heart, weight and readiness.' },
-  { id: 'estimates', name: 'Fitness estimates', about: 'Single figures that sum up your fitness.' },
+  { id: 'estimates', name: 'Fitness measures', about: 'Single figures that sum up your fitness.' },
   { id: 'pedalling', name: 'Pedaling and speed', about: 'Cadence, coasting and speed on your rides.' },
 ];
 
 /** What a measure needs before it has anything to show, in the rider's words. */
 export const NEEDS = {
   any: 'Needs recorded activities',
-  power: 'Needs a power meter',
-  hr: 'Needs a heart-rate strap or watch',
+  power: 'Needs rides recorded with power',
+  hr: 'Needs activities recorded with heart rate',
   powerHr: 'Needs power and heart rate on steady rides',
   breath: 'Needs a breathing sensor',
-  long: 'Needs long rides with a power meter',
+  long: 'Needs long rides recorded with power',
   night: 'Needs overnight readings from a watch or ring',
   scale: 'Needs weighings',
   cadence: 'Needs a cadence sensor',
   plan: 'Needs a training plan',
   test: 'Needs a fitness test ridden in Antogo',
+  stc: 'Needs an STC test',
   device: 'Needs a device that sends it',
   felt: 'Needs how hard each ride felt, typed in',
   speed: 'Needs rides with distance',
@@ -53,7 +55,7 @@ const STANDING: Record<string, [LabFamily, string]> = {
   zoneEasy: ['zones', NEEDS.any], zoneMid: ['zones', NEEDS.any], zoneHard: ['zones', NEEDS.any],
   hrv: ['body', NEEDS.night], restingHr: ['body', NEEDS.night], sleep: ['body', NEEDS.night], sleepScore: ['body', NEEDS.night], sleepingHr: ['body', NEEDS.night],
   respiration: ['body', NEEDS.night], spo2: ['body', NEEDS.night], steps: ['body', NEEDS.device], readiness: ['body', NEEDS.night], deviceReadiness: ['body', NEEDS.device],
-  weight: ['body', NEEDS.scale], bodyFat: ['body', NEEDS.scale], wkg: ['body', 'Needs a power meter and weighings'],
+  weight: ['body', NEEDS.scale], bodyFat: ['body', NEEDS.scale], wkg: ['body', 'Needs rides recorded with power, and weighings'],
   ftp: ['power', NEEDS.power], vo2watch: ['estimates', NEEDS.device], ef: ['heart', NEEDS.powerHr], drift: ['heart', NEEDS.powerHr], breath: ['breathing', NEEDS.breath],
 };
 
@@ -90,26 +92,25 @@ const ZONE_WORDS = ['recovery', 'endurance', 'tempo', 'threshold', 'VO2max', 'an
 export const CP_WINDOW_DAYS = 90;
 
 export function labDefs(i: Pick<LabInput, 'distUnit' | 'weightUnit'>): Extra[] {
-  const mi = i.distUnit === 'mi';
+  const mi = i.distUnit === 'mi', n = metricNames();
   return [
     // Load and form
     x('ramp', 'load', NEEDS.any, 'Fitness gained in a week', 'fitness gained in a week', 'How far fitness has moved in the seven days to each day. Above zero it is rising.', '', 'day', 'line', 1, 'Training'),
-    x('loadRatio', 'load', NEEDS.any, 'This week against your month', 'the week against the month', 'Average daily load over seven days divided by the average over twenty-eight. 1.00 means a week like your month; readiness uses the same figure.', '', 'day', 'line', 2, 'Training'),
-    x('intensity', 'load', NEEDS.power, 'Intensity of each ride', 'ride intensity', 'Effort-weighted power as a share of your FTP on the day. 1.00 is an hour at threshold.', '', 'day', 'dots', 2, 'Training'),
-    x('hrLoad', 'load', NEEDS.hr, 'Load scored from heart rate, each week', 'load scored from heart rate', 'The part of each week’s training load that was scored from heart rate because the activity had no power.', 'TSS', 'week', 'bars', 0, 'Training', { family: 'load' }),
-    x('plannedLoad', 'load', NEEDS.plan, 'Planned load, each week', 'planned load', 'The training load your plan asked for each week.', 'TSS', 'week', 'bars', 0, 'Training', { family: 'load' }),
+    x('loadRatio', 'load', NEEDS.any, 'This week against your month', 'the week against the month', `Average daily ${midSentence(n.load)} over seven days divided by the average over twenty-eight. 1.00 means a week like your month; readiness uses the same figure.`, '', 'day', 'line', 2, 'Training'),
+    x('intensity', 'load', NEEDS.power, `${n.intensity}, each ride`, midSentence(n.intensity), `${n.power} divided by your FTP on the day. A ride at 1.00 was as demanding as riding at your FTP.`, '', 'day', 'dots', 2, 'Training'),
+    x('hrLoad', 'load', NEEDS.hr, 'Load scored from heart rate, each week', 'load scored from heart rate', `The part of each week’s ${midSentence(n.load)} that was scored from heart rate because the activity had no power.`, 'load', 'week', 'bars', 0, 'Training', { family: 'load' }),
+    x('plannedLoad', 'load', NEEDS.plan, `Planned ${midSentence(n.load)}, each week`, `planned ${midSentence(n.load)}`, `The ${midSentence(n.load)} your plan asked for each week.`, 'load', 'week', 'bars', 0, 'Training', { family: 'load' }),
     // Power
-    x('eftp', 'power', NEEDS.power, 'FTP estimated from rides', 'estimated FTP', 'The FTP a hard ride points to, on the days a ride was hard enough to give one.', 'W', 'day', 'dots', 0, 'Riding'),
-    x('np', 'power', NEEDS.power, 'Normalized power, each ride', 'normalized power', 'Effort-weighted power of each ride: what the ride cost, counting surges for more than steady riding.', 'W', 'day', 'dots', 0, 'Riding'),
+    x('eftp', 'power', NEEDS.power, 'FTP shown by your rides', 'FTP shown by your rides', 'The FTP a hard ride points to, on the days a ride was hard enough to give one.', 'W', 'day', 'dots', 0, 'Riding'),
+    x('np', 'power', NEEDS.power, `${n.power}, each ride`, midSentence(n.power), 'The steady power each ride was worth, its harder stretches counted for more than its easy ones.', 'W', 'day', 'dots', 0, 'Riding'),
     x('avgPower', 'power', NEEDS.power, 'Average power, each ride', 'average power', 'Plain average power of each ride.', 'W', 'day', 'dots', 0, 'Riding'),
-    x('variability', 'power', NEEDS.power, 'Unevenness, each ride', 'unevenness', 'Normalized power divided by average power. 1.00 is perfectly steady; a hilly or surging ride is higher.', '', 'day', 'dots', 2, 'Riding'),
+    x('variability', 'power', NEEDS.power, 'Steadiness, each ride', 'steadiness', `${n.power} divided by average power. A figure of 1.00 means perfectly even power, and a hilly or surging ride is higher.`, '', 'day', 'dots', 2, 'Riding'),
     x('work', 'power', NEEDS.power, 'Work done, each ride', 'work done', 'Mechanical work at the pedals on each ride.', 'kJ', 'day', 'dots', 0, 'Riding', { family: 'work' }),
     x('weekWork', 'power', NEEDS.power, 'Work done, each week', 'weekly work', 'Mechanical work at the pedals each week.', 'kJ', 'week', 'bars', 0, 'Riding', { family: 'work' }),
     x('workAbove', 'power', NEEDS.power, 'Work above FTP, each ride', 'work above FTP', 'The part of each ride’s work done above your FTP.', 'kJ', 'day', 'dots', 0, 'Riding'),
-    x('reserveUsed', 'power', NEEDS.power, 'Reserve used, each ride', 'reserve used', 'The deepest your reserve above threshold was drawn down on each ride.', 'kJ', 'day', 'dots', 1, 'Riding'),
+    x('stcUse', 'power', NEEDS.stc, 'Peak STC use, each ride', 'peak STC use', 'The most of your Supra-Threshold Capacity (STC) in use at any moment of each ride, from your first STC test on.', '%', 'day', 'dots', 0, 'Riding'),
     ...BEST.map(([id, , words]) => x(id, 'power', NEEDS.power, `Best ${words}, each ride`, `best ${words}`, `The highest power held for ${words === 'minute' || words === 'hour' ? `one ${words}` : words} on each ride.`, 'W', 'day', 'dots', 0, 'Riding')),
     x('cp', 'power', NEEDS.power, 'Critical power', 'critical power', `The power you can hold well beyond a short burst, fitted each week to your best 2- to 30-minute efforts of the ${CP_WINDOW_DAYS} days before. Shown only when those efforts fit one line.`, 'W', 'week', 'line', 0, 'Riding'),
-    x('wPrime', 'power', NEEDS.power, 'Reserve above critical power', 'reserve above critical power', `The work you can do above critical power before you must ease, from the same weekly fit.`, 'kJ', 'week', 'line', 1, 'Riding'),
     // Zones
     ...ZONE_WORDS.map((w, k) => x(`z${k + 1}`, 'zones', NEEDS.any, `Ride time in zone ${k + 1}`, `zone ${k + 1} time`, `Hours of riding each week in zone ${k + 1} (${w}): power zones, or heart-rate zones for rides without power.`, 'h', 'week', 'bars', 1, 'Training')),
     x('sweetSpot', 'zones', NEEDS.power, 'Sweet-spot time', 'sweet-spot time', 'Hours each week in the band straddling zones 3 and 4. It is already counted inside those zones.', 'h', 'week', 'bars', 1, 'Training'),
@@ -140,7 +141,7 @@ export function labDefs(i: Pick<LabInput, 'distUnit' | 'weightUnit'>): Extra[] {
     x('hrvSdnn', 'body', NEEDS.device, 'Heart-rate variability, SDNN', 'HRV (SDNN)', 'Overnight HRV worked out as SDNN, when your device sends it beside the usual figure.', 'ms', 'day', 'dots', 0, 'Body'),
     x('weight7', 'body', NEEDS.scale, 'Weight, 7-day average', '7-day average weight', 'The average of the weighings in the seven days to each weighing: steadier than one morning.', i.weightUnit, 'day', 'line', 1, 'Body', { family: 'weight' }),
     x('felt', 'body', NEEDS.felt, 'How hard it felt', 'how hard it felt', 'The effort you rated for each activity, 1 to 10.', '', 'day', 'dots', 0, 'Body'),
-    // Fitness estimates
+    // Fitness measures
     x('vo2test', 'estimates', NEEDS.test, 'VO2max, from your tests', 'VO2max from tests', 'Antogo’s VO2max estimate from each Ramp Test: worked out from the power you reached and your weight.', 'ml/kg/min', 'day', 'dots', 1, 'Riding'),
     x('ftpTest', 'estimates', NEEDS.test, 'FTP, from your tests', 'FTP from tests', 'The FTP each fitness test pointed to.', 'W', 'day', 'dots', 0, 'Riding'),
     x('steadyPower', 'estimates', NEEDS.powerHr, 'Power at a steady heart rate', 'power at a steady heart rate', 'Power while your heart sat at 70–80% of threshold heart rate, week by week over twelve weeks: the median of weeks with two or more such rides. Rising means a growing aerobic base.', 'W', 'week', 'line', 0, 'Riding'),
@@ -206,18 +207,18 @@ export function labExtra(li: LabInput): MeasureExtra & { defs: Extra[] } {
         for (let d = M.start; d <= today; d = addDays(d, 1)) { const v = li.loadRatio(d); if (pos(v)) out.set(d, v); }
         return out;
       }
-      case 'intensity': return perRide((r) => r.intensityFactor, 'max');
-      case 'hrLoad': return perWeek((r) => (r.tssBasis === 'heart-rate' ? r.tss ?? 0 : 0));
-      case 'plannedLoad': { for (const [w, v] of li.plannedWeeks?.() ?? []) if (v > 0) out.set(w, Math.round(v)); return out; }
+      case 'intensity': return perRide((r) => ridePowerIntensity(r), 'max');
+      case 'hrLoad': return perWeek((r) => (r.tssBasis === 'heart-rate' ? rideLoad(r) ?? 0 : 0));
+      case 'plannedLoad': { for (const [w, v] of li.plannedWeeks?.() ?? []) if (v > 0 && w <= today) out.set(w, Math.round(v)); return out; }
       case 'eftp': return perRide((r) => r.eftp, 'max');
-      case 'np': return perRide((r) => r.normalizedPower, 'max');
+      case 'np': return perRide((r) => rideWatts(r), 'max');
       case 'avgPower': return perRide((r) => r.averagePower, 'max');
-      case 'variability': return perRide((r) => r.variabilityIndex);
+      case 'variability': return perRide((r) => rideSteadiness(r));
       case 'work': return perRide((r) => r.workKj, 'max');
       case 'weekWork': return perWeek((r) => r.workKj ?? 0, onlyRides);
       case 'workAbove': return perRide((r) => r.workAboveFtpKj, 'max');
-      case 'reserveUsed': return perRide((r) => r.reserveUsedKj, 'max');
-      case 'cp': case 'wPrime': {
+      case 'stcUse': return perRide((r) => (r.peakStc != null ? r.peakStc * 100 : undefined), 'max');
+      case 'cp': {
         const withW = li.curves.filter((c) => c.w?.length).sort((a, b) => a.date.localeCompare(b.date));
         if (!withW.length) return out;
         const idx = FIT_SECONDS.map((s) => CURVE_SECONDS.indexOf(s));
@@ -226,7 +227,7 @@ export function labExtra(li: LabInput): MeasureExtra & { defs: Extra[] } {
           const bests = idx.map(() => 0);
           for (const c of withW) { if (c.date < from) continue; if (c.date > end) break; idx.forEach((k, j) => { const v = c.w![k]; if (v > bests[j]) bests[j] = v; }); }
           const fit = fitCp(FIT_SECONDS.map((seconds, j) => ({ seconds, watts: bests[j] })).filter((e) => e.watts > 0));
-          if (fit?.ok) out.set(w, id === 'cp' ? fit.cp : fit.wPrime / 1000);
+          if (fit?.ok) out.set(w, fit.cp);
         }
         return out;
       }

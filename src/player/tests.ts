@@ -5,6 +5,7 @@
 import type { Recording, Sample } from './types';
 import type { TimelineStep } from './timeline';
 import { breathThresholds, cleanBreathing, type BreathTest } from '../engine/breathThresholds';
+import { shapedLikeLthrTest } from './lthrTest';
 import { judgeRamp, type RampJudgement } from '../engine/rampJudge';
 
 /** Below this share of the step's target, held for ten seconds, the ramp has given out. */
@@ -42,7 +43,15 @@ export function rampGaveOut(last10: Array<number | undefined>, target: number, s
 export const TEST_RESULT_VERSION = 4;
 
 export interface TestResult {
-  kind: 'ramp' | '20min';
+  kind: 'ramp' | '20min' | 'stc' | 'lthr';
+  /** The 20-minute test: the trainer held these watts for the twenty minutes, so the average is the trainer's and says nothing of the rider: no FTP and no threshold heart rate are taken from it. */
+  trainerHeld?: number;
+  /** The rider's numbers as they stood before any was taken from this test (ui/takeTest), so that discarding the ride can put them back. Dropped once the ride is saved. */
+  before?: import('../ui/takeTest').BeforeTest;
+  /** Ridden on the simulated trainer, for practice: it says nothing about the rider. */
+  simulated?: boolean;
+  /** The STC test: what it found. */
+  stc?: import('./stcTest').StcFound;
   /** How the result was worked out (TEST_RESULT_VERSION). */
   v?: number;
   /** The Ramp Test: watts added each minute. */
@@ -65,6 +74,8 @@ export interface TestResult {
   hrAtFtp?: number;
   /** The 20-minute test: threshold heart rate it suggests (the last fifteen minutes' average). */
   lthrEstimate?: number;
+  /** The threshold heart-rate test: why it gave no number (player/lthrTest). */
+  lthrMissing?: import('./lthrTest').LthrMissing;
   lthrBefore?: number;
   lthrAction?: 'updated' | 'kept';
   endedBy?: 'rider' | 'auto';
@@ -108,12 +119,6 @@ export interface TestResult {
 
 /** Part B: a stream missing for this many seconds of the ramp or more is reported. */
 export const GAP_REPORT_SECONDS = 15;
-/**
- * Part B: a heart-rate value that has not changed for a full minute is a dropped sensor holding its last number, and
- * counts as missing. A real heart can hold one number for half a minute early in a ramp (seen on a real test), not a minute.
- */
-export const FROZEN_SECONDS = 60;
-
 /**
  * Part B (review fix, 7 Nov 2026): what is saved when the rider presses a button while Estimate anyway is showing.
  * The estimate travels with the result only when the button used it: Use these zones, Set my second breathing
@@ -197,7 +202,7 @@ export function reconcileFtp(bestMinuteFtp: number, breath: BreathTest | undefin
  * ramp's judgement (Part A1), the breathing thresholds (A2), one reconciled FTP
  * (A3), VO2max from peak power with its range (A6), and heart rate at the FTP.
  */
-export function rampResult(rec: Pick<Recording, 'samples' | 'rampStep' | 'rampEndAt' | 'events'>, timeline: TimelineStep[], weightKg?: number, ctx?: RampContext): TestResult {
+export function rampResult(rec: Pick<Recording, 'samples' | 'rampStep' | 'rampEndAt' | 'events' | 'simulated'>, timeline: TimelineStep[], weightKg?: number, ctx?: RampContext): TestResult {
   const endP = rec.rampEndAt ?? Infinity;
   const ridden = rec.samples.filter((s) => (s.p ?? 0) < endP);
   const best = bestAverage(ridden.map((s) => s.w), 60);
@@ -232,7 +237,7 @@ export function rampResult(rec: Pick<Recording, 'samples' | 'rampStep' | 'rampEn
     if (hrs.length >= 30) hrAtFtp = Math.round(avg(hrs)!);
   }
   return {
-    kind: 'ramp', v: TEST_RESULT_VERSION, stepWatts: rec.rampStep, ...breathFields(breath),
+    kind: 'ramp', v: TEST_RESULT_VERSION, ...(rec.simulated ? { simulated: true } : {}), stepWatts: rec.rampStep, ...breathFields(breath),
     bestMinuteWatts: best != null ? Math.round(best) : undefined, ftpFromBestMinute: bmFtp, ...fields,
     peakWatts: peak != null ? Math.round(peak * 10) / 10 : undefined,
     ...vo2Fields(vo2, judge), hrAtFtp,
@@ -242,20 +247,16 @@ export function rampResult(rec: Pick<Recording, 'samples' | 'rampStep' | 'rampEn
   };
 }
 
-/** Part B: seconds of the ramp with no heart rate and with no power (a reading of 0 watts is a reading), when worth saying. */
+/**
+ * Part B: seconds of the ramp with no heart rate and with no power (a reading of 0 watts is a reading), when worth saying.
+ * Missing means that no reading arrived (24 Dec 2026). A heart rate that holds one number is a reading: a rider at their
+ * limit can sit at the same beat for a minute and more, and a sensor that has really dropped sends nothing, which the
+ * player takes as no reading after three seconds (player/sources).
+ */
 export function rampGaps(ss: Sample[], span: { from: number; to: number }): TestResult['gaps'] | undefined {
   const on = ss.filter((x) => x.t >= span.from && x.t < span.to);
   const hrHad = on.some((x) => x.hr != null && x.hr > 0), wHad = on.some((x) => x.w != null);
-  // A heart rate held at exactly the same number for FROZEN_SECONDS is a sensor that dropped, not a heart; those seconds are missing too.
-  let hr = 0;
-  if (hrHad) {
-    let run = 0, last: number | undefined;
-    for (const x of on) {
-      if (!(x.hr != null && x.hr > 0)) { hr++; run = 0; last = undefined; continue; }
-      if (x.hr === last) { run++; if (run === FROZEN_SECONDS) hr += FROZEN_SECONDS; else if (run > FROZEN_SECONDS) hr++; }
-      else { run = 1; last = x.hr; }
-    }
-  }
+  const hr = hrHad ? on.filter((x) => !(x.hr != null && x.hr > 0)).length : 0;
   const power = wHad ? on.filter((x) => x.w == null).length : 0;
   const out: NonNullable<TestResult['gaps']> = {};
   if (hr >= GAP_REPORT_SECONDS) out.hr = hr;
@@ -280,6 +281,15 @@ function judgeOf(ss: Sample[], span: { from: number; to: number }, o: RampContex
   const time = ss.map((x) => x.t);
   const clean = cleanBreathing(time, ss.map((x) => x.ve ?? NaN), ss.map((x) => x.br ?? NaN), ss.map((x) => x.tv ?? NaN));
   return judgeRamp({ time, watts: ss.map((x) => x.w), hr: ss.map((x) => x.hr), ve: clean.ve, ...span, ...o });
+}
+
+/**
+ * The recordings with a test's result that no activity in the record stands for (24 Dec 2026): a test not saved yet, or one
+ * sent to a data service whose copy has not come back. A test saved in Antogo's own record is listed by its activity, and
+ * was listed a second time by its recording; one whose activity the rider deleted is not listed at all.
+ */
+export function testsWithoutRide<T extends Pick<Recording, 'activityId' | 'localId'>>(recs: T[], rideIds: ReadonlySet<string>): T[] {
+  return recs.filter((r) => !(r.activityId && rideIds.has(r.activityId)) && !(r.localId && rideIds.has(r.localId)) && !(r.localId && !r.activityId));
 }
 
 /** What the rider did with a result, carried onto the same test read again. */
@@ -334,9 +344,22 @@ export function rampBreathingFromStreams(s: { time: number[]; watts?: number[]; 
   return breathThresholds({ time: s.time, watts: s.watts, hr: s.heartrate, ve: s.ve, br: s.br, tv: s.tv, from: RAMP_WARMUP_SECONDS, to, ...ctx });
 }
 
-/** The 20-minute test's twenty minutes, at least nineteen of them ridden: the step named "Test". */
-const TEST_STEP = /^test$/i;
+/** The 20-minute test's twenty minutes, at least nineteen of them ridden. */
 const MIN_TEST_SECONDS = 19 * 60;
+/** Power that stays this near a set number, in stretches of half a minute, was held by a trainer: nobody rides twenty minutes on their own legs that evenly. */
+const HELD_S = 30, HELD_WITHIN = 0.025, HELD_MEAN = 0.015, HELD_SHARE = 0.95;
+/**
+ * Whether a trainer held the power at one of these watts for the whole effort (24 Dec 2026). Until then the player held
+ * the 20-minute test at the rider's present FTP, so its result was always 95% of that. Nothing kept is changed by this:
+ * it only says what a test's page may offer.
+ */
+export function heldAt(watts: Array<number | undefined>, sets: Array<number | undefined>): number | undefined {
+  const blocks: number[] = [];
+  for (let i = 0; i + HELD_S <= watts.length; i += HELD_S) { const m = avg(watts.slice(i, i + HELD_S).filter((w): w is number => w != null)); if (m != null) blocks.push(m); }
+  const all = avg(blocks);
+  if (all == null || blocks.length < 20) return undefined;
+  return sets.find((s) => !!s && Math.abs(all / s - 1) <= HELD_MEAN && blocks.filter((b) => Math.abs(b / s - 1) <= HELD_WITHIN).length >= HELD_SHARE * blocks.length);
+}
 
 /**
  * The 20-minute test's results: FTP at 95% of the average power over the
@@ -344,15 +367,18 @@ const MIN_TEST_SECONDS = 19 * 60;
  * fifteen minutes. Nothing when the twenty minutes weren't ridden.
  */
 export function twentyMinResult(rec: Pick<Recording, 'samples'>, timeline: TimelineStep[]): TestResult {
-  const step = timeline.find((s) => TEST_STEP.test(s.name));
+  const step = timeline.find((s) => s.step.letGo && s.seconds >= MIN_TEST_SECONDS);
   const inStep = step ? rec.samples.filter((s) => s.s === step.index) : [];
   if (!step || inStep.length < MIN_TEST_SECONDS) return { kind: '20min' };
-  return twentyMinFrom(inStep.map((s) => s.w), inStep.map((s) => s.hr));
+  // A test ridden since the trainer lets go has no target recorded for these minutes; one from before has what was held.
+  return twentyMinFrom(inStep.map((s) => s.w), inStep.map((s) => s.hr), [inStep.find((s) => s.tgt != null)?.tgt]);
 }
 
-function twentyMinFrom(watts: Array<number | undefined>, hr: Array<number | undefined>): TestResult {
+function twentyMinFrom(watts: Array<number | undefined>, hr: Array<number | undefined>, sets: Array<number | undefined> = []): TestResult {
   const ws = watts.filter((w): w is number => w != null);
   const testWatts = ws.length >= MIN_TEST_SECONDS * 0.9 ? avg(ws) : undefined;
+  const held = testWatts != null ? heldAt(watts, sets) : undefined;
+  if (held) return { kind: '20min', testWatts: Math.round(testWatts!), trainerHeld: Math.round(held) };
   const lastHr = hr.slice(-15 * 60).filter((h): h is number => h != null && h > 0);
   return {
     kind: '20min',
@@ -361,6 +387,9 @@ function twentyMinFrom(watts: Array<number | undefined>, hr: Array<number | unde
     lthrEstimate: lastHr.length >= 12 * 60 ? Math.round(avg(lastHr)!) : undefined,
   };
 }
+
+/** The shares of FTP the two 20-minute tests in the Library are written at: what a trainer would have held. */
+const TWENTY_SHARES = [1, 1.025];
 
 /**
  * A test ridden on something else (the Garmin), from Intervals.icu's
@@ -399,7 +428,54 @@ export function resultFromStreams(kind: 'ramp' | '20min', watts: number[] | unde
     if (i >= N) sum -= watts[i - N] ?? 0;
     if (i >= N - 1 && sum > best) { best = sum; at = i - N + 1; }
   }
-  return { ...twentyMinFrom(watts.slice(at, at + N), (heartrate ?? []).slice(at, at + N)), fromStreams: true };
+  return { ...twentyMinFrom(watts.slice(at, at + N), (heartrate ?? []).slice(at, at + N), ctx?.ftp ? TWENTY_SHARES.map((x) => x * ctx.ftp!) : []), fromStreams: true };
+}
+
+/**
+ * Whether a recording has the shape of the test (24 Dec 2026), read minute by minute.
+ * A ramp: the five minutes up to its best minute climb by even steps, with nothing harder before and only easy riding after.
+ * The 20-minute test: its best twenty minutes were held evenly, well above the rest of the ride.
+ */
+export function shapedLikeTest(kind: 'ramp' | '20min', watts: number[] | undefined, time?: number[]): boolean {
+  if (!watts?.length) return false;
+  const w = time && time.length === watts.length && !isOneHz(time) ? perSecond(time, watts).watts : watts;
+  const sums = [0];
+  for (const x of w) sums.push(sums[sums.length - 1] + (x ?? 0));
+  const mean = (from: number, to: number) => (sums[to] - sums[from]) / (to - from);
+  const bestEnd = (secs: number) => { let end = secs; for (let i = secs; i <= w.length; i++) if (mean(i - secs, i) > mean(end - secs, end)) end = i; return end; };
+  if (kind === 'ramp') {
+    const MIN = 5;
+    if (w.length < MIN * 60) return false;
+    const end = bestEnd(60);
+    if (end < MIN * 60) return false;
+    const mins = Array.from({ length: MIN }, (_, k) => mean(end - (MIN - k) * 60, end - (MIN - k - 1) * 60)), top = mins[MIN - 1];
+    const rises = mins.slice(1).map((m, k) => m - mins[k]), usual = [...rises].sort((x, y) => x - y)[Math.floor(rises.length / 2)];
+    // Climbing by even steps (one may be off: the last is often unfinished) ...
+    if (top < mins[0] * 1.06 || rises.filter((r) => r >= top * 0.015 && r <= usual * 1.8).length < rises.length - 1) return false;
+    // ... with nothing harder than the foot of the climb before it, and only easy riding after the rider stopped.
+    for (let at = end - MIN * 60; at >= 60; at -= 60) if (mean(at - 60, at) > mins[0]) return false;
+    for (let at = end + 60; at + 60 <= w.length; at += 60) if (mean(at, at + 60) > top * 0.75) return false;
+    return true;
+  }
+  const N = 20 * 60;
+  if (w.length < N + 300) return false;
+  const end = bestEnd(N), best = mean(end - N, end), rest = (sums[w.length] - best * N) / (w.length - N);
+  return best >= rest * 1.25 && Math.abs(mean(end - N, end - N / 2) - mean(end - N / 2, end)) <= best * 0.1;
+}
+
+/** The threshold heart-rate test's name in the Library until 24 Dec 2026: rides sent and ridden under it are still that test. */
+const FORMER_LTHR_NAME = 'lthr test, 30 minutes';
+/**
+ * Whether a ride is read as the test it is matched to, and its FTP offered (24 Dec 2026). Being matched is not enough:
+ * the match can be wrong, and an FTP taken from an ordinary ride is far too low. It is read when it was ridden in the
+ * player as the test, or carries the test's own name, or has the test's shape. A ride the player recorded as another
+ * session is never read as one.
+ */
+export function readAsTest(kind: 'ramp' | '20min' | 'lthr', o: { name: string; testName: string; /** The player's recording, when this device has it. */ rec?: { test?: { kind: string }; workoutId?: string }; /** The test the session it was started from is, if it is one. */ recIs?: string; watts?: number[]; heartrate?: number[]; time?: number[]; pauses?: Array<[number, number]> }): boolean {
+  if (o.rec?.test) return o.rec.test.kind === kind;
+  if (o.rec?.workoutId) return o.recIs === kind;
+  const name = o.name.trim().toLowerCase();
+  return name === o.testName.trim().toLowerCase() || (kind === 'lthr' && name === FORMER_LTHR_NAME) || (kind === 'lthr' ? shapedLikeLthrTest(o.heartrate, o.time, o.pauses) : shapedLikeTest(kind, o.watts, o.time));
 }
 
 /** Whether a stream's timestamps are one a second with no gaps. */
@@ -420,9 +496,11 @@ export function perSecond(time: number[], watts: number[], heartrate?: number[])
   return { watts: w, heartrate: heartrate ? h : undefined };
 }
 
-/** The result in lines of plain text, for the activity's description in Intervals.icu. */
+/** The result in lines of plain text, for the activity's description in Intervals.icu. An STC test's stays on the rider's devices. */
 export function testLines(r: TestResult): string[] {
   const out: string[] = [];
+  if (r.kind === 'stc') return out;
+  if (r.kind === 'lthr') return r.lthrEstimate != null ? [`Threshold heart rate estimate: ${r.lthrEstimate} bpm (the last 20 minutes of the test)`] : out;
   if (r.kind === 'ramp') {
     if (r.bestMinuteWatts != null) out.push(`Best minute: ${r.bestMinuteWatts} W`);
     if (r.ftpEstimate != null) out.push(`FTP estimate: ${r.ftpEstimate} W (${ftpBasisWords(r)})`);
@@ -435,7 +513,7 @@ export function testLines(r: TestResult): string[] {
     vt('Second breathing threshold (VT2, close to the second lactate threshold)', b?.vt2);
     if (b?.peakVe != null && breathCoveredRamp(b)) out.push(`Peak breathing: ${b.peakVe} L/min${b.brPlateau != null ? `, breathing rate at least ${Math.round(b.brPlateau)} a minute` : ''}`);
     if (b?.readBy === 'br' && (b.vt1 || b.vt2)) out.push('Breathing thresholds read from how fast you breathed (the liters a minute barely rose in this test)');
-    if (b?.missing === 'strap-stopped' && b.breathEndAt != null && b.rampEndAt != null) out.push(`Breathing strap stopped sending readings at ${clockOf(b.breathEndAt)}, ${spanWords(b.rampEndAt - b.breathEndAt)} before the ramp ended`);
+    if (b?.missing === 'strap-stopped' && b.breathEndAt != null && b.rampEndAt != null) out.push(`Breathing sensor stopped sending readings at ${clockOf(b.breathEndAt)}, ${spanWords(b.rampEndAt - b.breathEndAt)} before the ramp ended`);
     if (r.lthrEstimate != null) out.push(`Threshold heart rate estimate: ${r.lthrEstimate} bpm (from the second breathing threshold)`);
     if (r.stepWatts) out.push(`Step size: ${r.stepWatts} W a minute${r.endedBy ? `, ended ${r.endedBy === 'auto' ? 'by itself when the power fell away' : 'by the rider'}` : ''}`);
   } else {
@@ -475,3 +553,10 @@ export function spanWords(sec: number): string {
 
 /** Where a test's results are kept once its ride is in Intervals.icu: a setting per activity, so they outlast the recording (tidied after 30 days) and travel to the rider's other devices. */
 export const testResultKey = (activityId: string): string => `testResult:${activityId}`;
+/**
+ * An STC test's result, and a ramp test's power (what an STC test is worked out with), are kept under names of their
+ * own: they go to the rider's other devices through their folder and into backups, and never into Intervals.icu's note.
+ */
+export const stcResultKey = (activityId: string): string => `stcTest:${activityId}`;
+export const rampPowerKey = (activityId: string): string => `rampPower:${activityId}`;
+export const resultKeyFor = (r: Pick<TestResult, 'kind'>, activityId: string): string => (r.kind === 'stc' ? stcResultKey(activityId) : testResultKey(activityId));

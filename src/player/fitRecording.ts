@@ -1,4 +1,5 @@
 import type { StreamSet } from '../data/db';
+import { ANTOGO_APP_ID, EFFECTIVE_FIELDS, type EffectiveFigures } from '../export/ownFields';
 import { breathStreams, readFitBreathing } from './fitRead';
 
 /**
@@ -8,7 +9,7 @@ import { breathStreams, readFitBreathing } from './fitRead';
  * the file carries Tymewear's fields, comes from the breathing reader. Everything else in the file is stepped over.
  */
 
-interface Def { global: number; little: boolean; fields: Array<{ num: number; size: number; type: number }>; devSize: number }
+interface Def { global: number; little: boolean; fields: Array<{ num: number; size: number; type: number }>; devSize: number; dev: Array<{ num: number; size: number; index: number }> }
 
 /** A FIT value of any whole or float base type, signed where the type is; undefined for FIT's "no value". */
 function readAny(v: DataView, at: number, size: number, type: number, little: boolean): number | undefined {
@@ -36,6 +37,10 @@ export interface FitSummary {
   fileType?: number;
   /** The FTP set on the device the day of the activity, when the file says (its session's threshold power). */
   thresholdPower?: number;
+  /** Antogo's metrics as Antogo or Cockpit wrote them, when the file has them. Read, never relied on: a ride's figures are worked out from its recording. */
+  effective?: EffectiveFigures;
+  /** The same for each lap the file has them on, in the file's order. */
+  effectiveLaps?: EffectiveFigures[];
 }
 
 /** FIT time starts on 31 Dec 1989. */
@@ -61,7 +66,9 @@ export function readFitRecording(file: Uint8Array, id = '', summary?: FitSummary
   const laps: Array<{ start: number; end: number }> = [];
   // The timer's own stops and starts (22 Nov 2026): a pause is what the device says was one, not a guess from a gap.
   const stops: Array<[number, number]> = [];
-  let stoppedAt: number | undefined, sawTimer = false;
+  let stoppedAt: number | undefined, stoppedUntil: number | undefined, sawTimer = false;
+  // Which of the file's added-field makers is Antogo.
+  const antogo = new Set<number>();
   let lastTs = 0;
   let p = headerSize;
   try {
@@ -84,9 +91,9 @@ export function readFitRecording(file: Uint8Array, id = '', summary?: FitSummary
         p += 5;
         const fs: Def['fields'] = [];
         for (let i = 0; i < n; i++, p += 3) fs.push({ num: file[p], size: file[p + 1], type: file[p + 2] });
-        let devSize = 0;
-        if (h & 0x20) { const m = file[p++]; for (let i = 0; i < m; i++, p += 3) devSize += file[p + 1]; }
-        defs.set(local, { global, little, fields: fs, devSize });
+        const dev: Def['dev'] = [];
+        if (h & 0x20) { const m = file[p++]; for (let i = 0; i < m; i++, p += 3) dev.push({ num: file[p], size: file[p + 1], index: file[p + 2] }); }
+        defs.set(local, { global, little, fields: fs, devSize: dev.reduce((n, x) => n + x.size, 0), dev });
         continue;
       }
       const d = defs.get(local);
@@ -94,6 +101,7 @@ export function readFitRecording(file: Uint8Array, id = '', summary?: FitSummary
       p = readData(d, p);
     }
   } catch { /* a damaged end of file: keep what was read */ }
+  if (stoppedAt != null && stoppedUntil != null) stops.push([stoppedAt, stoppedUntil + 1]);
   if (summary && summary.startUnix == null && recs.length) summary.startUnix = recs[0].ts + FIT_EPOCH;
   if (recs.length < 2) return undefined;
 
@@ -123,9 +131,20 @@ export function readFitRecording(file: Uint8Array, id = '', summary?: FitSummary
   const breath = fb.records.length ? breathStreams(fb, time, t0) : undefined;
   return breath ? { ...set, ...breath } : set;
 
+  /** Antogo's metrics in a message's added fields, which begin at `from`; undefined when it has none of them. */
+  function ownFigures(d: Def, from: number): EffectiveFigures | undefined {
+    let out: EffectiveFigures | undefined;
+    for (const x of d.dev) {
+      const f = antogo.has(x.index) ? EFFECTIVE_FIELDS.find((e) => e.num === x.num) : undefined, got = f && x.size === 4 ? readAny(v, from, 4, 0x88, d.little) : undefined;
+      if (f && got != null) (out ??= {})[f.key] = got;
+      from += x.size;
+    }
+    return out;
+  }
   function readData(d: Def, at: number, compressedTs?: number): number {
     const vals = new Map<number, { at: number; size: number; type: number }>();
     for (const f of d.fields) { vals.set(f.num, { at, size: f.size, type: f.type }); at += f.size; }
+    const devAt = at;
     at += d.devSize;
     const num = (n: number) => { const x = vals.get(n); return x ? readAny(v, x.at, x.size, x.type, d.little) : undefined; };
     const ts = num(253) ?? compressedTs;
@@ -139,13 +158,26 @@ export function readFitRecording(file: Uint8Array, id = '', summary?: FitSummary
       if (num(0) === 0 && ts != null) {
         const type = num(1);
         sawTimer = true;
-        if (type === 0) { if (stoppedAt != null) stops.push([stoppedAt, ts]); stoppedAt = undefined; }
-        else if (type === 1 || type === 4 || type === 8 || type === 9) stoppedAt ??= ts;
+        if (type === 0) { if (stoppedAt != null) stops.push([stoppedAt, ts]); stoppedAt = stoppedUntil = undefined; }
+        else if (type === 1 || type === 4 || type === 8 || type === 9) {
+          // Stopped before anything was recorded: the first second recorded is stopped too.
+          if (stoppedAt == null) stoppedAt = recs.length ? ts : ts - 1;
+          // Stopped, and stopped again at the end with no start between (a ride that ended while stopped): recorded on through it.
+          else if (recs.length && recs[recs.length - 1].ts > stoppedAt) stoppedUntil = ts;
+        }
       }
     } else if (d.global === 19) {
       const start = num(2), stop = ts;
       if (start != null && stop != null) laps.push({ start, end: stop });
+      const own = summary && ownFigures(d, devAt);
+      if (own) (summary.effectiveLaps ??= []).push(own);
+    } else if (d.global === 207) {
+      // developer data id: who the added fields with this index belong to
+      const id = vals.get(1), index = num(3);
+      if (id && index != null && Array.from(file.subarray(id.at, id.at + id.size), (b) => b.toString(16).padStart(2, '0')).join('') === ANTOGO_APP_ID) antogo.add(index);
     } else if (d.global === 18 && summary) {
+      const own = ownFigures(d, devAt);
+      if (own) summary.effective = { ...summary.effective, ...own };
       // session: the activity's own totals
       summary.startUnix ??= num(2) != null ? num(2)! + FIT_EPOCH : undefined;
       summary.sport ??= num(5); summary.subSport ??= num(6);

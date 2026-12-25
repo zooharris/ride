@@ -1,3 +1,4 @@
+import { onScale } from './metrics';
 import { describe, expect, it } from 'vitest';
 import { HR_ZONES, POWER_ZONES, defaultHrZoneTops, footHrZones, footLthr, hrZone, ladderFor, ladderPcts, ladderTops, powerToHrFraction, powerZone, rideHrZones, ridePowerZones, validTops, zoneTable } from './zones';
 import { bandBpm, bandFractions, bandTssPerHour, bandZoneWords, stepBand, walkBand } from './foot';
@@ -5,6 +6,7 @@ import { flattenSteps, formatDuration, renderIntervalsText, workoutStats } from 
 import { addDays, estimatedRideTss, fitnessSeries, hrIntensity, hrTss, looksLikeADrive, powerTss, rideIntensity, rideTss } from './load';
 import { hrToPowerFraction } from './zones';
 import { scoreRide } from './compliance';
+import { inFamily } from './metrics';
 import { bandOf, formScore, readiness } from './readiness';
 import type { Profile, Ride, Wellness, Workout } from './types';
 
@@ -124,16 +126,19 @@ describe('zones', () => {
 });
 
 describe('workout', () => {
-  it('computes duration, TSS, IF and dominant zone', () => {
+  it('computes duration, load, intensity and dominant zone, in each family', () => {
     const s = workoutStats(sweetSpot.blocks);
     expect(s.seconds).toBe(600 + 3 * 900 + 600);
-    // 30 min at 0.90 = 40.5, warm-up, recoveries and cool-down add 15.5
-    expect(s.tss).toBe(56);
+    expect(s.tss).toBe(63);
+    expect(workoutStats(sweetSpot.blocks, 'effective').tss).toBe(55);
+    // As a plan built before Stage 2 is still scored: 30 min at 0.90 = 40.5, warm-up, recoveries and cool-down add 15.5.
+    expect(onScale({ family: 'effective', scoring: 'steps' }, () => workoutStats(sweetSpot.blocks).tss)).toBe(56);
     expect(s.intensityFactor).toBeGreaterThan(0.7);
     expect(s.dominantZone).toBe(3);
   });
-  it('an hour at FTP is 100 TSS', () => {
+  it('an hour at FTP is a load of 100, in both families', () => {
     expect(workoutStats([{ kind: 'step', seconds: 3600, intensity: 1 }]).tss).toBe(100);
+    expect(workoutStats([{ kind: 'step', seconds: 3600, intensity: 1 }], 'effective').tss).toBe(100);
   });
   it('formats durations the way Intervals.icu reads them', () => {
     expect(formatDuration(90)).toBe('1m30s');
@@ -143,11 +148,28 @@ describe('workout', () => {
   });
   it('renders power text with % FTP and repeats', () => {
     const t = renderIntervalsText(sweetSpot, 'power');
-    expect(t).toContain('- Warm up 10m 55%');
+    expect(t).toContain('- Warm up 10m 10-55%');
     expect(t).toContain('Sweet spot 3x');
-    expect(t).toContain('- 10m 88-92%');
-    expect(t).toContain('- 5m 50%');
+    expect(t).toContain('- 10m 87-93%');
+    expect(t).toContain('- 5m 10-55%');
     expect(t).not.toContain('LTHR');
+  });
+  it('no step or set of any Library ride carries a digit in its name, in either version, by power or heart rate; the ride keeps its own names', async () => {
+    const { nameInWords } = await import('./workout'), { LIBRARY } = await import('../library/workouts'), { rideVersion } = await import('./ranges');
+    expect(['Ladder 3 min', 'Zone 2, quick feet', 'VO2max 1 of 5', '30/15s', '20/40s', 'Sweet spot, 75 rpm', 'Cadence 110', 'Sets of 8-10', '5x5', 'Hard'].map(nameInWords))
+      .toEqual(['Ladder three min', 'Zone two, quick feet', 'VO two max one of five', 'thirty fifteen seconds', 'twenty forty seconds', 'Sweet spot, seventy-five rpm', 'Cadence one hundred ten', 'Sets of eight to ten', 'five five', 'Hard']);
+    let named = 0;
+    for (const w of LIBRARY.filter((x) => x.kind === 'ride')) {
+      const before = JSON.stringify(w);
+      for (const where of ['trainer', 'outdoor'] as const) for (const basis of w.bases) for (const line of renderIntervalsText(rideVersion(w, where, 200), basis).split('\n').filter(Boolean)) {
+        // What is left once the length, target and cadence are taken off a step, and the count off a set, is the name.
+        const name = line.startsWith('- ') ? line.slice(2).replace(/ ?(?:\d+h)?(?:\d+m)?(?:\d+s)? (?:freeride|[\d-]+%(?: LTHR)?)(?: \d+rpm)?$/, '') : line.replace(/ \d+x$/, '');
+        expect(name, `${w.name}: ${line}`).not.toMatch(/\d/);
+        if (name) named++;
+      }
+      expect(JSON.stringify(w)).toBe(before);
+    }
+    expect(named).toBeGreaterThan(3000);
   });
   it('renders HR text entirely in % LTHR', () => {
     const t = renderIntervalsText(sweetSpot, 'hr');
@@ -211,6 +233,17 @@ describe('compliance', () => {
   });
   it('nailed when within 10%', () => {
     expect(scoreRide(sweetSpot, ride(planned.seconds, planned.tss)).verdict).toBe('nailed');
+  });
+  it('nailed only within 10% either side, for time and for load, whichever metrics lead', () => {
+    const f = (time: number, load: number, family: 'conventional' | 'effective') => {
+      const p = workoutStats(sweetSpot.blocks, family), r = { ...ride(p.seconds * time, p.tss * load), effectiveLoad: p.tss * load };
+      return inFamily(family, () => scoreRide(sweetSpot, r));
+    };
+    for (const fam of ['conventional', 'effective'] as const) {
+      expect(f(1.51, 0.92, fam)).toMatchObject({ verdict: 'done' }); expect(f(1.51, 0.92, fam).reason).toContain('151% of the time');
+      for (const [t, l] of [[1.12, 1], [1, 1.12], [0.88, 1], [1, 0.88]]) expect(f(t, l, fam).verdict).toBe('done');
+      for (const [t, l] of [[1.09, 1.09], [0.91, 0.91], [1.09, 0.91]]) expect(f(t, l, fam).verdict).toBe('nailed');
+    }
   });
   it('partial when half the time', () => {
     expect(scoreRide(sweetSpot, ride(planned.seconds * 0.45, planned.tss * 0.4)).verdict).toBe('partial');
@@ -344,7 +377,7 @@ describe('library', () => {
       expect(ids.has(w.id), `duplicate id ${w.id}`).toBe(false);
       ids.add(w.id);
       const s = workoutStats(w.blocks);
-      expect(s.seconds, w.name).toBeGreaterThan(20 * 60);
+      expect(s.seconds, w.name).toBeGreaterThanOrEqual(20 * 60);
       expect(s.seconds, w.name).toBeLessThanOrEqual(6 * 3600 + 60);
       expect(s.tss, w.name).toBeGreaterThan(5);
       expect(w.purpose.length, w.name).toBeGreaterThan(40);
@@ -412,15 +445,20 @@ describe('ready-made sessions', () => {
 describe('no minimum on recovery', () => {
   it('recovery-family rides lose their floors and render with a token floor', async () => {
     const { LIBRARY } = await import('../library/workouts');
-    const { renderIntervalsText, stepTargets } = await import('./workout');
+    const { relaxFloors, renderIntervalsText, stepTargets } = await import('./workout');
     const easy = LIBRARY.find((w) => w.family === 'recovery' && w.id === 'lib-spin-30')!;
     const steps = easy.blocks.flatMap((b) => (b.kind === 'step' ? [b] : b.steps));
     expect(steps.every((s) => s.noFloor)).toBe(true);
     expect(renderIntervalsText(easy, 'power')).toMatch(/ 10-\d+%/);
     expect(renderIntervalsText(easy, 'hr')).toMatch(/ 20-\d+% LTHR/);
     expect(stepTargets(steps[0], { ftp: 200, lthr: 150 } as never).watts).toMatch(/^up to \d+$/);
-    const hard = LIBRARY.find((w) => w.family === 'threshold')!;
-    expect(hard.blocks.flatMap((b) => (b.kind === 'step' ? [b] : b.steps)).some((s) => s.noFloor)).toBe(false);
+    // Only easy riding has no floor, in every ride: an effort always has one (easy riding is "up to 55%" everywhere since 24 Dec 2026).
+    for (const w of LIBRARY.filter((x) => x.kind === 'ride')) for (const s of w.blocks.flatMap((b) => (b.kind === 'step' ? [b] : b.steps))) if (s.noFloor) expect(s.intensityHigh ?? s.intensity, `${w.name}: ${s.label}`).toBeLessThanOrEqual(0.55);
+    // A recovery ride's floors go; its harder steps, and every step of a harder ride, keep theirs.
+    const step = (intensity: number, intensityHigh: number) => ({ kind: 'step' as const, seconds: 300, intensity, intensityHigh });
+    const of = (family: 'recovery' | 'threshold') => relaxFloors({ ...easy, family, blocks: [step(0.45, 0.55), step(0.97, 1.03)] }).blocks.map((b) => b.kind === 'step' && !!b.noFloor);
+    expect(of('recovery')).toEqual([true, false]);
+    expect(of('threshold')).toEqual([false, false]);
   });
   it('a walk with no minimum is estimated as a stroll', async () => {
     const { estimateSessionTss } = await import('./sessions');

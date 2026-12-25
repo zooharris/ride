@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { NumberRow } from './activityNumbers';
-import { columnsFor, groupNumbers, placeCells, type NumberCell } from './numberGroups';
+import { columnsFor, groupNumbers, placeCells, quietGroup, type NumberCell } from './numberGroups';
 import { useWidth } from './useWidth';
 
 /**
@@ -20,7 +20,7 @@ export function NumbersGrid({ rows }: { rows: NumberRow[] }) {
       {groups.map((g) => {
         const place = placeCells(g.cells, cols);
         return (
-          <div key={g.name} class="ng-group">
+          <div key={g.name} class={`ng-group${g.name === quietGroup() ? ' quiet' : ''}`}>
             <h3 class="ng-head">{g.name}</h3>
             <div class="ng-cells panel" style={`grid-template-columns:repeat(${cols},minmax(0,1fr))`}>
               {g.cells.map((c, i) => <Cell key={c.label} cell={c} span={place[i].span} top={place[i].row > 0} left={place[i].col > 0} right={place[i].col + place[i].span >= cols && place[i].col > 0} open={open === c.label} setOpen={setOpen} />)}
@@ -31,6 +31,12 @@ export function NumbersGrid({ rows }: { rows: NumberRow[] }) {
     </div>
   );
 }
+
+/** An explanation ends as a sentence does; the glossary's short lines carry no full stop, for the places that go on after them. */
+const sentence = (s: string) => (/[.!?]$/.test(s) ? s : `${s}.`);
+
+/** The lesson in Help that teaches a number, linked from its pop-up. */
+const LESSON: Record<string, string> = { 'Effective Power': 'effective-power', 'Peak STC use': 'stc', 'FTP used for this ride': 'ftp-steady-state' };
 
 function Cell({ cell, span, top, left, right, open, setOpen }: { cell: NumberCell; span: number; top: boolean; left: boolean; right: boolean; open: boolean; setOpen: (k: string | null) => void }) {
   const btn = useRef<HTMLButtonElement>(null);
@@ -53,7 +59,7 @@ function Cell({ cell, span, top, left, right, open, setOpen }: { cell: NumberCel
         {cell.explain && <button ref={btn} class="pc-i ng-i" aria-label={`What ${cell.label.toLowerCase()} means`} aria-expanded={open} aria-controls={`${id}-explain`} onClick={() => setOpen(open ? null : cell.label)}>i</button>}
       </div>
       <b class="ng-value num">{cell.value}</b>
-      {open && cell.explain && <div class={`pc-pop small ng-pop${right ? ' right' : ''}`} id={`${id}-explain`} role="note" ref={pop}>{cell.explain}</div>}
+      {open && cell.explain && <div class={`pc-pop small ng-pop${right ? ' right' : ''}`} id={`${id}-explain`} role="note" ref={pop}>{sentence(cell.explain)}{LESSON[cell.label] && <> <a href={`#/help/${LESSON[cell.label]}`}>Learn more</a></>}</div>}
     </div>
   );
 }

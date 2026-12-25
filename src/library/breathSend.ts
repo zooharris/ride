@@ -1,5 +1,6 @@
 import type { Profile, Workout, WorkoutBlock, WorkoutStep } from '../engine/types';
 import { stepBreath } from '../engine/workout';
+import { kindOf, rideVersion, widthOf, withWatts, type Where } from '../engine/ranges';
 import { breathZones } from '../engine/zones';
 import { BREATH_SHORT_S, type BreathPowerTable } from '../player/breathControl';
 
@@ -55,24 +56,29 @@ export function canSendByBreath(w: Workout, p: Profile | undefined, table: Breat
 export const BREATH_SEND_NEEDS = 'Ride by breathing on the trainer a few times first, so Antogo knows the watts your breathing zones match.';
 
 /**
- * The ride as power targets from the learned table: each steered step a band of 3% either side of the watts that held
- * its breathing zone (a ceiling step keeps no floor); short steps as planned.
+ * The ride as power targets from the learned table: each steered step a range about the watts that held its breathing
+ * zone, as wide as a power target of that kind is in the ride's version (a ceiling step keeps no floor); short steps as
+ * planned. `w` is a ride as shown (engine/ranges); one that is not is taken in the trainer's version.
  */
 export function breathPowerVersion(w: Workout, p: Profile, table: BreathPowerTable): Workout {
+  const ride = w.shown ? w : rideVersion(w, 'trainer', p.ftp), where = ride.shown?.where ?? 'trainer';
+  const r = (x: number) => Math.round(x * 1000) / 1000;
   const one = (s: WorkoutStep): WorkoutStep => {
-    if (s.seconds < BREATH_SHORT_S) return s;
+    if (s.seconds < BREATH_SHORT_S || s.allOut) return s;
     const b = stepBreath(s, p);
     const watts = b ? table[b.zone]?.watts : undefined;
     if (!watts || !(p.ftp > 0)) return s;
-    const f = watts / p.ftp;
-    const r = (x: number) => Math.round(x * 1000) / 1000;
-    return s.noFloor ? { ...s, intensity: r(f * 1.03), intensityHigh: undefined } : { ...s, intensity: r(f * 0.97), intensityHigh: r(f * 1.03) };
+    const f = watts / p.ftp, half = widthOf(kindOf(Math.max(f, 0.56)), s.seconds, where) / 2;
+    const { watts: _w, ...rest } = s;
+    return s.noFloor ? { ...rest, intensity: r(f), intensityHigh: r(f * 1.03), mid: f } : { ...rest, intensity: r(f - half), intensityHigh: r(f + half), mid: f };
   };
-  return { ...w, blocks: w.blocks.map((b): WorkoutBlock => (b.kind === 'step' ? one(b) as WorkoutBlock : { ...b, steps: b.steps.map(one) })) };
+  const blocks = ride.blocks.map((b): WorkoutBlock => (b.kind === 'step' ? one(b) as WorkoutBlock : { ...b, steps: b.steps.map(one) }));
+  return { ...ride, blocks: withWatts(blocks, p.ftp, where) };
 }
 
-/** The ride exactly as a send would shape it: by breathing as power from the table, each step's breathing text added. */
-export function shapedForSend(w: Workout, basis: 'power' | 'hr' | 'breath', p: Profile | undefined, table: BreathPowerTable): { workout: Workout; targets: 'power' | 'hr' } {
+/** The ride exactly as a send would shape it: the version chosen; by breathing, as power from the table; each step's breathing text added. */
+export function shapedForSend(w: Workout, basis: 'power' | 'hr' | 'breath', p: Profile | undefined, table: BreathPowerTable, where: Where = 'trainer'): { workout: Workout; targets: 'power' | 'hr' } {
   const byBreath = basis === 'breath' && !!p && canSendByBreath(w, p, table);
-  return { workout: withBreathText(byBreath ? breathPowerVersion(w, p!, table) : w, p), targets: byBreath ? 'power' : basis === 'breath' ? (w.bases.includes('hr') ? 'hr' : 'power') : basis };
+  const ride = rideVersion(w, where, p?.ftp);
+  return { workout: withBreathText(byBreath ? breathPowerVersion(ride, p!, table) : ride, p), targets: byBreath ? 'power' : basis === 'breath' ? (w.bases.includes('hr') ? 'hr' : 'power') : basis };
 }

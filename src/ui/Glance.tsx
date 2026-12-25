@@ -1,8 +1,13 @@
+import { fullNameTip } from './glossary';
+import { plural } from '../engine/plural';
+import { metricNames, midSentence } from '../engine/metrics';
+import { SOURCE_MARK } from '../engine/sourceMarks';
 import { useEffect, useState } from 'preact/hooks';
 import { useWidth } from './useWidth';
 import type { SessionKind } from '../engine/types';
 import { today } from '../engine/load';
 import { fmtDate } from './derived';
+import { planWeekLabels } from './axisLabels';
 import { hoursLabel, type WeekSummary } from './week';
 import { KIND_ICON } from './icons';
 
@@ -22,6 +27,9 @@ export function useNarrow(px: number): boolean {
   return n;
 }
 
+/** What was done in the week beside its plan, when anything was. */
+const notPlanned = (w: WeekSummary): string => (w.doneTss > w.ofPlanTss ? ` · ${w.doneTss - w.ofPlanTss} more not planned` : '');
+
 /**
  * The week at a glance: a cell per day with each session's kind icon (filled on
  * a tint when done, a dashed outline when planned, grey when missed), a tick
@@ -32,7 +40,7 @@ export function WeekStrip({ week }: { week: WeekSummary }) {
   const t = today();
   // How many icons fit in a day's box: four on a computer, two on a phone; beyond that the last place says +n.
   const small = useNarrow(420), fit = small ? 2 : 4;
-  const pct = week.plannedTss ? Math.min(100, (week.doneTss / week.plannedTss) * 100) : 0;
+  const pct = week.plannedTss ? Math.min(100, (week.ofPlanTss / week.plannedTss) * 100) : 0;
   return (
     <section class="weekstrip" aria-label="This week">
       <div class="ws-days">
@@ -58,12 +66,12 @@ export function WeekStrip({ week }: { week: WeekSummary }) {
         })}
       </div>
       <div class="ws-load">
-        <div class="ws-track" role="img" aria-label={`${week.doneTss} of ${week.plannedTss} planned training load done`}>
+        <div class="ws-track" role="img" aria-label={`${week.ofPlanTss} of ${week.plannedTss} planned ${midSentence(metricNames().load)} done`}>
           <div class="ws-fill" style={`width:${pct}%`} />
         </div>
         {week.sessionsPlanned > 0
-          ? <p class="small muted"><b class="num" style="color:var(--ink)">{week.doneTss}</b> of {week.plannedTss} TSS planned · {week.sessionsDone} of {week.sessionsPlanned} planned sessions done · {hoursLabel(week.doneMinutes)} of {hoursLabel(week.plannedMinutes)}</p>
-          : <p class="small muted">This week: <b class="num" style="color:var(--ink)">{week.doneTss}</b> training load (TSS) in {hoursLabel(week.doneMinutes)}. Nothing planned yet.</p>}
+          ? <p class="small muted"><b class="num" style="color:var(--ink)">{week.ofPlanTss}</b> of {week.plannedTss} <span title={fullNameTip('load')}>{midSentence(metricNames().load)}</span> · {week.sessionsDone} of {week.sessionsPlanned} planned sessions done · {hoursLabel(week.ofPlanMinutes)} of {hoursLabel(week.plannedMinutes)}{notPlanned(week)}</p>
+          : <p class="small muted">This week: <b class="num" style="color:var(--ink)">{week.doneTss}</b> <span title={fullNameTip('load')}>{midSentence(metricNames().load)}</span> in {hoursLabel(week.doneMinutes)}. Nothing planned yet.</p>}
       </div>
     </section>
   );
@@ -97,8 +105,8 @@ export function WeekBar({ week, children }: { week: WeekSummary; children?: prea
       <div class="wb-title">
         <h2>{fmtDate(week.start, { month: 'short', day: 'numeric' })} – {fmtDate(week.days[6].date, { month: 'short', day: 'numeric' })}</h2>
         <div class="wb-stats small muted">
-          <span title="Hours done of hours planned"><b class="num">{hoursLabel(week.doneMinutes)}</b> of {hoursLabel(week.plannedMinutes)}</span>
-          <span title="Training load (TSS) done of planned"><b class="num">{week.doneTss}</b> of {week.plannedTss} TSS</span>
+          <span title="Hours done of hours planned"><b class="num">{hoursLabel(week.ofPlanMinutes)}</b> of {hoursLabel(week.plannedMinutes)}</span>
+          <span title={`Done, of planned. ${fullNameTip('load')}`}><b class="num">{week.ofPlanTss}</b> of {week.plannedTss} {midSentence(metricNames().load)}{notPlanned(week)}</span>
           <KindStack week={week} width={120} />
         </div>
       </div>
@@ -120,7 +128,7 @@ export function Sparkline({ values, color = 'var(--aqua)', width = 72, height = 
   const last = pts[pts.length - 1];
   return (
     <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} role="img" aria-label={label ?? 'trend'} style="display:block;overflow:visible">
-      {(marks ?? []).map((i) => <line key={i} class="spark-mark" x1={x(i - 0.5)} x2={x(i - 0.5)} y1={0} y2={height} stroke="var(--ink-3)" stroke-width="1" stroke-dasharray="2 2" />)}
+      {(marks ?? []).map((i) => <line key={i} class="spark-mark" x1={x(i - 0.5)} x2={x(i - 0.5)} y1={0} y2={height} stroke={SOURCE_MARK.stroke} stroke-width={SOURCE_MARK.width} stroke-dasharray={SOURCE_MARK.dash} />)}
       <path d={d} fill="none" stroke={color} stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round" />
       <circle cx={x(last.i)} cy={y(last.v)} r="2.4" fill={color} />
     </svg>
@@ -137,9 +145,10 @@ const BAND_LINES: Record<Band, string[]> = { go: ['Ready'], ease: ['Ease off', '
 /** The readiness score as the brand's dial: a 270° gauge open at the bottom, filled to the score in the band's colour. */
 /**
  * `waiting`: the score rests on form alone because the morning's numbers have not arrived (or were
- * set aside). The dial goes grey and says Waiting, so it does not read as a real verdict.
+ * set aside). The dial goes grey and says Waiting, so it does not read as a real verdict. No `score`: too early to say, so the dial has no figure.
  */
-export function ReadinessDial({ score, band, size = 156, waiting = false }: { score: number; band: Band; size?: number; waiting?: boolean }) {
+export function ReadinessDial({ score: given, band, size = 156, waiting = false }: { score?: number; band: Band; size?: number; waiting?: boolean }) {
+  const score = given ?? 0, early = given == null;
   const r = 40, cx = 50, cy = 50, sweep = 270, start = 135;   // degrees, measured clockwise from 3 o'clock
   const arc = (from: number, to: number) => {
     const a0 = (from * Math.PI) / 180, a1 = (to * Math.PI) / 180;
@@ -147,16 +156,14 @@ export function ReadinessDial({ score, band, size = 156, waiting = false }: { sc
     return `M${x0.toFixed(2)} ${y0.toFixed(2)}A${r} ${r} 0 ${to - from > 180 ? 1 : 0} 1 ${x1.toFixed(2)} ${y1.toFixed(2)}`;
   };
   const end = start + (sweep * Math.max(0, Math.min(100, score))) / 100;
-  const ticks = [55, 75].map((v) => start + (sweep * v) / 100);
   // The band word must fit inside the ring: anything longer than one short word goes on two lines.
-  const lines = waiting ? ['Waiting'] : BAND_LINES[band];
+  const lines = early ? ['Too early', 'to say'] : waiting ? ['Waiting'] : BAND_LINES[band];
   const arcColour = waiting ? 'var(--ink-3)' : BAND_ARC[band];
   return (
-    <svg viewBox="0 0 100 100" width={size} height={size} role="img" aria-label={waiting ? `Readiness ${score} of 100, from form alone: waiting for this morning's numbers` : `Readiness ${score} of 100: ${BAND_WORD[band]}`} style="display:block;flex:0 0 auto">
+    <svg viewBox="0 0 100 100" width={size} height={size} role="img" aria-label={early ? 'Readiness: too early to say' : waiting ? `Readiness ${score} of 100, from form alone: waiting for this morning's numbers` : `Readiness ${score} of 100: ${BAND_WORD[band]}`} style="display:block;flex:0 0 auto">
       <path d={arc(start, start + sweep)} fill="none" stroke="var(--bg-3)" stroke-width="9" stroke-linecap="round" />
       {score > 0 && <path d={arc(start, Math.max(start + 0.5, end))} fill="none" stroke={arcColour} stroke-width="9" stroke-linecap="round" class="dial-fill" opacity={waiting ? 0.35 : undefined} />}
-      {ticks.map((a) => { const t = (a * Math.PI) / 180; return <line key={a} x1={cx + 33 * Math.cos(t)} y1={cy + 33 * Math.sin(t)} x2={cx + 36 * Math.cos(t)} y2={cy + 36 * Math.sin(t)} stroke="var(--ink-3)" stroke-width="1" />; })}
-      <text x="50" y={lines.length > 1 ? 50 : 53} text-anchor="middle" font-size="25" font-weight="700" fill={waiting ? 'var(--ink-3)' : 'var(--ink)'} style="letter-spacing:-0.02em;font-variant-numeric:tabular-nums">{score}</text>
+      <text x="50" y={lines.length > 1 ? 50 : 53} text-anchor="middle" font-size="25" font-weight="700" fill={waiting ? 'var(--ink-3)' : 'var(--ink)'} style="letter-spacing:-0.02em;font-variant-numeric:tabular-nums">{early ? '–' : score}</text>
       <text x="50" y={lines.length > 1 ? 61 : 66} text-anchor="middle" font-size="6.4" font-weight="600" fill={waiting ? 'var(--ink-3)' : BAND_COLOR[band]} style="text-transform:uppercase;letter-spacing:.05em">
         {lines.map((l, i) => <tspan key={i} x="50" dy={i ? 7.4 : 0}>{l}</tspan>)}
       </text>
@@ -166,7 +173,7 @@ export function ReadinessDial({ score, band, size = 156, waiting = false }: { sc
 }
 
 export type PlanPhaseKey = 'base' | 'build' | 'peak' | 'taper' | 'recovery';
-export const PHASE_COLOR: Record<Exclude<PlanPhaseKey, 'recovery'>, string> = { base: 'var(--info)', build: 'var(--accent)', peak: 'var(--today)', taper: 'var(--z1)' };
+export const PHASE_COLOR: Record<Exclude<PlanPhaseKey, 'recovery'>, string> = { base: 'var(--phase-base)', build: 'var(--accent)', peak: 'var(--today)', taper: 'var(--z1)' };
 export const PHASE_WORD: Record<PlanPhaseKey, string> = { base: 'Base', build: 'Build', peak: 'Peak', taper: 'Taper', recovery: 'Recovery' };
 interface TLWeek { start: string; phase: PlanPhaseKey; label?: string; tss: number }
 
@@ -201,20 +208,20 @@ export function PlanTimeline({ weeks, goalDate, event, bars = false, height }: {
   const h = hover;
   return (
     <div class="timeline" style="position:relative" ref={box}>
-      <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} style="display:block;width:100%" role="img" aria-label={`Plan of ${n} weeks: ${phasesUsed.map((p) => PHASE_WORD[p]).join(', ')}`}
+      <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} style="display:block;width:100%" role="img" aria-label={`Plan of ${plural(n, 'week')}: ${phasesUsed.map((p) => PHASE_WORD[p]).join(', ')}`}
         onMouseMove={(e) => { const r = (e.currentTarget as SVGSVGElement).getBoundingClientRect(); const px = ((e.clientX - r.left) / r.width) * W; const i = Math.floor((px - padL) / cw); setHover(i >= 0 && i < n ? i : null); }}
         onMouseLeave={() => setHover(null)}>
         {bars && [0, step, 2 * step, 3 * step].filter((v) => v <= top).map((v) => <g key={v}><line x1={padL} x2={W - padR} y1={y(v)} y2={y(v)} stroke="var(--grid)" stroke-dasharray="2 4" /><text x={padL - 5} y={y(v) + 3} font-size="10" text-anchor="end" fill="var(--ink-3)">{v}</text></g>)}
-        {bars && <text transform={`translate(9 ${(H - padB) / 2 + padT}) rotate(-90)`} fill="var(--ink-3)" font-size="10" text-anchor="middle">planned TSS a week</text>}
+        {bars && <text transform={`translate(9 ${(H - padB) / 2 + padT}) rotate(-90)`} fill="var(--ink-3)" font-size="10" text-anchor="middle"><title>{fullNameTip('load')}</title>planned {midSentence(metricNames().load)} a week</text>}
         {weeks.map((w, i) => {
           const x = padL + i * cw + gap / 2, cwid = cw - gap;
           if (bars) { const yy = y(w.tss); return <rect key={w.start} x={x} y={yy} width={cwid} height={Math.max(1, H - padB - yy)} rx="2" fill={colours[i]} fill-opacity={i < todayIdx ? 0.45 : h === i ? 1 : 0.85} />; }
           const full = H - padT - padB, hh = w.phase === 'recovery' ? full * 0.5 : full;
           return <rect key={w.start} x={x} y={padT + full - hh} width={cwid} height={hh} rx="2" fill={colours[i]} fill-opacity={i < todayIdx ? 0.45 : h === i ? 1 : 0.85} />;
         })}
-        {todayIdx >= 0 && (() => { const x = padL + todayIdx * cw + cw / 2; return <g><line x1={x} x2={x} y1={padT - 2} y2={H - padB + 2} stroke="var(--ink)" stroke-width="1.5" /><text x={x} y={H - 1} font-size="10" text-anchor="middle" fill="var(--ink-2)">today</text></g>; })()}
+        {todayIdx >= 0 && (() => { const x = padL + todayIdx * cw + cw / 2; return <g><line x1={x} x2={x} y1={padT - 2} y2={H - padB + 2} stroke="var(--ink)" stroke-width="1.5" /><text x={Math.max(14, Math.min(W - 14, x))} y={bars ? H - 6 : H - 3} font-size="10" text-anchor="middle" fill="var(--ink-2)">today</text></g>; })()}
         {event && <g><line x1={W - padR + 4} x2={W - padR + 4} y1={padT} y2={H - padB} stroke="var(--today)" stroke-width="1.5" /><path d={`M${W - padR + 4} ${padT}l8 3.5l-8 3.5z`} fill="var(--today)" /></g>}
-        {bars && weeks.map((w, i) => (i === 0 || i === n - 1 || i % Math.ceil(n / 6) === 0) && i !== todayIdx ? <text key={`x${i}`} x={padL + i * cw + cw / 2} y={H - 6} font-size="10" text-anchor="middle" fill="var(--ink-3)">{new Date(w.start + 'T00:00:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}</text> : null)}
+        {bars && planWeekLabels(weeks.map((w) => new Date(w.start + 'T00:00:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric' })), { x0: padL, colW: cw, max: W }, todayIdx).map((l) => <text key={`x${l.i}`} x={l.x} y={H - 6} font-size="10" text-anchor={l.anchor} fill="var(--ink-3)">{l.text}</text>)}
       </svg>
       <div class="row wrap faint small" style="gap:4px 14px;margin-top:4px">
         {phasesUsed.filter((p) => p !== 'recovery').map((p) => <span key={p}><span class="sw-dot" style={`background:${PHASE_COLOR[p as Exclude<PlanPhaseKey, 'recovery'>]}`} /> {PHASE_WORD[p]}</span>)}
@@ -223,7 +230,7 @@ export function PlanTimeline({ weeks, goalDate, event, bars = false, height }: {
       </div>
       {h != null && (
         <div class="panel small" style="position:absolute;top:0;right:0;padding:6px 10px;pointer-events:none;max-width:75%">
-          <b>Week of {fmtDate(weeks[h].start, { month: 'short', day: 'numeric' })}</b> · {weeks[h].label || PHASE_WORD[weeks[h].phase]} · {weeks[h].tss} TSS planned
+          <b>Week of {fmtDate(weeks[h].start, { month: 'short', day: 'numeric' })}</b> · {weeks[h].label || PHASE_WORD[weeks[h].phase]} · {metricNames().load} planned: {weeks[h].tss}
         </div>
       )}
     </div>

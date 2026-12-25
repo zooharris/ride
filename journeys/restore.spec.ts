@@ -157,6 +157,9 @@ test('in step, an old file restored the ordinary way: nothing newer is replaced'
 });
 
 test('in step, "put everything back as it was": warned first, then the backup wins', async ({ page, browser }, info) => {
+  // Two or three devices, each restored, reloaded and combined: about 65 seconds on Apple's engine on GitHub's usual machines, and over
+  // the ordinary 90 on a slow one (24 Dec 2026: the same code built 1.5 times slower there that night). Each step keeps its own limit.
+  test.setTimeout(180_000);
   const a = await firstDeviceWithAnOldFile(page);
   // A second device, in step, to see that the backup's version reaches it too.
   const b = await newDevice(browser, info, a.s.ledger);
@@ -171,6 +174,10 @@ test('in step, "put everything back as it was": warned first, then the backup wi
   const asked: string[] = [];
   await answers(page, asked);
   await section(page);
+  // The saved copy is read late after the restore, as on a busy machine (15 Dec 2026: this journey timed out now and
+  // then when many ran at once). The plan made after the backup comes back only with that round; the Plan page, opened
+  // before it, must list the plan when it arrives, not only on the next visit.
+  await page.route('https://intervals.icu/**/events*', async (route) => { if (route.request().method() === 'GET') await new Promise((r) => setTimeout(r, 3_000)); await route.fallback(); });
   await reloads(page, () => page.getByLabel('Put everything back as it was').setInputFiles(a.oldFile));
   expect(asked[0]).toMatch(/^This backup was made on .+ \(today\)\./);
   expect(asked[0]).toContain('on every device kept in step');
@@ -178,6 +185,7 @@ test('in step, "put everything back as it was": warned first, then the backup wi
   await nameIs(page, a.oldName);
   // What was added since (the plan) stays, as the warning said.
   await hasPlan(page);
+  await page.unroute('https://intervals.icu/**/events*');
   await syncNow(page, a.s);
   await syncNow(b.page, b.s);
   await b.page.reload();
@@ -208,6 +216,9 @@ test('a file newer than the saved copy: its newer data reaches the others', asyn
 });
 
 test('two new devices restored from different files, then joined: the newer of each thing on both', async ({ page, browser }, info) => {
+  // Two or three devices, each restored, reloaded and combined: about 65 seconds on Apple's engine on GitHub's usual machines, and over
+  // the ordinary 90 on a slow one (24 Dec 2026: the same code built 1.5 times slower there that night). Each step keeps its own limit.
+  test.setTimeout(180_000);
   const a = await firstDeviceWithAnOldFile(page);
   const newerFile = await backupFile(page);
   // A different account's saved copy starts empty: the first device to arrive writes it.

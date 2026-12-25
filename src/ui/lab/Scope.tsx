@@ -56,7 +56,8 @@ export interface StripPart { x0: number; x1: number; label: string; color: strin
 export interface Stack { xs: number[]; barW: number; parts: Array<{ name: string; color: string; vals: number[] }> }
 /** `labelAt`: which end of the band its name sits at (the right unless a line runs through it there). */
 export interface Band { y0: number; y1: number; label?: string; color: string; axis?: 0 | 1; opacity?: number; labelAt?: 'left' | 'right' }
-export interface Rule { y?: number; x?: number; label?: string; dash?: string; color?: string; axis?: 0 | 1 }
+/** `title`: said on hover and to a screen reader, for an upright rule with no label (a change of source, 15 Dec 2026). */
+export interface Rule { y?: number; x?: number; label?: string; dash?: string; color?: string; axis?: 0 | 1; title?: string; cls?: string }
 
 export interface ScopeProps {
   x0: number; x1: number;
@@ -242,9 +243,10 @@ export function Scope(p: ScopeProps) {
         })}
         {(p.rules ?? []).map((r, k) => r.y != null
           ? <g key={`r${k}`}><line x1={padL} x2={padL + pw} y1={Y(r.y, r.axis)} y2={Y(r.y, r.axis)} stroke={r.color ?? 'var(--ink-2)'} stroke-width="1" stroke-dasharray={r.dash ?? '5 4'} />{r.label && <text class="sc-lab" x={padL + pw - 5} y={Y(r.y, r.axis) - 4} text-anchor="end">{r.label}</text>}</g>
-          : r.x != null && r.x >= p.x0 && r.x <= p.x1 ? <g key={`r${k}`}><line x1={X(r.x)} x2={X(r.x)} y1={padT} y2={padT + ph} stroke={r.color ?? 'var(--ink-2)'} stroke-width="1" stroke-dasharray={r.dash ?? '2 3'} />{r.label && <text class="sc-lab" x={X(r.x) + (X(r.x) > padL + pw - 90 ? -4 : 4)} y={padT + 11} text-anchor={X(r.x) > padL + pw - 90 ? 'end' : 'start'}>{r.label}</text>}</g> : null)}
+          : r.x != null && r.x >= p.x0 && r.x <= p.x1 ? <g key={`r${k}`}><line class={r.cls} x1={X(r.x)} x2={X(r.x)} y1={padT} y2={padT + ph} stroke={r.color ?? 'var(--ink-2)'} stroke-width="1" stroke-dasharray={r.dash ?? '2 3'}>{r.title && <title>{r.title}</title>}</line>{r.label && <text class="sc-lab" x={X(r.x) + (X(r.x) > padL + pw - 90 ? -4 : 4)} y={padT + 11} text-anchor={X(r.x) > padL + pw - 90 ? 'end' : 'start'}>{r.label}</text>}</g> : null)}
         {/* A title too long for a narrow chart keeps as many of its parts as fit (29 Nov 2026: titles ran off a phone's chart); the first part alone is squeezed if it must be. */}
-        {p.title && (() => { const room = pw - (p.yUnit ? 4 : 0) - 4, wide = (t: string) => t.length * 8.4; const parts = p.title!.split(' · '); while (parts.length > 1 && wide(parts.join(' · ')) > room) parts.pop(); const t = parts.join(' · ');
+        {p.title && (() => { const room = pw - (p.yUnit ? 4 : 0) - 4, wide = (t: string) => t.length * 8.4; const parts = p.title!.split(' · '); while (parts.length > 1 && wide(parts.join(' · ')) > room) parts.pop(); let t = parts.join(' · '); if (wide(t) * 0.8 > room && t.includes(', ')) t = t.split(', ')[0];   // squeezed past reading on the smallest iPhones: its first words, whole (the rest is read out)
+         
           return <text class="sc-title" x={padL + (p.yUnit ? 4 : 0)} y={padT - 8} {...(wide(t) > room ? { textLength: room, lengthAdjust: 'spacingAndGlyphs' } : {})}><title>{p.title}</title>{t}</text>; })()}
         {(p.notes ?? []).filter((n) => n.x >= p.x0 && n.x <= p.x1).map((n, k) => { const nx = X(n.x), ny = Y(n.y, n.axis), left = nx > padL + pw * 0.6; return <g key={`n${k}`}><circle cx={nx} cy={ny} r="5" fill="none" stroke={n.color ?? 'var(--ink)'} stroke-width="1.5" /><line x1={nx} y1={ny + 6} x2={nx} y2={ny + 22} stroke={n.color ?? 'var(--ink)'} stroke-width="1" /><text class="sc-lab" x={nx + (left ? 4 : -4)} y={ny + 34} text-anchor={left ? 'end' : 'start'} style={`fill:${n.color ?? 'var(--ink)'}`}>{n.text}</text></g>; })}
         {at != null && <line class="sc-cross" x1={X(at)} x2={X(at)} y1={padT} y2={padT + ph} />}
@@ -275,7 +277,7 @@ export function ChartShell({ lead, context, tiles, children, readout, legend, ho
   /** A short grey line above the headline: what is being looked at. */
   context?: ComponentChildren;
   /** Headline figures beneath the plot, each with its own colour. */
-  tiles?: Array<{ name: string; value: ComponentChildren; note?: ComponentChildren; color: string }>;
+  tiles?: Array<{ name: string; value: ComponentChildren; note?: ComponentChildren; color: string; /** The last of an uneven number: it takes the whole row where a phone sets them in twos. */ last?: boolean }>;
   how: ComponentChildren; plain: ComponentChildren;
   table?: { name: string; head: string[]; rows: Array<Array<string | number>> };
   question?: { id: string; ask: string };
@@ -294,7 +296,7 @@ export function ChartShell({ lead, context, tiles, children, readout, legend, ho
           {readout && <aside class="lc-read" aria-live="polite">{readout}<hr /><p class="lc-words"><b>In plain words:</b> {words}</p></aside>}
         </div>
         {!readout && <div class="lc-how"><b>In plain words</b><span>{words}</span></div>}
-        {tiles && tiles.length > 0 && <div class="lc-tiles">{tiles.map((t) => <div key={t.name} class="lc-tile" style={`border-top-color:${t.color}`}><span>{t.name}</span><b>{t.value}</b>{t.note && <small>{t.note}</small>}</div>)}</div>}
+        {tiles && tiles.length > 0 && <div class="lc-tiles">{tiles.map((t) => <div key={t.name} class={`lc-tile${t.last && tiles.length % 2 ? ' lc-last' : ''}`} style={`border-top-color:${t.color}`}><span>{t.name}</span><b>{t.value}</b>{t.note && <small>{t.note}</small>}</div>)}</div>}
       </div>
       {extra}
       {table && <Figures {...table} />}

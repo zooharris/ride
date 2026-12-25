@@ -3,6 +3,7 @@
 // Pure functions over rides, wellness, curves and the calendar; nothing here touches storage.
 // Every threshold is either relative to the rider or a general rule stated where it is used.
 
+import { rideLoad } from './metrics';
 import { addDays } from './load';
 import { CURVE_SECONDS } from './progress';
 import type { Fitness, Ride, SessionKind, Wellness } from './types';
@@ -157,11 +158,11 @@ export function ramp(weeklyTotals: number[], n = 6): number | undefined {
 // ---------- the zone mix ----------
 
 /**
- * Shares of riding time in zones 1–2, zone 3, and zones 4 and up, from the weekly zone seconds. Polarised
+ * Shares of riding time in zones 1–2, zone 3, and zones 4 and up, from the weekly zone seconds. Polarized
  * (a general rule, stated in the card's explanation): at least 75% in zones 1–2, at least 5% at zone 4 and up,
  * and less time in zone 3 than at zone 4 and up.
  */
-export function zoneMix(weeks: Array<{ seconds: number[] }>): { easy: number; mid: number; hard: number; hoursPerWeek: number; polarised: boolean } | undefined {
+export function zoneMix(weeks: Array<{ seconds: number[] }>): { easy: number; mid: number; hard: number; hoursPerWeek: number; polarized: boolean } | undefined {
   const tot = [0, 0, 0, 0, 0, 0, 0];
   for (const w of weeks) w.seconds.forEach((s, z) => { tot[z] += s; });
   const all = tot.reduce((a, b) => a + b, 0);
@@ -170,7 +171,7 @@ export function zoneMix(weeks: Array<{ seconds: number[] }>): { easy: number; mi
   return {
     easy: Math.round(easy * 100), mid: Math.round(mid * 100), hard: Math.round(hard * 100),
     hoursPerWeek: Math.round((all / 3600 / Math.max(1, weeks.length)) * 10) / 10,
-    polarised: easy >= 0.75 && hard >= 0.05 && mid < hard,
+    polarized: easy >= 0.75 && hard >= 0.05 && mid < hard,
   };
 }
 
@@ -193,7 +194,7 @@ export function weekMean(wellness: Wellness[], date: string, get: (w: Wellness) 
 /** Load in the 7 days ending on `date`. */
 export function sevenDayLoad(rides: Ride[], date: string): number {
   const from = addDays(date, -6);
-  return Math.round(rides.filter((r) => r.date >= from && r.date <= date).reduce((a, r) => a + (r.tss ?? 0), 0));
+  return Math.round(rides.filter((r) => r.date >= from && r.date <= date).reduce((a, r) => a + (rideLoad(r) ?? 0), 0));
 }
 
 /** Which way each number is meant to move with training; undefined for numbers never coloured. */

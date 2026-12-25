@@ -1,5 +1,7 @@
 import { noteRideRemoved } from '../data/marks';
-import { db } from '../data/db';
+import { db, deviceMade, riderProfile } from '../data/db';
+import { practiceEdit, practiceTest } from '../engine/practice';
+import { stcResultKey, testResultKey, type TestResult } from '../player/tests';
 import { today } from '../engine/load';
 import { buildDoneRecord, recordTss } from '../engine/record';
 import type { ActivityEdit, DoneRecord, PlannedWorkout, Ride, SessionKind, Workout } from '../engine/types';
@@ -13,7 +15,7 @@ import { EMPTY_HISTORY, entryOn, usePeriod, withEntry, withoutEntry, type EntryS
 import { saveProfile } from '../data/db';
 import { numbersToPush, pushAthleteNumbers } from './intervals';
 import { weightSystem } from '../engine/units';
-import { toDoneDay } from './doneDay';
+import { backToPlannedDay, toDoneDay } from './doneDay';
 
 /**
  * What the screens do with the record of a done session. Each saves locally
@@ -36,7 +38,7 @@ export async function saveEffort(p: PlannedWorkout, w: Workout, rpe: number, fal
   const ride = p.activityId ? await db.rides.get(p.activityId) : undefined;
   if (ride) {
     const tss = recordTss(w, ride.seconds, rpe);
-    if (tss != null && tss !== ride.tss) await db.rides.update(ride.id, { tss });
+    if (tss != null && tss !== ride.tss) await db.rides.update(ride.id, { tss, effectiveLoad: undefined });
   }
   await pushToActivity({ ...p, rpe, done }, w);
 }
@@ -46,7 +48,7 @@ async function pushToActivity(p: PlannedWorkout, w: Workout): Promise<void> {
   const ride = await db.rides.get(p.activityId);
   const c = await credentials();
   if (!ride || !c) return;
-  const profile = await db.profile.get('me');
+  const profile = await riderProfile();
   await writeRecord(c, ride, w.name, p.done, p.rpe, weightSystem(profile));
   await db.rides.update(ride.id, { description: ride.description });
 }
@@ -135,7 +137,7 @@ export async function upsertEdit(id: string, date: string, patch: Partial<Activi
 async function reapply(rideId: string): Promise<void> {
   const r = await db.rides.get(rideId);
   if (!r) return;
-  const [profile, edits, planned] = await Promise.all([db.profile.get('me'), db.activityEdits.toArray(), db.planned.toArray()]);
+  const [profile, edits, planned] = await Promise.all([riderProfile(), db.activityEdits.toArray(), db.planned.toArray()]);
   const e = edits.find((x) => x.id === rideId);
   const matched = planned.some((p) => p.activityId === rideId && p.status === 'completed');
   if (!matched) {
@@ -178,7 +180,7 @@ export async function setExcluded(r: Ride, excluded: boolean): Promise<void> {
 export async function saveActivityRecord(r: Ride, rec: DoneRecord): Promise<void> {
   const e = await upsertEdit(r.id, r.date, { done: { ...rec, editedAt: new Date().toISOString() } });
   const c = await credentials();
-  const profile = await db.profile.get('me');
+  const profile = await riderProfile();
   if (c && e.done) { await writeRecord(c, r, r.name, e.done, e.rpe, weightSystem(profile)); await db.rides.update(r.id, { description: r.description }); }
 }
 
@@ -187,7 +189,7 @@ export async function saveActivityEffort(r: Ride, rpe: number): Promise<void> {
   const e = await upsertEdit(r.id, r.date, { rpe });
   await reapply(r.id);
   const c = await credentials();
-  const profile = await db.profile.get('me');
+  const profile = await riderProfile();
   if (c && e.done) { const fresh = (await db.rides.get(r.id)) ?? r; await writeRecord(c, fresh, r.name, e.done, rpe, weightSystem(profile)); await db.rides.update(r.id, { description: fresh.description }); }
 }
 
@@ -242,11 +244,13 @@ const todayLocal = () => today();
 async function historyChanged(key: HistoryKey, h: ThresholdHistory): Promise<{ rides: number; now?: number }> {
   await writeHistory(key, h);
   await refreshThresholds();
-  const p = await db.profile.get('me');
+  const p = await riderProfile();
   const now = entryOn(h, todayLocal())?.value;
   const field = key === FTP_HISTORY ? 'ftp' : key === LTHR_HISTORY ? 'lthr' : 'footLthr';
   let told: number | undefined;
-  if (p && now && p[field] !== now) {
+  // Said by the rider to be not known since that entry was made: changing another entry does not bring it back.
+  const forgotten = p?.removed?.[field], entry = entryOn(h, todayLocal());
+  if (p && now && p[field] !== now && !(forgotten && entry!.at <= forgotten)) {
     const { id: _id, ...rest } = p;
     const next = { ...rest, [field]: now };
     if (field !== 'footLthr' && next.unsure?.[field]) { const { [field]: _u, ...others } = next.unsure; next.unsure = Object.keys(others).length ? others : undefined; }
@@ -287,4 +291,28 @@ export async function setFtpScoring(v: FtpScoring): Promise<number> {
   await db.settings.put({ key: FTP_SCORING, value: v });
   await refreshThresholds();
   return startChangeOver();
+}
+
+/**
+ * Rides already saved that were ridden on a simulated trainer or sensor (24 Dec 2026), found by the same evidence that marks
+ * a new one: the player's recording, or a test's own result. Each is marked as practice (engine/practice), so the next
+ * working-out takes it out of every total. Nothing is deleted; a session of a plan that one had completed goes back to to-do,
+ * or to missed if its day has passed. The device's own doing, so it never outranks a change the rider made elsewhere.
+ */
+export async function markPracticeRides(): Promise<number> {
+  const ids = new Set<string>();
+  for (const r of await db.recordings.filter((x) => !!x.simulated).toArray()) for (const id of [r.localId, r.activityId]) if (id) ids.add(id);
+  for (const prefix of [testResultKey(''), stcResultKey('')]) {
+    for (const s of await db.settings.where('key').startsWith(prefix).toArray()) if (practiceTest(s.value as TestResult | null)) ids.add(s.key.slice(prefix.length));
+  }
+  let n = 0;
+  for (const id of ids) {
+    const [ride, edit] = await Promise.all([db.rides.get(id), db.activityEdits.get(id)]);
+    if (!ride || practiceEdit(edit)) continue;
+    await deviceMade('activityEdits', [id], () => db.activityEdits.put({ ...(edit ?? { id, date: ride.date }), practice: true }));
+    for (const p of await db.planned.filter((x) => x.activityId === id && x.status === 'completed' && !!x.planId).toArray()) await deviceMade('planned', [p.id], () => db.planned.update(p.id, backToPlannedDay(p)));
+    n++;
+  }
+  if (n) await refreshThresholds();
+  return n;
 }

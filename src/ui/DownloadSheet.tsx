@@ -1,13 +1,14 @@
 import { useEffect, useState } from 'preact/hooks';
 import type { PlannedWorkout, Profile, Ride, Workout } from '../engine/types';
-import { hasTwoVersions, onGarmin, sendDefault, type PlanDays, type SendBasis, type Where } from '../library/sendWhere';
+import { fileWhere, hasTwoVersions, onGarmin, REMEMBERED, rememberedNow, remembering, sendDefault, setRemembered, type PlanDays, type SendBasis, type Where } from '../library/sendWhere';
+import { WHERE_NAME } from '../engine/ranges';
 import { canSendByBreath } from '../library/breathSend';
-import { ACTIVITY_FORMAT_LABEL, ACTIVITY_FORMAT_WHAT, WORKOUT_FORMAT_LABEL, WORKOUT_FORMAT_WHAT, workoutExportable, workoutFile, workoutOffers, type ActivityFormat, type FileOut, type WorkoutFormat } from '../export/formats';
+import { ACTIVITY_FORMAT_LABEL, ACTIVITY_FORMAT_WHAT, WORKOUT_FORMAT_LABEL, WORKOUT_FORMAT_WHAT, MIDDLE_ONLY, trainerFile, workoutExportable, workoutFile, workoutOffers, type ActivityFormat, type FileOut, type WorkoutFormat } from '../export/formats';
 import { activityFile, activityOffers, originOf, type ActivityFileResult } from '../export/activity';
 import { deliver, sharesFiles } from '../export/deliver';
 import { sendWays, useBreathTable } from './SendButton';
 import { credentials } from '../sync/syncService';
-import { db } from '../data/db';
+import { db, setSetting } from '../data/db';
 import { today } from '../engine/load';
 import type { AppData } from './store';
 import { toast } from './Toast';
@@ -56,12 +57,14 @@ export function DownloadWorkout({ w, entry, profile, plans, onClose }: { w: Work
   // The same starting point as Send: what was sent for a sent entry, else the rider's default and the plan's version.
   const start = entry?.status === 'sent' && ride ? onGarmin(entry, w, plans) : sendDefault(entry ?? { date: today() }, w, profile.basis, plans, !!profile.preferBreath && breathOk);
   const [basis, setBasis] = useState<SendBasis>(start.basis);
-  const [where, setWhere] = useState<Where | undefined>(start.where);
   // Watts need an FTP: with none known yet, the watts file is offered with the reason it can't be made (13 Nov 2026).
-  const noFtp = (o: { format: WorkoutFormat; ok: boolean; why?: string }) => (o.format === 'erg' && o.ok && !knownFtp(profile) ? { ...o, ok: false, why: 'This file holds watts, and your FTP is not known yet. The other types hold shares of FTP.' } : o);
+  const noFtp = (o: { format: WorkoutFormat; ok: boolean; why?: string }) => (o.format === 'erg' && o.ok && !knownFtp(profile) ? { ...o, ok: false, why: 'This file holds watts, and your FTP is not known yet. The other types hold percentages of FTP.' } : o);
   const offers = workoutOffers(w, basis).map(noFtp);
   const firstOk = (b: SendBasis) => workoutOffers(w, b).map(noFtp).find((o) => o.ok)?.format;
   const [format, setFormat] = useState<WorkoutFormat | undefined>(firstOk(start.basis));
+  // The version follows the kind of file until the rider picks one: the trainer's for a trainer-app file, else as Send starts.
+  const [picked, setWhere] = useState<Where | undefined>(undefined);
+  const where = picked ?? (format && trainerFile(format) ? fileWhere() : start.where);
   // A change of targets keeps the format when it still works, else takes the first that does.
   useEffect(() => { if (!format || !offers.find((o) => o.format === format)?.ok) setFormat(firstOk(basis)); }, [basis]);
   const can = workoutExportable(w);
@@ -69,6 +72,7 @@ export function DownloadWorkout({ w, entry, profile, plans, onClose }: { w: Work
     if (!format) return;
     try {
       const f = workoutFile(w, format, { basis, where }, profile, table, entry?.date);
+      if (picked && ride) { const r = trainerFile(format) ? { ...rememberedNow(), file: picked } : remembering(entry, plans, picked); setRemembered(r); await setSetting(REMEMBERED, r); }
       if (await deliver([f])) { toast({ ok: true, text: `Downloaded ${f.name}.` }); onClose(); }
     } catch (e) { toast({ ok: false, text: `Could not make the file: ${(e as Error).message}` }); }
   };
@@ -80,9 +84,10 @@ export function DownloadWorkout({ w, entry, profile, plans, onClose }: { w: Work
             <div class="seg" role="group" aria-label="Targets">{ways.map((b) => <button key={b} class={basis === b ? 'on' : ''} aria-pressed={basis === b} disabled={b === 'breath' && !breathOk} onClick={() => setBasis(b)}>{SEG[b]}</button>)}</div></div>}
           {ride && ways.length === 1 && <p class="faint small" style="margin:0 0 10px">{ways[0] === 'hr' ? 'This ride works by heart rate only.' : 'This ride works by power only.'}</p>}
           {ride && hasTwoVersions(w) && <div class="send-row" style="margin-bottom:10px"><span class="small muted">Version</span>
-            <div class="seg" role="group" aria-label="Version">{(['outdoor', 'trainer'] as Where[]).map((x) => <button key={x} class={where === x ? 'on' : ''} aria-pressed={where === x} onClick={() => setWhere(x)}>{x === 'outdoor' ? 'Outdoor' : 'As written'}</button>)}</div></div>}
+            <div class="seg" role="group" aria-label="Version">{(['trainer', 'outdoor'] as Where[]).map((x) => <button key={x} class={where === x ? 'on' : ''} aria-pressed={where === x} onClick={() => setWhere(x)}>{WHERE_NAME[x]}</button>)}</div></div>}
           {basis === 'breath' && <p class="faint small" style="margin:-4px 0 10px">By breathing: power targets from the watts your breathing zones match, as Send uses.</p>}
           <Formats offers={offers} value={format as WorkoutFormat} set={setFormat} label={WORKOUT_FORMAT_LABEL} what={WORKOUT_FORMAT_WHAT} />
+          {ride && format && trainerFile(format) && <p class="faint small" style="margin:8px 0 0">{MIDDLE_ONLY}</p>}
           {format === 'erg' && <p class="faint small" style="margin:8px 0 0">Watts from your FTP today, {profile.ftp} W.</p>}
         </>
       )}

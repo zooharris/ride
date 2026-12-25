@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { Decoder, Stream } from '@garmin/fitsdk';
 import type { Profile, Workout } from '../engine/types';
-import { buildTimeline, ergWatts, stepAt, targetBand, totalSeconds } from './timeline';
+import { buildTimeline, comingWords, ergWatts, stepAt, targetBand, totalSeconds } from './timeline';
 import { guardStep, type GuardState } from './erg';
-import { normalizedPower, observation, stepStats, totals } from './summary';
+import { powerOfSeconds, weightedPower } from '../engine/ridePower';
+import { observation, stepStats, totals } from './summary';
 import { encodeFit, fitCrc } from './fit';
 import type { Recording, Sample } from './types';
 
@@ -16,6 +17,16 @@ const workout: Workout = {
     { kind: 'step', seconds: 300, intensity: 0.5, noFloor: true, intensityHigh: 0.55, label: 'Cool down' },
   ],
 } as unknown as Workout;
+
+describe('what a rider is told of the step to come', () => {
+  const step = (o: object) => ({ kind: 'step' as const, seconds: 300, intensity: 0.88, intensityHigh: 0.94, ...o });
+  const tl = buildTimeline({ ...workout, blocks: [step({ cadence: 80 }), step({ cadence: 95 }), step({ intensity: 0.97, intensityHigh: 1.03, cadence: 80 }), step({})] }, profile);
+  it('its cadence when that is all that changes, else its target', () => {
+    expect(comingWords(tl[0], tl[1], '211–226 W')).toBe('95 rpm');
+    expect(comingWords(tl[1], tl[2], '233–247 W')).toBe('233–247 W');
+    expect(comingWords(undefined, tl[1], '211–226 W')).toBe('211–226 W');
+  });
+});
 
 describe('the timeline', () => {
   const tl = buildTimeline(workout, profile);
@@ -34,7 +45,7 @@ describe('the timeline', () => {
     expect(ergWatts(tl[7], 240)).toBe(120);
   });
   it('gives the band around the target', () => {
-    expect(targetBand(tl[1], 'power', profile)).toMatchObject({ low: 210, high: 232, mid: 221, text: '221 W' });
+    expect(targetBand(tl[1], 'power', profile)).toMatchObject({ low: 213, high: 228, mid: 221, text: '213–228 W' });
     expect(targetBand(tl[0], 'power', profile)).toMatchObject({ low: 120, high: 156, text: '120–156 W' });
     expect(targetBand(tl[7], 'power', profile).low).toBe(0);
   });
@@ -64,9 +75,9 @@ const ride = (n: number, watts: (i: number) => number, hr: (i: number) => number
 
 describe('the ride totals', () => {
   it('normalized power equals average power for a steady ride and is higher for a variable one', () => {
-    expect(normalizedPower(Array(600).fill(200))).toBeCloseTo(200);
+    expect(weightedPower(powerOfSeconds(Array(600).fill(200)))).toBeCloseTo(200);
     const variable = Array.from({ length: 1200 }, (_, i) => (Math.floor(i / 60) % 2 ? 300 : 100));
-    expect(normalizedPower(variable)!).toBeGreaterThan(220);
+    expect(weightedPower(powerOfSeconds(variable))!).toBeGreaterThan(220);
   });
   it('an hour at FTP is 100 TSS', () => {
     const t = totals(ride(3600, () => 240, () => 150), 240, 160);
@@ -293,7 +304,7 @@ describe('the ride engine', () => {
   });
 });
 
-import { bandOf, ewma, settle, type Settled } from './smooth';
+import { agreed, bandOf, bandWords, ewma, settle, type Settled } from './smooth';
 
 describe('the calm power marker', () => {
   it('follows a jittery ride far more steadily than the raw numbers', () => {
@@ -352,5 +363,27 @@ describe('what the trainer will be asked for from here on (26 Nov 2026)', () => 
     const { e, now } = riding();
     e.pause(now);
     expect(e.foresee(now, 300)).toEqual([]);
+  });
+});
+
+describe('the words under the bar agree with the big number (24 Dec 2026)', () => {
+  it('a step up: the number reaches the range before the calmer marker does, and nothing says "under" from then on', () => {
+    const low = 230, high = 250; let marker: number | undefined = 140, band: Settled = { count: 0 }; const recent = [140, 140, 140];
+    let trailed = 0;
+    for (const w of [160, 190, 220, 238, 240, 241, 239, 240, 240, 240, 240]) {
+      marker = ewma(marker, w); recent.push(w); recent.shift();
+      const shown = Math.round(recent.reduce((a, b) => a + b, 0) / 3), inside = bandOf(shown, low, high) === 'on';
+      band = settle(band, bandOf(shown, low, high));
+      if (inside && bandOf(marker, low, high) !== 'on') trailed++;
+      const words = bandWords(shown, low, high), label = agreed(band, shown, { low, high });
+      expect([undefined, inside ? 'on' : 'under']).toContain(label);
+      if (inside) expect(words).toBe('In the range'); else expect(words).toBe(`${low - shown} W under the range`);
+    }
+    expect(trailed).toBeGreaterThan(0); expect(band.state).toBe('on');
+  });
+  it('out of the range, says by how much from the number shown; with none yet, nothing', () => {
+    expect(bandWords(260, 230, 250)).toBe('10 W over the range');
+    expect(bandWords(229.6, 230, 250)).toBe('1 W under the range');
+    expect(bandWords(undefined, 230, 250)).toBe('');
   });
 });

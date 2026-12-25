@@ -1,3 +1,4 @@
+import { intensityFamily, leadingWatts, rideWatts } from './metrics';
 import type { PlannedWorkout, Ride } from './types';
 
 /**
@@ -20,7 +21,7 @@ export function workoutLinks(planned: Array<Pick<PlannedWorkout, 'activityId' | 
 
 const indoors = (r: Ride) => /virtual|indoor|trainer/i.test(r.type ?? '');
 const within = (a: number, b: number, share: number) => Math.abs(a - b) <= share * Math.max(a, b);
-const effort = (r: Ride) => r.normalizedPower || r.averagePower || 0;
+const effort = leadingWatts;
 
 /** How two rides differ, in words; empty when they are alike. */
 export function differences(a: Ride, b: Ride): string[] {
@@ -95,10 +96,10 @@ export function repeatGroups(rides: Ride[], links: Map<string, string>): RepeatG
   return out.sort((a, b) => b.rides.length - a.rides.length || b.rides[b.rides.length - 1].date.localeCompare(a.rides[a.rides.length - 1].date));
 }
 
-/** The later ride against the earlier: watts more (normalized power where both have it, else average) and beats a minute more. */
+/** The later ride against the earlier: watts more (the leading power where both have it, else average) and beats a minute more. */
 export function improvement(earlier: Ride, later: Ride): { watts?: number; beats?: number } {
-  const both = earlier.normalizedPower && later.normalizedPower;
-  const wa = both ? earlier.normalizedPower : earlier.averagePower, wb = both ? later.normalizedPower : later.averagePower;
+  const was = rideWatts(earlier), is = rideWatts(later), both = was && is && intensityFamily(earlier) === intensityFamily(later);
+  const wa = both ? was : earlier.averagePower, wb = both ? is : later.averagePower;
   return { ...(wa && wb ? { watts: wb - wa } : {}), ...(earlier.averageHr && later.averageHr ? { beats: later.averageHr - earlier.averageHr } : {}) };
 }
 

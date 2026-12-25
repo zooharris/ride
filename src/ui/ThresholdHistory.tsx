@@ -1,6 +1,9 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { startChangeOver } from '../sync/syncService';
-import { db } from '../data/db';
+import { db, riderProfile } from '../data/db';
+import { knownMaxHr, knownRestingHr } from '../engine/known';
+import { numberChecks } from '../engine/numberChecks';
+import { cleanNumberText } from './NumberBox';
 import { devicePeriods, ftpScoring, readHistory } from '../data/thresholds';
 import { today } from '../engine/load';
 import { FOOT_LTHR_HISTORY, FTP_HISTORY, LTHR_HISTORY, type HistoryKey } from '../engine/thresholdCtx';
@@ -9,6 +12,8 @@ import { changeHistoryEntry, removeHistoryEntry, setFtpScoring, setHistoryEntry,
 import { watchChangeOver, type ChangeOverState } from '../sync/ownService';
 import { APP_SHORT_NAME } from '../appName';
 import { fmtDate } from './derived';
+import { ftpStatus } from '../engine/thresholdStatus';
+import { StatusTag } from './StcThresholds';
 import { notify } from './store';
 import { toast } from './Toast';
 import { ask } from './ask';
@@ -19,9 +24,9 @@ import { ask } from './ask';
  * one setting: score rides with Antogo's history, or with the device's FTP of the day.
  */
 const KINDS = {
-  ftp: { key: FTP_HISTORY as HistoryKey, title: 'Your FTP history', unit: 'W', what: 'FTP', lo: 50, hi: 600, scores: 'Each ride is scored with the entry in force on its day.' },
-  lthr: { key: LTHR_HISTORY as HistoryKey, title: 'Your threshold heart-rate history, on the bike', unit: 'bpm', what: 'threshold heart rate', lo: 80, hi: 220, scores: "Each ride's heart-rate zones and heart-rate load use the entry in force on its day. An activity older than the first entry uses the first." },
-  footLthr: { key: FOOT_LTHR_HISTORY as HistoryKey, title: 'Your threshold heart-rate history, on foot', unit: 'bpm', what: 'threshold heart rate on foot', lo: 80, hi: 220, scores: 'Each walk and run uses the entry in force on its day. With no entries here, the bike\'s history is used, as the number above falls back to the bike\'s.' },
+  ftp: { key: FTP_HISTORY as HistoryKey, title: 'Your FTP history', unit: 'W', what: 'FTP', scores: 'Each ride is scored with the entry in force on its day.' },
+  lthr: { key: LTHR_HISTORY as HistoryKey, title: 'Your threshold heart-rate history, on the bike', unit: 'bpm', what: 'threshold heart rate', scores: "Each ride's heart-rate zones and heart-rate load use the entry in force on its day. An activity older than the first entry uses the first." },
+  footLthr: { key: FOOT_LTHR_HISTORY as HistoryKey, title: 'Your threshold heart-rate history, on foot', unit: 'bpm', what: 'threshold heart rate on foot', scores: 'Each walk and run uses the entry in force on its day. With no entries here, the bike\'s history is used, as the number above falls back to the bike\'s.' },
 } as const;
 
 const day = (d: string) => fmtDate(d, { day: 'numeric', month: 'short', year: 'numeric' });
@@ -42,11 +47,14 @@ export function ThresholdHistoryPanel({ kind, stamp, onChanged, open }: { kind: 
   const [draft, setDraft] = useState({ from: today(), value: '' });
   const [work, setWork] = useState<ChangeOverState>({ running: false, done: 0, total: 0 });
   const [waiting, setWaiting] = useState(0);
+  const [rates, setRates] = useState<{ maxHr?: number; restingHr?: number }>({});
   const box = useRef<HTMLDetailsElement>(null);
   useEffect(() => { if (open && h !== null) box.current?.scrollIntoView({ block: 'start' }); }, [open, h === null]);
   const load = async () => {
     const cur = await readHistory(K.key);
     setH(cur);
+    const p = await riderProfile();
+    setRates({ maxHr: p && knownMaxHr(p), restingHr: p && knownRestingHr(p) });
     if (kind === 'ftp') setWaiting(await waitingCount());
     if (kind === 'ftp') { setSugg(suggestions(cur, await devicePeriods(), today())); setScoring(await ftpScoring()); }
   };
@@ -62,8 +70,9 @@ export function ThresholdHistoryPanel({ kind, stamp, onChanged, open }: { kind: 
   };
   const check = (from: string, value: number): string | undefined => {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(from) || from > today() || from < '1990-01-01') return 'Choose a day, today or earlier.';
-    if (!(value >= K.lo && value <= K.hi)) return `${K.what[0].toUpperCase()}${K.what.slice(1)} is usually between ${K.lo} and ${K.hi}.`;
-    return undefined;
+    // The one check every box has. An entry in force today becomes the number in Settings, so it must fit the heart rates there now; an older one stood beside others.
+    const inForce = from >= (sorted(h).filter((e) => e.from <= today()).pop()?.from ?? '');
+    return numberChecks(kind !== 'ftp' && inForce ? { maxHr: rates.maxHr, restingHr: rates.restingHr } : {}, today())[kind](value);
   };
   const save = async (was: string | null) => {
     const v = Number(draft.value);
@@ -93,7 +102,7 @@ export function ThresholdHistoryPanel({ kind, stamp, onChanged, open }: { kind: 
   const row = (was: string | null) => (
     <div class="row wrap th-edit" style="gap:8px;align-items:flex-end">
       <div class="field" style="min-width:150px"><label>From</label><input type="date" max={today()} value={draft.from} aria-label="From this day" onInput={(e) => setDraft({ ...draft, from: (e.target as HTMLInputElement).value })} /></div>
-      <div class="field" style="width:110px"><label>{K.unit === 'W' ? 'FTP (watts)' : 'bpm'}</label><input inputMode="numeric" value={draft.value} aria-label={K.unit === 'W' ? 'FTP in watts' : 'Threshold heart rate in beats per minute'} onInput={(e) => setDraft({ ...draft, value: (e.target as HTMLInputElement).value.replace(/[^\d]/g, '') })} /></div>
+      <div class="field" style="width:110px"><label>{K.unit === 'W' ? 'FTP (watts)' : 'bpm'}</label><input inputMode="numeric" value={draft.value} aria-label={K.unit === 'W' ? 'FTP in watts' : 'Threshold heart rate in beats per minute'} onInput={(e) => setDraft({ ...draft, value: cleanNumberText((e.target as HTMLInputElement).value, false) })} /></div>
       <button class="btn sm primary" disabled={busy || !draft.value} onClick={() => save(was)}>{was == null ? 'Add entry' : 'Save'}</button>
       <button class="btn sm quiet" disabled={busy} onClick={() => setEditing(null)}>Cancel</button>
     </div>
@@ -102,11 +111,11 @@ export function ThresholdHistoryPanel({ kind, stamp, onChanged, open }: { kind: 
     <details ref={box} open={open || undefined} class={`th-history th-${kind}`} style="margin-top:14px;border-top:1px solid var(--line);padding-top:12px">
       <summary><b class="small">{K.title}</b> <span class="faint small">{list.length ? `${list.length} ${list.length === 1 ? 'entry' : 'entries'}${now ? ` · ${now.value} ${K.unit} since ${day(now.from)}` : ''}` : 'no entries yet'}</span></summary>
       <p class="muted small" style="margin:8px 0 10px">"From this day, my {K.what} was this." {K.scores} {APP_SHORT_NAME} keeps this list itself; you can add, change or remove any entry, in the past too, and it travels to your other devices and into Back up everything.</p>
-      {list.length === 0 && <p class="faint small" style="margin:0 0 8px">{kind === 'footLthr' ? 'No entries: the bike\'s history is used for walks and runs.' : `No entries yet: your ${K.what} isn't known. Setting it above, or a test, adds the first.`}</p>}
+      {list.length === 0 && <p class="faint small" style="margin:0 0 8px">{kind === 'footLthr' ? 'No entries: the bike\'s history is used for walks and runs.' : `No entries yet: your ${K.what} is not known yet. Setting it above, or a test, adds the first.`}</p>}
       <div class="th-list stack" style="gap:4px">
         {list.map((e) => editing === e.from ? <div key={e.from}>{row(e.from)}</div> : (
           <div class="th-row row wrap small" key={e.from} style="gap:4px 10px;align-items:center;justify-content:space-between">
-            <span><b class="num">{e.value} {K.unit}</b> from {day(e.from)}{first && e.from === first.from && kind !== 'ftp' ? ' (and for anything older)' : ''} <span class="faint">· {sourceWords(e, APP_SHORT_NAME)}</span></span>
+            <span><b class="num">{e.value} {K.unit}</b> from {day(e.from)}{first && e.from === first.from && kind !== 'ftp' ? ' (and for anything older)' : ''} {kind === 'ftp' ? <StatusTag s={ftpStatus(e, (d) => fmtDate(d, { month: 'short', day: 'numeric' }))} /> : <span class="faint">· {sourceWords(e, APP_SHORT_NAME)}</span>}</span>
             <span class="row" style="gap:6px">
               <button class="btn quiet sm" disabled={busy} aria-label={`Change the entry from ${day(e.from)}`} onClick={() => { setDraft({ from: e.from, value: String(e.value) }); setEditing(e.from); }}>Change</button>
               <button class="btn quiet sm" disabled={busy} aria-label={`Remove the entry from ${day(e.from)}`} onClick={() => remove(e)}>Remove</button>
@@ -153,5 +162,5 @@ export function ThresholdHistoryPanel({ kind, stamp, onChanged, open }: { kind: 
 
 /** How many activities still wait to be worked out (brought in from files and not yet scored), for the line that says so. */
 export async function waitingCount(): Promise<number> {
-  return (await db.rides.filter((r) => r.source === 'file' && r.tss == null && !r.notTraining).count());
+  return (await db.rides.filter((r) => r.source === 'file' && r.tss == null && r.tssBasis !== 'waiting' && !r.notTraining).count());
 }

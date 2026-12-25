@@ -18,7 +18,7 @@ export function SendToComputer({ workoutId, name }: { workoutId: string; name: s
   if (!state?.joined) return null;
   const flip = async () => {
     if (state.on) await unsend(workoutId); else await sendToComputer(workoutId);
-    toast({ ok: true, text: state.on ? `${name} is off ${BIKE_COMPUTER_NAME}'s list.` : `${name} is on ${BIKE_COMPUTER_NAME}'s list. It arrives there through your folder.` });
+    toast({ ok: true, text: state.on ? `${name} is off ${BIKE_COMPUTER_NAME}'s list.` : `${name} is on ${BIKE_COMPUTER_NAME}'s list. It arrives there through your Antogo folder.` });
     load();
     stepSoon(credentials);
   };

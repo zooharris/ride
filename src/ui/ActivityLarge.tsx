@@ -1,3 +1,4 @@
+import { family, metricNames } from '../engine/metrics';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { PanelDef, Sample } from './ActivityCharts';
 import { chartHeight, COLORS, DASH, HONEST, LANE_H, LineKey } from './LargeView';
@@ -6,7 +7,7 @@ import { getSetting, setSetting } from '../data/db';
 import { deliver } from '../export/deliver';
 import { safeName } from '../export/names';
 import { useWidth } from './useWidth';
-import { indexAt, namesThatFit, partNumbers, partZoneTime, readyQuestions, smoothedAt, SMOOTHING, type LapMark, type Smoothing, type TargetBands, type ZoneBand } from '../engine/activityParts';
+import { indexAt, namesThatFit, partNumbers, partZones, readyQuestions, smoothedAt, SMOOTHING, type LapMark, type PartNumbers, type Smoothing, type TargetBands, type ZoneBand } from '../engine/activityParts';
 import { breathZoneVar, ZONE_VAR } from './Profile';
 import { clock } from '../engine/workout';
 import { coachConfig } from './coachConfig';
@@ -49,7 +50,9 @@ export function partSummary(samples: Sample[], get: (p: Sample) => number | unde
  */
 export interface LargeExtras {
   id: string;
-  raw?: { time: number[]; watts?: Array<number | null>; heartrate?: Array<number | null>; distance?: Array<number | null>; altitude?: Array<number | null> };
+  raw?: { time: number[]; watts?: Array<number | null>; heartrate?: Array<number | null>; distance?: Array<number | null>; altitude?: Array<number | null>; ve?: Array<number | null>; pauses?: Array<[number, number]> };
+  /** The activity's own figures as its page shows them: what is said here of the whole activity. */
+  page?: { power?: number; avgWatts?: number; avgHr?: number; wattsPerBeat?: number; drift?: number };
   laps?: LapMark[];
   target?: TargetBands;
   zones?: Partial<Record<'watts' | 'hr' | 've', ZoneBand[]>>;
@@ -195,17 +198,22 @@ export function ActivityLarge({ name, samples: rawSamples, panels, open, xOf, fm
     void deliver([{ name: safeName(`${name} ${view.title}`, 'csv'), data: rows.join('\r\n') + '\r\n', mime: 'text/csv' }]);
   };
   const whole = lo === 0 && hi === last;
-  // The power average is always from the recording, whatever the smoothing (C4).
-  const recAvg = useMemo(() => partSummary(rawSamples, (p) => p.watts, lo, hi)?.avg, [rawSamples, lo, hi]);
-  // Time in each zone for the part (C3).
-  const zoneTime = useMemo(() => (showZones ? partZoneTime(ts, samples.map(view.get), lo, hi, zoneSet!) : undefined), [showZones, ts, samples, view.key, lo, hi, zoneSet]);
+  // The part in the recording's own seconds; the chart's last point is an average, so the whole runs to the recording's end.
+  const t0 = lo === 0 && raw?.time.length ? raw.time[0] : ts[lo], t1 = hi === last && raw?.time.length ? raw.time[raw.time.length - 1] : ts[hi];
+  // Time in each zone for the part (C3), from the recording second by second.
+  const zoneTime = useMemo(() => (showZones && raw ? partZones(raw, view.key === 'hr' ? raw.heartrate : view.key === 've' ? raw.ve : raw.watts, t0, t1, zoneSet!) : undefined), [showZones, raw, view.key, t0, t1, zoneSet]);
   const zoneTotal = zoneTime ? Math.max(1, zoneTime.reduce((a, b) => a + b, 0)) : 1;
-  // More numbers for the part (C5), from the recording second by second.
-  const t0 = lo === 0 && raw?.time.length ? raw.time[0] : ts[lo], t1 = ts[hi];
-  const more = useMemo(() => (raw ? partNumbers(raw, t0, t1, { test: extras?.test }) : {}), [raw, t0, t1, extras?.test]);
+  // More numbers for the part (C5), the same way; for the whole activity, the figures on its page.
+  const more = useMemo((): PartNumbers => {
+    const part = raw ? partNumbers(raw, t0, t1, { test: extras?.test }) : {}, page = whole ? extras?.page : undefined;
+    return page ? { ...part, avgWatts: page.avgWatts ?? part.avgWatts, avgHr: page.avgHr ?? part.avgHr, wattsPerBeat: page.wattsPerBeat ?? part.wattsPerBeat, driftPct: page.drift ?? part.driftPct } : part;
+  }, [raw, t0, t1, extras?.test, whole, extras?.page]);
+  // The averages of power and heart rate are the recording's own, whatever the smoothing (C4), with stopped time left out.
+  const avgOf = (key: string, drawn?: number) => (key === 'watts' ? more.avgWatts : key === 'hr' ? more.avgHr : undefined) ?? drawn;
   const imperial = !!extras?.imperial;
+  const partWatts = (whole ? extras?.page?.power : undefined) ?? (family() === 'effective' ? more.ep ?? more.np : more.np);
   const moreRows: Array<[string, string]> = [
-    more.np != null ? ['Normalized power', `${Math.round(more.np)} W`] : null,
+    partWatts != null ? [metricNames().power, `${Math.round(partWatts)} W`] : null,
     more.workKj != null ? ['Work done', `${Math.round(more.workKj).toLocaleString()} kJ`] : null,
     more.wattsPerBeat != null ? ['Watts per heartbeat', more.wattsPerBeat.toFixed(2)] : null,
     more.driftPct != null ? ['Heart-rate drift', `${more.driftPct.toFixed(1)}%`] : null,
@@ -214,7 +222,7 @@ export function ActivityLarge({ name, samples: rawSamples, panels, open, xOf, fm
   ].filter((x): x is [string, string] => !!x);
   const partWords = whole ? 'the whole activity' : lapOn != null ? `the lap ${laps![lapOn].name}, ${fmtX(x0)} to ${fmtX(x1)}` : `${fmtX(x0)} to ${fmtX(x1)}`;
   const coachLines = [
-    ...defs.map((d, i) => { const sm = sums[i]; return sm ? `${d.title}${d.key === 'watts' && smooth ? ` (${smooth}-second power for low and high)` : ''}: low ${num(d, sm.low)} ${d.unit}, high ${num(d, sm.high)} ${d.unit}, average ${num(d, d.key === 'watts' && smooth && recAvg != null ? recAvg : sm.avg)} ${d.unit}` : `${d.title}: no values`; }),
+    ...defs.map((d, i) => { const sm = sums[i]; return sm ? `${d.title}${d.key === 'watts' && smooth ? ` (${smooth}-second power for low and high)` : ''}: low ${num(d, sm.low)} ${d.unit}, high ${num(d, sm.high)} ${d.unit}, average ${num(d, avgOf(d.key, sm.avg)!)} ${d.unit}` : `${d.title}: no values`; }),
     ...moreRows.map(([k, v]) => `${k}: ${v}`),
     ...(zoneTime ? [`Time in ${view.title.toLowerCase()} zones: ${zoneSet!.map((z, k) => (zoneTime[k] >= 1 ? `Z${z.n} ${z.name} ${clock(Math.round(zoneTime[k]))}` : '')).filter(Boolean).join(', ')}`] : []),
     ...(showTarget ? targetWords(targetOk!, samples, ts, lo, hi, channels) : []),
@@ -310,7 +318,7 @@ export function ActivityLarge({ name, samples: rawSamples, panels, open, xOf, fm
               <h3>{whole ? 'Over the whole activity' : 'Over this part'}</h3>
               <table class="lv-t small">
                 <thead><tr><th /><th class="r">Low</th><th class="r">High</th><th class="r">Average</th></tr></thead>
-                <tbody>{defs.map((d, i) => { const s = sums[i]; const avg = d.key === 'watts' && smooth ? recAvg : s?.avg; return <tr key={d.key}><td><LineKey i={i} /> {d.title} <span class="faint">({d.unit})</span></td>{s ? <><td class="r">{num(d, s.low)}</td><td class="r">{num(d, s.high)}</td><td class="r">{avg != null ? num(d, avg) : '–'}</td></> : <td class="r faint" colSpan={3}>no values</td>}</tr>; })}</tbody>
+                <tbody>{defs.map((d, i) => { const s = sums[i]; const avg = avgOf(d.key, s?.avg); return <tr key={d.key}><td><LineKey i={i} /> {d.title} <span class="faint">({d.unit})</span></td>{s ? <><td class="r">{num(d, s.low)}</td><td class="r">{num(d, s.high)}</td><td class="r">{avg != null ? num(d, avg) : '–'}</td></> : <td class="r faint" colSpan={3}>no values</td>}</tr>; })}</tbody>
               </table>
               {canSmooth && defs.some((d) => d.key === 'watts') && <p class="faint small lv-foot">Power's low and high are {smooth ? `from ${smooth}-second power` : 'as recorded'}; its average is always from the recording.</p>}
             </section>

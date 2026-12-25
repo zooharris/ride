@@ -1,12 +1,12 @@
 import { dropReadings, takeReadings } from '../data/sources';
 import { noteRideRemoved, removalOf, ridesRemoved, takeBackRemoval } from '../data/marks';
-import { db, getSetting, type KeptFile } from '../data/db';
+import { db, getSetting, type KeptFile, riderProfile } from '../data/db';
 import type { Profile, Ride, Wellness } from '../engine/types';
 import { durationFor, sportOf, uploadActivityFile } from '../sync/intervals';
 import { NOT_ACTIVITY, readActivityFile, type ParsedActivity } from './readers';
 import { zipEntries, zipRead, type ZipEntry } from './zip';
 import { fillDays, wellnessFile, wellnessFromJson } from './wellnessExport';
-import { applyRec, workOut } from '../sync/ownService';
+import { applyRec, keepThumb, workOut } from '../sync/ownService';
 import { refreshThresholds } from '../data/thresholds';
 import { thresholdsOf } from '../engine/thresholdCtx';
 import { periodsOf, type Period } from '../engine/thresholdHistory';
@@ -37,7 +37,7 @@ export function rideFromParsed(p: ParsedActivity): Ride {
   return {
     id: `file-${p.startUnix}-${type}`, date: p.startLocal.slice(0, 10), startTime: p.startLocal, startUtc: new Date(p.startUnix * 1000).toISOString(), startFromFile: true,
     name: `${part} ${NOUN[sport]}`, type, sport,
-    seconds: durationFor(sport, p.movingS, p.elapsedS), movingSeconds: p.movingS, elapsedSeconds: p.elapsedS,
+    seconds: durationFor(sport, p.movingS, p.elapsedS), movingSeconds: p.movingS, elapsedSeconds: p.elapsedS, ...(p.movingS && p.movingS < p.elapsedS ? { timerSeconds: p.movingS } : {}),
     distanceM: p.distanceM, elevationM: p.ascentM != null ? Math.round(p.ascentM) : undefined, elevationLossM: p.descentM != null ? Math.round(p.descentM) : undefined,
     calories: p.calories, averageSpeedMs: avg, device: p.device, source: 'file', ...(p.ftp ? { ftpDevice: p.ftp } : {}),
   };
@@ -119,7 +119,7 @@ export async function importFiles(files: File[], onChanged: () => void): Promise
     const { activities, wellness, skipped } = await itemsOf(files);
     result.notRead.push(...skipped);
     emit({ total: activities.length + wellness.length });
-    const p = await db.profile.get('me');
+    const p = await riderProfile();
     const upload = await getSetting<boolean>(UPLOAD_IMPORTS, false);
     const fresh: Ride[] = [];
     // The FTP each file says the device had set, so the summary can say what was found before anything is scored (Part E).
@@ -211,7 +211,7 @@ export async function finishImport(onChanged: () => void): Promise<void> {
   await startChangeOver();
   const fresh = (await db.rides.bulkGet(ids)).filter((r): r is Ride => !!r);
   if (fresh.length) {
-    await pairNew(fresh, (await db.profile.get('me')) ?? undefined);
+    await pairNew(fresh, (await riderProfile()) ?? undefined);
     await db.rides.bulkPut(fresh);
   }
   if (state.result?.waiting) emit({ result: { ...state.result, waiting: false } });
@@ -268,9 +268,14 @@ export async function addActivity(parsed: ParsedActivity, bytes: Uint8Array, p: 
         await rescorer()(fuller, p);
       }
       await db.rides.put(fuller);
+      await keepThumb(same.id, parsed.streams ? { ...parsed.streams, id: same.id } : undefined);
       return 'already';
     }
-    if (kept?.status !== 'kept') await db.files.put(file(same.id, same.date));
+    if (kept?.status !== 'kept') {
+      await db.files.put(file(same.id, same.date));
+      // The activity it matches may have come without its detail (no map, no effort): its own file draws it now.
+      await keepThumb(same.id, parsed.streams ? { ...parsed.streams, id: same.id } : undefined);
+    }
     return 'already';
   }
   await db.files.put(file(ride.id, ride.date));
@@ -283,6 +288,9 @@ export async function addActivity(parsed: ParsedActivity, bytes: Uint8Array, p: 
     await rescorer()(out, p);
   }
   await db.rides.put(out);
+  // Its small picture for the Activities list and the month, from the file just read (15 Dec 2026): a ride that comes
+  // as a file has nothing at Intervals.icu to draw it from.
+  await keepThumb(ride.id, parsed.streams ? { ...parsed.streams, id: ride.id } : undefined);
   return out;
 }
 
@@ -325,7 +333,7 @@ async function pairNew(rides: Ride[], p: Profile | undefined): Promise<void> {
 export async function pairAdded(ids: string[]): Promise<void> {
   const fresh = (await db.rides.bulkGet(ids)).filter((r): r is Ride => !!r);
   if (!fresh.length) return;
-  await pairNew(fresh, (await db.profile.get('me')) ?? undefined);
+  await pairNew(fresh, (await riderProfile()) ?? undefined);
   await db.rides.bulkPut(fresh);
 }
 

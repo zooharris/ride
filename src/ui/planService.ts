@@ -1,8 +1,10 @@
+import { rideLoad, fixedNumbers } from '../engine/metrics';
+import { asPlacedThen, CLARKES_GAP, gaveOldUpperville, UPPERVILLE } from '../data/uppervilleMove';
 import { BREATH_TABLE, type BreathPowerTable } from '../player/breathControl';
-import { breathPowerVersion, canSendByBreath, withBreathText } from '../library/breathSend';
-import { basisFor, defaultWhere, hasTwoVersions, onGarmin, sendDefault, type SendChoice } from '../library/sendWhere';
+import { canSendByBreath, shapedForSend } from '../library/breathSend';
+import { basisFor, defaultWhere, hasTwoVersions, onGarmin, REMEMBERED, remembering, rideOn, sendDefault, setRemembered, type SendChoice } from '../library/sendWhere';
 import { rideLadders } from '../engine/zones';
-import { db, deviceMade, getSetting, setSetting, untracked } from '../data/db';
+import { db, deviceMade, getSetting, setSetting, untracked, riderProfile } from '../data/db';
 import { assess, type PowerCurve } from '../engine/assessment';
 import { findingsAsOf, findingsOf, type PlanFindings } from '../engine/findings';
 import { describeSession, type CoachPlan } from '../coach/claude';
@@ -10,12 +12,14 @@ import { workoutStats } from '../engine/workout';
 import { diffPlan, reviewLastWeek, splitByHorizon, summarize, type Change, type Replan } from '../engine/adapt';
 import type { Goal } from '../engine/goals';
 import type { SessionType } from '../engine/generate';
-import { addDays, rideIntensity, today } from '../engine/load';
+import { addDays, isoDate, rideIntensity, today } from '../engine/load';
 import { generatePlan, type Availability, type AwayRange, type Plan, type Phase as PlanPhase, type PlannedSession, type QualityScores } from '../engine/planner';
 import { contribution } from '../engine/contribution';
+import { chosenReason, easyReason, isPlansOwn, longHow } from '../engine/rideReason';
 import { weeklyLoad } from '../engine/progress';
-import type { Basis, Equipment, Fitness, PlannedWorkout, Profile, StrengthDose, StrengthQuality, Workout } from '../engine/types';
-import { pickStrength, strengthReason } from '../engine/shop';
+import type { SessionKind, Basis, Equipment, Fitness, PlannedWorkout, Profile, StrengthDose, StrengthQuality, Workout } from '../engine/types';
+import { SHORT_DAYS } from '../library/batch3';
+import { hoursWords, pickStrength, strengthReason } from '../engine/shop';
 import { newId } from '../engine/workout';
 import { retargetWorkout } from '../engine/sessions';
 import { sameWithin, snap } from '../engine/snap';
@@ -23,14 +27,28 @@ import { deleteEvent, sendWorkout, type HrProfile, type IntervalsCredentials } f
 import { autoBackup } from '../data/backup';
 import { credentials } from '../sync/syncService';
 import { fitnessFromRides, fitnessOn, fmtDate, plannedOn, weekStart } from './derived';
+import { plannedLoad, FAMILIES, family, NUMBERS_NOW, onScale, scaleNow, USUAL_RATIO, withNumbers, type MetricFamily, type NumbersSet, type PlannedScoring, type PlanScale } from '../engine/metrics';
+import { effectiveReady, ratioFrom } from '../data/metrics';
+import { riderStc } from '../data/thresholds';
 import type { AppData } from './store';
 import { alreadyOnDay, findWorkout, getCurrentEquipment, loadAppData, notify, readyMade } from './store';
 import { sameSessionName } from '../engine/units';
+import { isExtra, projectFitness } from './week';
+import { shown } from '../player/shown';
 import { ask } from './ask';
 
 /** The plan in force: what was asked for, and the fitness line it expected. */
 export interface ActivePlan {
   updatedAt?: string;
+  /**
+   * Which family of metrics the plan's budgets, projection and required fitness are in, and the rider's own ratio
+   * between the two (Effective fitness over conventional) when the plan first needed it (Build 1, Stage 1, 22 Dec 2026).
+   * Absent: a plan from before, or from a copy of Antogo from before, always conventional. The stored figures are never
+   * rewritten: planIn restates them in the family that leads, so changing the setting and back leaves the plan exactly
+   * as it was, and a copy of Antogo on an older version still reads a plan it built rightly. The re-check runs on the
+   * plan's own scale (replan), so neither the update nor the setting moves a session.
+   */
+  metrics?: PlanMetrics;
   id: string;
   name: string;
   goal: Goal;
@@ -56,6 +74,47 @@ export interface ActivePlan {
   findings?: PlanFindings;
 }
 
+/** `scoring`: how the plan's rides were scored when it was built (Stage 2). Absent: by their steps, as every plan before was; it is checked again that way, so the new scoring moves none of its sessions.
+ *  `numbers`: which set of Antogo's fixed numbers it was built on (23 Dec 2026). Absent: the first, as every plan built from 22 Dec until the correction was; it is checked again with
+ *  those, so the correction neither moves a session nor suggests a change. Only the rider building it again (a new plan, or an edit of this one) puts it on the corrected set. */
+export interface PlanMetrics { family: MetricFamily; ratio?: number; scoring?: 'simulated'; numbers?: NumbersSet;
+  /** Built since the rides for short days joined every plan's choices (24 Dec 2026). Absent: checked again without them, so none of its sessions is offered a change for that. */ shortDays?: boolean }
+/** The family a plan's figures are in. Undefined for one this version does not know: such a plan is shown, never re-checked. */
+export function planFamily(p: Pick<ActivePlan, 'metrics'>): MetricFamily | undefined {
+  if (!p.metrics) return 'conventional';
+  if (p.metrics.scoring && p.metrics.scoring !== 'simulated') return undefined;
+  if (p.metrics.numbers && p.metrics.numbers > NUMBERS_NOW) return undefined;
+  return FAMILIES.includes(p.metrics.family) ? p.metrics.family : undefined;
+}
+/** The scale a plan is checked again on: its own family, and its rides scored as they were when it was built. */
+export const ownScale = (p: Pick<ActivePlan, 'metrics'>): PlanScale => ({ family: planFamily(p) ?? 'conventional', scoring: p.metrics?.scoring ?? 'steps', numbers: p.metrics?.numbers ?? 1, ...(p.metrics?.shortDays ? { shortDays: true } : {}) });
+/**
+ * The scale a plan is built again on when the rider edits it: its own, with the corrected fixed numbers (23 Dec 2026).
+ * The edit works out every week afresh, and the rider sees what it changes, so this is where a plan from before the
+ * correction gets its full recovery and taper weeks back. A plan scored by its steps stays wholly as it was built.
+ * The rides added for short days stay as they were for it, in or out: an edit to a day away brings no swap of its own
+ * for them (24 Dec 2026).
+ */
+export const rebuildScale = (p: Pick<ActivePlan, 'metrics'>): PlanScale => { const s = ownScale(p); return s.scoring === 'steps' ? s : { ...s, numbers: NUMBERS_NOW }; };
+/** Sessions placed before plans kept a scale were measured this way. */
+const AS_BUILT: PlanScale = { family: 'conventional', scoring: 'steps' };
+const scoringMark = (s: PlannedScoring): Pick<PlanMetrics, 'scoring'> => (s === 'simulated' ? { scoring: s } : {});
+/** How much a figure on the plan's scale is multiplied by to be on another. */
+export function planScale(p: Pick<ActivePlan, 'metrics'>, to: MetricFamily = family()): number {
+  const from = planFamily(p), ratio = p.metrics?.ratio || USUAL_RATIO;
+  return !from || from === to ? 1 : to === 'effective' ? ratio : 1 / ratio;
+}
+/** A plan with its budgets, projection and required fitness restated in the family that leads, for showing. Never saved. */
+export function planIn(p: ActivePlan, to: MetricFamily = family()): ActivePlan {
+  const k = planScale(p, to);
+  return k === 1 ? p : {
+    ...p, requiredCtl: Math.round(p.requiredCtl * k), projection: scaleFitness(p.projection ?? [], k),
+    ...(p.weeks ? { weeks: p.weeks.map((w) => ({ ...w, ...(w.budget != null ? { budget: Math.round(w.budget * k) } : {}) })) } : {}),
+  };
+}
+const scaleFitness = (line: Fitness[], k: number): Fitness[] => line.map((f) => ({ date: f.date, ctl: round1(f.ctl * k), atl: round1(f.atl * k), tsb: round1(f.tsb * k) }));
+const round1 = (x: number) => Math.round(x * 10) / 10;
+
 type PlanRequestKeep = { scores: QualityScores; byWeek: Record<string, SessionType[]> };
 const QUALITY_FAMILIES = new Set(['sweetspot', 'tempo', 'threshold', 'vo2max', 'anaerobic']);
 
@@ -67,7 +126,25 @@ export async function getPlans(): Promise<ActivePlan[]> {
   await migrateLegacyPlans();
   const valid = await dropGhostPlans((await db.plans.toArray()).filter((p) => p.goal && p.availability?.equipment));
   const recovered = await recoverPlans(valid);
-  return [...valid, ...recovered].sort((a, b) => a.start.localeCompare(b.start));
+  return (await withRatios([...valid, ...recovered])).sort((a, b) => a.start.localeCompare(b.start));
+}
+
+/**
+ * A plan that has no ratio yet gets the rider's own, once every past ride on this device has its Effective figures. Kept
+ * with the plan so every device restates it alike. Written by the device, not the rider: it outranks no change of theirs.
+ */
+async function withRatios(plans: ActivePlan[]): Promise<ActivePlan[]> {
+  if (!plans.some((p) => !p.metrics?.ratio) || !(await effectiveReady())) return plans;
+  const ratio = ratioFrom(await db.rides.toArray());
+  const out: ActivePlan[] = [];
+  for (const p of plans) {
+    if (p.metrics?.ratio) { out.push(p); continue; }
+    const metrics: PlanMetrics = { family: 'conventional', ...p.metrics, ratio };
+    // Added to the plan as it is stored now, never the copy read above.
+    await deviceMade('plans', [p.id], () => db.plans.update(p.id, { metrics }));
+    out.push({ ...p, metrics });
+  }
+  return out;
 }
 
 /**
@@ -141,7 +218,7 @@ async function recoverPlans(plans: ActivePlan[]): Promise<ActivePlan[]> {
   for (const id of candidates) if (!(await db.tombstones.get(`plans:${id}`))) orphanIds.push(id);
   if (!orphanIds.length) return [];
   const workouts = await db.workouts.toArray();
-  const sessionTss = (workoutId: string) => { const w = findWorkout(workouts, workoutId); return w ? plannedTss(w) : 0; };
+  const sessionTss = (p: PlannedWorkout) => { const w = findWorkout(workouts, p.workoutId); return w ? plannedTss(w, p) : 0; };
   const req = await getSetting<{ goal: Goal; availability: Availability; masters: boolean } | null>('planRequest', null);
   const out: ActivePlan[] = [];
   for (const id of orphanIds) {
@@ -159,12 +236,13 @@ async function recoverPlans(plans: ActivePlan[]): Promise<ActivePlan[]> {
         const phase = (['recovery', 'taper', 'peak', 'build', 'base'] as PlanPhase[]).find((ph) => label.toLowerCase().startsWith(ph)) ?? 'base';
         byWeek.set(ws, { start: ws, phase, label, tss: 0 });
       }
-      byWeek.get(ws)!.tss += sessionTss(s.workoutId);
+      byWeek.get(ws)!.tss += sessionTss(s);
     }
     const name = sessions.find((s) => s.planName)?.planName ?? defaultPlanName(goal);
-    const plan: ActivePlan = { id, name, goal, availability, masters: req?.masters ?? true, start, goalDate, requiredCtl: 0, projection: [], appliedAt: new Date().toISOString(), lastCheck: t, weeks: [...byWeek.values()] };
-    await putPlan(plan);
-    out.push(plan);
+    const plan: ActivePlan = { id, name, goal, availability, masters: req?.masters ?? true, start, goalDate, requiredCtl: 0, projection: [], appliedAt: new Date().toISOString(), lastCheck: t, weeks: [...byWeek.values()], metrics: { family: family(), scoring: 'simulated', ...(sessions.some((s) => SHORT_DAYS.has(s.workoutId)) ? { shortDays: true } : {}) } };
+    // A plan being placed at this moment has its sessions on the calendar a little before its record: the record that has
+    // arrived meanwhile is the plan, and is never replaced by one rebuilt from its sessions (22 Dec 2026).
+    out.push(await db.transaction('rw', db.plans, async () => { const have = await db.plans.get(id); if (have) return have; await db.plans.put(plan); return plan; }));
   }
   return out;
 }
@@ -192,8 +270,8 @@ export async function ensureFindings(data: AppData, plan: ActivePlan): Promise<A
 }
 
 /** The plan that covers today, else the next one to start, else null. */
-export async function getActivePlan(): Promise<ActivePlan | null> {
-  const plans = await getPlans();
+export async function getActivePlan(given?: ActivePlan[]): Promise<ActivePlan | null> {
+  const plans = given ?? await getPlans();
   const t = today();
   // Should two ever cover today, the one with sessions on the calendar is the plan in force.
   const counts = new Map<string, number>();
@@ -207,51 +285,66 @@ export function defaultPlanName(goal: Goal): string {
   return { ftp: 'FTP block', vo2max: 'VO2max block', endurance: 'Endurance block', weight: 'Weight block', general: 'General fitness' }[goal.kind] ?? 'Training plan';
 }
 
+/** The plan whose event is on this day: the Calendar shows it there, though it is no session (24 Dec 2026). */
+export const eventOn = (plans: ActivePlan[], date: string): ActivePlan | undefined => plans.find((p) => p.goal.kind === 'event' && p.goal.date === date);
+export const eventName = (p: ActivePlan): string => (p.goal.kind === 'event' && p.goal.name) || p.name;
+/** A day in the week before a plan's event that has nothing on it: rest, and said to be. */
+export const restBefore = (plans: ActivePlan[], planned: Array<{ date: string }>, date: string): boolean =>
+  plans.some((p) => p.goal.kind === 'event' && date < p.goal.date && date >= addDays(p.goal.date, -6) && date >= p.start) && !planned.some((x) => x.date === date);
+
 /** The plan whose dates collide with [start, end], if any. */
 export function overlapping(plans: ActivePlan[], start: string, end: string, exceptId?: string): ActivePlan | undefined {
   return plans.find((p) => p.id !== exceptId && p.start <= end && p.goalDate >= start);
 }
 
-export async function buildPlan(data: AppData, goal: Goal, availability: Availability, masters: boolean, startDate?: string, endDate?: string, away?: AwayRange[], layout?: Array<{ start: string; phase: PlanPhase; budget?: number }>, keepQuality?: PlanRequestKeep, keepBudgets = false): Promise<Plan> {
+export async function buildPlan(data: AppData, goal: Goal, availability: Availability, masters: boolean, startDate?: string, endDate?: string, away?: AwayRange[], layout?: Array<{ start: string; phase: PlanPhase; budget?: number }>, keepQuality?: PlanRequestKeep, keepBudgets = false, scale: PlanScale = scaleNow()): Promise<Plan> {
   const profile = data.profile as Profile;
   const curve = (await getSetting<{ curve: PowerCurve } | null>('powerCurve', null))?.curve;
-  const assessment = assess({ today: today(), profile, rides: data.rides, wellness: data.wellness, planned: data.planned, powerCurve: curve });
-  const longs = data.rides.filter((r) => r.sport === 'ride' && r.seconds >= 7200 && r.averageSpeedMs);
-  const longRideKmh = longs.length ? (longs.reduce((s, r) => s + (r.averageSpeedMs ?? 0), 0) / longs.length) * 3.6 : undefined;
-  const notBefore = startDate && startDate > today() ? startDate : today();
-  const start = weekStart(notBefore);
-  // Re-planning a block already under way: keep its end date, so only the remaining weeks are regenerated.
-  const g: Goal = goal.kind !== 'event' && endDate ? { ...goal, weeks: Math.max(1, Math.round((Date.parse(endDate) - Date.parse(start) + 864e5) / (7 * 864e5))) } : goal;
-  // Re-checking a plan already under way: its own weeks and phases, from its first week; only the sessions are fitted again.
-  if (layout?.length) {
-    // What was actually done this week, so the days left respond to it: everything before today, and
-    // anything today that was not a planned session (a planned one done today is already in the plan).
-    const t = today(), wk = weekStart(t);
-    // A ride added by hand today (an extra workout on the trainer, say) is not in the plan, so it counts as extra load.
-    const doneToday = new Set(data.planned.filter((p) => p.date === t && p.status === 'completed' && p.planId).map((p) => p.activityId));
-    // Riding before the plan's first day was not in the plan's week when it was placed, so it is not "extra" now.
-    const from = startDate && startDate > wk ? startDate : wk;
-    const done = data.rides.filter((r) => r.date >= from && (r.date < t || (r.date === t && !doneToday.has(r.id))))
-      .map((r) => ({ date: r.date, tss: r.tss ?? 0, seconds: r.seconds, intensity: rideIntensity(r, profile.lthr, rideLadders(profile)), kind: r.sport }));
-    // The plan's sessions from its first day until today stand as they are (the steady re-check, 30 Oct 2026).
-    const planStart = startDate && startDate < t ? startDate : undefined;
-    return generatePlan({ start: layout[0].start, notBefore: t, goal, availability, basis: profile.basis, masters, profile, assessment, longRideKmh, away, layout, done, ownWorkouts: ownWorkouts(data.mine), keepQuality, keepBudgets, recentPicks: recentPicks(data, t), onCalendar: upcomingPlanIds(data, t),
-      planStart: startDate, pastSessions: planStart ? pastPlanSessions(data, planStart, t) : [] });
-  }
-  return generatePlan({ start, notBefore, goal: g, availability, basis: profile.basis, masters, profile, assessment, longRideKmh, away, ownWorkouts: ownWorkouts(data.mine), recentPicks: recentPicks(data, notBefore) });
+  // Once the rider's STC is measured, the plan proposes no ride that asks too much of it (engine/stcRule).
+  const stc = (await riderStc(profile))?.stc;
+  // On the scale asked for: the family that leads for a new plan, the plan's own for one already placed. From here on
+  // nothing waits, so nothing else is worked out on it.
+  const testMinutes = Math.round(shown(findWorkout([], 'lib-ramp')!, profile).seconds / 60);   // the sentence about it only: the planner's sums are its own
+  return onScale(scale, () => {
+    const assessment = assess({ today: today(), profile, rides: data.rides, wellness: data.wellness, planned: data.planned, powerCurve: curve });
+    const longs = data.rides.filter((r) => r.sport === 'ride' && r.seconds >= 7200 && r.averageSpeedMs);
+    const longRideKmh = longs.length ? (longs.reduce((s, r) => s + (r.averageSpeedMs ?? 0), 0) / longs.length) * 3.6 : undefined;
+    const notBefore = startDate && startDate > today() ? startDate : today();
+    const start = weekStart(notBefore);
+    // Re-planning a block already under way: keep its end date, so only the remaining weeks are regenerated.
+    const g: Goal = goal.kind !== 'event' && endDate ? { ...goal, weeks: Math.max(1, Math.round((Date.parse(endDate) - Date.parse(start) + 864e5) / (7 * 864e5))) } : goal;
+    // Re-checking a plan already under way: its own weeks and phases, from its first week; only the sessions are fitted again.
+    if (layout?.length) {
+      // What was actually done this week, so the days left respond to it: everything before today, and
+      // anything today that was not a planned session (a planned one done today is already in the plan).
+      const t = today(), wk = weekStart(t);
+      // A ride added by hand today (an extra workout on the trainer, say) is not in the plan, so it counts as extra load.
+      const doneToday = new Set(data.planned.filter((p) => p.date === t && p.status === 'completed' && p.planId).map((p) => p.activityId));
+      // Riding before the plan's first day was not in the plan's week when it was placed, so it is not "extra" now.
+      const from = startDate && startDate > wk ? startDate : wk;
+      const done = data.rides.filter((r) => r.date >= from && (r.date < t || (r.date === t && !doneToday.has(r.id))))
+        .map((r) => ({ date: r.date, tss: rideLoad(r) ?? 0, seconds: r.seconds, intensity: rideIntensity(r, profile.lthr, rideLadders(profile)), kind: r.sport }));
+      // The plan's sessions from its first day until today stand as they are (the steady re-check, 30 Oct 2026).
+      const planStart = startDate && startDate < t ? startDate : undefined;
+      return generatePlan({ start: layout[0].start, notBefore: t, goal, availability, basis: profile.basis, masters, profile, assessment, longRideKmh, away, layout, done, ...(stc ? { stc } : {}), ownWorkouts: ownWorkouts(data.mine), keepQuality, keepBudgets, recentPicks: recentPicks(data, t), onCalendar: upcomingPlanIds(data, t),
+        doneToday: data.planned.filter((p) => p.planId && p.date === t && p.status === 'completed').map((p) => findWorkout(data.mine, p.workoutId)?.kind).filter((k): k is SessionKind => !!k),
+        planStart: startDate, pastSessions: planStart ? pastPlanSessions(data, planStart, t) : [] });
+    }
+    return generatePlan({ start, notBefore, goal: g, availability, basis: profile.basis, masters, profile, assessment, longRideKmh, away, testMinutes, ...(stc ? { stc } : {}), ownWorkouts: ownWorkouts(data.mine), recentPicks: recentPicks(data, notBefore) });
+  });
 }
 
 /** The plan's sessions on the calendar from its first day until a date, as the planner's sessions (for the week under way). */
-function pastPlanSessions(data: AppData, from: string, before: string): PlannedSession[] {
+export function pastPlanSessions(data: AppData, from: string, before: string): PlannedSession[] {
   const out: PlannedSession[] = [];
   const HARD = ['tempo', 'sweetspot', 'threshold', 'vo2max', 'anaerobic'];
   for (const p of data.planned) {
     if (!p.planId || p.date < from || p.date >= before) continue;
-    const w = findWorkout(data.mine, p.workoutId);
+    const w = findWorkout(data.mine, p.workoutId);   // an old Upperville already ridden is Clarke's Gap here: the calendar is read so (data/uppervilleMove)
     if (!w) continue;
     const c = contribution(w);
     const type = w.kind !== 'ride' ? w.kind : w.family === 'test' ? 'test' : /openers/i.test(`${w.name} ${w.subtitle ?? ''}`) ? 'openers' : HARD.includes(w.family) ? w.family : w.family === 'recovery' ? 'recovery' : 'endurance';   // the shopper tells the long ride by its reason and its day
-    out.push({ date: p.date, kind: w.kind, type: type as PlannedSession['type'], workout: w, seconds: Math.round(c.minutes * 60), tss: Math.round(c.tss), reason: p.reason ?? '' });
+    out.push({ date: p.date, kind: w.kind, type: type as PlannedSession['type'], workout: w, seconds: Math.round(c.minutes * 60), tss: Math.round(c.tss), reason: p.reason ?? '', ...(p.status !== 'completed' ? { missed: true } : {}) });
   }
   return out.sort((a, b) => a.date.localeCompare(b.date));
 }
@@ -304,8 +397,8 @@ async function planLayout(data: AppData, active: ActivePlan): Promise<Array<{ st
   const g: Goal = active.goal.kind === 'event' ? active.goal : { ...active.goal, weeks: weeksTo };
   const profile = data.profile as Profile;
   const curve = (await getSetting<{ curve: PowerCurve } | null>('powerCurve', null))?.curve;
-  const assessment = assess({ today: today(), profile, rides: data.rides, wellness: data.wellness, planned: data.planned, powerCurve: curve });
-  const original = generatePlan({ start: first, notBefore: active.start, goal: g, availability: active.availability, basis: profile.basis, masters: active.masters, profile, assessment, away: active.away });
+  const original = onScale(ownScale(active), () => generatePlan({ start: first, notBefore: active.start, goal: g, availability: active.availability, basis: profile.basis, masters: active.masters, profile, away: active.away,
+    assessment: assess({ today: today(), profile, rides: data.rides, wellness: data.wellness, planned: data.planned, powerCurve: curve }) }));
   const budgetOf = new Map(original.weeks.map((w) => [w.start, w.targetTss]));
   const weeks: PlanWeekSummary[] = active.weeks?.length
     ? active.weeks.map((w) => ({ ...w, budget: budgetOf.get(w.start) }))
@@ -327,6 +420,9 @@ export async function applyPlan(data: AppData, plan: Plan, goal: Goal, availabil
   const planId = existingPlan?.id ?? newId();
   const name = opts.name?.trim() || existingPlan?.name || defaultPlanName(goal);
   const planStart = plan.weeks[0]?.sessions[0]?.date ?? plan.weeks[0]?.start ?? from;
+  // The plan is kept on the scale it was worked out on; what is left of an earlier plan on another scale joins it there.
+  const planScaleNow = plan.family ?? 'conventional';
+  const metrics: PlanMetrics = { family: planScaleNow, ...scoringMark(plan.scoring ?? 'steps'), ...(plan.numbers ? { numbers: plan.numbers } : {}), ...(plan.shortDays ? { shortDays: true } : {}), ratio: existingPlan?.metrics?.ratio ?? ((await effectiveReady()) ? ratioFrom(data.rides) : undefined) };
   // Only this plan's own sessions are replaced; anything added by hand, or by another plan, stays.
   const future = data.planned.filter((p) => p.date >= from && p.status !== 'completed' && (existingPlan ? p.planId === planId : (p.planId ? p.planId === planId : isPlanSession(p, data) && !plans.length)));
   const incoming = plan.weeks.flatMap((w) => w.sessions.filter((s) => s.date >= from).map((s) => ({ s, label: w.label })));
@@ -378,8 +474,9 @@ export async function applyPlan(data: AppData, plan: Plan, goal: Goal, availabil
   added = toAdd.length;
   await pruneOrphanWorkouts();
   const newWeeks: PlanWeekSummary[] = plan.weeks.map((w) => ({ start: w.start, phase: w.phase, label: w.label, tss: Math.round(w.tss), budget: w.targetTss, ...(w.summary ? { summary: w.summary.replace(/^Week \d+: /, '') } : {}) }));
-  const weeks = [...(existingPlan?.weeks ?? []).filter((w) => w.start < (newWeeks[0]?.start ?? '9999')), ...newWeeks];
-  const active: ActivePlan = { id: planId, name, goal, availability, masters, away: opts.away ?? existingPlan?.away, start: existingPlan?.start ?? planStart, goalDate: plan.goalDate, requiredCtl: plan.requiredCtl, projection: mergeProjection(existingPlan?.projection, plan.projection), appliedAt: new Date().toISOString(), lastCheck: from, weeks, qualityScores: existingPlan?.qualityScores ?? plan.qualityScores,
+  const was = existingPlan && planIn(existingPlan, planScaleNow);
+  const weeks = [...(was?.weeks ?? []).filter((w) => w.start < (newWeeks[0]?.start ?? '9999')), ...newWeeks];
+  const active: ActivePlan = { id: planId, metrics, name, goal, availability, masters, away: opts.away ?? existingPlan?.away, start: existingPlan?.start ?? planStart, goalDate: plan.goalDate, requiredCtl: plan.requiredCtl, projection: mergeProjection(was?.projection, plan.projection), appliedAt: new Date().toISOString(), lastCheck: from, weeks, qualityScores: existingPlan?.qualityScores ?? plan.qualityScores,
     ...(opts.saveFindings ? { findings: await currentFindings(data) } : existingPlan?.findings ? { findings: existingPlan.findings } : {}) };
   await putPlan(active);
   notify();
@@ -422,16 +519,43 @@ export async function nameRideSessions(): Promise<number> {
   for (const p of planned) {
     const w = byId.get(p.workoutId);
     if (!w || w.source !== 'generated' || w.kind === 'strength') continue;
-    const lib = snap(w, { basis: p.basis, extra: own, equipment });
+    const lib = onScale(AS_BUILT, () => snap(w, { basis: p.basis, extra: own, equipment }));
     if (!lib) continue;
     if (w.kind !== 'ride' && sameSessionName(lib.name, w.name)) continue;                      // already the Library's session, as its own copy
-    if (p.status === 'sent' && !sameWithin(w, lib)) continue;                     // the watch's copy would no longer match
+    if (p.status === 'sent' && !onScale(AS_BUILT, () => sameWithin(w, lib))) continue;                     // the watch's copy would no longer match
     const workoutId = await storeSessionWorkout(lib, `gen-named-${p.id}`);
     await deviceMade('planned', [p.id], () => db.planned.update(p.id, { workoutId }));
     left.add(w.id);
     n++;
   }
   if (n) { await letGoQuietly(left); notify(); }
+  return n;
+}
+
+/** The same, on a day still to do. */
+const isOldUpperville = (p: PlannedWorkout, t: string): boolean => gaveOldUpperville(p) && p.date >= t && p.status !== 'completed' && !p.activityId;
+
+/**
+ * 23 Dec 2026: Upperville was missing its set, and was step for step the steady ride Clarke's Gap, so plans used it as
+ * an easy long day. Corrected, it holds an hour of sweet spot. A calendar entry names its Library ride by id, so each
+ * day still to come that a plan gave the old Upperville is pointed at Clarke's Gap: the same ride under its other name.
+ * Nothing else about the entry changes, its copy on the Garmin included, which has the same steps. Entries the rider
+ * chose, and done ones, are left alone.
+ *
+ * Looked for at every start, with no marker that could hide an entry arriving later from a backup or from a device on an
+ * older version; an entry changes once. Done by the device, not by the rider (see deviceMade): it never outranks a
+ * change made elsewhere, and two devices doing it write the same.
+ */
+export async function keepEasyDaysEasy(): Promise<number> {
+  const t = today();
+  let n = 0;
+  for (const { id } of (await db.planned.where('workoutId').equals(UPPERVILLE).toArray()).filter((p) => isOldUpperville(p, t))) {
+    await deviceMade('planned', [id], () => db.transaction('rw', db.planned, async () => {
+      const now = await db.planned.get(id);
+      if (now && isOldUpperville(now, t)) { await db.planned.update(id, { workoutId: CLARKES_GAP }); n++; }
+    }));
+  }
+  if (n) notify();
   return n;
 }
 
@@ -458,7 +582,7 @@ export async function retireCreatedWorkouts(): Promise<number> {
   for (const p of planned) {
     const w = byId.get(p.workoutId);
     if (!w || p.status === 'completed') continue;
-    const lib = snap(w, { basis: p.basis, extra: own, equipment });
+    const lib = onScale(AS_BUILT, () => snap(w, { basis: p.basis, extra: own, equipment }));
     if (!lib) continue;
     const workoutId = await storeSessionWorkout(lib, `gen-retired-${p.id}`);
     await deviceMade('planned', [p.id], () => db.planned.update(p.id, { workoutId }));
@@ -494,11 +618,11 @@ export async function storeSessionWorkout(w: Workout, copyId?: string): Promise<
  * sent has its old event deleted first, so "Send again" replaces the copy on
  * the Garmin with the current version instead of adding a second one.
  */
-export async function sendPlanned(c: IntervalsCredentials, p: PlannedWorkout, w: Workout, profile?: HrProfile, choice?: Partial<SendChoice>): Promise<{ id: number; version?: 'outdoor' | 'as written'; sent: SendChoice }> {
+export async function sendPlanned(c: IntervalsCredentials, p: PlannedWorkout, w: Workout, profile?: HrProfile, choice?: Partial<SendChoice>): Promise<{ id: number; version?: 'road' | 'trainer'; sent: SendChoice }> {
   // What goes (10 Nov 2026 evening): chosen when sent. Without a choice, a sent entry goes again as the Garmin has it
   // (a re-send after new numbers); an unsent one with the rider's default targets and the plan's version for that day.
   const plans = await getPlans();
-  const me = await db.profile.get('me');
+  const me = await riderProfile();
   const preferred = me?.basis ?? p.basis;
   // Step 6 (11 Nov 2026): "by breathing" goes only where the learned watts cover the ride; otherwise the usual way.
   const full = (profile && 'ftp' in profile && profile.ftp ? profile : me) as Profile | undefined;
@@ -506,20 +630,22 @@ export async function sendPlanned(c: IntervalsCredentials, p: PlannedWorkout, w:
   const breathOk = canSendByBreath(w, full, table);
   const base = p.status === 'sent' ? onGarmin(p, w, plans) : sendDefault(p, w, preferred, plans, !!me?.preferBreath && breathOk);
   const two = hasTwoVersions(w);
+  // A version the rider picked, not the one a send starts on, is where the next send for this kind of day starts.
+  if (two && choice?.where && choice.where !== defaultWhere(p, w, plans)) { const r = remembering(p, plans, choice.where); setRemembered(r); await setSetting(REMEMBERED, r); }
   const asked = choice?.basis ?? base.basis;
   const sent: SendChoice = {
     basis: asked === 'breath' ? (breathOk ? 'breath' : basisFor(w, preferred)) : w.bases.includes(asked) ? asked : basisFor(w, asked),
-    where: two ? (choice?.where ?? base.where ?? defaultWhere(p, w, plans)) : undefined,
+    where: two ? (choice?.where ?? base.where ?? defaultWhere(p, w, plans)) : sendDefault(p, w, preferred, plans).where,
   };
   if (p.icuEventId) { try { await deleteEvent(c, p.icuEventId); } catch { /* already gone: harmless */ } }
   const byBreath = sent.basis === 'breath';
   const targets: Basis = byBreath ? 'power' : (sent.basis as Basis);
   // Every step carries its breathing target in its text for a rider with breathing zones (Step 6), whichever way it goes.
-  const shaped = withBreathText(byBreath && full ? breathPowerVersion(w, full, table) : w, full);
+  const shaped = w.kind === 'ride' ? shapedForSend(w, sent.basis, full, table, sent.where).workout : w;
   const id = await sendWorkout(c, shaped, p.date, targets, profile ?? full, sent.where);
   // The one record kept: how it went. The entry's own setting follows it, so a ride from the Garmin is judged by its targets.
   await db.planned.update(p.id, { status: 'sent', icuEventId: id, sentOn: today(), basis: targets, sentBasis: targets, sentBreath: byBreath || undefined, where: sent.where, sentWhere: sent.where });
-  return { id, version: two ? (sent.where === 'outdoor' ? 'outdoor' : 'as written') : undefined, sent };
+  return { id, version: sent.where ? (sent.where === 'outdoor' ? 'road' : 'trainer') : undefined, sent };
 }
 
 /**
@@ -543,7 +669,7 @@ export async function sendPlanned(c: IntervalsCredentials, p: PlannedWorkout, w:
  */
 export async function retargetFootSessions(c: IntervalsCredentials | null): Promise<{ walks: number; runs: number; resent: number; failed: number }> {
   const out = { walks: 0, runs: 0, resent: 0, failed: 0 };
-  const profile = await db.profile.get('me');
+  const profile = await riderProfile();
   const planned = await db.planned.toArray();
   const t = today();
   const usedByDone = new Set(planned.filter((p) => p.status === 'completed').map((p) => p.workoutId));
@@ -583,17 +709,36 @@ export async function retargetFootSessions(c: IntervalsCredentials | null): Prom
  * entry's slot, date and plan membership are kept; if it was already on the
  * Garmin the old event is removed and the new one waits to be sent.
  */
-export async function replacePlanned(p: PlannedWorkout, w: Workout, basis: Basis): Promise<'replaced' | 'already'> {
+export async function replacePlanned(p: PlannedWorkout, w: Workout, basis: Basis, o: { /** The rider is offered Undo: the workout replaced is kept until that has passed (undoWindowPassed). */ undoable?: boolean } = {}): Promise<'replaced' | 'already'> {
   // Replacing with a workout that is already another entry on that day would make a duplicate (Batch 10 B).
   if (await alreadyOnDay(w, p.date, p.id)) return 'already';
   const c = await credentials();
   if (p.icuEventId && c) { try { await deleteEvent(c, p.icuEventId); } catch { /* harmless */ } }
   let workoutId = w.id;
   if (w.source === 'library' && w.kind !== 'ride') { workoutId = `gen-${newId()}`; await db.workouts.put({ ...w, id: workoutId, source: 'generated', libraryId: w.libraryId ?? w.id }); }
-  await db.planned.put({ ...p, workoutId, basis: w.bases.includes(basis) ? basis : w.bases[0], status: 'planned', icuEventId: undefined, activityId: undefined, userEdited: p.planId ? true : p.userEdited, replacedAt: new Date().toISOString() });
-  await pruneOrphanWorkouts();
+  await db.planned.put({ ...p, workoutId, basis: w.bases.includes(basis) ? basis : w.bases[0], status: 'planned', icuEventId: undefined, activityId: undefined, userEdited: p.planId ? true : p.userEdited, replacedAt: new Date().toISOString(),
+    // What a coach said of the session before is not about this one. A plan's own sentence is told apart as it is shown (engine/rideReason).
+    ...(p.reason && !isPlansOwn(p.reason) ? { reason: chosenReason(w.kind) } : {}) });
+  if (!o.undoable) await pruneOrphanWorkouts();
   notify();
   return 'replaced';
+}
+
+/**
+ * A move or a replacement taken back (24 Dec 2026): the entry is as it was, and the change back is the newer one, so the
+ * rider's other devices take it too. A session that had been sent came off the other service when it moved: its move can
+ * be taken back too, and it then waits to be sent again, as the message about the move says. A replacement of one is not
+ * offered Undo. Nothing is done when the entry has changed again since.
+ */
+export const undoable = (before: PlannedWorkout, changed: 'moved' | 'replaced'): boolean => before.status !== 'completed' && (changed === 'moved' || (!before.icuEventId && before.status !== 'sent'));
+export async function putBack(before: PlannedWorkout, changed: 'moved' | 'replaced'): Promise<boolean> {
+  const now = await db.planned.get(before.id);
+  if (!now || now.status === 'completed' || now.icuEventId || (changed === 'moved' ? now.workoutId !== before.workoutId : now.date !== before.date)) return false;
+  const { updatedAt: _stamp, icuEventId: _event, ...was } = before as PlannedWorkout & { updatedAt?: string };
+  await db.planned.put({ ...was, status: was.status === 'sent' ? 'planned' : was.status, [changed === 'moved' ? 'movedAt' : 'replacedAt']: new Date().toISOString() });
+  await pruneOrphanWorkouts();
+  notify();
+  return true;
 }
 
 /**
@@ -625,7 +770,7 @@ export async function removePlanned(id: string, mine: Workout[]): Promise<boolea
   if (!p) return false;
   const w = findWorkout(mine, p.workoutId);
   const what = `${w?.name ?? 'this session'} from ${fmtDate(p.date)}`;
-  const also = p.status === 'completed' ? ' The recording stays in Intervals.icu and in your activities; only the calendar entry goes.' : p.icuEventId ? ' It will also be removed from Intervals.icu and your devices.' : '';
+  const also = p.status === 'completed' ? ' The recording stays in your activities; only the calendar entry goes.' : p.icuEventId ? ' It will also be removed from Intervals.icu and your devices.' : '';
   if (!await ask(`Remove ${what}?${also}`)) return false;
   if (p.icuEventId && p.status !== 'completed') {
     const c = await credentials();
@@ -651,10 +796,15 @@ export async function movePlanned(p: PlannedWorkout, date: string): Promise<void
   notify();
 }
 
-/** Did a plan put this on the calendar? Older plan entries carry no id but point at generated sessions. */
-export function isPlanSession(p: { planId?: string; workoutId: string }, data: AppData): boolean {
+/**
+ * Did a plan put this on the calendar? Entries from before plans had ids (18 Oct 2026) carry none, but every one has the
+ * plan's name for its week as its note ("Base 1") and points at a generated session. The workout alone is not enough
+ * (23 Dec 2026): a strength, mobility, walk or run session the rider adds from the Library is also kept as a generated
+ * copy, and placing a first plan took it off the calendar. Nothing added by hand has a note.
+ */
+export function isPlanSession(p: Pick<PlannedWorkout, 'planId' | 'workoutId' | 'note'>, data: AppData): boolean {
   if (p.planId) return true;
-  return findWorkout(data.mine, p.workoutId)?.source === 'generated';
+  return !!p.note && findWorkout(data.mine, p.workoutId)?.source === 'generated';
 }
 
 /** Re-run the planner from today and explain the differences. */
@@ -662,6 +812,10 @@ export async function replan(data: AppData): Promise<Replan | null> {
   const active = await getActivePlan();
   if (!active) return null;
   if (active.goal.kind === 'event' && active.goal.date <= today()) return null;
+  // On the plan's own scale, whichever family leads, so the change of metrics moves nothing. A plan on a scale this
+  // version does not know, or on Effective figures this device has not finished working out, is left alone.
+  const known = planFamily(active), scale = ownScale(active);
+  if (!known || (known === 'effective' && !(await effectiveReady()))) return null;
   const layout = await planLayout(data, active);
   const workouts = new Map(data.mine.map((w) => [w.id, w]));
   for (const p of data.planned) { const w = findWorkout(data.mine, p.workoutId); if (w) workouts.set(w.id, w); }
@@ -677,29 +831,38 @@ export async function replan(data: AppData): Promise<Replan | null> {
   }
   let scores = active.qualityScores;
   if (!scores) {
-    scores = (await buildPlan(data, active.goal, active.availability, active.masters, active.start, active.goalDate, active.away, layout)).qualityScores;
+    scores = (await buildPlan(data, active.goal, active.availability, active.masters, active.start, active.goalDate, active.away, layout, undefined, false, scale)).qualityScores;
     await putPlan({ ...active, qualityScores: scores });
   }
   // The steady re-check (30 Oct 2026): while fitness is on the plan's line (within 3 points), each week keeps the
   // budget the plan set; off the line, the climb is worked out again from today's fitness, as before.
-  const fitNow = fitnessOn(fitnessFromRides(data.rides), today())?.ctl ?? 0;
-  const fitPlanned = plannedFitness(data, active, today());
-  const onLine = fitPlanned == null || Math.abs(fitNow - fitPlanned) <= 3;
-  const plan = await buildPlan(data, active.goal, active.availability, active.masters, active.start, active.goalDate, active.away, layout, { scores, byWeek }, onLine);
+  const [fitNow, fitPlanned, onLine] = onScale(scale, () => {
+    const now = fitnessOn(fitnessFromRides(data.rides), today())?.ctl ?? 0, planned = plannedFitness(data, active, today());
+    return [now, planned, planned == null || Math.abs(now - planned) <= fixedNumbers().fitness.offLine] as const;
+  });
+  const plan = await buildPlan(data, active.goal, active.availability, active.masters, active.start, active.goalDate, active.away, layout, { scores, byWeek }, onLine, scale);
   const mine = data.planned.filter((p) => !p.planId || p.planId === active.id);   // this plan's sessions and hand-added ones; other plans are left alone
-  const review = reviewLastWeek(mine, workouts, data.rides);
+  const review = onScale(scale, () => reviewLastWeek(mine, workouts, data.rides));
   const rejected = await rejectedSigs();
   // From today: days already gone are history (done or missed), the days left respond to them.
-  const all = diffPlan(mine, workouts, plan, today()).filter((c) => c.date <= active.goalDate && !rejected.has(changeSig(c)));
-  const series = fitnessFromRides(data.rides);
-  const fitnessNow = fitnessOn(series, today())?.ctl ?? 0;
-  const fitnessPlanned = fitPlanned;
+  const all = onScale(scale, () => diffPlan(mine, workouts, plan, today(), { offLine: onLine || fitPlanned == null ? undefined : fitNow < fitPlanned ? -1 : 1 })).filter((c) => c.date <= active.goalDate && !rejected.has(changeSig(c)));
   // Batch 6, C2: the next two weeks' changes, and later ones only with a cause; the rest wait their turn.
-  const { now: changes, later } = splitByHorizon(all, review, fitnessNow, fitnessPlanned, today());
+  const { now: changes, later } = onScale(scale, () => splitByHorizon(all, review, fitNow, fitPlanned, today()));
   // The longest ride on the calendar from today, so "the longest planned is now …" is said only when it changes.
   const calendarLongest = Math.max(0, ...mine.filter((p) => p.date >= today() && p.status !== 'completed').map((p) => workouts.get(p.workoutId)).filter((w): w is Workout => !!w && w.kind === 'ride').map((w) => workoutStats(w.blocks).seconds));
-  const summary = summarize(review, changes, plan, fitnessNow, fitnessPlanned, active.projection, calendarLongest);
-  return { review, plan, changes, later, summary, fitnessNow, fitnessPlanned };
+  // What the rider and the coach read is in the family that leads: the same gap, restated.
+  const k = planScale(active);
+  const fitnessNow = k === 1 ? fitNow : fitnessOn(fitnessFromRides(data.rides), today())?.ctl ?? 0;
+  const fitnessPlanned = fitPlanned == null ? undefined : k === 1 ? fitPlanned : fitnessNow - (fitNow - fitPlanned) * k;
+  // What the rider reads as last week is the week Activities, the Calendar and Insights call last week: the calendar's (24
+  // Dec 2026). What makes the re-check show later changes stays the seven days up to today, which hold this week's misses too.
+  const thisWeek = weekStart(today()), from = addDays(thisWeek, -7), inPlan = data.planned.some((p) => p.planId && p.date >= from && p.date < thisWeek);
+  const shownReview = reviewLastWeek(mine.filter((p) => !isExtra(p, inPlan)), workouts, data.rides, thisWeek, from);
+  const summary = withNumbers(scale.numbers ?? 1, () => summarize(shownReview, changes, plan, fitnessNow, fitnessPlanned, active.projection, calendarLongest));
+  const last = fitnessOn(fitnessFromRides(data.rides), today());
+  const line = last ? projectFitness(last, data.planned, data.mine, active.goalDate, data.profile) : [], taper = layout.find((w) => w.phase === 'taper')?.start;
+  const projected = (line.find((f) => f.date === taper) ?? line[line.length - 1])?.ctl;
+  return { review: shownReview, plan, changes, later, summary, fitnessNow, fitnessPlanned, scale: k, projected };
 }
 
 /**
@@ -819,7 +982,7 @@ export function coachPlan(active: ActivePlan | null, date: string): CoachPlan | 
 /** Tomorrow's sessions, one line each: what they are, not whether they are done. */
 export function tomorrowLines(data: AppData, date: string): string[] {
   const next = addDays(date, 1);
-  return plannedOn(data.planned, next).map((p) => { const w = findWorkout(data.mine, p.workoutId); return w ? describeSession({ planned: p, workout: w }, false).replace(/\.$/, '') : undefined; }).filter((x): x is string => !!x);
+  return plannedOn(data.planned, next).map((p) => { const w = findWorkout(data.mine, p.workoutId); return w ? describeSession({ planned: p, workout: w }, false, data.profile ?? undefined).replace(/\.$/, '') : undefined; }).filter((x): x is string => !!x);
 }
 
 /** Total training load of each of the last four weeks, oldest first (this week so far last). */
@@ -861,13 +1024,11 @@ export function recentNoteLines(notes: { date: string; text?: string; badWellnes
 /** The calendar as it is now in storage, for a re-check right after the plan changed (the screen's copy updates a moment later). */
 export async function freshData(data: AppData): Promise<AppData> {
   const [planned, mine] = await Promise.all([db.planned.toArray(), db.workouts.toArray()]);
-  return { ...data, planned, mine };
+  return { ...data, planned: asPlacedThen(planned), mine };
 }
 
 /** The planned load of one workout: a ride from its steps, anything else from its estimate. */
-export function plannedTss(w: Workout): number {
-  return w.kind === 'ride' ? workoutStats(w.blocks).tss : w.estimatedTss ?? 0;
-}
+export const plannedTss = (w: Workout, entry?: PlannedWorkout): number => plannedLoad(entry ? rideOn(entry, w) : w);
 
 /** A strength session the planner built before 30 Oct 2026 ("Strength A: legs and trunk"), or one of the Library's old level copies ("Build B: …"). */
 const OLD_STRENGTH = /^(Strength|Foundation|Build|Maintain|Light) ([AB]): /;
@@ -913,7 +1074,7 @@ export async function moveSessionsToLibrary(opts: { dryRun?: boolean } = {}): Pr
   for (const plan of plans) {
     try {
       const layout = await planLayout(data, plan);
-      const built = await buildPlan(data, plan.goal, plan.availability, plan.masters, plan.start, plan.goalDate, plan.away, layout);
+      const built = await buildPlan(data, plan.goal, plan.availability, plan.masters, plan.start, plan.goalDate, plan.away, layout, undefined, false, ownScale(plan));
       for (const w of built.weeks) if (w.needs) qualityOf.set(`${plan.id}|${w.start}`, w.needs.strength.quality);
     } catch { /* heavy, below */ }
   }
@@ -939,7 +1100,7 @@ export async function moveSessionsToLibrary(opts: { dryRun?: boolean } = {}): Pr
     await deviceMade('planned', [p.id], () => db.planned.update(p.id, { workoutId, reason }));
     left.add(w.id);
     if (p.status === 'sent' && p.icuEventId && c) {
-      const profile = await db.profile.get('me');
+      const profile = await riderProfile();
       try { await sendPlanned(c, { ...p, workoutId }, (await db.workouts.get(workoutId))!, profile ?? undefined); out.resent++; }
       catch {
         try { await deleteEvent(c, p.icuEventId); } catch { /* already gone */ }
@@ -960,8 +1121,8 @@ export async function moveSessionsToLibrary(opts: { dryRun?: boolean } = {}): Pr
 function rideReason(w: Workout, longest: boolean): string | undefined {
   const m = Math.round(workoutStats(w.blocks).seconds / 60);
   switch (w.family) {
-    case 'endurance': return longest && m >= 90 ? 'The long ride: steady zone 2, fuel from the first half hour.' : 'Easy riding: zone 2, the quiet work that makes everything else possible.';
-    case 'recovery': return /openers/i.test(`${w.name} ${w.subtitle ?? ''}`) ? 'Openers: short efforts that wake the legs without adding fatigue.' : 'An easy spin: blood through the legs, nothing more.';
+    case 'endurance': return longest && m >= 90 ? `The long ride: ${hoursWords(m)}. ${longHow(w)}` : easyReason(w);
+    case 'recovery': return /openers/i.test(`${w.name} ${w.subtitle ?? ''}`) ? 'Openers: short efforts that wake the legs without adding fatigue.' : easyReason(w);
     case 'tempo': return 'Tempo: brisk but sustainable, the pace of a strong group ride.';
     case 'sweetspot': return 'Sweet spot: just under FTP, the most fitness per minute.';
     case 'threshold': return 'Threshold work: efforts at FTP, which raise it directly.';
@@ -993,7 +1154,7 @@ export async function fillPlanReasons(): Promise<number> {
     const reasons = new Map<string, string>();
     try {
       const layout = await planLayout(data, plan);
-      const built = await buildPlan(data, plan.goal, plan.availability, plan.masters, plan.start, plan.goalDate, plan.away, layout);
+      const built = await buildPlan(data, plan.goal, plan.availability, plan.masters, plan.start, plan.goalDate, plan.away, layout, undefined, false, ownScale(plan));
       for (const w of built.weeks) for (const s of w.sessions) reasons.set(`${s.date}|${s.workout.libraryId ?? s.workout.id}`, s.reason);
     } catch { /* fall back to the ride's own sentence below */ }
     for (const p of mine) {
@@ -1018,11 +1179,12 @@ export async function fillPlanReasons(): Promise<number> {
  * placed (30 Oct 2026). Plans placed mid-week before then drew their line from the Monday, a few points under the
  * rider; measuring the climb rather than the level keeps that from reading as "off the line".
  */
-function plannedFitness(data: AppData, active: ActivePlan, date: string): number | undefined {
+export function plannedFitness(data: AppData, active: ActivePlan, date: string): number | undefined {
   const proj = active.projection ?? [];
   const at = proj.find((f) => f.date === date)?.ctl;
   if (at == null) return undefined;
-  const placed = active.appliedAt?.slice(0, 10);
+  // The day it was placed where the rider is: the stamp is in universal time, and an evening in America is the next day there (24 Dec 2026).
+  const placed = active.appliedAt ? isoDate(new Date(active.appliedAt)) : undefined;
   const base = placed ? proj.find((f) => f.date === placed)?.ctl : undefined;
   const actualThen = placed ? fitnessOn(fitnessFromRides(data.rides, placed), placed)?.ctl : undefined;
   return base != null && actualThen != null ? at - base + actualThen : at;

@@ -94,13 +94,13 @@ describe('plan done and ramp', () => {
 });
 
 describe('zone mix', () => {
-  it('calls a mostly easy mix with a little hard work polarised', () => {
+  it('calls a mostly easy mix with a little hard work polarized', () => {
     const m = zoneMix([{ seconds: [3600, 6000, 400, 800, 300, 50, 10] }])!;
-    expect(m.polarised).toBe(true);
+    expect(m.polarized).toBe(true);
     expect(m.easy).toBeGreaterThanOrEqual(75);
   });
   it('does not when zone 3 outweighs the hard work', () => {
-    expect(zoneMix([{ seconds: [3000, 5000, 2000, 300, 100, 0, 0] }])!.polarised).toBe(false);
+    expect(zoneMix([{ seconds: [3000, 5000, 2000, 300, 100, 0, 0] }])!.polarized).toBe(false);
   });
 });
 

@@ -9,7 +9,22 @@ import { encodeFitActivity } from '../src/export/activityFiles';
 
 const T = Array.from({ length: 3000 }, (_, i) => i);
 /** A 50-minute ride file; `ftp` is the FTP the device had set that day, when the file is to carry one. */
+/** The file's own check sum, over everything before it. */
+function sum(b: Buffer): number {
+  const T16 = [0x0000, 0xCC01, 0xD801, 0x1400, 0xF001, 0x3C00, 0x2800, 0xE401, 0xA001, 0x6C00, 0x7800, 0xB401, 0x5000, 0x9C01, 0x8801, 0x4400];
+  let c = 0;
+  for (const x of b) for (const n of [x & 15, x >> 4]) c = ((c >> 4) & 0x0FFF) ^ T16[c & 15] ^ T16[n];
+  return c;
+}
+/** An activity as a bike computer writes it. Antogo's own writer makes it, so the name of the device in it is changed: a figure in Antogo's own files is no device's. */
 function fit(startIso: string, ftp?: number): Buffer {
+  const file = antogos(startIso, ftp), at = file.indexOf('Antogo');
+  expect(at).toBeGreaterThan(0);
+  file.write('Edge 5', at, 'latin1');
+  file.writeUInt16LE(sum(file.subarray(0, -2)), file.length - 2);
+  return file;
+}
+function antogos(startIso: string, ftp?: number): Buffer {
   return Buffer.from(encodeFitActivity({ id: 'x', date: startIso.slice(0, 10), startTime: startIso, name: 'R', type: 'Ride', sport: 'ride', seconds: 3000, ...(ftp ? { ftpAtRide: ftp } : {}) } as never,
     { time: T, watts: T.map((i) => 190 + (i % 50)), heartrate: T.map(() => 138), cadence: T.map(() => 88), distance: T.map((i) => i * 8), velocity: T.map(() => 8), altitude: T.map((i) => 100 + (i % 400) / 10) }));
 }
@@ -39,7 +54,7 @@ async function ftpHistory(page: Page) {
 }
 /** Where the FTP used came from: said under Correct this activity, once "FTP used for this ride" is opened. */
 const why = (page: Page) => page.locator('.fix-ftp .fix-why');
-const cell = (page: Page, label: string) => page.locator('.ng-cell', { has: page.locator('.ng-label', { hasText: label }) }).locator('.ng-value');
+const cell = (page: Page, label: string) => page.locator('.ng-cell', { has: page.locator('.ng-label > span').getByText(label, { exact: true }) }).locator('.ng-value');
 /** The newest hard ride of the made-up power rider: from Intervals.icu, with power, no file kept. */
 async function openIntervalsRide(page: Page) {
   await go(page, '#/rides');
@@ -48,12 +63,13 @@ async function openIntervalsRide(page: Page) {
 }
 
 test('the FTP history: add an entry in the past, and a ride\'s numbers change; then correct one ride only, and undo it', async ({ page }, info) => {
+  test.setTimeout(180_000);   // a year of rides is worked out again four times in it
   const s = await setUp(page, 'power');
   await answers(page);
   // The history was filled in from the activities already here: one figure all year.
   let box = await ftpHistory(page);
   await expect(box.locator('.th-list')).toContainText('255 W');
-  await expect(box.locator('.th-list')).toContainText('filled in from your activities');
+  await expect(box.locator('.th-list')).toContainText('from your activities');
   await expect(box.getByRole('radio', { name: "Antogo's FTP history" })).toHaveAttribute('aria-checked', 'true');
   await looksRight(s, info, 'Settings, the FTP history as filled in');
   // A ride of the last week, as scored now.
@@ -63,7 +79,7 @@ test('the FTP history: add an entry in the past, and a ride\'s numbers change; t
   // Why that figure is under Correct this activity, once opened.
   await page.locator('details.fix-ftp > summary').click();
   await expect(why(page)).toContainText("255 W · Antogo's history (filled in from your activities");
-  const before = await cell(page, 'Training load (TSS)').innerText();
+  const before = await cell(page, 'Training load').innerText();
   // An entry in the past: from two months ago the FTP was 230.
   box = await ftpHistory(page);
   await box.getByRole('button', { name: 'Add an entry' }).click();
@@ -72,7 +88,7 @@ test('the FTP history: add an entry in the past, and a ride\'s numbers change; t
   await box.getByRole('button', { name: 'Add entry' }).click();
   await expect(page.locator('.toast-text').filter({ hasText: /Added: 230 W.*activities worked out again/ })).toBeVisible({ timeout: 30_000 });
   await expect(box.locator('.th-list')).toContainText('230 W');
-  await expect(box.locator('.th-list')).toContainText('typed by you');
+  await expect(box.locator('.th-list')).toContainText('entered by you');
   await expect(box.locator('.th-work')).toContainText('Last worked out again');
   // The entry in force today is the rider's FTP: the box above follows.
   await expect(page.locator('.field', { hasText: 'FTP (watts)' }).first().locator('input')).toHaveValue('230');
@@ -80,7 +96,7 @@ test('the FTP history: add an entry in the past, and a ride\'s numbers change; t
   await openIntervalsRide(page);
   await expect(cell(page, 'FTP used for this ride')).toHaveText('230 W');
   await expect(cell(page, 'Intensity')).toHaveText('1.03');
-  expect(await cell(page, 'Training load (TSS)').innerText()).not.toBe(before);
+  await expect(cell(page, 'Training load')).not.toHaveText(before);
   await looksRight(s, info, 'A ride scored with the new entry');
   // Correct this ride's FTP, for this ride only.
   await page.locator('details.fix-ftp > summary').click();
@@ -104,7 +120,7 @@ test('the FTP history: add an entry in the past, and a ride\'s numbers change; t
   await expect(page.locator('.toast-text').filter({ hasText: /Removed\./ })).toBeVisible({ timeout: 30_000 });
   await openIntervalsRide(page);
   await expect(cell(page, 'Intensity')).toHaveText('0.93');
-  expect(await cell(page, 'Training load (TSS)').innerText()).toBe(before);
+  await expect(cell(page, 'Training load')).toHaveText(before);
 });
 
 test('files that carry FTP settings: the summary before scoring, the setting changed and back, the device\'s figure used for a period', async ({ page }, info) => {
@@ -166,7 +182,7 @@ test('correct an activity: leave out its power, trim it and restore it, move its
   await sheet.getByRole('button', { name: 'Close' }).click();
   await page.locator('a[href*="#/rides/file-"]').first().click();
   await expect(cell(page, 'Moving time')).toHaveText('50:00');
-  await expect(cell(page, 'Normalized power')).toContainText('W');
+  await expect(cell(page, 'Weighted power')).toContainText('W');
   await expect(page.getByRole('heading', { name: 'Correct this activity' })).toBeVisible();
   const fixes = page.locator('.fixes-on');
   // Leave out the power: scored from heart rate, its power numbers hidden with a line saying why.
@@ -174,12 +190,12 @@ test('correct an activity: leave out its power, trim it and restore it, move its
   await page.getByRole('checkbox', { name: /^Leave out the power/ }).click();
   await expect(fixes).toContainText('Power left out');
   await expect(cell(page, 'Power')).toHaveText('Left out by you');
-  await expect(cell(page, 'Normalized power')).toHaveCount(0);
+  await expect(cell(page, 'Weighted power')).toHaveCount(0);
   await expect(page.locator('details.fix-leave > summary')).toContainText('power left out');
   await looksRight(s, info, 'An activity with its power left out');
   await fixes.getByRole('button', { name: 'Undo: Power left out' }).click();
   await expect(fixes).toHaveCount(0);
-  await expect(cell(page, 'Normalized power')).toContainText('W');
+  await expect(cell(page, 'Weighted power')).toContainText('W');
   // Trim: drag the start on the chart, then type the times. The numbers are worked out from the part kept.
   await page.locator('details.fix-trim > summary').click();
   const chart = page.locator('.trim-chart');

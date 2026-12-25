@@ -148,5 +148,5 @@ export function motionClock(raw: Uint8Array | DataView): number | undefined {
 /** A status in words, for Copy details. */
 export function statusWords(s: StrapStatus): string {
   const t = (x: number) => (x ? new Date(x * 1000).toISOString().replace('T', ' ').slice(0, 19) + ' UTC' : 'none');
-  return `flag 0x${s.flag.toString(16).padStart(2, '0')}, strap clock ${t(s.now)}, session started ${t(s.session)}`;
+  return `flag 0x${s.flag.toString(16).padStart(2, '0')}, sensor clock ${t(s.now)}, session started ${t(s.session)}`;
 }

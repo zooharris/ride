@@ -51,7 +51,7 @@ describe('breathing history (Step 2c, Part B)', () => {
   it('too thin: says how many more minutes, at which watts', () => {
     const h = breathHistory([ride('2026-11-08', bands({ v1: 0.7, from: 0.5, to: 0.7, seconds: 200 }))], FTP, '2026-11-12');
     expect(h.vt1).toBeUndefined();
-    expect(h.notYet).toMatch(/^Not enough breathing data yet: \d+ more minutes of riding with the strap between \d+ and \d+ W/);
+    expect(h.notYet).toMatch(/^Not enough breathing data yet: \d+ more minutes of riding with the breathing sensor between \d+ and \d+ W/);
     expect(h.notYet).toMatch(/would be enough to look\.$/);
   });
 

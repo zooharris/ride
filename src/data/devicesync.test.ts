@@ -190,3 +190,26 @@ describe('the profile is merged number by number (1 Dec 2026)', () => {
     expect((await mergeRemote(doc({ profile: after as never }))).applied).toBe(0);
   });
 });
+
+describe('max heart rate: the rider\'s own number wins over a learned one, however late it is heard of (15 Dec 2026)', () => {
+  it('a device that learned a max heart rate takes the one typed elsewhere earlier, keeps it, and sends it on', async () => {
+    const { saveProfile, untracked } = await import('./db');
+    const { markMine } = await import('../engine/known');
+    const old = { id: 'me' as const, name: 'T', ftp: 238, lthr: 154, maxHr: 180, restingHr: 50, weightKg: 80, basis: 'power', units: 'metric', hoursPerWeek: 8, rideDays: [0, 2], masters: false, unsure: { maxHr: {} }, updatedAt: '2026-12-01T00:00:00.000Z' };
+    // Elsewhere, on 10 Dec: the rider typed 188.
+    const elsewhere = { ...old, maxHr: 188, unsure: undefined, updatedAt: '2026-12-10T08:00:00.000Z', changed: { '*': '2026-12-01T00:00:00.000Z', maxHr: '2026-12-10T08:00:00.000Z', unsure: '2026-12-10T08:00:00.000Z' } };
+    // Here, later (now): learned 196 from a recording, as the app saves it.
+    await untracked(() => db.profile.put(old as never));
+    const p = (await db.profile.get('me'))!;
+    await saveProfile(markMine({ ...p, maxHr: 196, maxHrLearned: 196 } as never, ['maxHr']), {}, p as never);
+    const r = await mergeRemote(doc({ profile: elsewhere as never }));
+    const after = (await db.profile.get('me'))!;
+    expect(after.maxHr).toBe(188);
+    expect(after.unsure?.maxHr).toBeUndefined();
+    expect(r.localNewer).toBe(true);
+    // Stamped later than the learned number, so a device on build 451 takes it too.
+    expect(after.changed!.maxHr > elsewhere.changed.maxHr).toBe(true);
+    // Merged again, nothing changes.
+    expect((await mergeRemote(doc({ profile: elsewhere as never }))).applied).toBe(0);
+  });
+});

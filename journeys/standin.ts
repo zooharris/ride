@@ -1,4 +1,5 @@
 import { encodeFitActivity } from '../src/export/activityFiles';
+import { NOT_ACTIVITY, readActivityFile } from '../src/import/readers';
 import type { Page, Route } from '@playwright/test';
 import { mapStandIn, rideRoute, type MapLedger } from './mapStandin';
 
@@ -10,7 +11,26 @@ import { mapStandIn, rideRoute, type MapLedger } from './mapStandin';
 
 export type RiderKind = 'new' | 'hr' | 'power';
 
-const day = (offset: number) => { const d = new Date(); d.setDate(d.getDate() + offset); return d.toISOString().slice(0, 10); };
+/** A day by the rider's own clock, which is what the service dates activities by (24 Dec 2026; by UTC, "yesterday" was today every evening in New York). */
+const dayOf = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const day = (offset: number) => { const d = new Date(); d.setDate(d.getDate() + offset); return dayOf(d); };
+
+/**
+ * When an uploaded ride began and how long it was, read from its own file as the real service reads it (24 Dec 2026).
+ * It was the moment of the upload by the machine's clock, in UTC, whatever the page's clock said: a ride ridden at
+ * midday came back dated the next day whenever the journeys ran in the evening. Where the browser does not hand over
+ * the file, the page's own clock says when.
+ */
+async function uploaded(page: Page, body: Buffer | null): Promise<{ start: string; moving: number; elapsed: number }> {
+  const at = body ? body.indexOf('.FIT', 0, 'latin1') - 8 : -1;
+  if (body && at >= 0) {
+    const end = body.lastIndexOf('\r\n--', body.length - 5, 'latin1');
+    const p = await readActivityFile('ride.fit', new Uint8Array(body.subarray(at, end > at ? end : undefined)));
+    if (p && p !== NOT_ACTIVITY) return { start: p.startLocal, moving: Math.round(p.movingS ?? p.elapsedS), elapsed: Math.round(p.elapsedS) };
+  }
+  const start = await page.evaluate(() => { const d = new Date(Date.now() - 600_000); return new Date(d.getTime() - d.getTimezoneOffset() * 60_000).toISOString().slice(0, 19); });
+  return { start, moving: 600, elapsed: 600 };
+}
 
 /** A made-up history: `days` back, `perWeek` rides, power or not. */
 function activities(days: number, withPower: boolean): Array<Record<string, unknown>> {
@@ -25,7 +45,7 @@ function activities(days: number, withPower: boolean): Array<Record<string, unkn
     const secs = long ? 2.5 * 3600 : dow === 4 ? 3600 : 5400;
     const hard = dow === 4;
     out.push({
-      id: `i${1000 + n}`, start_date_local: `${d.toISOString().slice(0, 10)}T08:00:00`, name: long ? 'Long ride' : hard ? 'Intervals' : 'Endurance', type: 'Ride',
+      id: `i${1000 + n}`, start_date_local: `${dayOf(d)}T08:00:00`, name: long ? 'Long ride' : hard ? 'Intervals' : 'Endurance', type: 'Ride',
       moving_time: secs, elapsed_time: secs + 300, distance: secs * 8, total_elevation_gain: 400, icu_training_load: long ? 140 : hard ? 85 : 70,
       average_heartrate: hard ? 152 : 132, max_heartrate: hard ? 178 : 158, average_cadence: 88, average_speed: 8,
       // Time in zones (27 Nov 2026, for the Lab): mostly endurance, the interval day with time at threshold and above. A little different each week.
@@ -37,7 +57,7 @@ function activities(days: number, withPower: boolean): Array<Record<string, unkn
   // The last two weeks also have a walk and a strength session, so an activity of each kind is on record.
   for (const [back, type, name, secs] of [[3, 'Walk', 'Evening walk', 2700], [5, 'WeightTraining', 'Strength', 2400], [10, 'Walk', 'Lunch walk', 1800]] as const) {
     const d = new Date(); d.setDate(d.getDate() - back);
-    out.push({ id: `i${9000 + back}`, start_date_local: `${d.toISOString().slice(0, 10)}T18:00:00`, name, type, moving_time: secs, elapsed_time: secs + 60, distance: type === 'Walk' ? secs * 1.4 : 0, total_elevation_gain: type === 'Walk' ? 30 : 0, icu_training_load: type === 'Walk' ? 15 : 25, average_heartrate: type === 'Walk' ? 98 : 112, max_heartrate: type === 'Walk' ? 112 : 141, calories: type === 'Walk' ? 210 : 260, average_speed: type === 'Walk' ? 1.4 : 0 });
+    out.push({ id: `i${9000 + back}`, start_date_local: `${dayOf(d)}T18:00:00`, name, type, moving_time: secs, elapsed_time: secs + 60, distance: type === 'Walk' ? secs * 1.4 : 0, total_elevation_gain: type === 'Walk' ? 30 : 0, icu_training_load: type === 'Walk' ? 15 : 25, average_heartrate: type === 'Walk' ? 98 : 112, max_heartrate: type === 'Walk' ? 112 : 141, calories: type === 'Walk' ? 210 : 260, average_speed: type === 'Walk' ? 1.4 : 0 });
   }
   return out;
 }
@@ -111,9 +131,20 @@ function walkFile(a: Record<string, unknown>): Uint8Array {
 /** What the stand-in has been sent, for checks. */
 export interface Ledger { events: Array<Record<string, unknown>>; requests: string[]; /** Activities a journey adds to what the stand-in answers with (an entry that arrives with no detail). */ extra?: Array<Record<string, unknown>>; /** What the map stand-in served, when it was asked for. */ maps?: MapLedger }
 
+/** A made-up history handed in whole, in place of the stand-in's own (22 Dec 2026; Help's pictures use one, shots/season.ts). */
+export interface MadeUpHistory {
+  activities: Array<Record<string, unknown>>;
+  wellness: Array<Record<string, unknown>>;
+  streams(a: Record<string, unknown>): Array<{ type: string; data: number[] }> | undefined;
+  laps(a: Record<string, unknown>): Array<Record<string, unknown>> | undefined;
+  powerCurve: { secs: number[]; watts: number[] };
+  lastUpload: string;
+}
+
 /** Choices for a journey's stand-in (9 Dec 2026). `gps`: the rides are recorded with GPS. `maps`: the map service answers
  *  (from the made-up town); without it every map request is refused, as with no connection. */
-export interface StandInOptions { gps?: boolean; maps?: boolean; /** A ride done this morning too, so Today shows a done ride. */ rideToday?: boolean }
+export interface StandInOptions { gps?: boolean; maps?: boolean; /** A ride done this morning too, so Today shows a done ride. */ rideToday?: boolean; /** The rider's year, handed in whole. */ history?: MadeUpHistory;
+  /** The account holds rides and nothing about the rider: no FTP, no heart rates, no weight, no zones, and no load on any activity (24 Dec 2026). */ noNumbers?: boolean }
 
 const json = (route: Route, body: unknown, status = 200) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
 
@@ -122,6 +153,13 @@ const json = (route: Route, body: unknown, status = 200) => route.fulfill({ stat
 export async function standIn(page: Page, kind: RiderKind, shared?: Ledger, opts: StandInOptions = {}): Promise<Ledger> {
   const ledger: Ledger = shared ?? { events: [], requests: [] };
   const r = kind === 'new' ? undefined : { ...rider(kind), gps: !!opts.gps };
+  const own = opts.history;
+  if (r && own) { r.activities = [...own.activities]; r.wellness = own.wellness; r.athlete.icu_garmin_last_upload = own.lastUpload; }
+  if (r && opts.noNumbers) {
+    r.athlete = { id: r.athlete.id, name: r.athlete.name, sportSettings: [{ id: 1, types: ['Ride', 'VirtualRide'] }, { id: 2, types: ['Run'] }] };
+    for (const a of r.activities) for (const k of Object.keys(a)) if (/^icu_(ftp|eftp|intensity|training_load|zone_times|hr_zone_times)$/.test(k)) delete a[k];
+    r.wellness = r.wellness.map(({ id, hrv, sleepSecs }) => ({ id, hrv, sleepSecs }));
+  }
   if (r && opts.rideToday) r.activities.push({ ...r.activities.find((a) => a.name === 'Endurance'), id: 'i999', start_date_local: `${day(0)}T07:00:00`, name: 'Morning ride' });
   let nextId = 5000 + ledger.events.length * 100 + Math.floor(Math.random() * 90);
   // Registered first, so matched last: anything not served locally and not Intervals.icu is refused.
@@ -140,7 +178,8 @@ export async function standIn(page: Page, kind: RiderKind, shared?: Ledger, opts
       // A ride file from the ride player: take it, and keep a summary so the next sync finds it.
       const id = `iUP${nextId++}`;
       const name = url.searchParams.get('name') ?? 'Ride';
-      r.activities.push({ id, start_date_local: new Date().toISOString().slice(0, 19), name, type: 'VirtualRide', moving_time: 600, elapsed_time: 600, external_id: url.searchParams.get('external_id') });
+      const ride = await uploaded(page, req.postDataBuffer());
+      r.activities.push({ id, start_date_local: ride.start, name, type: 'VirtualRide', moving_time: ride.moving, elapsed_time: ride.elapsed, external_id: url.searchParams.get('external_id') });
       ledger.requests.push(`uploaded ${name}`);
       return json(route, { id, activities: [{ id }] });
     }
@@ -173,10 +212,10 @@ export async function standIn(page: Page, kind: RiderKind, shared?: Ledger, opts
       // Stage 0 (22 Nov 2026): two activities come back with no detail, as Garmin's are expected to.
       if (a && (a.name === 'Lunch walk' || a.name === 'Evening walk')) return json(route, []);
       if (a && r.gps && a.type === 'Ride') { const ll = rideRoute(String(a.id), Math.max(60, Number(a.moving_time ?? 600))); return json(route, [...streamsOf(a), { type: 'latlng', data: ll.lat, data2: ll.lng }]); }
-      return json(route, a ? streamsOf(a) : []);
+      return json(route, a ? own?.streams(a) ?? streamsOf(a) : []);
     }
-    if (/\/intervals$/.test(path)) { const a = act(path); return json(route, { icu_intervals: a ? lapsOf(a) : [] }); }
-    if (/power-curves/.test(path)) return json(route, { list: [] });
+    if (/\/intervals$/.test(path)) { const a = act(path); return json(route, { icu_intervals: a ? own?.laps(a) ?? lapsOf(a) : [] }); }
+    if (/power-curves/.test(path)) return json(route, { list: own ? [own.powerCurve] : [] });
     if (/\/activity\/[^/]+$/.test(path)) return json(route, r.activities.find((a) => path.endsWith(String(a.id))) ?? {});
     // The original file: one activity has one (the evening walk); the rest have none.
     if (/\/file$/.test(path)) {

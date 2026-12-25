@@ -1,3 +1,4 @@
+import { midSentence } from '../engine/metrics';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { addDays, today } from '../engine/load';
 import { fmtValue, inRange, MEASURE_GROUPS, MORNING_MEASURES, type MeasureDef, type Measures, type Values } from '../engine/measures';
@@ -10,6 +11,7 @@ import { safeName } from '../export/names';
 import type { ProgressCoachState } from './ProgressCoach';
 import { useWidth } from './useWidth';
 import { How } from './lab/Scope';
+import { SOURCE_CHANGED, SOURCE_MARK, sourceChangedWords } from '../engine/sourceMarks';
 
 /**
  * A Progress chart opened large (12 Nov 2026, large charts, Part A). One measure, with up to three others laid
@@ -68,6 +70,8 @@ export interface LargeTarget {
 
 interface Props {
   measures: Measures;
+  /** The same, worked out from what the coach may have (coach/gate): what the coach is told of the chart comes from these. */
+  coachMeasures: Measures;
   target: LargeTarget;
   /** The Progress page's range, which the view opens on. */
   pageFrom: string;
@@ -95,7 +99,7 @@ const daysBetween = (a: string, b: string) => Math.round((Date.parse(b + 'T00:00
 const short = (d: string) => fmtDate(d, { month: 'short', day: 'numeric' });
 const longDay = (d: string) => fmtDate(d, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
 
-export function LargeView({ measures: M, target, pageFrom, pageTo, pageRange, rides, hardDays, testDays, asideDays, coach, onClose }: Props) {
+export function LargeView({ measures: M, coachMeasures, target, pageFrom, pageTo, pageRange, rides, hardDays, testDays, asideDays, coach, onClose }: Props) {
   const view = M.def(target.id)!;
   const t = today();
   const q0 = useMemo(() => readQuery(), []);
@@ -213,6 +217,7 @@ export function LargeView({ measures: M, target, pageFrom, pageTo, pageRange, ri
             {' '}<b>The figure above the chart</b> is the reading under your pointer or finger, or the newest in the range. Press a point to hold that day: its details open beside the reading{view.group === 'Body' ? '' : ', with the way to that day’s activity where one explains the reading'}, and the chart stays where it is.
             {' '}<b>Range</b> chooses how far back the chart reaches. On a wide screen the strip beneath the chart moves through time; on a phone, drag the chart and pinch to zoom. <b>Overlay</b> puts another measure on the same chart, each on its own scale in its own color, so you can see whether the two move together.
             {marks.length > 0 ? <>{' '}<b>Mark</b> draws upright marks on chosen days:{marks.some((m) => m.k === 'hard') ? ' Hard days are days whose training was hard by your own zones.' : ''}{marks.some((m) => m.k === 'tests') ? ' Tests are the days you rode a fitness test.' : ''}{marks.some((m) => m.k === 'aside') ? ' Mornings you set aside are mornings when you told Antogo, in that day’s note on Today, not to use its HRV, sleep and resting heart rate, for whatever reason: a poor or broken night, a watch that was not measuring you, or other circumstances. Those mornings’ readings are left out of this chart, of your normal range and of readiness, and the mark shows where they were.' : ''}</> : null}
+            {defs.some((d) => M.sourceChanges(d.id).length) ? <>{' '}<b>A thin dotted upright line</b> marks the day {defs.length > 1 ? 'a reading’s' : 'its'} source changed, as on Today: the readings before it and after it came from different devices or services (Settings, Connections, Sources).</> : null}
             {' '}<b>Download these numbers</b> saves what is drawn as a table.
           </How>
         </div>
@@ -266,7 +271,7 @@ export function LargeView({ measures: M, target, pageFrom, pageTo, pageRange, ri
               </div>
             )}
           </div>
-          <Panels defs={defs} vals={vals} M={M} from={v.from} to={v.to} at={at} slides={v.slides} cmp={v.cmp} setCmp={(cmp) => set({ cmp })}
+          <Panels defs={defs} vals={vals} M={M} coachM={coachMeasures} from={v.from} to={v.to} at={at} slides={v.slides} cmp={v.cmp} setCmp={(cmp) => set({ cmp })}
             coach={coach} card={target.card} />
         </div>
       </div>
@@ -315,7 +320,7 @@ function LayOver({ M, view, over, from, to, onChange }: { M: Measures; view: Mea
               })}</div>;
             })}
             <p class="faint small" style="margin:8px 0 0">
-              Up to three at once. Not offered: {view.name.toLowerCase()} itself{view.family ? ', the same load summed another way' : ''}, measures you have no data for{hasBreath ? '' : ', and breathing, which needs rides with a breathing strap'}. Power curve, records and durability are not a value per day, so they cannot be laid over.
+              Up to three at once. Not offered: {midSentence(view.name)} itself{view.family ? ', the same load summed another way' : ''}, measures you have no data for{hasBreath ? '' : ', and breathing, which needs rides with a breathing sensor'}. Power curve, records and durability are not a value per day, so they cannot be laid over.
             </p>
             <button class="btn sm" style="margin-top:6px" onClick={() => setMore(false)}>Done</button>
           </div>
@@ -542,10 +547,14 @@ function Chart({ defs, vals, M, from: from0, to: to0, stacked, width, phone, mar
     else if (e.key === 'End') { e.preventDefault(); setPointer(to); }
     else if (e.key === 'Enter') { e.preventDefault(); openDay(at); }
   };
-  const label = `${defs[0].name}${defs.length > 1 ? ` with ${defs.slice(1).map((d) => d.name.toLowerCase()).join(', ')}` : ''}, ${short(from)} to ${short(to)}. Arrow keys move a day, Enter selects it.`;
+  // Where a reading's source changed (Sources), as Today's lines mark it: a thin dotted upright line between the last
+  // reading from the old source and the first from the new, in the lane of the measure it belongs to (15 Dec 2026).
+  const changes = defs.map((d) => M.sourceChanges(d.id).filter((x) => x > from && x <= to));
+  const changeWords = defs.map((d, i) => sourceChangedWords(defs.length > 1 ? d.word ?? d.name : undefined, changes[i], short)).filter(Boolean);
+  const label = `${defs[0].name}${defs.length > 1 ? ` with ${defs.slice(1).map((d) => d.name.toLowerCase()).join(', ')}` : ''}, ${short(from)} to ${short(to)}${changeWords.length ? `; ${changeWords.join('; ')}` : ''}. Arrow keys move a day, Enter selects it.`;
 
   return (
-    <svg ref={svg} class="lv-svg" data-readings={scales[0].pts.length} width={W} height={H} viewBox={`0 0 ${W} ${H}`} tabIndex={0} role="img" aria-label={label}
+    <svg ref={svg} class="lv-svg" data-readings={scales[0].pts.length} data-source-marks={changes.reduce((a, c) => a + c.length, 0)} width={W} height={H} viewBox={`0 0 ${W} ${H}`} tabIndex={0} role="img" aria-label={label}
       onPointerMove={onMove} onPointerDown={onDown} onPointerUp={onUp} onPointerCancel={onUp} onPointerLeave={(e) => { if (e.pointerType !== 'touch') setPointer(null); }}
       onClick={(e) => { if ((e as unknown as PointerEvent).pointerType === 'touch') return; const r = svg.current!.getBoundingClientRect(); openDay(dayAt(((e.clientX - r.left) / r.width) * W)); }}
       onKeyDown={onKey} style="touch-action:pan-y;cursor:pointer">
@@ -573,6 +582,7 @@ function Chart({ defs, vals, M, from: from0, to: to0, stacked, width, phone, mar
             return <g><path d={`${upper}${lower}Z`} fill={COLORS[0]} fill-opacity="0.1" /></g>;
           })()}
           {ids.includes(0) && cmpPts.map((c) => <path key={c.c} d={path(0, c.pts, defs[0].style === 'dots' ? 10 : 8)} fill="none" stroke="var(--ink-3)" stroke-width="1.4" stroke-dasharray={c.c === 'prev' ? '5 3' : '1 3'} opacity="0.75" />)}
+          {ids.map((i) => changes[i].map((d) => <line key={`src${i}${d}`} class="lv-source" x1={xOf(d) - dayW / 2} x2={xOf(d) - dayW / 2} y1={top} y2={top + laneH} stroke={SOURCE_MARK.stroke} stroke-width={SOURCE_MARK.width} stroke-dasharray={SOURCE_MARK.dash}><title>{`${defs[i].word ?? defs[i].name}: ${SOURCE_CHANGED}, ${short(d)}`}</title></line>))}
           <g class="lv-data">{ids.map((i) => draw(defs[i], i))}</g>
           {/* the pointer */}
           {at >= from && at <= to && <line x1={xOf(at)} x2={xOf(at)} y1={top} y2={top + laneH} stroke="var(--ink-2)" stroke-width="1" />}
@@ -651,8 +661,8 @@ function Strip({ M, view, from, to, width, onChange }: { M: Measures; view: Meas
 
 // ---------- the panels ----------
 
-function Panels({ defs, vals, M, from, to, at, slides, cmp, setCmp, coach, card }: {
-  defs: MeasureDef[]; vals: Values[]; M: Measures; from: string; to: string; at: string; slides: number[]; cmp: string[]; setCmp: (c: string[]) => void;
+function Panels({ defs, vals, M, coachM, from, to, at, slides, cmp, setCmp, coach, card }: {
+  defs: MeasureDef[]; vals: Values[]; M: Measures; coachM: Measures; from: string; to: string; at: string; slides: number[]; cmp: string[]; setCmp: (c: string[]) => void;
   coach: ProgressCoachState; card: string;
 }) {
   const view = defs[0];
@@ -662,6 +672,9 @@ function Panels({ defs, vals, M, from, to, at, slides, cmp, setCmp, coach, card 
   const pr = useMemo(() => other ? pairUp(M.values(view.id), view.cadence, M.values(other.id), other.cadence, slides[j] ?? 0, from, to, (d) => weekStart(d)) : null,
     [view.id, other?.id, slides[j], from, to]);
   const sums = defs.map((d, i) => summary(inRange(vals[i], d.cadence === 'week' ? weekStart(from) : from, to), d.cadence));
+  // What the coach is told is worked out from what it may have, which is all of it unless something is held back.
+  const cpr = useMemo(() => other && coachM !== M ? pairUp(coachM.values(view.id), view.cadence, coachM.values(other.id), other.cadence, slides[j] ?? 0, from, to, (d) => weekStart(d)) : pr, [pr, coachM]);
+  const csums = coachM === M ? sums : defs.map((d, i) => summary(inRange(i === 0 ? coachM.values(d.id) : slid(coachM.values(d.id), slides[i - 1] ?? 0, d.cadence), d.cadence === 'week' ? weekStart(from) : from, to), d.cadence));
   const N = daysBetween(from, to) + 1;
   const prevFrom = addDays(from, -N), prevTo = addDays(from, -1);
   const yFrom = addDays(from, -365), yTo = addDays(to, -365);
@@ -706,7 +719,7 @@ function Panels({ defs, vals, M, from, to, at, slides, cmp, setCmp, coach, card 
         </section>
       )}
 
-      <CoachPanel coach={coach} card={card} defs={defs} from={from} to={to} slides={slides} sums={sums} pairs={pr} />
+      <CoachPanel coach={coach} card={card} defs={defs} from={from} to={to} slides={slides} sums={csums} pairs={cpr} />
     </div>
   );
 }

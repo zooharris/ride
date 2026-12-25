@@ -1,5 +1,8 @@
+import { plural } from './plural';
+import { fixedNumbers, hasRidePower } from './metrics';
 import type { Assessment } from './assessment';
-import { LIMITER_LABEL } from './assessment';
+import { LIMITER_LABEL, PROFILE_RIDES } from './assessment';
+import { bestsAllOut } from './cpFit';
 import { aerobicTrend } from './aerobicTrend';
 import { formZone } from './formZones';
 import type { Goal } from './goals';
@@ -8,7 +11,7 @@ import type { PowerCurve } from '../data/db';
 import { addDays } from './load';
 import { CURVE_SECONDS, weekStreak, weeklyZones } from './progress';
 import { ftpGoal, zoneMix } from './progressMore';
-import type { Readiness } from './readiness';
+import { earlyReadiness, MIN_TRAINING, type Readiness } from './readiness';
 import type { Fitness, Ride, Wellness } from './types';
 
 /**
@@ -145,6 +148,8 @@ export function judge(pieces: Piece[]): Verdict {
   else if (leadGood.length === 1) reasons.push('only one piece of the evidence is well supported');
   return { strength: 'likely', lean, why: `${reasons.join(', and ')}.` };
 }
+/** What is on record, for a question that needs more: "1 activity over 1 day"; "no activities yet". */
+const soFarWords = (n: number, days: number) => (n ? `${plural(n, 'activity', 'activities')} over ${plural(Math.max(1, days), 'day')}` : 'no activities yet');
 const count = (n: number) => ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight'][n] ?? String(n);
 
 /** Whether two sets of readings differ by more than their own scatter allows: the difference against twice its uncertainty. */
@@ -161,7 +166,10 @@ export function compare(earlier: number[], recent: number[]): { diff: number; mo
 // ---------- what the rules read ----------
 
 export interface InsightCurve { id: string; date: string; w?: number[]; steady?: Array<[number, number, number, number]>; steadyAtHr?: { watts: number; seconds: number }; lthrAtBuild?: number; late?: { b5?: number; a5?: number; b20?: number; a20?: number } }
-export interface InsightPlan { goal: Goal; start: string; goalDate: string; requiredCtl: number; projection: Fitness[]; name?: string }
+export interface InsightPlan { goal: Goal; start: string; goalDate: string; requiredCtl: number; projection: Fitness[]; name?: string;
+  /** The fitness the plan expected by today, measured as its own page and the daily re-check measure it. Absent: read off the line. */ expectedNow?: number;
+  /** The taper's first day: what an event needs is judged there, as the planner judges it, not after the taper has let fitness fall. */ taperStart?: string;
+  /** Fitness from today to the goal over what is on the calendar (ui/week projectFitness), the same line the plan's page draws (24 Dec 2026). Absent: the line the plan kept, moved by today's gap. */ forecast?: Fitness[] }
 
 export interface InsightFacts {
   today: string;
@@ -193,7 +201,7 @@ const sgn = (v: number, d = 0) => { const r = Math.round(v * 10 ** d) / 10 ** d;
 const hm = (h: number) => `${Math.floor(h)} h ${String(Math.round((h % 1) * 60)).padStart(2, '0')}`;
 const day = (d: string) => new Date(d + 'T00:00:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
 const daysApart = (a: string, b: string) => Math.round((Date.parse(b + 'T00:00:00Z') - Date.parse(a + 'T00:00:00Z')) / 864e5);
-const hasPower = (f: InsightFacts) => f.rides.some((r) => r.sport === 'ride' && !!(r.normalizedPower || r.averagePower));
+const hasPower = (f: InsightFacts) => f.rides.some((r) => r.sport === 'ride' && hasRidePower(r));
 const fitnessOn = (f: InsightFacts, d: string) => f.series.find((s) => s.date === d);
 const firstDay = (f: InsightFacts) => f.rides.reduce((m, r) => (r.date < m ? r.date : m), f.today);
 const bestIn = (f: InsightFacts, seconds: number, from: string, to: string) => {
@@ -209,8 +217,10 @@ export function usualWeeklyMove(series: Fitness[], today: string): number {
   return moves.length ? moves.reduce((x, y) => x + y, 0) / moves.length : 0;
 }
 /** Fitness is shown as a whole number, so a change that would not show in it is no change, however steady the rider. */
-export const FITNESS_FLOOR = 1;
-const fitnessMove = (series: Fitness[], today: string) => Math.max(FITNESS_FLOOR, usualWeeklyMove(series, today));
+const fitnessMove = (series: Fitness[], today: string) => Math.max(fixedNumbers().fitness.change, usualWeeklyMove(series, today));
+/** How large a gap has to be to count: the rider's own usual weekly movement once a month of training shows it, else the least that would show in the figure (24 Dec 2026). */
+const moveWords = (f: InsightFacts, move: number): string => (daysApart(firstDay(f), f.today) >= ENOUGH_DAYS && usualWeeklyMove(f.series, f.today) >= move
+  ? `A gap smaller than your usual weekly movement (${move.toFixed(1)}) is not a gap.` : `A gap smaller than ${move.toFixed(1)} is too small to count.`);
 const early = (id: QuestionId, needs: string, soFar: string, related: QuestionId[], card?: Answer['card']): Answer =>
   ({ id, ask: QUESTIONS[id], strength: 'early', answer: 'Too early to say.', why: needs, supporting: [], contra: [], needs, soFar, related, card });
 /** The pieces for the answer given and those against it. A piece that says nothing is shown only when the answer is "no change". */
@@ -227,7 +237,7 @@ export function fitter(f: InsightFacts): Answer {
   const now = f.series[f.series.length - 1], then = fitnessOn(f, mid);
   const span = daysApart(firstDay(f), t), n = f.rides.length;
   if (!now || !then || span < SPAN || n < 6) {
-    return early('fitter', `Antogo needs six weeks of training on record, with at least six activities, to compare one six weeks with the last. You have ${n} ${n === 1 ? 'activity' : 'activities'} over ${Math.max(0, span) + (n ? 1 : 0)} days.`,
+    return early('fitter', `Antogo needs six weeks of training on record, with at least six activities, to compare one six weeks with the last. You have ${soFarWords(n, span + 1)}.`,
       now && n ? `Your fitness figure today is ${r0(now.ctl)}. It will mean more once there is something to set it against.` : 'Nothing is recorded yet.', ['enough', 'ready'], now && n ? { value: `${r0(now.ctl)}`, label: 'fitness so far' } : undefined);
   }
   const pieces: Piece[] = [];
@@ -276,12 +286,12 @@ export function fitter(f: InsightFacts): Answer {
       const n = r0(Math.abs(l.change)), hb = n === 1 ? 'heartbeat' : 'heartbeats', lim = Math.max(1, r0(l.beyond));
       pieces.push({ id: 'cost', points: way(l.reading), support: 'good',
         title: l.reading === 'up' ? `The same steady work costs you ${n} fewer ${hb}.` : l.reading === 'down' ? `The same steady work costs you ${n} more ${hb}.` : 'The same steady work costs your heart the same.',
-        text: `At ${l.at} W in steady riding your heart rate averaged ${r0(l.before)} in the six weeks to ${day(mid)} and ${r0(l.now)} since, from ${l.nNow} steady efforts now and ${l.nBefore} before. With that many, a change counts beyond ${lim} ${lim === 1 ? 'beat' : 'beats'}.`,
+        text: `At ${l.at} W in steady riding your heart rate averaged ${r0(l.before)} in the six weeks to ${day(mid)} and ${r0(l.now)} since, from ${plural(l.nNow, 'steady effort')} now and ${l.nBefore} before. With that many, a change counts beyond ${lim} ${lim === 1 ? 'beat' : 'beats'}.`,
         figure: { value: `${r0(l.now)} bpm`, label: `was ${r0(l.before)} bpm` }, see: seeIt });
     } else if (l.key === 'last') {
       pieces.push({ id: 'last', points: way(l.reading), support: l.nNow >= 5 ? 'good' : 'thin',
         title: l.reading === 'up' ? 'You last better on long rides.' : l.reading === 'down' ? 'You fade more on long rides.' : 'How you last on long rides is unchanged.',
-        text: `After an hour's worth of work your best 20 minutes was ${r0(l.before)}% of your best before it in the six weeks to ${day(mid)}, and ${r0(l.now)}% since, over ${l.nNow} long rides now and ${l.nBefore} before.`,
+        text: `After an hour's worth of work your best 20 minutes was ${r0(l.before)}% of your best before it in the six weeks to ${day(mid)}, and ${r0(l.now)}% since, over ${plural(l.nNow, 'long ride')} now and ${l.nBefore} before.`,
         figure: { value: `${r0(l.now)}%`, label: `was ${r0(l.before)}%` }, see: seeIt });
     } else if (l.key === 'repeat') {
       const pc = (Math.round(Math.abs(l.change) * 10) / 10).toString();
@@ -309,7 +319,7 @@ export function fitter(f: InsightFacts): Answer {
   const why = v.strength === 'likely' && !power && v.lean !== 'level' ? `${v.why.replace(/\.$/, '')}. You ride without a power meter, so Antogo judges from heart rate, which heat, hills and tiredness blur.` : v.why;
   return {
     id: 'fitter', ask: QUESTIONS.fitter, strength: v.strength, answer, why, supporting, contra,
-    card: { value: `${r0(now.ctl)}`, label: `fitness · ${Math.abs(d) < 1 ? 'level' : `${d > 0 ? 'up' : 'down'} ${r0(Math.abs(d))}`} in six weeks` }, spark: 'fitness',
+    card: { value: `${r0(now.ctl)}`, label: `fitness · ${Math.abs(d) < fixedNumbers().fitness.change ? 'level' : `${d > 0 ? 'up' : 'down'} ${r0(Math.abs(d))}`} in six weeks` }, spark: 'fitness',
     act: v.lean === 'no' ? { title: 'Put the regular weeks back.', text: 'Fitness follows steady weeks more than any single hard ride.', href: '#/calendar', label: 'Open the calendar' } : v.lean === 'yes' ? { title: 'Keep the weeks steady.', text: 'What you have been doing is working.' } : undefined,
     related: ['enough', f.plan ? 'plan' : 'mix', 'profile'],
   };
@@ -319,12 +329,13 @@ export function fitter(f: InsightFacts): Answer {
 
 export function ready(f: InsightFacts): Answer {
   const now = f.series[f.series.length - 1], r = f.readiness;
-  const loadDays = new Set(f.rides.filter((x) => (x.tss ?? 0) > 0).map((x) => x.date)).size;
-  if (!now || !r || loadDays < 7) return early('ready', `Antogo needs a week of training on record before form means anything, and a week of overnight readings before it knows your normal. You have ${loadDays} ${loadDays === 1 ? 'day' : 'days'} of training.`, 'Until then, go by how you feel.', ['enough', 'fitter']);
+  // The same readiness Today shows, by the same rule for when there is enough to say anything (engine/readiness).
+  if (!now || !r || !r.known) return early('ready', earlyReadiness(r ?? { trainingDays: 0 }), 'Until then, go by how you feel.', ['enough', 'fitter']);
   const z = formZone(now.tsb);
-  const pieces: Piece[] = [{
+  const formKnown = r.drivers.some((d) => d.name === 'Form');
+  const pieces: Piece[] = !formKnown ? [] : [{
     id: 'form', points: z.id === 'much' ? 'no' : 'yes', support: 'good', title: `Your form is ${sgn(now.tsb)}: ${z.name.toLowerCase()}.`,
-    text: `Form is fitness less fatigue. In this zone ${z.says}. ${z.id === 'much' ? 'Hard work on top of this much fatigue is more likely to dig a hole than to build.' : z.id === 'building' ? 'That is normal while building, and no bar to a hard session.' : 'Nothing in your training load argues against a hard session.'}`,
+    text: `Form is fitness less fatigue. In this zone ${z.says}. ${z.id === 'much' ? 'Hard work on top of this much fatigue is more likely to tire you further than to make you fitter.' : z.id === 'building' ? 'That is normal while building, and no bar to a hard session.' : 'Nothing in your training load argues against a hard session.'}`,
     figure: { value: sgn(now.tsb), label: z.name }, see: { chart: 'fitness', label: 'fitness, fatigue and form' }, spark: 'form',
   }];
   for (const dr of r.drivers) {
@@ -334,7 +345,7 @@ export function ready(f: InsightFacts): Answer {
     pieces.push({
       id: `d-${dr.name}`, points: dr.effect === 'down' ? 'no' : 'yes', support: (dr.days ?? 0) >= 14 || !overnight ? 'good' : 'thin',
       title: overnight ? `${dr.name}: ${dr.effect === 'down' ? 'worse than' : dr.effect === 'up' ? 'better than' : 'inside'} your normal${dr.effect === 'flat' ? ' range' : ''}.` : `${dr.name}: ${dr.value}.`,
-      text: overnight ? `${dr.today}${dr.unit ? ` ${dr.unit}` : ''} this morning against a normal of ${dr.normal}${dr.unit ? ` ${dr.unit}` : ''}, from ${dr.days} mornings.${dr.note ? ` ${dr.note}` : ''}` : (dr.note ?? dr.value),
+      text: overnight ? `${dr.today}${dr.unit ? ` ${dr.unit}` : ''} this morning against a normal of ${dr.normal}${dr.unit ? ` ${dr.unit}` : ''}, from ${plural(dr.days ?? 0, 'morning')}.${dr.note ? ` ${dr.note}` : ''}` : (dr.note ?? dr.value),
       figure: overnight ? { value: `${dr.today}${dr.unit ? ` ${dr.unit}` : ''}`, label: `normal ${dr.normal}` } : undefined, see: { chart: overnight ? 'recovery' : 'fitness', label: overnight ? 'recovery' : 'fitness, fatigue and form' },
     });
   }
@@ -345,12 +356,12 @@ export function ready(f: InsightFacts): Answer {
   // The answer follows the readiness score the Today page shows; the strength says how far the pieces agree with it.
   let strength: Strength = contra.some((p) => p.support === 'good') && supporting.some((p) => p.support === 'good') ? 'mixed' : v.strength === 'mixed' ? 'mixed' : supporting.filter((p) => p.support === 'good').length >= 2 && !contra.length ? 'clear' : 'likely';
   let why = strength === 'mixed' ? 'your readings point both ways, so both are shown.' : strength === 'clear' ? 'your training load and this morning’s readings agree.' : v.why;
-  if (r.formOnly || pieces.length === 1) { strength = 'likely'; why = 'it rests on your training load alone. There are no overnight readings this morning to confirm it.'; }
+  if (r.formOnly || (formKnown && pieces.length === 1)) { strength = 'likely'; why = 'it rests on your training load alone. There are no overnight readings this morning to confirm it.'; }
   else if (r.missing.length && strength === 'clear') { strength = 'likely'; why = `${r.missing.join(' and ')} ${r.missing.length === 1 ? 'has' : 'have'} not arrived this morning, so part of the usual picture is missing.`; }
-  const answer = { go: 'Yes. You are ready for a hard session.', ease: 'Yes, with care. Keep the hard part controlled.', easy: 'Not today. An easy day will serve you better.', rest: 'No. Today is a day to rest.' }[r.band];
+  const answer = { go: 'Yes. You are ready for a hard session.', ease: 'Yes, but ease off a little. Keep the hard part controlled.', easy: 'Not today. An easy day will serve you better.', rest: 'No. Today is a day to rest.' }[r.band];
   return {
     id: 'ready', ask: QUESTIONS.ready, strength, answer, why, supporting, contra,
-    card: { value: `${r.score}`, label: `readiness · form ${sgn(now.tsb)}, ${z.name.toLowerCase()}` }, spark: 'form',
+    card: { value: `${r.score}`, label: formKnown ? `readiness · form ${sgn(now.tsb)}, ${z.name.toLowerCase()}` : 'readiness' }, spark: 'form',
     act: { title: yes ? 'A hard session is on the table.' : 'Keep today easy.', text: 'Today has what is planned, and what Antogo recommends for it.', href: '#/today', label: 'Open Today' },
     related: ['fitter', 'health'],
   };
@@ -366,9 +377,17 @@ const PROFILE: Array<{ key: 'p1m' | 'p5m' | 'p20m'; seconds: number; name: strin
 ];
 
 export function profile(f: InsightFacts): Answer | NotShown {
-  if (!hasPower(f)) return { id: 'profile', ask: QUESTIONS.profile, reason: 'It needs a power meter: strengths and limiters are read from your best efforts at different lengths.' };
+  if (!hasPower(f)) return { id: 'profile', ask: QUESTIONS.profile, reason: 'It needs rides recorded with power: what you are good at, and what holds you back, are read from your best efforts at different lengths.' };
   const a = f.assessment, pp = a.powerProfile;
-  if (pp.confidence === 'none' || !pos(f.ftp)) return early('profile', 'Antogo needs your best efforts at several lengths, from rides with a power meter, and an FTP to measure them against.', 'Your rides are still being read, or none has power yet.', ['fitter', 'enough']);
+  const lengths = PROFILE.filter((p) => pp.value[p.key] > 0).length;
+  if (pp.confidence === 'none' || !pos(f.ftp) || lengths < 2) {
+    const n = f.rides.filter((r) => r.sport === 'ride' && hasRidePower(r)).length;
+    return early('profile', `Antogo needs your best efforts at several lengths, from at least ${PROFILE_RIDES} rides with a power meter, and an FTP to measure them against.`, `You have ${plural(n, 'ride')} with power${pos(f.ftp) ? '' : ', and your FTP is not known yet'}.`, ['fitter', 'enough']);
+  }
+  // A weakness is only read from all-out efforts: a best among steady rides is as hard as those rides were, and no measure of the rider.
+  const bests = [60, 120, 300, 600, 1200, 1800].map((seconds) => ({ seconds, watts: bestIn(f, seconds, addDays(f.today, -365), f.today).v })).filter((e) => e.watts > 0);
+  if (!bestsAllOut(bests, f.ftp)) return early('profile', 'Antogo needs all-out efforts at several lengths, such as one minute, five minutes and twenty minutes. Your best efforts on record were probably not all-out, so they do not show what holds you back.',
+    'A Ramp Test, the 20-minute FTP test and a few all-out efforts of one and five minutes give what is missing.', ['fitter', 'enough']);
   const t = f.today, pieces: Piece[] = [];
   const rows = PROFILE.map((p) => ({ ...p, x: pp.value[p.key], when: bestIn(f, p.seconds, addDays(t, -365), t).d })).filter((p) => p.x > 0);
   const strong = [...rows].sort((x, y) => y.x / y.line - x.x / x.line)[0];
@@ -377,8 +396,8 @@ export function profile(f: InsightFacts): Answer | NotShown {
     const below = p.x < p.line, stale = p.when && daysApart(p.when, t) > STALE_DAYS;
     pieces.push({
       id: p.key, points: below ? 'yes' : 'level', support: pp.confidence === 'good' && !stale ? 'good' : 'thin',
-      title: below ? `${p.name} is below the line.` : `${p.name} is not holding you back.`,
-      text: `Your best is ${p.x.toFixed(2)} times your FTP${p.when ? `, set on ${day(p.when)}` : ''}. Antogo’s plans treat anything under ${p.line.toFixed(2)} times as a limiter.${stale && below ? ` That best is more than six weeks old, so it may understate you: one all-out effort of that length would settle it.` : ''}`,
+      title: below ? `Your ${p.name} is holding you back.` : `Your ${p.name} is not holding you back.`,
+      text: `Your best is ${p.x.toFixed(2)} times your FTP${p.when ? `, set on ${day(p.when)}` : ''}. When this figure is under ${p.line.toFixed(2)}, Antogo’s plans give more time to that kind of effort.${stale && below ? ` That best is more than six weeks old, so it may understate you: one all-out effort of that length would settle it.` : ''}`,
       figure: { value: `×${p.x.toFixed(2)}`, label: `usual mark ×${p.line.toFixed(2)}` }, see: { chart: 'records', label: 'records' },
     });
   }
@@ -386,7 +405,7 @@ export function profile(f: InsightFacts): Answer | NotShown {
     const dv = a.decoupling.value, lim = dv > 6;
     pieces.push({ id: 'drift', points: lim ? 'yes' : 'level', support: a.decoupling.confidence === 'good' ? 'good' : 'thin', title: lim ? 'Your heart rate drifts up on long rides.' : 'You hold steady on long rides.', text: a.decoupling.note, figure: { value: `${dv}%`, label: 'heart-rate drift' }, see: { measure: 'drift', label: 'heart-rate drift' }, spark: 'drift' });
   }
-  if (a.weeklyHours.confidence !== 'none' && a.weeklyHours.value < 5) pieces.push({ id: 'hours', points: 'yes', support: a.weeklyHours.confidence === 'good' ? 'good' : 'thin', title: 'Your riding hours limit your base.', text: `${a.weeklyHours.note} Antogo’s plans treat under five hours a week as a limit on aerobic base.`, figure: { value: `${a.weeklyHours.value} h`, label: 'a week' }, see: { measure: 'weekRideHours', label: 'hours ridden' }, spark: 'weekRideHours' });
+  if (a.weeklyHours.confidence !== 'none' && a.weeklyHours.value < 5) pieces.push({ id: 'hours', points: 'yes', support: a.weeklyHours.confidence === 'good' ? 'good' : 'thin', title: 'Your riding hours limit your basic endurance.', text: `${a.weeklyHours.note} With under five hours of riding a week, Antogo treats your basic endurance as the first thing to build.`, figure: { value: `${a.weeklyHours.value} h`, label: 'a week' }, see: { measure: 'weekRideHours', label: 'hours ridden' }, spark: 'weekRideHours' });
   const lims = pieces.filter((p) => p.points === 'yes');
   const stale = lims.some((p) => p.support === 'thin');
   const strength: Strength = !lims.length ? (pieces.every((p) => p.support === 'good') && pieces.length >= 2 ? 'clear' : 'likely') : stale ? 'likely' : lims.length >= 1 && pieces.filter((p) => p.support === 'good').length >= 2 ? 'clear' : 'likely';
@@ -395,10 +414,10 @@ export function profile(f: InsightFacts): Answer | NotShown {
   return {
     id: 'profile', ask: QUESTIONS.profile, strength,
     answer: lims.length ? `${strong && strong.x >= strong.line ? `Your ${strong.name} is your strongest suit. ` : ''}What holds you back most is ${limWord}.` : `Nothing stands out as holding you back.${strong ? ` Your ${strong.name} is your strongest suit.` : ''}`,
-    why: strength === 'clear' ? 'each effort is measured against your own FTP, on recent bests.' : stale ? 'a limiter rests on a best effort more than six weeks old, or on few rides, so it may understate you.' : 'there are few recent best efforts to judge from.',
+    why: strength === 'clear' ? 'each effort is measured against your own FTP, on recent bests.' : stale ? 'part of this rests on a best effort more than six weeks old, or on few rides, so it may understate you.' : 'there are few recent best efforts to judge from.',
     supporting: [...lims, ...pieces.filter((p) => p.points === 'level')], contra: [],
     card: weak[0] ? { value: `×${weak[0].x.toFixed(2)}`, label: `${weak[0].name} against FTP · usual mark ×${weak[0].line.toFixed(2)}` } : strong ? { value: `×${strong.x.toFixed(2)}`, label: `${strong.name} against FTP` } : undefined,
-    act: lims.length ? { title: stale ? 'Test it before you train it.' : `Train ${limWord}.`, text: stale ? 'One all-out effort at that length will show whether this is a real limiter.' : 'Plan my training builds around your limiter when you make a plan.', href: '#/plan', label: 'Open Plan' } : undefined,
+    act: lims.length ? { title: stale ? 'Test it before you train it.' : 'Work on this first.', text: stale ? 'One all-out effort at that length will show whether this really holds you back.' : 'When you make a plan, Plan my training gives more time to what holds you back most.', href: '#/plan', label: 'Open Plan' } : undefined,
     related: ['fitter', f.plan ? 'plan' : 'mix'],
   };
 }
@@ -407,7 +426,7 @@ export function profile(f: InsightFacts): Answer | NotShown {
 
 export function enough(f: InsightFacts): Answer {
   const t = f.today, span = daysApart(firstDay(f), t) + 1, n = f.rides.length;
-  if (!n || span < ENOUGH_DAYS) return early('enough', `Antogo needs four weeks on record to judge a habit. You have ${n} ${n === 1 ? 'activity' : 'activities'} over ${n ? span : 0} ${n && span === 1 ? 'day' : 'days'}.`, n ? `So far: ${hm(f.rides.reduce((s, r) => s + r.seconds, 0) / 3600)} of activity.` : 'Nothing is recorded yet.', ['fitter', 'ready'], n ? { value: `${n}`, label: n === 1 ? 'activity so far' : 'activities so far' } : undefined);
+  if (!n || span < ENOUGH_DAYS) return early('enough', `Antogo needs four weeks on record to judge a habit. You have ${soFarWords(n, span)}.`, n ? `So far: ${hm(f.rides.reduce((s, r) => s + r.seconds, 0) / 3600)} of activity.` : 'Nothing is recorded yet.', ['fitter', 'ready'], n ? { value: `${n}`, label: n === 1 ? 'activity so far' : 'activities so far' } : undefined);
   const last4 = f.rides.filter((r) => r.date > addDays(t, -28));
   const mins = last4.reduce((s, r) => s + r.seconds, 0) / 60 / 4;
   const pieces: Piece[] = [{
@@ -427,11 +446,11 @@ export function enough(f: InsightFacts): Answer {
   });
   const v = judge(pieces);
   const { supporting, contra } = split(pieces, v.lean);
-  const rides4 = last4.filter((r) => r.sport === 'ride').length;
+  const ridesAWeek = (last4.filter((r) => r.sport === 'ride').length / 4).toFixed(1).replace(/\.0$/, '');
   return {
     id: 'enough', ask: QUESTIONS.enough, strength: v.strength, why: v.strength === 'clear' ? 'this is a count of what you did. There is nothing to estimate.' : v.why, supporting, contra,
     answer: v.strength === 'mixed' ? (mins >= WHO_MINUTES ? 'Enough, but not regularly.' : 'Regularly, but not much.') : v.lean === 'yes' ? (blank === 0 && weeks.length >= 4 ? `Yes. ${count(streak)} week${streak === 1 ? '' : 's'} without a miss.` : 'Yes.') : v.lean === 'no' ? 'Not yet.' : 'About enough.',
-    card: { value: hm(mins / 60), label: `a week · ${(rides4 / 4).toFixed(1).replace(/\.0$/, '')} rides` }, spark: 'weekHours',
+    card: { value: hm(mins / 60), label: `a week · ${ridesAWeek} ${ridesAWeek === '1' ? 'ride' : 'rides'}` }, spark: 'weekHours',
     act: v.lean === 'no' || v.strength === 'mixed' ? { title: 'Put the next two weeks on the calendar.', text: 'A habit is easier to keep when the days are chosen ahead.', href: '#/calendar', label: 'Open the calendar' } : undefined,
     related: ['fitter', f.plan ? 'plan' : 'mix'],
   };
@@ -441,6 +460,7 @@ export function enough(f: InsightFacts): Answer {
 
 /** Fitness the plan expected on a day, from the line it kept when it was built. */
 const expected = (plan: InsightPlan, d: string) => { let v: Fitness | undefined; for (const p of plan.projection) if (p.date <= d && (!v || p.date > v.date)) v = p; return v; };
+const expectedToday = (plan: InsightPlan, t: string) => { const v = expected(plan, t); return v && plan.expectedNow != null ? { ...v, ctl: plan.expectedNow } : v; };
 const cap = (v: Verdict, far: boolean): Verdict => (far && v.strength === 'clear' ? { ...v, strength: 'likely', why: 'this is a forecast, and a forecast is a range. The evidence so far agrees, but the day is still some way off.' } : v);
 
 export function event(f: InsightFacts): Answer | undefined {
@@ -449,23 +469,27 @@ export function event(f: InsightFacts): Answer | undefined {
   const t = f.today, now = f.series[f.series.length - 1], left = daysApart(t, plan.goalDate);
   const name = plan.goal.name || 'your event';
   if (left < 0) return undefined;
-  const exp = expected(plan, t), end = plan.projection[plan.projection.length - 1];
-  if (!now || !exp || !end) return early('event', 'Antogo needs the fitness line your plan was built on. A plan made before plans kept that line has none until it is next rebuilt.', `${name} is ${left} days away.`, ['plan', 'fitter']);
+  const exp = expectedToday(plan, t), line = plan.forecast?.length ? plan.forecast : plan.projection, taper = plan.taperStart ? line.find((p) => p.date === plan.taperStart) : undefined, end = taper ?? line[line.length - 1];
+  if (!now || !exp || !end) return early('event', 'Antogo needs the fitness line your plan was built on. A plan made before plans kept that line has none until it is next rebuilt.', `${name} is ${plural(left, 'day')} away.`, ['plan', 'fitter']);
+  // Fitness is measured from training on record, by the same rule as readiness: with none, being "where the plan expected" is nought against nought.
+  const trained = new Set(f.rides.map((r) => r.date)).size;
+  if (trained < MIN_TRAINING) return early('event', `Antogo needs a week of training on record to say whether you are on course. ${trained === 1 ? 'One day of training counts' : `${trained || 'No'} days of training count`} toward your fitness so far.`,
+    `${name} is ${plural(left, 'day')} away.${plan.requiredCtl > 0 ? ` It needs fitness of about ${plan.requiredCtl}, and with every session on your calendar done, yours is expected to reach about ${r0(end.ctl)}.` : ''}`, ['plan', 'fitter'], { value: `${left}`, label: `${left === 1 ? 'day' : 'days'} to ${name}` });
   const move = fitnessMove(f.series, t), gap = now.ctl - exp.ctl, pieces: Piece[] = [];
-  pieces.push({ id: 'online', points: gap >= -move ? 'yes' : 'no', support: daysApart(plan.start, t) >= 14 ? 'good' : 'thin', title: gap >= -move ? 'Your fitness is where the plan expected.' : 'Your fitness is behind the plan’s line.', text: `The plan expected ${r0(exp.ctl)} today; you are at ${r0(now.ctl)}. A gap smaller than your usual weekly movement (${move.toFixed(1)}) is not a gap.`, figure: { value: `${r0(now.ctl)}`, label: `plan expected ${r0(exp.ctl)}` }, see: { chart: 'fitness', label: 'fitness, fatigue and form' }, spark: 'fitness' });
+  pieces.push({ id: 'online', points: gap >= -move ? 'yes' : 'no', support: daysApart(plan.start, t) >= 14 ? 'good' : 'thin', title: gap >= -move ? 'Your fitness is where the plan expected.' : 'Your fitness is behind the plan’s line.', text: `The plan expected ${r0(exp.ctl)} today; you are at ${r0(now.ctl)}. ${moveWords(f, move)}`, figure: { value: `${r0(now.ctl)}`, label: `plan expected ${r0(exp.ctl)}` }, see: { chart: 'fitness', label: 'fitness, fatigue and form' }, spark: 'fitness' });
   if (plan.requiredCtl > 0) {
-    const forecast = end.ctl + gap;
-    pieces.push({ id: 'needed', points: forecast >= plan.requiredCtl ? 'yes' : 'no', support: 'good', title: forecast >= plan.requiredCtl ? `The plan leads to the fitness ${name} needs.` : `The plan stops short of what ${name} needs.`, text: `${name} wants fitness of about ${plan.requiredCtl}, the level at which the day is hard but finished well. Carried forward from where you are, the plan reaches about ${r0(forecast)} by ${day(end.date)}.`, figure: { value: `${r0(forecast)}`, label: `needs ${plan.requiredCtl}` }, see: { chart: 'fitness', label: 'fitness, fatigue and form' } });
+    const forecast = plan.forecast?.length ? end.ctl : end.ctl + gap;
+    pieces.push({ id: 'needed', points: forecast >= plan.requiredCtl ? 'yes' : 'no', support: 'good', title: forecast >= plan.requiredCtl ? `The plan leads to the fitness ${name} needs.` : `The plan stops short of what ${name} needs.`, text: `${name} wants fitness of about ${plan.requiredCtl}, the level at which the day is hard but finished well. Carried forward from today over what is on your calendar, your fitness reaches about ${r0(forecast)} by ${day(end.date)}${taper ? ', when the taper starts' : ''}.`, figure: { value: `${r0(forecast)}`, label: `needs ${plan.requiredCtl}` }, see: { chart: 'fitness', label: 'fitness, fatigue and form' } });
   }
   const need = (f.assessment.longestRide.value ?? 0);
-  if (need > 0) pieces.push({ id: 'longest', points: 'level', support: 'thin', title: `Your longest ride in eight weeks is ${hm(need / 3600)}.`, text: 'The plan lengthens the long ride toward the event. This is where it stands.', figure: { value: hm(need / 3600), label: 'longest ride' }, see: { measure: 'longest', label: 'longest ride, each week' }, spark: 'longest' });
+  if (need > 0) pieces.push({ id: 'longest', points: 'level', support: 'thin', title: `Your longest ride in eight weeks is ${hm(need / 3600)}.`, text: 'An event asks more of your long ride than of any other session. This is where yours stands.', figure: { value: hm(need / 3600), label: 'longest ride' }, see: { measure: 'longest', label: 'longest ride, each week' }, spark: 'longest' });
   const v = cap(judge(pieces), left > FORECAST_NEAR);
   const { supporting, contra } = split(pieces, v.lean === 'level' ? 'yes' : v.lean);
   return {
     id: 'event', ask: QUESTIONS.event, strength: v.strength, why: v.why, supporting: v.lean === 'level' ? pieces : [...supporting, ...pieces.filter((p) => p.points === 'level')], contra,
     answer: v.strength === 'mixed' ? 'Partly. On the plan’s line, but the line stops short.' : v.lean === 'no' ? 'Not as things stand.' : v.strength === 'clear' ? 'Yes. You are on course.' : 'Probably. You are on course so far.',
-    card: { value: `${left}`, label: `days to ${name} · fitness ${r0(now.ctl)}${plan.requiredCtl ? `, needs ${plan.requiredCtl}` : ''}` }, spark: 'fitness',
-    act: { title: v.lean === 'no' ? 'Check the plan.' : 'Protect the long ride each week.', text: v.lean === 'no' ? 'Check the plan rebuilds it from where you are today.' : 'It is the session an event depends on most.', href: '#/plan', label: 'Open Plan' },
+    card: { value: `${left}`, label: `${left === 1 ? 'day' : 'days'} to ${name} · fitness ${r0(now.ctl)}${plan.requiredCtl ? `, needs ${plan.requiredCtl}` : ''}` }, spark: 'fitness',
+    act: { title: v.lean === 'no' ? 'Check the plan.' : 'Protect the long ride each week.', text: v.lean === 'no' ? 'That looks at the weeks ahead again from where you are today, and suggests what to change.' : 'It is the session an event depends on most.', href: '#/plan', label: 'Open Plan' },
     related: ['plan', 'fitter'],
   };
 }
@@ -482,8 +506,8 @@ export function goal(f: InsightFacts): Answer | NotShown | undefined {
   if (g.kind === 'ftp') {
     if (!pos(f.ftp) || !(g.targetWatts > 0)) return early('goal', 'Antogo needs your FTP and a target to measure between. A fitness test sets the first.', 'Your goal is a higher FTP.', ['fitter', 'plan']);
     const r = ftpGoal(f.ftpHistory, t, f.ftp, g.targetWatts, plan.goalDate);
-    if (!r.verdict) return early('goal', 'Antogo needs two FTP values on record in the last sixteen weeks to see your own rate of gain. A fitness test gives one.', `Your FTP is ${f.ftp} W and the target ${g.targetWatts} W: ${r.needed} W to find in ${left} days.`, ['fitter', 'plan'], { value: `${f.ftp} W`, label: `goal ${g.targetWatts} W` });
-    const p: Piece = { id: 'rate', points: r.verdict === 'behind' ? 'no' : 'yes', support: 'good', title: r.needed === 0 ? 'You have reached your target.' : `You are ${r.verdict === 'on track' ? 'gaining at about the rate needed' : r.verdict === 'ahead' ? 'gaining faster than needed' : 'gaining more slowly than needed'}.`, text: r.needed === 0 ? `Your FTP is ${f.ftp} W against a target of ${g.targetWatts} W.` : `${r.needed} W still to find in ${left} days is ${r.neededPerWeek} W a week. Over the last twelve weeks your FTP has moved ${sgn(r.ownPerWeek ?? 0, 1)} W a week.`, figure: { value: `${f.ftp} W`, label: `goal ${g.targetWatts} W` }, see: { measure: 'ftp', label: 'FTP' }, spark: 'ftp' };
+    if (!r.verdict) return early('goal', 'Antogo needs two FTP values on record in the last sixteen weeks to see your own rate of gain. A fitness test gives one.', `Your FTP is ${f.ftp} W and the target ${g.targetWatts} W: ${r.needed} W to find in ${plural(left, 'day')}.`, ['fitter', 'plan'], { value: `${f.ftp} W`, label: `goal ${g.targetWatts} W` });
+    const p: Piece = { id: 'rate', points: r.verdict === 'behind' ? 'no' : 'yes', support: 'good', title: r.needed === 0 ? 'You have reached your target.' : `You are ${r.verdict === 'on track' ? 'gaining at about the rate needed' : r.verdict === 'ahead' ? 'gaining faster than needed' : 'gaining more slowly than needed'}.`, text: r.needed === 0 ? `Your FTP is ${f.ftp} W against a target of ${g.targetWatts} W.` : `${r.needed} W still to find in ${plural(left, 'day')} is ${r.neededPerWeek} W a week. Over the last twelve weeks your FTP has moved ${sgn(r.ownPerWeek ?? 0, 1)} W a week.`, figure: { value: `${f.ftp} W`, label: `goal ${g.targetWatts} W` }, see: { measure: 'ftp', label: 'FTP' }, spark: 'ftp' };
     const v = cap(judge([p]), far && r.needed > 0);
     return { id: 'goal', ask: QUESTIONS.goal, strength: r.needed === 0 ? 'clear' : v.strength, why: r.needed === 0 ? 'the target is met.' : `${v.why.replace(/\.$/, '')}. FTP moves in steps, when a test or a hard ride shows it.`, answer: r.needed === 0 ? 'Yes. You are there.' : p.points === 'yes' ? 'Probably. Your FTP is rising fast enough.' : 'Not at the present rate.', supporting: p.points === 'yes' ? [p] : [], contra: p.points === 'no' ? [p] : [], card: { value: `${f.ftp} W`, label: `goal ${g.targetWatts} W by ${day(plan.goalDate)}` }, spark: 'ftp', related: ['fitter', 'plan', 'profile'] };
   }
@@ -531,11 +555,11 @@ export function plan(f: InsightFacts): Answer | undefined {
   const t = f.today, now = f.series[f.series.length - 1];
   const due = f.planned.filter((p) => p.date >= pl.start && p.date < t && p.date > addDays(t, -SPAN));
   const done = due.filter((p) => p.status === 'completed').length;
-  if (due.length < PLAN_MIN_SESSIONS || !now) return early('plan', `Antogo needs six planned sessions to have come due. ${count(due.length)} ${due.length === 1 ? 'has' : 'have'} so far.`, due.length ? `You have done ${done} of ${due.length}.` : 'The plan has only just begun.', ['fitter', 'enough'], due.length ? { value: `${done} of ${due.length}`, label: 'planned sessions done' } : undefined);
+  if (due.length < PLAN_MIN_SESSIONS || !now) return early('plan', `Antogo needs six planned sessions to have come due. ${due.length ? count(due.length) : 'None'} ${due.length === 1 ? 'has' : 'have'} come due so far.`, due.length ? `You have done ${done} of ${due.length}.` : 'The plan has only just begun.', ['fitter', 'enough'], due.length ? { value: `${done} of ${due.length}`, label: 'planned sessions done' } : undefined);
   const share = done / due.length, pieces: Piece[] = [];
   pieces.push({ id: 'done', points: share >= PLAN_DONE.yes ? 'yes' : share < PLAN_DONE.no ? 'no' : 'level', support: 'good', title: `You did ${done} of ${due.length} planned sessions.`, text: `That is ${r0(share * 100)}% over the last six weeks of the plan. Three in four or more counts as following it; under half does not.`, figure: { value: `${r0(share * 100)}%`, label: 'of planned sessions' }, see: { chart: 'zones', label: 'time in zones, against the plan' } });
-  const exp = expected(pl, t), move = fitnessMove(f.series, t);
-  if (exp) { const gap = now.ctl - exp.ctl; pieces.push({ id: 'line', points: gap >= -move ? 'yes' : 'no', support: daysApart(pl.start, t) >= 14 ? 'good' : 'thin', title: gap >= -move ? 'Your fitness is where the plan expected.' : 'Your fitness is behind the plan’s line.', text: `The plan expected ${r0(exp.ctl)} today; you are at ${r0(now.ctl)}. A gap smaller than your usual weekly movement (${move.toFixed(1)}) is not a gap.`, figure: { value: `${r0(now.ctl)}`, label: `plan expected ${r0(exp.ctl)}` }, see: { chart: 'fitness', label: 'fitness, fatigue and form' }, spark: 'fitness' }); }
+  const exp = expectedToday(pl, t), move = fitnessMove(f.series, t);
+  if (exp) { const gap = now.ctl - exp.ctl; pieces.push({ id: 'line', points: gap >= -move ? 'yes' : 'no', support: daysApart(pl.start, t) >= 14 ? 'good' : 'thin', title: gap >= -move ? 'Your fitness is where the plan expected.' : 'Your fitness is behind the plan’s line.', text: `The plan expected ${r0(exp.ctl)} today; you are at ${r0(now.ctl)}. ${moveWords(f, move)}`, figure: { value: `${r0(now.ctl)}`, label: `plan expected ${r0(exp.ctl)}` }, see: { chart: 'fitness', label: 'fitness, fatigue and form' }, spark: 'fitness' }); }
   const start = fitnessOn(f, pl.start);
   if (start && daysApart(pl.start, t) >= 21) { const d = now.ctl - start.ctl; pieces.push({ id: 'since', points: Math.abs(d) <= move ? 'level' : d > 0 ? 'yes' : 'no', support: 'good', title: Math.abs(d) <= move ? 'Fitness is level since the plan began.' : `Fitness is ${d > 0 ? 'up' : 'down'} ${r0(Math.abs(d))} since the plan began.`, text: `${r0(start.ctl)} on ${day(pl.start)}, ${r0(now.ctl)} today.`, figure: { value: sgn(d), label: 'since the plan began' }, see: { chart: 'fitness', label: 'fitness, fatigue and form' }, spark: 'fitness' }); }
   const v = judge(pieces);
@@ -544,7 +568,7 @@ export function plan(f: InsightFacts): Answer | undefined {
     id: 'plan', ask: QUESTIONS.plan, strength: v.strength, why: v.why, supporting, contra,
     answer: v.strength === 'mixed' ? 'Partly. It points both ways.' : v.lean === 'yes' ? (v.strength === 'clear' ? 'Yes. You are following it, and it is working.' : 'Probably. So far, so good.') : v.lean === 'no' ? 'Not at present.' : 'You are following it in part.',
     card: { value: `${r0(share * 100)}%`, label: `of planned sessions done · ${done} of ${due.length}` },
-    act: v.lean === 'no' || v.strength === 'mixed' ? { title: 'Check the plan.', text: 'Check the plan rebuilds the weeks ahead from where you are now.', href: '#/plan', label: 'Open Plan' } : undefined,
+    act: v.lean === 'no' || v.strength === 'mixed' ? { title: 'Check the plan.', text: 'That looks at the weeks ahead again from where you are now, and suggests what to change.', href: '#/plan', label: 'Open Plan' } : undefined,
     related: [pl.goal.kind === 'event' ? 'event' : 'goal', 'fitter', 'profile'],
   };
 }
@@ -559,8 +583,8 @@ export function mix(f: InsightFacts): Answer | undefined {
   const m = zoneMix(weeks);
   if (!m || rides < 6) return early('mix', `Antogo needs six rides with time in zones over the last five weeks. You have ${rides}.`, m ? `So far ${m.easy}% of your riding has been easy.` : 'No riding time in zones is on record yet.', ['enough', 'fitter'], m ? { value: `${m.easy}%`, label: 'easy so far' } : undefined);
   const pieces: Piece[] = [
-    { id: 'easy', points: m.easy >= 75 ? 'yes' : 'no', support: 'good', title: m.easy >= 75 ? 'Most of your riding is easy.' : 'Less of your riding is easy than the usual advice.', text: `${m.easy}% of your riding time is in zones 1 and 2. The mix Antogo calls polarised has three-quarters or more there.`, figure: { value: `${m.easy}%`, label: 'easy' }, see: { chart: 'zones', label: 'time in zones' }, spark: 'easyShare' },
-    { id: 'hard', points: m.hard >= 5 ? 'yes' : 'no', support: 'good', title: m.hard >= 5 ? 'You do some hard riding.' : 'You do almost no hard riding.', text: `${m.hard}% is at zone 4 and above. The same rule asks for at least 5%: without some hard riding, the top end is not trained.`, figure: { value: `${m.hard}%`, label: 'zone 4 and up' }, see: { chart: 'zones', label: 'time in zones' }, spark: 'zoneHard' },
+    { id: 'easy', points: m.easy >= 75 ? 'yes' : 'no', support: 'good', title: m.easy >= 75 ? 'Most of your riding is easy.' : 'Less of your riding is easy than the usual advice.', text: `${m.easy}% of your riding time is in zones 1 and 2. The mix Antogo calls polarized has three-quarters or more there.`, figure: { value: `${m.easy}%`, label: 'easy' }, see: { chart: 'zones', label: 'time in zones' }, spark: 'easyShare' },
+    { id: 'hard', points: m.hard >= 5 ? 'yes' : 'no', support: 'good', title: m.hard >= 5 ? 'You do some hard riding.' : 'You do almost no hard riding.', text: `${m.hard}% is at zone 4 and above. The same rule asks for at least 5%: without some hard riding, the power of your hardest efforts is not trained.`, figure: { value: `${m.hard}%`, label: 'zone 4 and up' }, see: { chart: 'zones', label: 'time in zones' }, spark: 'zoneHard' },
     { id: 'mid', points: m.mid < m.hard ? 'yes' : 'no', support: 'good', title: m.mid < m.hard ? 'Little of it is in between.' : 'More is in the middle than at the top.', text: `${m.mid}% is in zone 3 against ${m.hard}% at zone 4 and above. The rule’s third part is less in the middle than at the top: zone 3 tires you without the gains of going harder.`, figure: { value: `${m.mid}%`, label: 'zone 3' }, see: { chart: 'zones', label: 'time in zones' }, spark: 'zoneMid' },
   ];
   const v = judge(pieces);
@@ -568,9 +592,9 @@ export function mix(f: InsightFacts): Answer | undefined {
   return {
     id: 'mix', ask: QUESTIONS.mix, strength: v.strength, supporting, contra,
     why: v.strength === 'clear' ? 'all three parts of the rule agree. It is one well-known pattern, not the only sound one.' : v.strength === 'mixed' ? 'your riding meets part of the rule and not the rest, so both are shown.' : v.why,
-    answer: m.polarised ? 'Yes. Mostly easy, some hard, little in between.' : v.strength === 'mixed' ? `Partly. ${m.easy >= 75 ? 'Plenty of easy riding' : 'Not much easy riding'}, ${m.hard >= 5 ? 'and some hard' : 'but almost none hard'}.` : 'Not by the usual rule.',
+    answer: m.polarized ? 'Yes. Mostly easy, some hard, little in between.' : v.strength === 'mixed' ? `Partly. ${m.easy >= 75 ? 'Plenty of easy riding' : 'Not much easy riding'}, ${m.hard >= 5 ? 'and some hard' : 'but almost none hard'}.` : 'Not by the usual rule.',
     card: { value: `${m.easy}%`, label: `easy · ${m.mid}% zone 3 · ${m.hard}% zone 4 and up` }, spark: 'easyShare',
-    act: m.polarised ? undefined : { title: 'A plan sets the mix for you.', text: 'Plan my training builds each week’s mix around your goal and your hours.', href: '#/plan', label: 'Open Plan' },
+    act: m.polarized ? undefined : { title: 'A plan sets the mix for you.', text: 'Plan my training builds each week’s mix around your goal and your hours.', href: '#/plan', label: 'Open Plan' },
     related: ['fitter', 'enough', 'profile'],
   };
 }

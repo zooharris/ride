@@ -1,4 +1,5 @@
-import { activitySources } from '../../sync/keeper';
+import { plural } from '../../engine/plural';
+import { activitySources, type ActivitySources } from '../../sync/keeper';
 import { PlayerSettings } from '../PlayerSettings';
 import { NumberBox } from '../NumberBox';
 import { Fold } from '../Fold';
@@ -8,25 +9,26 @@ import { DAY_SHORT, dayOrder, setFirstDay, fmtDate } from '../derived';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { formatPace, parsePace } from '../../engine/run';
 import type { AppData } from '../store';
-import { notify } from '../store';
-import { db, getSetting, loadProfile, saveProfile, setSetting } from '../../data/db';
+import { notify, useSyncState } from '../store';
+import { db, getSetting, loadProfile, saveProfile, setSetting, riderProfile } from '../../data/db';
 import { ThresholdHistoryPanel } from '../ThresholdHistory';
 import { readQuery } from '../router';
+import { MetricsSetting } from '../Metrics';
 import { ThresholdSummary } from '../ThresholdStatus';
 import { startChangeOver } from '../../sync/syncService';
 import { askToKeep, keepSafeState, type KeepSafe } from '../../data/keepSafe';
 import { importBatches, mergeFileCopies, undoImport, watchImport, type ImportBatch } from '../../import/importer';
-import { backupSummaryOf, downloadBackup, restoreBackupFile, type RestoreMode } from '../../data/backup';
+import { backupSummaryOf, downloadBackup, enterAgainWords, keptWords, restoreBackupFile, type RestoreMode } from '../../data/backup';
 import { ADDED_WORDS, backupMade } from '../../data/restoreWords';
 import { deviceStanding, deviceVia, type DeviceVia } from '../../data/devicesync';
 import { folderState, type FolderState } from '../../data/folderSync';
 import type { Basis, Profile } from '../../engine/types';
-import { breathZones, footHrZones, footLthr as footThreshold, ladderPcts, ladderTops, rideHrZones, ridePowerZones, standardBreathPcts, tableOf, validBreathTops, validTops, type Zone, type ZoneMode } from '../../engine/zones';
+import { breathFrom, breathZones, footHrZones, footLthr as footThreshold, ladderPcts, ladderTops, rideHrZones, ridePowerZones, standardBreathPcts, tableOf, validBreathTops, validTops, type Zone, type ZoneMode } from '../../engine/zones';
 import { numbersToPush, pushAthleteNumbers, type IntervalsCredentials } from '../../sync/intervals';
 import { APP_NAME, APP_SHORT_NAME, COPYRIGHT } from '../../appName';
-import { sideReport } from '../../safeSides';
 import { applyUpdate, buildTime, checkForUpdate, updateReady } from '../update';
 import { appKind, appUpdate, inApp, MAC_DOWNLOAD, thisDevice } from '../../shell';
+import { COPIES_WORDS, internetWords, MATCHED } from '../dataWords';
 import { MacUpdateLine } from '../UpdateBanner';
 import { ZONE_VAR } from '../Profile';
 import { toast } from '../Toast';
@@ -35,7 +37,13 @@ import { Icon } from '../icons';
 import { getHemisphere, getSeasonChoice, getThemeChoice, setHemisphere, setSeasonChoice, setThemeChoice, type Hemisphere, type SeasonChoice, type ThemeChoice } from '../theme';
 import { activeSeason, SEASON_NAME } from '../season';
 import { breathHistory, type BreathHistory } from '../../engine/breathHistory';
-import { applyNumbers, breathProfile } from '../testService';
+import { applyNumbers, breathProfile, zonesFollowFtp } from '../testService';
+import { useStc } from '../stcService';
+import { BreathHistoryPanel } from '../BreathHistoryPanel';
+import { StcHistoryPanel, useZonesFrom, ZonesCompared } from '../StcThresholds';
+import { getThresholdCtx } from '../../engine/thresholdCtx';
+import { entryOn } from '../../engine/thresholdHistory';
+import { inStepNow, keptLines, otherDevicesWords, sourceWords, type InStep } from '../historyWords';
 import { historyCoverage, loadHistory } from '../../sync/syncService';
 import { keepCounts, keepState, watchKeeping, type KeepState } from '../../sync/keeper';
 import { watchChangeOver, type ChangeOverState } from '../../sync/ownService';
@@ -43,7 +51,9 @@ import { AddFilesButton } from '../AddFiles';
 import { watchPowerCurves, type CurveProgress } from '../powerCurves';
 import { addDays, today } from '../../engine/load';
 import { useMaxHrSeen } from '../maxHrSeen';
-import { estimateOf, isUnknown, knownFtp, knownLthr, knownMaxHr, knownWeight, markMine, settleUnsure } from '../../engine/known';
+import { maxHrKind } from '../../engine/profileMerge';
+import { numberChecks } from '../../engine/numberChecks';
+import { estimateOf, forget, isUnknown, powerOnceKnown, knownFtp, knownLthr, knownMaxHr, knownWeight, markMine, settleUnsure } from '../../engine/known';
 import type { UnsureNumber } from '../../engine/types';
 import { distUnitsOf, legacyUnits, miles, pounds, setPackUnit, weightUnitsOf } from '../../engine/units';
 import { ask } from '../ask';
@@ -54,12 +64,34 @@ export function Settings({ data }: { data: AppData }) {
   // Part A5: the highest heart rate seen in the last 12 months of rides, shown under the max-heart-rate box (information only).
   const maxSeen = useMaxHrSeen();
   const [p, setP] = useState<Profile>(data.profile!);
+  // The stored numbers this page's copy was made from: Save writes what the rider changed since, and nothing else.
+  const base = useRef<Profile>(data.profile!);
+  // What the rider has removed on this page: a cleared box, "Back to standard shares". Only these can go (22 Dec 2026).
+  const cleared = useRef(new Set<string>());
+  const clear = (...keys: Array<keyof Profile>) => { for (const k of keys) cleared.current.add(k); setP((cur) => { const next = { ...cur }; for (const k of keys) delete next[k]; return next; }); };
+  // A box that refused what was typed: this page's copy of its number goes back to the stored one, so that no part of what was typed is saved.
+  const putBack = (...keys: Array<keyof Profile>) => () => {
+    const was = data.profile!;
+    for (const k of keys) cleared.current.delete(k);
+    setP((cur) => {
+      const next = { ...cur } as unknown as Record<string, unknown>, unsure = { ...cur.unsure };
+      for (const k of keys) {
+        if (was[k] === undefined) delete next[k]; else next[k] = was[k];
+        const mark = was.unsure?.[k as UnsureNumber];
+        if (mark) unsure[k as UnsureNumber] = mark;
+      }
+      if (Object.keys(unsure).length) next.unsure = unsure;
+      return next as unknown as Profile;
+    });
+  };
   const hasKey = useHasKey();
   // A card that saved numbers itself (Update, Apply, Use): bring those into this page's copy, so Save never puts the old ones back.
   const SAVED_BY_CARDS = ['ftp', 'ftpSetOn', 'lthr', 'lthrSetOn', 'powerZoneMode', 'powerZonePcts', 'powerZoneWatts', 'hrZoneMode', 'hrZonePcts', 'hrZoneTops', 'vt1Ve', 'vt2Ve', 'breathSetOn', 'breathZoneMode', 'breathZonePcts', 'breathZoneTops', 'updatedAt', 'footLthr', 'unsure'] as const;
   const takeSaved = async () => {
-    const stored = await db.profile.get('me');
+    const stored = await riderProfile();
     if (!stored) return;
+    const from = { ...base.current }; for (const k of SAVED_BY_CARDS) (from as Record<string, unknown>)[k] = stored[k];
+    base.current = from;
     setP((cur) => { const next = { ...cur }; for (const k of SAVED_BY_CARDS) (next as Record<string, unknown>)[k] = stored[k]; return next; });
   };
   const [standing, setStanding] = useState<'sync' | 'separate' | 'waiting' | 'none'>('none');
@@ -86,6 +118,11 @@ export function Settings({ data }: { data: AppData }) {
       toast({ ok: true, text: `The zones your breathing thresholds suggest are in the ${o.table === 'power' ? 'Power' : 'Heart rate'} tab below. Change any number, then press Save: nothing is saved until you do.` });
     } catch { /* nothing offered */ }
   }, [p]);
+  // For a rider with an STC test, the zones from both FTPs; "Change my zones" opens the table they are set in.
+  const [editZones, setEditZones] = useState(false);
+  const stcHistory = useStc(`${data.profile?.updatedAt}|${getThresholdCtx()?.stc?.entries.length ?? 0}`);
+  const ftpNow = entryOn(getThresholdCtx()?.ftp, today());
+  const zonesFrom = useZonesFrom(data.profile, stcHistory, ftpNow?.value === data.profile?.ftp ? ftpNow : undefined);
   const pane = (t: typeof zoneTab) => `margin-top:12px${zoneTab === t ? '' : ';display:none'}`;
 
   useEffect(() => {
@@ -98,7 +135,7 @@ export function Settings({ data }: { data: AppData }) {
   const upd = <K extends keyof Profile>(k: K, v: Profile[K]) => setP({ ...p, [k]: v });
   // The page has unsaved changes when a number differs from the stored copy. The record's own bookkeeping (when each
   // number last changed) is not a number: a round with the rider's other devices can rewrite it just after a save.
-  const bare = (q: Profile | null | undefined) => { const { changed: _c, updatedAt: _u, id: _i, ...rest } = (q ?? {}) as Profile & { changed?: unknown; updatedAt?: unknown; id?: unknown }; return JSON.stringify(rest); };
+  const bare = (q: Profile | null | undefined) => { const { changed: _c, removed: _r, updatedAt: _u, id: _i, ...rest } = (q ?? {}) as Profile & { changed?: unknown; updatedAt?: unknown; id?: unknown }; return JSON.stringify(rest); };
   // The page follows the stored numbers while nothing on it has been changed (2 Dec 2026): another device's newer
   // numbers arriving, or a restore, used to leave the page showing what it held when it opened, and a Save then put
   // those back. Once the rider has typed something, the page is theirs until Save or Discard.
@@ -106,27 +143,28 @@ export function Settings({ data }: { data: AppData }) {
   useEffect(() => {
     const now = bare(data.profile);
     if (now === taken.current || !data.profile) return;
-    if (bare(p) === taken.current) setP(data.profile);
+    if (bare(p) === taken.current) { setP(data.profile); base.current = data.profile; cleared.current.clear(); }
     taken.current = now;
   }, [data.profile]);
   const dirty = bare(p) !== bare(data.profile);
   async function discard() {
     if (!await ask('Discard the changes on this page?')) return;
-    setP(data.profile!); setMsg(null);
+    setP(data.profile!); base.current = data.profile!; cleared.current.clear(); setMsg(null);
   }
-  // Sense checks for the single-number boxes (12 Nov): wide human ranges, never one rider's numbers.
-  const within = (lo: number, hi: number, what: string) => (v: number) => v < lo || v > hi ? `${what} is usually between ${lo} and ${hi}.` : undefined;
-  const firstOf = (...cs: Array<(v: number) => string | undefined>) => (v: number) => { for (const c of cs) { const m = c(v); if (m) return m; } return undefined; };
-  const thisYear = new Date().getFullYear();
+  // The checks every box for a number has, here and at set-up (engine/numberChecks).
+  const checks = numberChecks({ lthr: knownLthr(p), footLthr: p.footLthr, maxHr: knownMaxHr(p), restingHr: p.restingHr, vt1Ve: p.vt1Ve, vt2Ve: p.vt2Ve }, today());
+  // An emptied box sets its number back to not known (24 Dec 2026): it used to put the old number back.
+  const forgetIt = (k: UnsureNumber) => () => { cleared.current.add(k); setP((cur) => forget(cur, k)); };
   const num = (k: keyof Profile) => (v: number | undefined) => { if (v != null) upd(k, v as never); };
 
   async function save() {
     setFirstDay(p.weekStartsOn === 0 ? 0 : 1);
     setPackUnit(weightUnitsOf(p));
-    await saveProfile(p);
+    await saveProfile(p, { removes: [...cleared.current] }, base.current);
     // The database stamps the profile on every write; take the stored copy so the page reads as saved.
     const stored = await loadProfile();
-    if (stored) setP(stored);
+    if (stored) { setP(stored); base.current = stored; }
+    cleared.current.clear();
     // The day's note is rewritten only when something the coach reads changed.
     if (coachFieldsChanged(data.profile!, p)) await setSetting('coachNote', null);
     notify();
@@ -170,16 +208,21 @@ export function Settings({ data }: { data: AppData }) {
       const mode: RestoreMode = everywhere ? 'everywhere' : inStep ? 'add' : 'device';
       const head = `${backupMade(sum.exportedAt)}\n\nIt holds ${sum.words}.\n\n`;
       const words = mode === 'everywhere'
-        ? `${head}Put everything back as it was then?\n\nYour profile, settings, calendar, workouts, plans and day notes go back to how they were in this backup, on ${thisDevice()} and on every device kept in step with it. Changes you have made to them since are lost, and what you have deleted since comes back. What you have added since stays.\n\nThis cannot be undone, except from a backup of how things are now. If you have not made one, cancel and use Back up everything first.`
+        ? `${head}Put everything back as it was then?\n\nYour profile, settings, calendar, workouts, plans and day notes go back to how they were in this backup, on ${thisDevice()} and on every device kept in step with it. A threshold or zone table the backup does not have stays as it is now. Changes you have made to them since are lost, and what you have deleted since comes back. What you have added since stays.\n\nThis cannot be undone, except from a backup of how things are now. If you have not made one, cancel and use Back up everything first.`
         : mode === 'add'
           ? `${head}Restore from it?\n\n${thisDevice().replace(/^t/, 'T')} is in step with your other devices, so nothing newer is replaced. The backup is combined with what you have now: where both hold the same thing, the newer version is kept, and what you have deleted since stays deleted. ${ADDED_WORDS}\n\nTo go back to exactly how things were in this backup instead, cancel and use "Put everything back as it was".`
-          : `${head}Restore it?\n\nThe profile, settings, calendar, workouts, plans and day notes on ${thisDevice()} are replaced with the backup's, as they were then. ${ADDED_WORDS}\n\nYour other devices are not changed.${standing === 'separate' ? '' : ` If ${thisDevice()} is later kept in step with them, the newer version of each thing is kept.`}`;
+          : `${head}Restore it?\n\nThe profile, settings, calendar, workouts, plans and day notes on ${thisDevice()} are replaced with the backup's, as they were then. A threshold or zone table the backup does not have stays as it is now. ${ADDED_WORDS}\n\nYour other devices are not changed.${standing === 'separate' ? '' : ` If ${thisDevice()} is later kept in step with them, the newer version of each thing is kept.`}`;
       if (!await ask(words)) { input.value = ''; return; }
       const r = await restoreBackupFile(f, mode);
       if (mode === 'device' && !(await getSetting<string | null>('deviceChoice', null))) await setSetting('devicesAsk', true);
       notify();
-      setMsg({ ok: true, text: mode === 'add' ? 'The backup has been combined with what you have. Reloading.' : `Restored ${r.workouts} workouts and ${r.planned} planned sessions. Reloading.` });
-      setTimeout(() => location.reload(), 800);
+      const kept = keptWords(r.kept);
+      if (kept) await ask(kept, { ok: 'Continue', cancel: 'Close' });
+      const again = enterAgainWords(r);
+      if (again) await ask(again, { ok: 'Continue', cancel: 'Close' });
+      setMsg({ ok: true, text: mode === 'add' ? 'The backup has been combined with what you have. Reloading.' : `Restored ${plural(r.workouts, 'workout')} and ${plural(r.planned, 'planned session')}. Reloading.` });
+      // The restored record opens on Today, as it always has.
+      setTimeout(() => { location.hash = '/today'; location.reload(); }, 800);
     } catch (err) {
       setMsg({ ok: false, text: (err as Error).message });
     }
@@ -204,20 +247,21 @@ export function Settings({ data }: { data: AppData }) {
         <h2>You</h2>
         <div class="form">
           <div class="field"><label>Name</label><input value={p.name} onInput={(e) => upd('name', (e.target as HTMLInputElement).value)} /></div>
-          <div class="field"><label>Resting heart rate</label><NumberBox value={p.restingHr} onValue={num('restingHr')} check={firstOf(within(25, 120, 'Resting heart rate'), (v) => knownLthr(p) && v >= p.lthr ? `It must be below your threshold heart rate (${p.lthr}).` : undefined)} /></div>
+          <div class="field"><label>Resting heart rate</label><NumberBox onRefused={putBack('restingHr')} value={p.restingHr || undefined} placeholder={p.restingHr ? undefined : 'not known yet'} onValue={num('restingHr')} check={checks.restingHr} onEmpty={() => upd('restingHr', 0)} /></div>
           <div class="field"><label>Weight ({pounds(p) ? 'lb' : 'kg'})</label>
-            <NumberBox value={knownWeight(p) == null ? undefined : pounds(p) ? Math.round(p.weightKg * 2.2046) : Math.round(p.weightKg)} placeholder={knownWeight(p) == null ? 'not known yet' : undefined} onValue={(v) => { if (v) setP(markMine({ ...p, weightKg: pounds(p) ? v / 2.2046 : v }, ['weightKg'])); }} check={pounds(p) ? within(66, 550, 'Weight in pounds') : within(30, 250, 'Weight in kilograms')} />
+            <NumberBox onRefused={putBack('weightKg')} value={knownWeight(p) == null ? undefined : pounds(p) ? Math.round(p.weightKg * 2.2046) : Math.round(p.weightKg)} placeholder={knownWeight(p) == null ? 'not known yet' : undefined} onValue={(v) => { if (v) setP(markMine({ ...p, weightKg: pounds(p) ? v / 2.2046 : v }, ['weightKg'])); }} check={checks.weight(pounds(p) ? 'lb' : 'kg')} onEmpty={forgetIt('weightKg')} />
             <Unsure p={p} k="weightKg" unknown="Not known yet: watts per kilogram are not shown until you add it." /></div>
-          <div class="field"><label>Hours per week</label><NumberBox decimals value={p.hoursPerWeek} onValue={num('hoursPerWeek')} check={within(0.5, 40, 'Hours per week')} /></div>
-          <div class="field"><label>Birth year</label><NumberBox value={p.birthYear} onValue={(v) => upd('birthYear', v || undefined)} check={within(1920, thisYear - 10, 'Birth year')} /></div>
+          <div class="field"><label>Hours per week</label><NumberBox onRefused={putBack('hoursPerWeek')} decimals value={p.hoursPerWeek} onValue={num('hoursPerWeek')} check={checks.hours} /></div>
+          <div class="field"><label>Birth year</label><NumberBox onRefused={putBack('birthYear')} value={p.birthYear} onValue={(v) => upd('birthYear', v || undefined)} check={checks.birthYear} /></div>
         </div>
         <div class="row wrap" style="margin-top:14px;gap:18px">
           <div class="field"><label>Targets sent to your devices</label>
-            <div class="seg"><button class={p.basis === 'power' ? 'on' : ''} onClick={() => upd('basis', 'power' as Basis)}>Power</button><button class={p.basis === 'hr' ? 'on' : ''} onClick={() => upd('basis', 'hr' as Basis)}>Heart rate</button></div></div>
+            <div class="seg"><button class={p.basis === 'power' ? 'on' : ''} onClick={() => upd('basis', 'power' as Basis)}>Power</button><button class={p.basis === 'hr' ? 'on' : ''} onClick={() => upd('basis', 'hr' as Basis)}>Heart rate</button></div>
+            {powerOnceKnown(p) && <span class="faint small">These change to power once your FTP is known.</span>}</div>
           {/* Step 5 (11 Nov 2026): Breathing as the player's starting choice, offered only with breathing zones; the Garmin keeps power or heart rate. */}
           {breathZones(p) && <div class="field"><label>In the ride player, start on</label>
             <div class="seg"><button class={!p.preferBreath ? 'on' : ''} onClick={() => upd('preferBreath', undefined)}>{p.basis === 'hr' ? 'Heart rate' : 'Power'}</button><button class={p.preferBreath ? 'on' : ''} onClick={() => upd('preferBreath', true)}>Breathing</button></div>
-            {p.preferBreath && <span class="faint small">When a breathing strap is connected and the ride works by breathing; otherwise {p.basis === 'hr' ? 'heart rate' : 'power'}.</span>}</div>}
+            {p.preferBreath && <span class="faint small">When a breathing sensor is connected and the ride works by breathing; otherwise {p.basis === 'hr' ? 'heart rate' : 'power'}.</span>}</div>}
           <div class="field"><label>Distances everywhere in {APP_SHORT_NAME}</label>
             <div class="seg"><button class={miles(p) ? 'on' : ''} aria-pressed={miles(p)} onClick={() => setP({ ...p, distUnits: 'mi', weightUnits: weightUnitsOf(p), units: legacyUnits('mi', weightUnitsOf(p)) })}>Miles</button><button class={!miles(p) ? 'on' : ''} aria-pressed={!miles(p)} onClick={() => setP({ ...p, distUnits: 'km', weightUnits: weightUnitsOf(p), units: legacyUnits('km', weightUnitsOf(p)) })}>Kilometers</button></div></div>
           <div class="field"><label>Weights everywhere in {APP_SHORT_NAME}</label>
@@ -228,14 +272,17 @@ export function Settings({ data }: { data: AppData }) {
             <div class="seg"><button class={p.masters ? 'on' : ''} onClick={() => upd('masters', true)}>On</button><button class={!p.masters ? 'on' : ''} onClick={() => upd('masters', false)}>Off</button></div></div>
         </div>
         <div class="field" style="margin-top:14px"><label>Days you can ride</label>
-          <div class="chips">{dayOrder().map((i) => <button key={i} class={`chip${p.rideDays.includes(i) ? ' on' : ''}`} onClick={() => upd('rideDays', p.rideDays.includes(i) ? p.rideDays.filter((x) => x !== i) : [...p.rideDays, i].sort())}>{DAY_SHORT[i]}</button>)}</div></div>
+          <div class="chips">{dayOrder().map((i) => <button key={i} class={`chip${p.rideDays.includes(i) ? ' on' : ''}`} onClick={() => upd('rideDays', p.rideDays.includes(i) ? p.rideDays.filter((x) => x !== i) : [...p.rideDays, i].sort())}>{DAY_SHORT[i]}</button>)}</div>
+          {!p.rideDays.length && <p class="faint small" style="margin:4px 0 0">None chosen here. A plan does not use these: it asks for your days when you make it.</p>}</div>
       </section>
+
+      <MetricsSetting />
 
       <section class="section">
         <h2 id="thresholds">Thresholds and zones</h2>
-        <p class="muted small" style="margin-bottom:12px">Your numbers live here. Save sends them to Intervals.icu, which uses them for every workout it passes to your devices and for how it files your recordings. Set the same zones on your bike computer or watch once (it keeps its own copy), and all three agree. Each table can be entered as shares of its threshold, which move when the threshold changes, or as watts or beats per minute, which stay where you put them.</p>
+        <p class="muted small" style="margin-bottom:12px">Your numbers live here. {connected && 'Save sends them to Intervals.icu, which uses them for every workout it passes to your devices and for how it files your recordings. '}Set the same zones on your bike computer or watch once, because it keeps its own copy. Each table can be entered as percentages of its threshold, which move when the threshold changes, or as watts or beats per minute, which stay where you put them.</p>
 
-        <ThresholdSummary data={data} stamp={data.profile?.updatedAt} onTab={setZoneTab} />
+        <ThresholdSummary data={data} stamp={data.profile?.updatedAt} onTab={setZoneTab} onChanged={() => void takeSaved()} />
 
         <div class="seg" role="tablist" aria-label="Zone tables">
           <button role="tab" aria-selected={zoneTab === 'power'} class={zoneTab === 'power' ? 'on' : ''} onClick={() => setZoneTab('power')}>Power</button>
@@ -245,56 +292,60 @@ export function Settings({ data }: { data: AppData }) {
 
         <div class="panel" style={pane('power')} role="tabpanel">
           <div class="form">
-            <div class="field"><label>FTP (watts)</label><NumberBox value={knownFtp(p)} placeholder={knownFtp(p) == null ? 'not known yet' : undefined} onValue={(v) => { if (v) setP(markMine({ ...p, ftp: v }, ['ftp'])); }} check={within(50, 600, 'FTP')} />
+            <div class="field"><label>FTP (watts)</label><NumberBox onRefused={putBack('ftp')} value={knownFtp(p)} placeholder={knownFtp(p) == null ? 'not known yet' : undefined} onValue={(v) => { if (v) setP(markMine({ ...p, ftp: v }, ['ftp'])); }} check={checks.ftp} onEmpty={forgetIt('ftp')} />
               <Unsure p={p} k="ftp" unknown="Not known yet: a power test sets it (the Ramp Test on a smart trainer, or the 20-minute FTP test). Until then rides have no watts." /></div>
           </div>
           <ThresholdHistoryPanel kind="ftp" open={readQuery().get('open') === 'ftp-history'} stamp={data.profile?.updatedAt} onChanged={() => void takeSaved()} />
+          {stcHistory && <StcHistoryPanel history={stcHistory} onChanged={() => void takeSaved()} />}
           {hasKey && <CoachFtp profile={data.profile!} data={data} onChanged={() => void takeSaved()} />}
-          {knownFtp(p) != null && <ZoneEditor title="Power zones" unit="W" threshold={p.ftp} zones={ridePowerZones(p)} mode={p.powerZoneMode ?? 'pct'} custom={!!(p.powerZonePcts || p.powerZoneWatts)}
+          {zonesFrom && !editZones && p.ftp === data.profile?.ftp && zonesFollowFtp(p) ? <ZonesCompared profile={p} z={zonesFrom} onEdit={() => setEditZones(true)} />
+          : knownFtp(p) != null && <ZoneEditor title="Power zones" unit="W" threshold={p.ftp} zones={ridePowerZones(p)} mode={p.powerZoneMode ?? 'pct'} custom={!!(p.powerZonePcts || p.powerZoneWatts)}
             onMode={(m) => setP({ ...p, powerZoneMode: m, powerZonePcts: ladderPcts(ridePowerZones(p)), powerZoneWatts: ladderTops(ridePowerZones(p), p.ftp) })}
             onPcts={(v) => setP({ ...p, powerZoneMode: 'pct', powerZonePcts: v })} onAbs={(v) => setP({ ...p, powerZoneMode: 'abs', powerZoneWatts: v })}
-            onStandard={() => setP({ ...p, powerZoneMode: undefined, powerZonePcts: undefined, powerZoneWatts: undefined })} />}
+            onStandard={() => clear('powerZoneMode', 'powerZonePcts', 'powerZoneWatts')} />}
         </div>
 
         <div class="panel" style={pane('hr')} role="tabpanel">
           <div class="form">
-            <div class="field"><label>Threshold heart rate (bpm)</label><NumberBox value={knownLthr(p)} placeholder={knownLthr(p) == null ? 'not known yet' : undefined} onValue={(v) => { if (v) setP(markMine({ ...p, lthr: v }, ['lthr'])); }} check={firstOf(within(80, 220, 'Threshold heart rate'), (v) => knownMaxHr(p) && v >= p.maxHr ? `It must be below your max heart rate (${p.maxHr}).` : undefined, (v) => p.restingHr && v <= p.restingHr ? `It must be above your resting heart rate (${p.restingHr}).` : undefined)} />
-              <Unsure p={p} k="lthr" unknown="Not known yet: the threshold heart-rate test sets it, or the Ramp Test ridden with a heart-rate strap. Until then rides have no beats per minute." /></div>
-            <div class="field"><label>Max heart rate</label><NumberBox value={knownMaxHr(p)} placeholder={knownMaxHr(p) == null ? 'not known yet' : undefined} onValue={(v) => { if (v) setP(markMine({ ...p, maxHr: v }, ['maxHr'])); }} check={firstOf(within(100, 230, 'Max heart rate'), (v) => knownLthr(p) && v <= p.lthr ? `It must be above your threshold heart rate (${p.lthr}).` : undefined, (v) => p.footLthr && v <= p.footLthr ? `It must be above your threshold heart rate on foot (${p.footLthr}).` : undefined)} />
-              <Unsure p={p} k="maxHr" unknown="Not known yet: it is set the first time a recording shows it." />
+            <div class="field"><label>Threshold heart rate (bpm)</label><NumberBox onRefused={putBack('lthr')} value={knownLthr(p)} placeholder={knownLthr(p) == null ? 'not known yet' : undefined} onValue={(v) => { if (v) setP(markMine({ ...p, lthr: v }, ['lthr'])); }} check={checks.lthr} onEmpty={forgetIt('lthr')} />
+              <Unsure p={p} k="lthr" unknown="Not known yet: the threshold heart-rate test sets it, or the Ramp Test ridden with a heart-rate sensor. Until then rides have no beats per minute." /></div>
+            <div class="field"><label>Max heart rate</label><NumberBox onRefused={putBack('maxHr', 'maxHrLearned')} value={knownMaxHr(p)} placeholder={knownMaxHr(p) == null ? 'not known yet' : undefined} onValue={(v) => { if (v) { const { maxHrLearned: _learned, ...rest } = p; setP(markMine({ ...rest, maxHr: v }, ['maxHr'])); } }} check={checks.maxHr} onEmpty={forgetIt('maxHr')} />
+              <Unsure p={p} k="maxHr" unknown="Not known yet. Antogo asks you on Today once a hard effort, such as a ramp test, shows it." />
+              {maxHrKind(p) === 'learned' && <p class="faint small" style="margin:4px 0 0">Learned from your recordings. A number you type here, on any of your devices, takes its place.</p>}
               {maxSeen && <div class="faint small" style="margin-top:4px">Highest seen in your rides: {maxSeen.bpm} bpm ({fmtDate(maxSeen.date, { month: 'short', day: 'numeric', year: 'numeric' })})</div>}
             </div>
           </div>
           {knownLthr(p) != null && <ZoneEditor title="Heart-rate zones on the bike" unit="bpm" threshold={p.lthr} max={p.maxHr} zones={rideHrZones(p)} mode={p.hrZoneMode ?? (p.hrZoneTops ? 'abs' : 'pct')} custom={!!(p.hrZonePcts || p.hrZoneTops)}
             onMode={(m) => setP({ ...p, hrZoneMode: m, hrZonePcts: ladderPcts(rideHrZones(p)), hrZoneTops: ladderTops(rideHrZones(p), p.lthr) })}
             onPcts={(v) => setP({ ...p, hrZoneMode: 'pct', hrZonePcts: v })} onAbs={(v) => setP({ ...p, hrZoneMode: 'abs', hrZoneTops: v })}
-            onStandard={() => setP({ ...p, hrZoneMode: undefined, hrZonePcts: undefined, hrZoneTops: undefined })} />}
+            onStandard={() => clear('hrZoneMode', 'hrZonePcts', 'hrZoneTops')} />}
           <ThresholdHistoryPanel kind="lthr" stamp={data.profile?.updatedAt} onChanged={() => void takeSaved()} />
           <div style="margin-top:18px;border-top:1px solid var(--line);padding-top:14px">
             <b class="small">On foot</b>
             <p class="muted small" style="margin:4px 0 10px">Runs and walks have their own numbers: threshold heart rate on foot is usually a few beats above the bike's.</p>
             <div class="form">
-              <div class="field"><label>Threshold heart rate (bpm)</label><NumberBox value={!p.footLthr && isUnknown(p, 'lthr') ? undefined : footThreshold(p)} placeholder={!p.footLthr && isUnknown(p, 'lthr') ? 'not known yet' : undefined} onValue={(v) => upd('footLthr', v || undefined)} check={firstOf(within(80, 220, 'Threshold heart rate on foot'), (v) => p.maxHr && v >= p.maxHr ? `It must be below your max heart rate (${p.maxHr}).` : undefined)} />
+              <div class="field"><label>Threshold heart rate (bpm)</label><NumberBox onRefused={putBack('footLthr')} value={!p.footLthr && isUnknown(p, 'lthr') ? undefined : footThreshold(p)} placeholder={!p.footLthr && isUnknown(p, 'lthr') ? 'not known yet' : undefined} onValue={(v) => (v ? upd('footLthr', v) : clear('footLthr'))} check={checks.footLthr} />
                 {!p.footLthr && <span class="faint small">{isUnknown(p, 'lthr') ? 'Not known yet, nor the bike\'s: walks and runs show zones until one is set.' : 'Not set yet: the bike\'s number is used. Most people run 3 to 6 beats higher.'}</span>}</div>
-              <PaceField key={distUnitsOf(p)} value={p.thresholdPaceSec} imperial={miles(p)} onChange={(v) => upd('thresholdPaceSec', v)} />
+              <PaceField key={distUnitsOf(p)} value={p.thresholdPaceSec} imperial={miles(p)} onChange={(v) => (v ? upd('thresholdPaceSec', v) : clear('thresholdPaceSec'))} />
             </div>
             {!(isUnknown(p, 'lthr') && !p.footLthr) && <ZoneEditor title="Heart-rate zones on foot" unit="bpm" threshold={footThreshold(p)} max={p.maxHr} zones={footHrZones(p)} mode={p.footHrZoneMode ?? (p.footHrZoneTops ? 'abs' : 'pct')} custom={!!(p.footHrZonePcts || p.footHrZoneTops)}
               onMode={(m) => setP({ ...p, footHrZoneMode: m, footHrZonePcts: ladderPcts(footHrZones(p)), footHrZoneTops: ladderTops(footHrZones(p), footThreshold(p)) })}
               onPcts={(v) => setP({ ...p, footHrZoneMode: 'pct', footHrZonePcts: v })} onAbs={(v) => setP({ ...p, footHrZoneMode: 'abs', footHrZoneTops: v })}
-              onStandard={() => setP({ ...p, footHrZoneMode: undefined, footHrZonePcts: undefined, footHrZoneTops: undefined })} />}
+              onStandard={() => clear('footHrZoneMode', 'footHrZonePcts', 'footHrZoneTops')} />}
             <ThresholdHistoryPanel kind="footLthr" stamp={data.profile?.updatedAt} onChanged={() => void takeSaved()} />
           </div>
         </div>
 
         <div class="panel" style={pane('breath')} role="tabpanel">
-          <p class="muted small" style="margin:0 0 10px">Your two breathing thresholds, in liters of air a minute, from a breathing strap. A Ramp Test ridden with the strap sets the second; your easy and steady rides with the strap find the first; you can also type them in. They stand in for your lactate thresholds: the first (VT1) is the top of all-day endurance riding, the second (VT2) the most you can sustain for long. Kept on your devices; Intervals.icu has no breathing zones.</p>
+          <p class="muted small" style="margin:0 0 10px">Your two breathing thresholds, in liters of air a minute, from a breathing sensor. A Ramp Test ridden with the sensor sets the second; your easy and steady rides with the sensor find the first; you can also type them in. The first (VT1) is the top of all-day endurance riding, the second (VT2) the most you can sustain for long. Kept on your devices{connected ? '; Intervals.icu has no breathing zones' : ''}.</p>
           <div class="form">
-            <div class="field"><label>First threshold, VT1 (L/min)</label><NumberBox decimals value={p.vt1Ve} onValue={(v) => setP({ ...p, vt1Ve: v || undefined, breathSetOn: today() })} check={firstOf(within(5, 250, 'The first threshold'), (v) => p.vt2Ve && v >= p.vt2Ve ? `It must be below your second threshold (${p.vt2Ve} L/min).` : undefined)} /></div>
-            <div class="field"><label>Second threshold, VT2 (L/min)</label><NumberBox decimals value={p.vt2Ve} onValue={(v) => setP({ ...p, vt2Ve: v || undefined, breathSetOn: today() })} check={firstOf(within(10, 300, 'The second threshold'), (v) => p.vt1Ve && v <= p.vt1Ve ? `It must be above your first threshold (${p.vt1Ve} L/min).` : undefined)} />
+            <div class="field"><label>First threshold, VT1 (L/min)</label><NumberBox onRefused={putBack('vt1Ve', 'breathSetOn')} decimals value={p.vt1Ve} onValue={(v) => (v ? setP({ ...p, vt1Ve: v, breathSetOn: today() }) : clear('vt1Ve'))} check={checks.vt1Ve} /></div>
+            <div class="field"><label>Second threshold, VT2 (L/min)</label><NumberBox onRefused={putBack('vt2Ve', 'breathSetOn')} decimals value={p.vt2Ve} onValue={(v) => (v ? setP({ ...p, vt2Ve: v, breathSetOn: today() }) : clear('vt2Ve'))} check={checks.vt2Ve} />
               {p.breathSetOn && <span class="faint small">Set {fmtDate(p.breathSetOn, { month: 'long', day: 'numeric' })}.</span>}</div>
           </div>
           <BreathFromRides p={p} setP={setP} data={data} />
-          {p.vt2Ve ? <BreathEditor p={p} setP={setP} /> : <p class="faint small" style="margin:8px 0 0">The breathing zone table appears once the second threshold is set.</p>}
+          {p.vt2Ve ? <BreathEditor p={p} setP={setP} onStandard={() => clear('breathZoneMode', 'breathZonePcts', 'breathZoneTops')} /> : <p class="faint small" style="margin:8px 0 0">The breathing zone table appears once the second threshold is set.</p>}
+          <BreathHistoryPanel profile={data.profile!} onChanged={() => void takeSaved()} />
         </div>
 
         {hasKey && <CoachZones profile={data.profile!} data={data} onChanged={() => void takeSaved()} onEditFirst={(pt, ht, bt) => {
@@ -307,9 +358,10 @@ export function Settings({ data }: { data: AppData }) {
       </section>
 
       <Fold title="Backup and restore" startOpen={readQuery().get('open') === 'backup' || readQuery().get('open') === 'devices'} summary={lastBackup ? `Last file backup ${new Date(lastBackup).toLocaleDateString()}` : 'A file copy of everything'}>
-        <p class="muted small" style="margin:4px 0 8px">A file copy of everything, for moving {APP_SHORT_NAME} to another device or keeping it safe: plans, calendar, workouts, settings, favorites, what the app has learned about you (such as the watts that hold each heart-rate zone), notes and efforts, ride recordings still on this device, and your whole history with each activity's original file. It is a .zip you can open to see them. Unlike what is kept in step between your devices, the file includes your API keys, so keep it where you keep passwords. {lastBackup ? `Last file backup ${new Date(lastBackup).toLocaleDateString()}.` : ''}</p>
+        <p class="muted small" style="margin:4px 0 8px">A file copy of everything, for moving {APP_SHORT_NAME} to another device or keeping it safe: plans, calendar, workouts, settings, favorites, what the app has learned about you (such as the watts that hold each heart-rate zone), notes and efforts, ride recordings still on this device, and your whole history with each activity's original file. It is a .zip you can open to see them. Unlike what is kept in step between your devices, the file includes your API keys in plain text, so keep it where you keep passwords. <b>Back up without keys</b> leaves them out: after restoring that file on another device, you enter them again there. {lastBackup ? `Last file backup ${new Date(lastBackup).toLocaleDateString()}.` : ''}</p>
         <div class="row wrap">
           <button class="btn" onClick={() => downloadBackup().then(() => getSetting<string | null>('lastBackup', null).then(setLastBackup))}>Back up everything</button>
+          <button class="btn" onClick={() => downloadBackup({ keys: false }).then(() => getSetting<string | null>('lastBackup', null).then(setLastBackup))}>Back up without keys</button>
           <label class="btn" style="position:relative;overflow:hidden">Restore from a backup<input type="file" aria-label="Restore from a backup" accept="application/zip,.zip,application/json,.json" style="position:absolute;inset:0;opacity:0;cursor:pointer" onChange={(e) => restore(e)} /></label>
         </div>
         <p class="muted small" style="margin:8px 0 0">{(via === 'folder' ? !!folder.joined : connected && standing === 'sync')
@@ -336,13 +388,13 @@ export function Settings({ data }: { data: AppData }) {
         <div class="stack" style="gap:12px">
           <p class="small" style="margin:0"><b>{APP_NAME}</b><br /><span class="muted">{COPYRIGHT}</span></p>
           <p class="small" style="margin:0"><b>License agreement</b><br /><span class="muted">Draft in preparation. The license agreement for {APP_SHORT_NAME} will be here before it is released.</span></p>
-          <p class="small" style="margin:0"><b>Privacy policy</b><br /><span class="muted">Draft in preparation. In short: {APP_SHORT_NAME} keeps your information on your own devices. It has no accounts, no ads, no analytics and no tracking, and it contacts other services only when you connect them.</span></p>
+          <p class="small" style="margin:0"><b>Privacy policy</b><br /><span class="muted">Draft in preparation. In short: {APP_SHORT_NAME} keeps your information on your own devices. {COPIES_WORDS} It has no accounts, no ads, no analytics and no tracking, and it sends nothing about you to Antogo, the company. {internetWords(appKind())}</span></p>
           <p class="small" style="margin:0"><b>Open-source notices</b><br /><span class="muted">{APP_SHORT_NAME} is built with open-source software, each part under its own license.</span> <a href="#/notices">Read the notices</a></p>
           <p class="small" style="margin:0"><b>Maps</b><br /><span class="muted">Map data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>, under the Open Database License. Map tiles © <a href="https://openmaptiles.org/" target="_blank" rel="noopener">OpenMapTiles</a>, served by <a href="https://openfreemap.org/" target="_blank" rel="noopener">OpenFreeMap</a>.</span> <a href="#/help/map-data">More in Help</a></p>
         </div>
       </Fold>
 
-      <p class="faint small" style="margin-top:36px">{APP_NAME} 2.0 · {connected ? 'your data stays on your devices and in your own Intervals.icu account' : 'your data stays on your devices'}</p>
+      <p class="faint small" style="margin-top:36px">{APP_NAME} 2.0 · your data is kept on your devices{via === 'folder' && folder.joined ? (connected ? ', in your Antogo folder' : ' and in your Antogo folder') : ''}{connected ? ' and in your own Intervals.icu account' : ''}</p>
       <UpdateCheck />
     </div>
   );
@@ -405,8 +457,13 @@ function HistoryLoader() {
   const [cov, setCov] = useState<Awaited<ReturnType<typeof historyCoverage>> | null>(null);
   const [prog, setProg] = useState<{ done: number; total: number } | null>(null);
   const [custom, setCustom] = useState('');
-  const [src, setSrc] = useState<{ garmin: number; files: number; service: number } | null>(null);
-  const refresh = () => { void historyCoverage().then(setCov); void activitySources().then(setSrc); };
+  // Going further back is something a data service does: a rider with none has what they rode and what they brought in.
+  const { connected } = useSyncState();
+  const [src, setSrc] = useState<ActivitySources | null>(null);
+  // Whether what is brought in here reaches the rider's other devices depends on how this one is kept in step (23 Dec 2026).
+  const [step, setStep] = useState<InStep | null>(null);
+  const others = step ? otherDevicesWords(step) : { lead: '', rest: '' };
+  const refresh = () => { void historyCoverage().then(setCov); void activitySources().then(setSrc); void inStepNow().then(setStep); };
   // Counted again every few seconds while this is open (30 Nov 2026): an import from Garmin or from files, or the
   // keeping in the background, adds activities while the rider watches, and the line used to stay as it was on opening.
   useEffect(() => { refresh(); const id = setInterval(refresh, 4000); return () => clearInterval(id); }, []);
@@ -416,7 +473,7 @@ function HistoryLoader() {
     try {
       const r = await loadHistory(back, (done, total) => setProg({ done, total }));
       notify();
-      toast({ ok: true, text: r.activities || r.wellness ? `Loaded ${r.activities} more activities and ${r.wellness} more days of wellness.` : 'Nothing new: this device already has everything Intervals.icu holds for that span. Intervals.icu may hold less than your device’s maker does: older activities can be brought straight from Garmin with your personal key, below.' });
+      toast({ ok: true, text: r.activities || r.wellness ? `Loaded ${plural(r.activities, 'more activity', 'more activities')} and ${plural(r.wellness, 'more day')} of wellness.` : 'Nothing new: this device already has everything Intervals.icu holds for that span. Intervals.icu may hold less than your device’s maker does: older activities can be brought straight from Garmin with your personal key, below.' });
     } catch (e) {
       toast({ ok: false, text: `Stopped part-way: ${(e as Error).message} What arrived is kept; try again to continue.` });
     } finally { setProg(null); refresh(); }
@@ -426,42 +483,45 @@ function HistoryLoader() {
   const [reread, setReread] = useState<CurveProgress | null>(null);
   useEffect(() => watchPowerCurves((p) => setReread(p.rebuilding && p.total > 0 && p.done < p.total && !p.error ? p : null)), []);
   const summary = busy ? `Loading… ${prog!.done} of ${prog!.total}`
-    : cov?.from ? `${cov.activities} activities, back to ${fmtDate(cov.from, { month: 'short', year: 'numeric' })}` : 'Nothing synced yet';
+    : cov?.from ? `${plural(cov.activities, 'activity', 'activities')}, back to ${fmtDate(cov.from, { month: 'short', year: 'numeric' })}` : connected ? 'Nothing synced yet' : 'Nothing recorded yet';
   return (
     <Fold title="History" summary={summary}>
-      <p class="muted small" style="margin:4px 0 12px;max-width:70ch">The first sync brings the last 120 days; every sync after that brings the last two weeks. Load older history for the long ranges in the Lab, a fuller power curve, and a fitness number built on your whole record. It only adds what this device does not have, so it is safe to run again, for example after importing older history into Intervals.icu. <b>Your other devices follow</b>: load history from Intervals.icu on one and the rest load back to the same date on their own the next time they open, so fitness, readiness and the plan's suggestions are the same everywhere. Activities brought straight from Garmin, or from files, are on the device that brought them only: bring them on each device.</p>
+      <p class="muted small" style="margin:4px 0 12px;max-width:70ch">{!connected ? <>Your history is every ride you save here, and what you bring in from elsewhere: activity files, or a source you connect in <a href="#/settings/connections">Connections</a>. </> : <>The first sync brings the last 120 days; every sync after that brings the last two weeks. Load older history for the long ranges in the Lab, a fuller power curve, and a fitness number built on your whole record. It only adds what this device does not have, so it is safe to run again, for example after importing older history into Intervals.icu. </>}{others.lead && <b>{others.lead}</b>}{others.rest}</p>
       <div class="panel">
-        <p class="small" style="margin-bottom:10px">{cov?.from ? <>This device has <b>{cov.activities}</b> activities, back to <b>{fmtDate(cov.from, { month: 'long', day: 'numeric', year: 'numeric' })}</b>{cov.wellnessFrom ? <>, and wellness (sleep, HRV, resting heart rate) back to <b>{fmtDate(cov.wellnessFrom, { month: 'long', day: 'numeric', year: 'numeric' })}</b>{cov.strayWellness ? <> (with {cov.strayWellness} scattered earlier {cov.strayWellness === 1 ? 'day' : 'days'}, which “All” leaves out)</> : null}</> : ''}.{cov.removed?.days.length ? <> {cov.removed.days.length} scattered {cov.removed.days.length === 1 ? 'morning' : 'mornings'} from long before your record begins ({strayWords(cov.removed.days)}) {cov.removed.days.length === 1 ? 'was' : 'were'} removed from this device on {fmtDate(cov.removed.at.slice(0, 10), { month: 'long', day: 'numeric', year: 'numeric' })}.</> : null}</> : 'Nothing synced yet. Press Sync on Today first.'}{cov?.from && src && (src.garmin > 0 || src.files > 0) ? <> Of the activities, <b>{src.service}</b> came from Intervals.icu{src.garmin ? <>, <b>{src.garmin}</b> straight from Garmin</> : null}{src.files ? <>, <b>{src.files}</b> from files you added</> : null}.</> : null}</p>
-        <div class="row wrap" style="gap:8px">
+        <p class="small" style="margin-bottom:10px">{cov?.from ? <>This device has <b>{cov.activities}</b> activities, back to <b>{fmtDate(cov.from, { month: 'long', day: 'numeric', year: 'numeric' })}</b>{cov.wellnessFrom ? <>, and wellness (sleep, HRV, resting heart rate) back to <b>{fmtDate(cov.wellnessFrom, { month: 'long', day: 'numeric', year: 'numeric' })}</b>{cov.strayWellness ? <> (with {cov.strayWellness} scattered earlier {cov.strayWellness === 1 ? 'day' : 'days'}, which “All” leaves out)</> : null}</> : ''}.{cov.removed?.days.length ? <> {cov.removed.days.length} scattered {cov.removed.days.length === 1 ? 'morning' : 'mornings'} from long before your record begins ({strayWords(cov.removed.days)}) {cov.removed.days.length === 1 ? 'was' : 'were'} removed from this device on {fmtDate(cov.removed.at.slice(0, 10), { month: 'long', day: 'numeric', year: 'numeric' })}.</> : null}</> : connected ? 'Nothing synced yet. Press Sync on Today first.' : 'Nothing is recorded on this device yet. Your first saved ride starts your history.'}{cov?.from && src && sourceWords(src).length ? <> Of these, {bold(sourceWords(src).join(', ').replace(/, ([^,]*)$/, ' and $1'))}.</> : null}</p>
+        {connected && <div class="row wrap" style="gap:8px">
           <button class="btn sm" disabled={busy || !cov?.from} onClick={() => load(addDays(t, -365))}>Back one year</button>
           <button class="btn sm" disabled={busy || !cov?.from} onClick={() => load(addDays(t, -730))}>Back two years</button>
           <span class="faint small">or from</span>
           <input type="date" value={custom} max={t} onInput={(e) => setCustom((e.target as HTMLInputElement).value)} style="width:auto;min-height:32px;padding:4px 8px" aria-label="Load history from this date" />
           <button class="btn sm" disabled={busy || !custom || !cov?.from} onClick={() => load(custom)}>Load</button>
-        </div>
+        </div>}
         {busy && <div style="margin-top:12px"><div class="ws-track"><div class="ws-fill" style={`width:${prog!.total ? (prog!.done / prog!.total) * 100 : 0}%`} /></div><p class="faint small">Loading… {prog!.done} of {prog!.total} two-month pieces. You can keep using the app.</p></div>}
         {reread && <div style="margin-top:12px"><div class="ws-track"><div class="ws-fill" style={`width:${(reread.done / reread.total) * 100}%`} /></div><p class="faint small">Updating your ride history: {reread.done} of {reread.total}</p></div>}
         <div style="margin-top:12px;padding-top:12px;border-top:1px solid var(--line)">
           <p class="small" style="margin:0 0 4px"><b>Bring in activity files</b></p>
-          <p class="faint small" style="margin:0 0 8px">From any device or app: .fit, .tcx or .gpx, a folder of them, or your device maker's whole-account export (activities and daily wellness together). Nothing already here is added twice. Antogo works out every activity's numbers itself from its recording.</p>
+          <p class="faint small" style="margin:0 0 8px">From any device or app: .fit, .tcx or .gpx, a folder of them, or your device maker's whole-account export (activities and daily wellness together). {MATCHED} Antogo works out every activity's numbers itself from its recording.</p>
           <AddFilesButton />
           <ChangeOverLine />
           <SecondCopies />
           <ImportsList />
         </div>
-        <KeepingLine />
+        <KeepingLine connected={!!connected} garmin={!!src?.garmin} />
         <p class="faint small" style="margin-top:10px">Fitness and the charts count your whole history, from your first activity. The power curve reads each newly loaded ride in the background the next time you open the Lab.</p>
-        <p class="faint small" style="margin-top:6px">This can only bring what Intervals.icu holds. If your device is a Garmin: Intervals.icu's Garmin link fetches at most a year of history from before you connected it; for older years, use <b>Import all Garmin Data</b> in Intervals.icu's Garmin settings, then load here again. Activities that reached Intervals.icu only from Strava are not shared with other apps.</p>
+        <p class="faint small" style="margin-top:6px" hidden={!connected}>This can only bring what Intervals.icu holds. If your device is a Garmin: Intervals.icu's Garmin link fetches at most a year of history from before you connected it; for older years, use <b>Import all Garmin Data</b> in Intervals.icu's Garmin settings, then load here again. Activities that reached Intervals.icu only from Strava are not shared with other apps.</p>
       </div>
     </Fold>
   );
 }
 
+/** Words with their figures between ** shown in bold (historyWords). */
+const bold = (words: string) => words.split('**').map((t, i) => (i % 2 ? <b>{t}</b> : t));
+
 /**
  * Stage 0 (22 Nov 2026): how far this device has got keeping the whole history and each activity's original file,
  * in plain words. The keeping runs by itself after a sync; nothing here needs pressing.
  */
-function KeepingLine() {
+function KeepingLine({ connected, garmin }: { connected: boolean; garmin: boolean }) {
   const [k, setK] = useState<KeepState>(keepState());
   useEffect(() => {
     void keepCounts().then((c) => setK((x) => ({ ...x, ...c })));
@@ -475,18 +535,18 @@ function KeepingLine() {
     : k.phase === 'files' ? `Keeping the rest in the background, one at a time${left ? `: ${left} to go` : ''}. You can keep using the app.`
     : k.phase === 'stopped' ? `Stopped: ${k.error ?? 'something went wrong'} It carries on after the next sync.`
     : left ? `${left} still to keep; it carries on after the next sync.` : k.total ? 'All kept.' : '';
+  const lines = keptLines(k, connected, (d) => fmtDate(d, { month: 'long', day: 'numeric', year: 'numeric' }), mb(k.bytes));
   return (
     <div class="keeping" style="margin-top:12px;padding-top:12px;border-top:1px solid var(--line)">
-      <p class="small" style="margin:0 0 4px"><b>Kept on this device</b>, in case Intervals.icu stops passing on Garmin's detail</p>
+      <p class="small" style="margin:0 0 4px"><b>Kept on this device</b>{lines.why}</p>
       <p class="small muted" style="margin:0">
-        {k.from ? <>Everything Intervals.icu holds for you, which starts on <b>{fmtDate(k.from, { month: 'long', day: 'numeric', year: 'numeric' })}</b> (its first activity or day of wellness, whichever is earlier), with anything you have brought from Garmin or from files. </> : 'Everything Intervals.icu holds for you, once its start has been found. '}
-        Original files: <b>{k.kept}</b> of <b>{k.total}</b> activities{k.kept ? ` (${mb(k.bytes)})` : ''}{k.none ? `; ${k.none} have no file at Intervals.icu (entered by hand, or shared only by another service)` : ''}.
+        {bold(lines.whole + lines.files)}
       </p>
-      {doing && <p class="faint small" style="margin:4px 0 0">{doing}</p>}
+      {connected && doing && <p class="faint small" style="margin:4px 0 0">{doing}</p>}
       {k.total > 0 && <div class="ws-track" style="margin-top:6px"><div class="ws-fill" style={`width:${((k.kept + k.none) / k.total) * 100}%`} /></div>}
       <KeepSafeLine />
-      <p class="faint small" style="margin:6px 0 0">Back up everything now includes all of it, so it is not tied to this browser. A Garmin rider can also ask Garmin for a copy of everything: in Garmin's account settings, under data management, request an export.</p>
-      <p class="small" style="margin:8px 0 0"><a href="#/settings/connections/garmin">Garmin, with your personal key</a> <span class="faint">· {inApp() ? "bring your activities and wellness straight from Garmin, and see what the key can read" : "keep the key where you can copy it again; bringing from Garmin needs Antogo for the Mac"}</span></p>
+      <p class="faint small" style="margin:6px 0 0">Back up everything now includes all of it, so it is not tied to this browser.{(connected || garmin) && ' A Garmin rider can also ask Garmin for a copy of everything: in Garmin\'s account settings, under data management, request an export.'}</p>
+      {(connected || garmin) && <p class="small" style="margin:8px 0 0"><a href="#/settings/connections/garmin">Garmin, with your personal key</a> <span class="faint">· {inApp() ? "bring your activities and wellness straight from Garmin, and see what the key can read" : "keep the key where you can copy it again; bringing from Garmin needs Antogo for the Mac"}</span></p>}
     </div>
   );
 }
@@ -574,8 +634,6 @@ function UpdateCheck() {
     <div class="row wrap" style="gap:8px 14px;margin-top:28px;align-items:center">
       <p class="faint small" style="margin:0">This version of {APP_NAME} was built {buildTime()}.</p>
       <p class="faint small copyright" style="margin:0;flex-basis:100%;order:9">{COPYRIGHT}</p>
-      {/* What this device reports about its screen, for a screenshot when a page does not fit (29 Nov 2026). */}
-      <p class="faint small" style="margin:0;flex-basis:100%;order:10">This screen: {sideReport()}.</p>
       <p class="faint small" style="margin:0;flex-basis:100%">This is {APP_SHORT_NAME} for iPhone and iPad: every page is inside the app. New versions arrive through Apple's TestFlight or the App Store, which tell you when one is ready. Its data is its own, separate from the Mac app's and any browser's: see Help, Moving between your devices.</p>
     </div>
   );
@@ -583,8 +641,6 @@ function UpdateCheck() {
     <div class="row wrap" style="gap:8px 14px;margin-top:28px;align-items:center">
       <p class="faint small" style="margin:0">This version of {APP_NAME} was built {buildTime()}.</p>
       <p class="faint small copyright" style="margin:0;flex-basis:100%;order:9">{COPYRIGHT}</p>
-      {/* What this device reports about its screen, for a screenshot when a page does not fit (29 Nov 2026). */}
-      <p class="faint small" style="margin:0;flex-basis:100%;order:10">This screen: {sideReport()}.</p>
       {state === 'ready'
         ? inApp()
           ? (appUpdate.can() ? <MacUpdateLine compact /> : <button class="btn primary sm" onClick={() => { void applyUpdate(); }}>A newer version is ready: download</button>)
@@ -621,7 +677,7 @@ function PaceField({ value, imperial, onChange }: { value?: number; imperial: bo
   );
 }
 
-const ZONE_NAMES = ['Recovery', 'Endurance', 'Tempo', 'Threshold', 'VO2max', 'Anaerobic', 'Neuromuscular'];
+const ZONE_NAMES = ['Recovery', 'Endurance', 'Tempo', 'Threshold', 'VO2max', 'Anaerobic', 'Sprint'];
 
 /**
  * One zone table the rider can type into: the top of zones 1 to 6, zone 7 open
@@ -634,8 +690,9 @@ function ZoneEditor({ title, unit, threshold, max, zones, mode, custom, onMode, 
   onMode: (m: ZoneMode) => void; onPcts: (v: number[]) => void; onAbs: (v: number[]) => void; onStandard: () => void;
 }) {
   const pcts = ladderPcts(zones), tops = ladderTops(zones, threshold);
-  const rows = tableOf(zones, threshold);
-  const ok = validTops(mode === 'pct' ? pcts : tops) && (unit === 'W' || !max || tops[5] < max);
+  const top = unit === 'bpm' && max && max > threshold ? max : 0;
+  const rows = tableOf(zones, threshold, top);
+  const ok = validTops(mode === 'pct' ? pcts : tops), empty = rows.filter((r) => r.empty).map((r) => r.zone.n);
   const set = (i: number, v: number) => { const next = [...(mode === 'pct' ? pcts : tops)]; next[i] = v; (mode === 'pct' ? onPcts : onAbs)(next); };
   const absLabel = unit === 'W' ? 'Watts' : 'Beats per minute';
   return (
@@ -649,7 +706,7 @@ function ZoneEditor({ title, unit, threshold, max, zones, mode, custom, onMode, 
         {ZONE_NAMES.map((name, i) => {
           const r = rows[i];
           const pctText = i < 6 ? `${i === 0 ? 'up to ' : `${pcts[i - 1] + 1}–`}${pcts[i]}%` : `${pcts[5] + 1}%+`;
-          const absText = i < 6 ? `${i === 0 ? 'up to ' : `${r.low}–`}${r.high}` : unit === 'bpm' && max ? `${r.low}–${max}` : `${r.low}+`;
+          const absText = r.empty ? '–' : i === 0 ? `up to ${r.high}` : r.high == null ? `${r.low}+` : r.high === r.low ? `${r.low}` : `${r.low}–${r.high}`;
           return (
             <tr key={i}>
               <td><span class="z" style={`background:${ZONE_VAR[i]}`} /></td>
@@ -662,9 +719,10 @@ function ZoneEditor({ title, unit, threshold, max, zones, mode, custom, onMode, 
         })}
       </table>
       <div class="row wrap" style="margin-top:8px;gap:12px;align-items:center">
-        {!ok && <span class="small" style="color:var(--bad)">Each top must be higher than the one before{unit === 'bpm' ? ' and below max heart rate' : ''}; until it is, the standard shares are used.</span>}
+        {!ok && <span class="small" style="color:var(--bad)">Each top must be higher than the one before; until it is, the standard percentages are used.</span>}
+        {empty.length > 0 && <span class="small muted zone-empty">{empty.length > 1 ? `Zones ${empty.join(' and ')} begin` : `Zone ${empty[0]} begins`} above your max heart rate ({top}), so no beats are in {empty.length > 1 ? 'them' : 'it'}. No target goes above your max either.</span>}
         <span class="faint small">{mode === 'pct' ? 'Shares of the threshold: change the threshold and these move with it.' : `${absLabel}: these stay where you put them when the threshold changes.`}</span>
-        {custom && <button class="btn sm quiet" style="margin-left:auto" onClick={onStandard}>Back to standard shares</button>}
+        {custom && <button class="btn sm quiet" style="margin-left:auto" onClick={onStandard}>Back to standard percentages</button>}
       </div>
     </div>
   );
@@ -683,7 +741,9 @@ function BreathFromRides({ p, setP, data }: { p: Profile; setP: (p: Profile) => 
   // A recording left out of training load (the Garmin's twin of a player ride, until the rider chooses) is not a ride of its own.
   const excluded = new Set(data.edits.filter((e) => e.excluded).map((e) => e.id));
   useEffect(() => { void db.powerCurves.toArray().then((rs) => setH(breathHistory(rs.filter((r) => !excluded.has(r.id)), p.ftp, today()))); }, [p.ftp, data.edits.length]);
-  if (!h || !(p.ftp > 0)) return null;
+  // Read in shares of FTP, so without one there is no telling which riding is easy or steady (24 Dec 2026: it asked for watts worked out from a stand-in).
+  if (!knownFtp(p)) return <p class="faint small" style="margin:12px 0 0">Your FTP is not known yet, and it comes first: {APP_SHORT_NAME} reads your breathing against how hard you are riding, which it can only tell from your FTP. A <a href="#/workout/lib-ramp">ramp test</a> finds it, and ridden with the breathing sensor it can find your second threshold too.</p>;
+  if (!h) return null;
   const v = h.vt1;
   // Review fix (7 Nov): the first threshold must sit below the second.
   const fitsBelowVt2 = !!v && (!p.vt2Ve || v.ve < p.vt2Ve);
@@ -706,7 +766,7 @@ function BreathFromRides({ p, setP, data }: { p: Profile; setP: (p: Profile) => 
   // Saved at once, as Use on the test screen is; the form follows.
   const apply = async (patch: Partial<Profile>, what: string) => {
     setBusy(true);
-    const res = await applyNumbers(patch, what);
+    const res = await applyNumbers(patch, what, { breath: 'rides' });
     toast(res);
     if (res.ok) setP({ ...p, ...patch });
     setBusy(false);
@@ -714,7 +774,7 @@ function BreathFromRides({ p, setP, data }: { p: Profile; setP: (p: Profile) => 
   return (
     <div class="breath-rides" style="margin-top:12px">
       {v ? <>
-        <p class="small" style="margin:0">From your rides with the strap (last 12 weeks, {h.rides} ride{h.rides === 1 ? '' : 's'}, {h.minutes} minutes): first threshold about <b class="num">{v.watts} W</b>{v.hr ? <>, <b class="num">{v.hr} bpm</b></> : null}, <b class="num">{Math.round(v.ve * 10) / 10} L/min</b>{v.certainty === 'unsure' ? <> <span class="pill">less certain</span></> : null}.</p>
+        <p class="small" style="margin:0">From your rides with the breathing sensor (last 12 weeks, {plural(h.rides, 'ride')}, {plural(h.minutes, 'minute')}): first threshold about <b class="num">{v.watts} W</b>{v.hr ? <>, <b class="num">{v.hr} bpm</b></> : null}, <b class="num">{Math.round(v.ve * 10) / 10} L/min</b>{v.certainty === 'unsure' ? <> <span class="pill">less certain</span></> : null}.</p>
         <div class="row wrap" style="gap:8px;margin-top:8px">
           {fitsBelowVt2 && Math.abs((p.vt1Ve ?? 0) - v.ve) >= 0.1 && <button class="btn sm" disabled={busy} onClick={() => void apply({ vt1Ve: Math.round(v.ve * 10) / 10, breathSetOn: today() }, 'your first breathing threshold')}>Use it</button>}
           {nextP && Math.round(pTops[1]) !== Math.round(v.watts) && <button class="btn sm quiet" disabled={busy} onClick={() => void apply(z2Patch('power', nextP), `power zone 2 ending at ${Math.round(v.watts)} W`)}>End power zone 2 at {Math.round(v.watts)} W</button>}
@@ -722,7 +782,7 @@ function BreathFromRides({ p, setP, data }: { p: Profile; setP: (p: Profile) => 
         </div>
         {!fitsBelowVt2 && <p class="faint small" style="margin:6px 0 0">That is at or above your second threshold, so it isn't offered; a later ramp test, whenever it suits you, would settle which is right.</p>}
       </> : <p class="faint small" style="margin:0">{h.notYet}</p>}
-      {h.vt2Check != null && <p class="faint small" style="margin:6px 0 0">Your rides with the strap put the second threshold at about {h.vt2Check} W.</p>}
+      {h.vt2Check != null && <p class="faint small" style="margin:6px 0 0">Your rides with the breathing sensor put the second threshold at about {h.vt2Check} W.</p>}
     </div>
   );
 }
@@ -733,7 +793,7 @@ function BreathFromRides({ p, setP, data }: { p: Profile; setP: (p: Profile) => 
  * minute; the table always shows both. "Standard" puts back the shares the
  * two thresholds give (zone 2 ends at VT1, zone 3 at VT2).
  */
-function BreathEditor({ p, setP }: { p: Profile; setP: (p: Profile) => void }) {
+function BreathEditor({ p, setP, onStandard }: { p: Profile; setP: (p: Profile) => void; onStandard: () => void }) {
   const zones = breathZones(p)!;
   const vt2 = p.vt2Ve!;
   const mode: ZoneMode = p.breathZoneMode ?? 'pct';
@@ -760,16 +820,16 @@ function BreathEditor({ p, setP }: { p: Profile; setP: (p: Profile) => void }) {
           <tr key={i}>
             <td><span class="z" style={`background:${ZONE_VAR[Math.min(6, [0, 1, 3, 4, 6][i])]}`} /></td>
             <td>Z{i + 1} {z.name}</td>
-            <td class="r num muted zone-pct">{i < 4 ? `${i === 0 ? 'up to ' : `${pcts[i - 1]}–`}${pcts[i]}%` : `${pcts[3]}%+`}</td>
-            <td class="r num zone-abs">{i < 4 ? `${i === 0 ? 'up to ' : `${one(z.low)}–`}${one(z.high)}` : `${one(z.low)}+`}</td>
+            <td class="r num muted zone-pct">{i < 4 ? `${i === 0 ? 'up to ' : `${pcts[i - 1] + 1}–`}${pcts[i]}%` : `${pcts[3] + 1}%+`}</td>
+            <td class="r num zone-abs">{i < 4 ? `${i === 0 ? 'up to ' : `${breathFrom(z)}–`}${one(z.high)}` : `${breathFrom(z)}+`}</td>
             <td class="r">{i < 4 ? <NumberBox decimals={mode !== 'pct'} class="num zone-top" style="text-align:right" value={entered[i]} onValue={(v) => { if (v != null) set(i, v); }} /> : <span class="faint small">open</span>}</td>
           </tr>
         ))}
       </table>
       <div class="row wrap" style="margin-top:8px;gap:12px;align-items:center">
-        {!ok && <span class="small" style="color:var(--bad)">Each top must be higher than the one before; until it is, the standard shares are used.</span>}
+        {!ok && <span class="small" style="color:var(--bad)">Each top must be higher than the one before; until it is, the standard percentages are used.</span>}
         <span class="faint small">{mode === 'pct' ? 'Shares of VT2: change VT2 and these move with it.' : 'Liters a minute: these stay where you put them when VT2 changes.'}</span>
-        {custom && std && <button class="btn sm quiet" style="margin-left:auto" onClick={() => setP({ ...p, breathZoneMode: undefined, breathZonePcts: undefined, breathZoneTops: undefined })}>Back to standard shares</button>}
+        {custom && std && <button class="btn sm quiet" style="margin-left:auto" onClick={onStandard}>Back to standard percentages</button>}
       </div>
     </div>
   );

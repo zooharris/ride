@@ -9,6 +9,7 @@ import { getSetting, setSetting } from '../data/db';
 import { credentials } from '../sync/syncService';
 import { notify } from './store';
 import { toast } from './Toast';
+import { MATCHED } from './dataWords';
 
 /**
  * Add activity files (Stage 1, 22 Nov 2026): bring in one file, many, a folder, or a device maker's whole-account
@@ -57,7 +58,7 @@ export function AddFilesSheet({ onClose }: { onClose: () => void }) {
     <div class="modal-bg" onClick={onClose}>
       <div class="modal" style="max-width:560px" role="dialog" aria-label="Add activity files" onClick={(e) => e.stopPropagation()}>
         <h2 style="margin:0 0 8px">Add activity files</h2>
-        <p class="small muted" style="margin:0 0 10px">Bring in activities straight from their files: .fit (also zipped), .tcx or .gpx, from any device or app, one at a time or years at once. A whole-account export from your device's maker (Garmin's, for one) can be chosen as it came, as one .zip: its activities and its daily wellness (sleep, HRV, resting heart rate) come in together. An activity already here is never added twice; Antogo keeps the file with it and works out every number from it.</p>
+        <p class="small muted" style="margin:0 0 10px">Bring in activities straight from their files: .fit (also zipped), .tcx or .gpx, from any device or app, one at a time or years at once. A whole-account export from your device's maker (Garmin's, for one) can be chosen as it came, as one .zip: its activities and its daily wellness (sleep, HRV, resting heart rate) come in together. {MATCHED} Antogo then keeps the file with the activity already here, and works out every number from it.</p>
         {!st.running && (
           <div class="row wrap" style="gap:8px">
             <button class="btn primary" onClick={() => files.current?.click()}>Choose files</button>

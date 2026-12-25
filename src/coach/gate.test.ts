@@ -128,12 +128,11 @@ describe('what the coach is sent', () => {
 describe('one gate', () => {
   const SENDERS = /\b(dailyNote|askCoach|judgeDay|askThreshold|writeProgress|askProgress|askProgressCard|askAboutChart|askActivityPart|aiCues|complete)\s*\(/;
   const GATED: Record<string, RegExp> = {
-    'src/ui/CoachPanel.tsx': /judgeInputs\(/,                  // its context is gated in Today; its packet by judgeInputs
-    'src/ui/screens/Today.tsx': /forCoach\(data, coachShares\)/,
+    'src/ui/CoachPanel.tsx': /judgeInputs\(/,                  // its context is coachContext's (below); its packet by judgeInputs
     'src/ui/judgeService.ts': /data = await coachView\(data\)/,
     'src/ui/thresholdService.ts': /loadEvidence\(await coachView\(data\)\)/,
     'src/ui/ProgressCoach.tsx': /./,                           // given the gated data and facts by Progress (below)
-    'src/ui/screens/Progress.tsx': /forCoach\(data, coachShares\)[\s\S]*coachView\(data\)/,
+    'src/ui/screens/Progress.tsx': /forCoach\(data, shares\)[\s\S]*coachView\(data\)/,
     'src/ui/partCoach.ts': /partAllowed\(activityId\)/,
     'src/ui/screens/Player.tsx': /coachSharesHealth\(\)\) \? history : historyNoHealth/,
     'src/coach/claude.ts': /./, 'src/coach/rideCues.ts': /./, 'src/coach/llm.ts': /gateNote\(\)/,
@@ -148,7 +147,14 @@ describe('one gate', () => {
     expect(senders.filter((f) => !GATED[f])).toEqual([]);
     for (const f of senders) expect(readFileSync(f, 'utf8'), f).toMatch(GATED[f]);
   });
-  it('Progress gives its coach the gated data and facts', () => {
-    expect(readFileSync('src/ui/screens/Progress.tsx', 'utf8')).toMatch(/useProgressCoach\(\{ data: cdata, range, from, to: t, facts: coachFacts \}\)/);
+  it('Today, Progress and the Lab give their coach only what passed the gate', () => {
+    const read = (f: string) => readFileSync(f, 'utf8');
+    expect(read('src/ui/screens/Today.tsx')).toMatch(/const coachCtx = coachContext\(data, coachShares, date, active\);/);
+    expect(read('src/ui/coachContext.ts')).toMatch(/const given = forCoach\(data, shares\);/);
+    expect(read('src/ui/coachContext.ts')).not.toMatch(/data\.(rides|wellness|ridesAll)\b/);
+    // Every page that has the coach's words on it hands over what coachPage gave it, and nothing else.
+    const pages = walk('src').filter((f) => /\.tsx?$/.test(f) && !/\.test\./.test(f) && /[^n] useProgressCoach\(\{/.test(read(f)));
+    expect(pages.sort()).toEqual(['src/ui/lab/useLab.ts', 'src/ui/screens/Progress.tsx']);
+    for (const f of pages) expect(read(f), f).toMatch(/useProgressCoach\(\{ data: given\.data, range, from: given\.from, to(: t)?, facts: given\.facts, mayUse: given\.mayUse \}\)/);
   });
 });

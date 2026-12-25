@@ -1,30 +1,36 @@
-import { useEffect, useMemo, useState } from 'preact/hooks';
+import { figuresLine, shown, shownPlan } from '../../player/shown';
+import { plural } from '../../engine/plural';
+import { oneLoadName } from '../activityNumbers';
+import { fullNameTip } from '../glossary';
+import { metricNames, midSentence } from '../../engine/metrics';
+import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { How } from '../lab/Scope';
 import { useRecommended } from '../useRecommended';
 import { acceptRecommended } from '../judgeService';
 import type { AppData } from '../store';
-import { allWorkouts, findWorkout, setCurrentEquipment } from '../store';
+import { allWorkouts, findWorkout, setCurrentEquipment, subscribe } from '../store';
 
 import { assess, LIMITER_LABEL, type Assessment, type PowerCurve } from '../../engine/assessment';
 import { changedSince, findingsOf, limiterChanged, pastTense, type Finding, type PlanFindings } from '../../engine/findings';
-import { applyPlan, buildPlan, cancelPlan, changeSig, defaultPlanName, ensureFindings, type Recommended, freshData, getActivePlan, getPlans, markChecked, overlapping, rejectChanges, renamePlan, replan, type ActivePlan } from '../planService';
+import { applyPlan, buildPlan, cancelPlan, changeSig, defaultPlanName, ensureFindings, type Recommended, freshData, getActivePlan, getPlans, markChecked, planIn, planScale, overlapping, rejectChanges, renamePlan, replan, type ActivePlan } from '../planService';
 import { changeKey, type Change, type Replan } from '../../engine/adapt';
 import type { Availability, Plan as GeneratedPlan } from '../../engine/planner';
-import type { Goal } from '../../engine/goals';
+import { eventDateProblem, usualKm, type Goal } from '../../engine/goals';
 import { hoursText } from '../../engine/goals';
 import { addDays, today } from '../../engine/load';
-import { clock, workoutStats } from '../../engine/workout';
+import { tooMuchWords, weeksWords } from '../../engine/planWords';
+import { clock } from '../../engine/workout';
 import { getSetting, setSetting } from '../../data/db';
 import { fmtDate } from '../derived';
 import { WorkoutProfile } from '../Profile';
 import { go } from '../router';
 import { FAMILY_LABEL } from '../../library/workouts';
-import type { Fitness, SessionKind, Workout } from '../../engine/types';
+import type { Fitness, SessionKind, Workout, Profile } from '../../engine/types';
 import { KIND_ICON } from '../icons';
-import { FORM_BANDS, LineChart } from '../LineChart';
+import { formBands, LineChart } from '../LineChart';
 import { PageHead } from '../PageHead';
 import { PlanTimeline } from '../Glance';
-import { AwayFields, GoalFields, WeekFields } from '../PlanForm';
+import { AwayFields, GoalFields, weeksWrong, inStep, startingWeek, WeekFields } from '../PlanForm';
 import type { AwayRange } from '../../engine/planner';
 import { NameSheet } from '../NameSheet';
 import { ask } from '../ask';
@@ -42,12 +48,12 @@ export function weekShape(hours: number | undefined): number[] {
   return shape.map((h) => Math.round(h * k * 4) / 4);
 }
 
-const DEFAULT_GOAL: Goal = { kind: 'event', date: addDays(today(), 84), name: '', eventType: 'century', priority: 'A' };
+const DEFAULT_GOAL: Goal = { kind: 'event', date: addDays(today(), 84), name: '', eventType: 'century', distanceKm: usualKm('century'), priority: 'A' };
 
 export function Plan({ data }: { data: AppData }) {
   const profile = data.profile!;
   const [goal, setGoal] = useState<Goal>(DEFAULT_GOAL);
-  const [av, setAv] = useState<Availability>({ hours: weekShape(profile.hoursPerWeek), outdoor: [true, false, false, false, false, false, true], noBike: [false, false, false, false, false, false, false], equipment: ['bodyweight'], pins: [] });
+  const [av, setAv] = useState<Availability>(() => startingWeek(profile, weekShape(profile.hoursPerWeek)));
   const [masters, setMasters] = useState(profile.masters);
   const [plan, setPlan] = useState<GeneratedPlan | null>(null);
   const [openWeek, setOpenWeek] = useState<number | null>(null);
@@ -65,12 +71,23 @@ export function Plan({ data }: { data: AppData }) {
   // With a plan under way the form for a new one stays folded away until asked for.
   const [showForm, setShowForm] = useState(false);
   const [renaming, setRenaming] = useState<ActivePlan | null>(null);
-  const refreshPlans = () => getPlans().then((ps) => { setPlans(ps); getActivePlan().then(setActive); });
+  // The plans and the one in force, read together, so the list and the plan in force never disagree; the latest read
+  // wins. Read again whenever the store changes (15 Dec 2026): a plan that arrives from the rider's other devices while
+  // this page is open (after a restore, say) is listed at once, not on the next visit.
+  const reads = useRef(0);
+  const refreshPlans = async () => {
+    const n = ++reads.current;
+    const ps = await getPlans();
+    const a = await getActivePlan(ps);
+    if (n !== reads.current) return;
+    setPlans(ps); setActive(a);
+  };
 
   useEffect(() => {
-    getSetting<Saved | null>('planRequest', null).then((s) => { if (s && s.availability.equipment) { setGoal(s.goal); setAv(s.availability); setMasters(s.masters); } });
+    getSetting<Saved | null>('planRequest', null).then((s) => { if (s && s.availability.equipment) { setGoal(s.goal); setAv(inStep(s.availability, profile)); setMasters(s.masters); } });
     getSetting<{ curve: PowerCurve } | null>('powerCurve', null).then((c) => setCurve(c?.curve));
-    refreshPlans();
+    void refreshPlans();
+    return subscribe(() => { void refreshPlans(); });
   }, []);
 
   const assessment = useMemo(() => assess({ today: today(), profile, rides: data.rides, wellness: data.wellness, planned: data.planned, powerCurve: curve }), [data.rides, data.wellness, data.planned, curve, profile]);
@@ -95,9 +112,12 @@ export function Plan({ data }: { data: AppData }) {
     setOpenWeek(1);
     setSetting('planRequest', { goal, availability: av, masters } as Saved);
     setCurrentEquipment(av.equipment);
-    setTimeout(() => document.getElementById('plan-result')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50);
+    // The result opens at its first line, the verdict: #plan-result keeps clear of the pinned header (global.css).
+    setTimeout(() => document.getElementById('plan-result')?.scrollIntoView({ block: 'start' }), 50);
   }
 
+  // As it is read here: the Ramp Test as this rider would ride it. What goes on the calendar is `plan` itself.
+  const seen = plan && shownPlan(plan, profile, av.outdoor);
   const planStart = plan ? (plan.weeks[0]?.sessions[0]?.date ?? plan.weeks[0]?.start) : startDate;
   const clash = plan ? overlapping(plans, planStart, plan.goalDate) : undefined;
   async function apply() {
@@ -121,7 +141,7 @@ export function Plan({ data }: { data: AppData }) {
 
   async function cancel(p: ActivePlan) {
     const pending = data.planned.filter((x) => x.date >= today() && x.status !== 'completed' && x.planId === p.id).length;
-    if (!await ask(`Cancel “${p.name}”? ${pending} planned session${pending === 1 ? '' : 's'} from today onward will be removed from the calendar, from Intervals.icu and from your devices. Sessions already done, and anything you added by hand, are kept.`)) return;
+    if (!await ask(`Cancel “${p.name}”? ${pending} planned session${pending === 1 ? '' : 's'} from today onward will be removed from the calendar${data.planned.some((x) => x.planId === p.id && x.icuEventId && x.status !== 'completed') ? ', from Intervals.icu and from your devices' : ''}. Sessions already done, and anything you added by hand, are kept.`)) return;
     setBusy(true);
     try { await cancelPlan(data, p.id); setCheck(null); await refreshPlans(); } finally { setBusy(false); }
   }
@@ -141,11 +161,11 @@ export function Plan({ data }: { data: AppData }) {
     setCheck({ ...check, changes: check.changes.filter((c) => !gone.has(changeSig(c))) });
   }
 
-  const DEFAULT_AV: Availability = { hours: weekShape(profile.hoursPerWeek), outdoor: [true, false, false, false, false, false, true], noBike: [false, false, false, false, false, false, false], equipment: ['bodyweight'], pins: [] };
+  const DEFAULT_AV = startingWeek(profile, weekShape(profile.hoursPerWeek));
   async function resetForm() {
     if (!await ask('Reset the goal and your week to what was last saved?')) return;
     const saved = await getSetting<Saved | null>('planRequest', null);
-    if (saved && saved.availability.equipment) { setGoal(saved.goal); setAv(saved.availability); setMasters(saved.masters); }
+    if (saved && saved.availability.equipment) { setGoal(saved.goal); setAv(inStep(saved.availability, profile)); setMasters(saved.masters); }
     else { setGoal(DEFAULT_GOAL); setAv(DEFAULT_AV); setMasters(profile.masters); }
     setPlan(null);
   }
@@ -153,7 +173,7 @@ export function Plan({ data }: { data: AppData }) {
 
   return (
     <div>
-      <PageHead eyebrow={`Fitness today ${assessment.fitness.ctl.toFixed(0)}`} title="Plan my training" help="plan" />
+      <PageHead eyebrow={data.rides.length ? `Fitness today ${assessment.fitness.ctl.toFixed(0)}` : 'No training on record yet'} title="Plan my training" help="plan" />
 
       {plans.length > 0 && (
         <section style="margin-bottom:22px">
@@ -168,7 +188,7 @@ export function Plan({ data }: { data: AppData }) {
                   <div class="row between wrap" style="gap:8px">
                     <div>
                       <a class="plain-link" href={`#/plan/${p.id}`}><b>{p.name}</b></a> <span class="faint small">· {status}</span>
-                      <div class="muted small">{p.goal.kind === 'event' ? `${p.goal.name || 'Event'} on ${fmtDate(p.goal.date, { month: 'long', day: 'numeric' })} · ` : `${GOAL_LABEL[p.goal.kind]} · `}{fmtDate(p.start, { month: 'short', day: 'numeric' })} to {fmtDate(p.goalDate, { month: 'short', day: 'numeric', year: 'numeric' })}{p.requiredCtl ? ` · goal needs fitness ${p.requiredCtl}` : ''}</div>
+                      <div class="muted small">{p.goal.kind === 'event' ? `${p.goal.name || 'Event'} on ${fmtDate(p.goal.date, { month: 'long', day: 'numeric' })} · ` : `${GOAL_LABEL[p.goal.kind]} · `}{fmtDate(p.start, { month: 'short', day: 'numeric' })} to {fmtDate(p.goalDate, { month: 'short', day: 'numeric', year: 'numeric' })}{p.requiredCtl ? ` · goal needs fitness ${planIn(p).requiredCtl}` : ''}</div>
                     </div>
                     <div class="row wrap" style="gap:6px">
                       {isActive && status === 'current' && <button class="btn sm" onClick={recheck} disabled={busy}>{busy ? 'Checking…' : 'Check the plan'}</button>}
@@ -178,9 +198,9 @@ export function Plan({ data }: { data: AppData }) {
                       {status !== 'finished' && <button class="btn danger sm" onClick={() => cancel(p)} disabled={busy}>Cancel plan</button>}
                     </div>
                   </div>
-                  {p.weeks && p.weeks.length > 0 && <div style="margin-top:12px"><PlanTimeline weeks={p.weeks} goalDate={p.goalDate} event={p.goal.kind === 'event' ? (p.goal.name || 'Event') : undefined} /></div>}
+                  {p.weeks && p.weeks.length > 0 && <div style="margin-top:12px"><PlanTimeline weeks={p.weeks.map((w) => ({ ...w, tss: Math.round(w.tss * planScale(p)) }))} goalDate={p.goalDate} event={p.goal.kind === 'event' ? (p.goal.name || 'Event') : undefined} /></div>}
                   {isActive && check && coachChecking && <div class="small muted row" style="gap:8px;margin-top:12px"><span class="spinner" aria-hidden="true" />Checking your plan…</div>}
-                  {isActive && check && !coachChecking && rec && (rec.changes.length > 0 ? <ReplanView check={check} rec={rec} onAccept={acceptChanges} onReject={rejectSuggested} busy={busy} /> : <div class="muted small" style="margin-top:12px">No changes recommended: the plan on the calendar still fits.</div>)}
+                  {isActive && check && !coachChecking && rec && (rec.changes.length > 0 ? <ReplanView check={check} rec={rec} onAccept={acceptChanges} onReject={rejectSuggested} busy={busy} rider={profile} /> : <div class="muted small" style="margin-top:12px">No changes recommended: the plan on the calendar still fits.</div>)}
                 </div>
               );
             })}
@@ -203,7 +223,7 @@ export function Plan({ data }: { data: AppData }) {
         <div class="panel"><div class="form">
           <div class="field"><label>Plan name</label><input value={name} placeholder={defaultPlanName(goal)} onInput={(e) => { setName((e.target as HTMLInputElement).value); setNameTouched(true); }} /></div>
           <div class="field"><label>Starts on</label><input type="date" value={startDate} min={today()} onInput={(e) => setStartDate((e.target as HTMLInputElement).value || today())} /></div>
-          <GoalFields goal={goal} setGoal={setGoal} profile={profile} />
+          <GoalFields goal={goal} setGoal={setGoal} profile={profile} equipment={av.equipment} starts={startDate} />
         </div></div>
       </section>
 
@@ -222,7 +242,7 @@ export function Plan({ data }: { data: AppData }) {
       </section>
 
       <div class="row" style="margin-top:20px;gap:8px">
-        <button class="btn primary" style="flex:1" onClick={build} disabled={totalHours < 2 || (goal.kind === 'event' && !goal.date)}>Build the plan</button>
+        <button class="btn primary" style="flex:1" onClick={build} disabled={totalHours < 2 || startDate < today() || weeksWrong(goal) || (goal.kind === 'event' && (!goal.date || !!eventDateProblem(goal.date, today(), startDate)))}>Build the plan</button>
         <button class="btn quiet" onClick={resetForm}>Reset</button>
       </div>
 
@@ -239,15 +259,15 @@ export function Plan({ data }: { data: AppData }) {
           <section class="section">
             <h2 style="margin-bottom:12px">Fitness projection</h2>
             <div class="panel">
-              <Projection series={plan.projection} required={plan.requiredCtl} taperStart={plan.weeks.find((w) => w.phase === 'taper')?.start} goalDate={plan.goalDate} />
+              <Projection now={assessment.fitness.ctl} series={plan.projection} required={plan.requiredCtl} taperStart={plan.weeks.find((w) => w.phase === 'taper')?.start} goalDate={plan.goalDate} />
             </div>
           </section>
 
           <section class="section">
-            <h2 style="margin-bottom:12px">Weekly load</h2>
+            <h2 style="margin-bottom:12px">Weekly {midSentence(metricNames().load)}</h2>
             <div class="panel">
-              <PlanTimeline weeks={plan.weeks} goalDate={plan.goalDate} event={goal.kind === 'event' ? (goal.name || 'Event') : undefined} bars />
-              <p class="faint small" style="margin-top:6px">Planned training load (TSS) for each week, colored by phase. Load climbs through each block and drops in the recovery weeks, so fitness can catch up with the work. Tap or hover over a week for its name and load.</p>
+              <PlanTimeline weeks={seen!.weeks} goalDate={plan.goalDate} event={goal.kind === 'event' ? (goal.name || 'Event') : undefined} bars />
+              <p class="faint small" style="margin-top:6px">{weeksWords(seen!.weeks)} Tap or hover over a week for its name and figure.</p>
             </div>
           </section>
 
@@ -261,12 +281,12 @@ export function Plan({ data }: { data: AppData }) {
           <section class="section">
             <h2>Weeks</h2>
             <div class="stack" style="margin-top:8px">
-              {plan.weeks.map((w) => (
+              {seen!.weeks.map((w) => (
                 <div class="panel" key={w.index} style="padding:10px 12px">
-                  <button class="row between" style="width:100%;background:none;border:0;padding:0;cursor:pointer;text-align:left" onClick={() => setOpenWeek(openWeek === w.index ? null : w.index)}>
+                  <button class="row between plan-week" style="width:100%;background:none;border:0;padding:0;cursor:pointer;text-align:left" onClick={() => setOpenWeek(openWeek === w.index ? null : w.index)}>
                     <div>
                       <b>{w.label}</b> <span class="faint small">· {fmtDate(w.start, { month: 'short', day: 'numeric' })}</span>
-                      <div class="faint small">{w.summary ? w.summary.replace(/^Week \d+: /, '').replace(/^./, (c) => c.toUpperCase()) : <>{w.sessions.filter((s) => s.kind === 'ride').length} rides, {w.sessions.filter((s) => s.kind === 'strength').length} strength{w.sessions.some((s) => s.kind === 'walk') ? `, ${w.sessions.filter((s) => s.kind === 'walk').length} walk${w.sessions.filter((s) => s.kind === 'walk').length > 1 ? 's' : ''}` : ''} · {w.hours} h · {w.tss} TSS</>}</div>
+                      <div class="faint small">{w.summary ? w.summary.replace(/^Week \d+: /, '').replace(/^./, (c) => c.toUpperCase()) : <>{plural(w.sessions.filter((s) => s.kind === 'ride').length, 'ride')}, {w.sessions.filter((s) => s.kind === 'strength').length} strength{w.sessions.some((s) => s.kind === 'walk') ? `, ${w.sessions.filter((s) => s.kind === 'walk').length} walk${w.sessions.filter((s) => s.kind === 'walk').length > 1 ? 's' : ''}` : ''} · {w.hours} h · <span title={fullNameTip('load')}>{metricNames().load} {w.tss}</span></>}</div>
                     </div>
                     <div class="row" style="gap:4px">
                       {w.sessions.map((s, k) => s.kind === 'ride' ? <div key={k} style="width:30px"><WorkoutProfile blocks={s.workout.blocks} height={16} ratio={1.9} /></div> : <KindDot key={k} kind={s.kind} />)}
@@ -281,7 +301,7 @@ export function Plan({ data }: { data: AppData }) {
                             {s.kind === 'ride' ? <WorkoutProfile blocks={s.workout.blocks} height={28} ratio={2.2} /> : <KindDot kind={s.kind} big />}
                             <div class="t">
                               <b>{s.workout.name} <span class="faint" style="font-weight:400">· {fmtDate(s.date, { weekday: 'short', day: 'numeric' })}</span></b>
-                              <span>{clock(s.seconds)} · {s.tss} TSS · {s.kind === 'ride' ? FAMILY_LABEL[s.workout.family] : KIND_LABEL[s.kind]}</span>
+                              <span title={s.kind === 'ride' ? fullNameTip('load') : undefined}>{clock(s.seconds)} · {s.workout.test === 'ramp' && !shown(s.workout, profile).load ? '' : `${s.kind === 'ride' ? metricNames().load : oneLoadName()} ${s.tss} · `}{s.kind === 'ride' ? FAMILY_LABEL[s.workout.family] : KIND_LABEL[s.kind]}</span>
                               <div class="muted small" style="margin-top:4px;white-space:normal;line-height:1.4">{s.reason}</div>
                             </div>
                           </div>
@@ -310,36 +330,36 @@ export function Plan({ data }: { data: AppData }) {
   );
 }
 
-function Projection({ series, required, taperStart, goalDate }: { series: Fitness[]; required: number; taperStart?: string; goalDate: string }) {
+function Projection({ now, series, required, taperStart, goalDate }: { now: number; series: Fitness[]; required: number; taperStart?: string; goalDate: string }) {
   if (series.length < 2) return null;
   const fmt = (d: string) => new Date(d + 'T00:00:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
   const ti = taperStart ? series.findIndex((f) => f.date === taperStart) : -1;
   const markers = [];
   if (ti > 0) markers.push({ index: ti, label: 'taper starts' });
   const last = series[series.length - 1];
-  const first = series[0];
   return (
     <div>
       <How>
         What your fitness, fatigue and form would do if every session in this plan is done as written, day by day from today to the goal.
-        Fitness is the same number as on the Today page: a 42-day weighted average of daily training load (TSS). Fatigue is the 7-day average; form is fitness minus fatigue. Fitness only rises while fatigue sits above it, so form is negative through a build (the shaded "building" band) and comes back up in recovery weeks and the taper; above zero is where you want to be on an event day, not every day.
+        Fitness is the same number as on the Today page: a 42-day weighted average of daily load. Fatigue is the 7-day average; form is fitness minus fatigue. Fitness only rises while fatigue sits above it, so form is negative through a build (the shaded "building" band) and comes back up in recovery weeks and the taper; above zero is where you want to be on an event day, not every day.
         {required > 0 && ' The dashed line is the fitness the goal asks for.'}
       </How>
       <LineChart
         series={[
-          { name: 'fitness', color: 'var(--info)', values: series.map((f) => Math.round(f.ctl)), width: 2.2, explain: '42-day weighted average of daily training load' },
-          { name: 'fatigue', color: 'var(--fat)', values: series.map((f) => Math.round(f.atl)), width: 1.3, explain: '7-day weighted average of daily training load' },
+          { name: 'fitness', color: 'var(--info)', values: series.map((f) => Math.round(f.ctl)), width: 2.2, explain: `42-day weighted average of daily ${midSentence(metricNames().load)}` },
+          { name: 'fatigue', color: 'var(--fat)', values: series.map((f) => Math.round(f.atl)), width: 1.3, explain: `7-day weighted average of daily ${midSentence(metricNames().load)}` },
           { name: 'form', color: 'var(--ink-3)', values: series.map((f) => Math.round(f.tsb)), dash: '2 3', width: 1.2, explain: 'fitness minus fatigue; positive means fresh' },
         ]}
         xLabels={series.map((f) => f.date)}
         xTick={(d, i) => (i === 0 || i === series.length - 1 || (i % 14 === 0 && i < series.length - 7)) ? fmt(d) : null}
-        yTitle="training load points"
-        refLines={required > 0 ? [{ value: required, label: `goal needs ${required}` }] : []}
+        yTitle={`${midSentence(metricNames().load)} points`}
+        refLines={required > 0 ? [{ value: required, label: `goal needs ${required}`, clear: true }] : []}
         markers={markers}
-        bands={FORM_BANDS}
-        readout={(i) => { const f = series[i]; return `${fmt(f.date)} · fitness ${Math.round(f.ctl)} · fatigue ${Math.round(f.atl)} · form ${f.tsb > 0 ? '+' : ''}${Math.round(f.tsb)}`; }}
+        bands={formBands()}
+        readout={(i) => { const f = series[i]; return `${fmt(f.date)}, with that day’s sessions done · fitness ${Math.round(f.ctl)} · fatigue ${Math.round(f.atl)} · form ${f.tsb > 0 ? '+' : ''}${Math.round(f.tsb)}`; }}
       />
-      <p class="faint small" style="margin-top:8px">Starts at fitness {Math.round(first.ctl)} today; reaches {Math.round(ti > 0 ? series[ti].ctl : last.ctl)}{ti > 0 ? ' when the taper starts' : ` by ${fmt(goalDate)}`}, with form {last.tsb > 0 ? '+' : ''}{Math.round(last.tsb)} on {fmt(last.date)}. Tap or hover over the chart for any day.</p>
+      <p class="faint small" style="margin-top:8px">Fitness is {Math.round(now)} today and is expected to be {Math.round(ti > 0 ? series[ti].ctl : last.ctl)}{ti > 0 ? ' when the taper starts' : ` by ${fmt(goalDate)}`}. Form is {last.tsb > 0 ? '+' : ''}{Math.round(last.tsb)} on {fmt(last.date)}. Tap or hover over the chart for any day.</p>
+      {tooMuchWords(series) && <p class="small" style="margin-top:8px">{tooMuchWords(series)}</p>}
     </div>
   );
 }
@@ -378,19 +398,19 @@ export function proposedWorkout(c: Change, check: Replan, rec: Recommended, mine
 }
 
 /** A recommended ride in brief, without leaving the page: its shape, length, load, what it is for, and the way to its own page. */
-function ProposedRide({ w, date }: { w: Workout; date: string }) {
-  const st = workoutStats(w.blocks ?? []);
+function ProposedRide({ w, date, rider }: { w: Workout; date: string; rider?: Profile | null }) {
+  const st = shown(w, rider);
   return (
     <div class="rp-look">
-      <WorkoutProfile blocks={w.blocks ?? []} height={64} />
-      <div class="small" style="margin-top:8px"><b>{w.name}</b>{w.subtitle ? <span class="muted"> · {w.subtitle}</span> : null} <span class="muted">· {FAMILY_LABEL[w.family] ?? w.family} · {clock(st.seconds)} · load {st.tss} · intensity {st.intensityFactor.toFixed(2)}</span></div>
+      <WorkoutProfile blocks={st.w.blocks ?? []} height={64} />
+      <div class="small" style="margin-top:8px"><b>{w.name}</b>{w.subtitle ? <span class="muted"> · {w.subtitle}</span> : null} <span class="muted">· {FAMILY_LABEL[w.family] ?? w.family} · {clock(st.seconds)} · {figuresLine(st)}</span></div>
       {w.purpose && <div class="muted small" style="margin-top:4px">{w.purpose}</div>}
       <div style="margin-top:8px"><a class="btn sm quiet" href={`#/workout/${w.id}?from=today&date=${date}`}>Open its page in the Library</a></div>
     </div>
   );
 }
 
-export function ReplanView({ check, rec, onAccept, onReject, busy, mine }: { check: Replan; rec: Recommended; onAccept: (changes: Change[]) => void; onReject: (changes: Change[]) => void; busy: boolean; mine?: Workout[] }) {
+export function ReplanView({ check, rec, onAccept, onReject, busy, mine, rider }: { rider?: Profile | null; check: Replan; rec: Recommended; onAccept: (changes: Change[]) => void; onReject: (changes: Change[]) => void; busy: boolean; mine?: Workout[] }) {
   const [look, setLook] = useState<string | null>(null);
   const r = check.review;
   const changes = rec.changes;
@@ -404,7 +424,7 @@ export function ReplanView({ check, rec, onAccept, onReject, busy, mine }: { che
   return (
     <div style="margin-top:12px">
       {(r.planned > 0 || r.lines.length > 0) && <>
-        <div class="small"><b>Last week:</b> {r.completed} of {r.planned} done{r.missed ? `, ${r.missed} missed` : ''}.</div>
+        <div class="small"><b>Last week:</b> {r.planned ? `${r.completed} of ${plural(r.planned, 'planned session')} done${r.missed ? `, ${r.missed} missed` : ''}` : 'nothing was planned'}.</div>
         {r.lines.map((l, i) => <div class="muted small" key={i} style="margin-top:3px">{l}</div>)}
         <div class="hr" />
       </>}
@@ -413,7 +433,7 @@ export function ReplanView({ check, rec, onAccept, onReject, busy, mine }: { che
         {why.map((l, i) => <div class="muted small" key={i} style="margin-top:3px">{l}</div>)}
         <div class="stack" style="margin-top:12px;gap:6px">
           {shown.map((c) => {
-            const reason = rec.reasons.get(changeSig(c));
+            const reason = rec.reasons.get(changeSig(c)) || c.why;
             const k = changeKey(c) + (c.before ?? '') + (c.after ?? '');
             const w = mine ? proposedWorkout(c, check, rec, mine) : undefined;
             return (<div key={k} style="border-top:1px solid var(--line)">
@@ -425,10 +445,10 @@ export function ReplanView({ check, rec, onAccept, onReject, busy, mine }: { che
                   <button class="btn sm quiet" onClick={() => onReject([c])} disabled={busy}>Reject</button>
                 </span>
               </div>
-              {w && look === k && <ProposedRide w={w} date={c.date} />}
+              {w && look === k && <ProposedRide w={w} date={c.date} rider={rider} />}
             </div>);
           })}
-          {changes.length > 6 && <button class="btn sm quiet" style="align-self:flex-start;margin-left:-10px" aria-expanded={all} onClick={() => setAll(!all)}>{all ? 'Show fewer' : `Show all ${changes.length} changes`}</button>}
+          {changes.length > 6 && <button class="btn sm quiet" style="align-self:flex-start;margin-left:-10px" aria-expanded={all} onClick={() => setAll(!all)}>{all ? 'Show fewer' : `Show all ${plural(changes.length, 'change')}`}</button>}
           {changes.length > 1 && (
             <div class="row" style="gap:8px;margin-top:6px">
               <button class="btn primary sm" onClick={() => onAccept(changes.filter((c) => !c.userEdited))} disabled={busy}>Accept all {changes.length}</button>
@@ -481,8 +501,8 @@ function DataSay({ assessment, covering, saved }: { assessment: Assessment; cove
         })}
       </div>
       <div style="margin-top:12px;padding-top:12px;border-top:1px solid var(--line)">
-        <p class="small" style="margin:0">Limiter to work on first: <b>{LIMITER_LABEL[assessment.limiters[0]]}</b>{assessment.limiters[1] ? <span class="muted">, then {LIMITER_LABEL[assessment.limiters[1]]}</span> : null}.</p>
-        {wasFirst && <p class="small faint" style="margin:4px 0 0">When the plan was built, the first limiter was {LIMITER_LABEL[wasFirst]}. Check the plan to see whether it should change.</p>}
+        <p class="small" style="margin:0">{assessment.limiterFrom === 'none' ? 'What to work on first is not known yet, because your rides do not show what holds you back most.' : <>What to work on first: <b>{LIMITER_LABEL[assessment.limiters[0]]}</b>{assessment.limiters[1] ? <span class="muted">, then {LIMITER_LABEL[assessment.limiters[1]]}</span> : null}.{assessment.limiterFrom === 'bests' ? ' This rests on best efforts that were probably not all-out, so an all-out effort at that length may change it.' : ''}</>}</p>
+        {wasFirst && <p class="small faint" style="margin:4px 0 0">When the plan was built, the first thing to work on was {LIMITER_LABEL[wasFirst]}. Check the plan to see whether it should change.</p>}
       </div>
       {then && (
         <details class="planned-fold built-on">
@@ -494,7 +514,7 @@ function DataSay({ assessment, covering, saved }: { assessment: Assessment; cove
                 <span class="small muted">{pastTense(e.note)}</span>
               </div>
             ))}
-            {then.limiters?.length ? <p class="small muted" style="margin:4px 0 0">Limiter worked on first: <b>{LIMITER_LABEL[then.limiters[0]]}</b>{then.limiters[1] ? `, then ${LIMITER_LABEL[then.limiters[1]]}` : ''}.</p> : null}
+            {then.limiters?.length ? <p class="small muted" style="margin:4px 0 0">What was worked on first: <b>{LIMITER_LABEL[then.limiters[0]]}</b>{then.limiters[1] ? `, then ${LIMITER_LABEL[then.limiters[1]]}` : ''}.</p> : null}
             {then.afterwards && <p class="faint small" style="margin:4px 0 0">This plan was built before plans kept what they were built on, so this was worked out afterward from your history as it stood when the plan started. Lines that could not honestly be worked out for that day are left out.</p>}
           </div>
         </details>

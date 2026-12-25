@@ -5,6 +5,7 @@
  */
 import type { Ride } from '../engine/types';
 import { TYME_APP_ID, TYME_FIELDS } from '../player/fit';
+import { ANTOGO_APP_ID, EFFECTIVE_FIELDS, effectiveValues, withEffective } from './ownFields';
 import { BYTES, ENUM, FILE_ID, FLOAT32, FitWriter, MANUFACTURER_DEVELOPMENT, SINT32, SINT8, STRING, UINT16, UINT32, UINT8, fitTime, type MesgDef } from './fitWriter';
 
 /** The second-by-second record of an activity, as Antogo keeps it (a stream set). */
@@ -67,7 +68,7 @@ const SESSION: MesgDef = { global: 18, local: 8, fields: [
   { num: 5, type: ENUM }, { num: 6, type: ENUM }, { num: 7, type: UINT32 }, { num: 8, type: UINT32 }, { num: 9, type: UINT32 },
   { num: 11, type: UINT16 }, { num: 16, type: UINT8 }, { num: 17, type: UINT8 }, { num: 18, type: UINT8 }, { num: 20, type: UINT16 },
   { num: 22, type: UINT16 }, { num: 25, type: UINT16 }, { num: 26, type: UINT16 }, { num: 28, type: ENUM }, { num: 34, type: UINT16 },
-  { num: 35, type: UINT16 }, { num: 45, type: UINT16 }] };
+  { num: 35, type: UINT16 }, { num: 36, type: UINT16 }, { num: 45, type: UINT16 }] };
 const ACTIVITY: MesgDef = { global: 34, local: 9, fields: [{ num: 253, type: UINT32 }, { num: 0, type: UINT32 }, { num: 1, type: UINT16 }, { num: 2, type: ENUM }, { num: 3, type: ENUM }, { num: 4, type: ENUM }, { num: 5, type: UINT32 }] };
 const hexBytes = (hex: string) => new Uint8Array(hex.match(/../g)!.map((h) => parseInt(h, 16)));
 
@@ -90,6 +91,14 @@ export function encodeFitActivity(r: Ride, s: ActivityStreams): Uint8Array {
     f.write(DEV_DATA_ID, { 1: hexBytes(TYME_APP_ID), 3: 0 });
     for (const x of TYME_FIELDS) f.write(FIELD_DESC, { 0: 0, 1: x.num, 2: FLOAT32, 3: x.name, 8: x.units });
   }
+  // Antogo's metrics, for a ride that has them: its own added fields on the lap and the session.
+  const effective = r.effectivePower ? { power: r.effectivePower, intensity: r.effectiveIntensity, load: r.uncountedEffective ?? r.effectiveLoad ?? r.uncountedTss ?? r.tss } : undefined;
+  const own = breathing ? 1 : 0;
+  if (effective) {
+    f.write(DEV_DATA_ID, { 1: hexBytes(ANTOGO_APP_ID), 3: own });
+    for (const x of EFFECTIVE_FIELDS) f.write(FIELD_DESC, { 0: own, 1: x.num, 2: FLOAT32, 3: x.name, 8: x.units });
+  }
+  const lapDef = effective ? withEffective(LAP, own) : LAP, sessionDef = effective ? withEffective(SESSION, own) : SESSION, added = effective ? effectiveValues(effective) : [];
   const rec = breathing ? RECORD_BREATH : RECORD;
   for (let i = 0; i < n; i++) {
     const lat = num(s.lat, i), lng = num(s.lng, i);
@@ -110,12 +119,14 @@ export function encodeFitActivity(r: Ride, s: ActivityStreams): Uint8Array {
     avgHr: r.averageHr ?? avgOf(s.heartrate), maxHr: r.maxHr ?? maxOf(s.heartrate), cad: r.averageCadence ?? avgOf(s.cadence),
     avgW: r.averagePower ?? avgOf(s.watts), maxW: maxOf(s.watts),
   };
-  f.write(LAP, { 254: 0, 253: at(end), 0: 9, 1: 1, 2: at(0), 7: totals.elapsed, 8: totals.timer, 9: totals.dist, 15: totals.avgHr, 16: totals.maxHr, 17: totals.cad, 19: totals.avgW, 20: totals.maxW, 24: 7, 25: sport });
-  f.write(SESSION, {
+  f.write(lapDef, { 254: 0, 253: at(end), 0: 9, 1: 1, 2: at(0), 7: totals.elapsed, 8: totals.timer, 9: totals.dist, 15: totals.avgHr, 16: totals.maxHr, 17: totals.cad, 19: totals.avgW, 20: totals.maxW, 24: 7, 25: sport }, added);
+  const load = r.uncountedTss ?? r.tss;
+  f.write(sessionDef, {
     254: 0, 253: at(end), 0: 8, 1: 1, 2: at(0), 5: sport, 6: sub, 7: totals.elapsed, 8: totals.timer, 9: totals.dist,
     11: r.calories, 16: totals.avgHr, 17: totals.maxHr, 18: totals.cad, 20: totals.avgW, 22: r.elevationM, 25: 0, 26: 1, 28: 0,
-    34: r.normalizedPower, 35: r.tss != null ? r.tss * 10 : undefined, 45: r.ftpAtRide,
-  });
+    // Always the conventional figures: an activity left out of training load carries what it would have counted.
+    34: r.normalizedPower, 35: load != null ? load * 10 : undefined, 36: r.intensityFactor != null ? r.intensityFactor * 1000 : undefined, 45: r.ftpAtRide,
+  }, added);
   const offset = -new Date(start).getTimezoneOffset() * 60;
   f.write(ACTIVITY, { 253: at(end), 0: totals.timer, 1: 1, 2: 0, 3: 26, 4: 1, 5: at(end) + offset });
   return f.finish();

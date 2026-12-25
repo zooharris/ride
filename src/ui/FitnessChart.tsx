@@ -1,13 +1,16 @@
+import { loadsOf, metricNames, midSentence } from '../engine/metrics';
 import type { HrNumbers } from '../engine/mornings';
-import type { Fitness, PlannedWorkout, Ride, Wellness, Workout } from '../engine/types';
+import type { Fitness, PlannedWorkout, Profile, Ride, Wellness, Workout } from '../engine/types';
 import { addDays } from '../engine/load';
 import { aerobicPoints, dailyLoad, rollingDays, rollingMean } from '../engine/progress';
 import { DAY_KIND_PHRASE, dayKind } from '../engine/mornings';
-import { FORM_BANDS, LineChart, type ChartMarker, type ChartSeries } from './LineChart';
+import { formBands, LineChart, type ChartMarker, type ChartSeries } from './LineChart';
 import { findWorkout } from './store';
-import { plannedTss } from './week';
+import { shownLoad } from '../player/shown';
 import { GLOSSARY } from './glossary';
-import { readinessSeries } from './derived';
+import { monthYear, readinessSeries } from './derived';
+import { SOURCE_CHANGED, SOURCE_KIND_OF, sourceChangeDays } from '../engine/sourceMarks';
+import { loadUnknownOn } from './week';
 
 /** Readiness's bands, shaded behind its line when form's bands are not on (the dial's colours). */
 const READINESS_BANDS = [
@@ -40,13 +43,13 @@ export const OVERLAYS: Array<{ key: OverlayKey; label: string; color: string; ba
   { key: 'fitness', label: 'Fitness', color: 'var(--info)' },
   { key: 'fatigue', label: 'Fatigue', color: 'var(--fat)' },
   { key: 'form', label: 'Form', color: 'var(--ink-3)' },
-  { key: 'load', label: 'Daily load', color: 'var(--ride)', bars: true },
+  { key: 'load', get label() { return `Daily ${midSentence(metricNames().load)}`; }, color: 'var(--ride)', bars: true },
   { key: 'readiness', label: 'Readiness', color: 'var(--accent)' },
   { key: 'hrv', label: 'HRV', color: 'var(--aqua)' },
   { key: 'sleep', label: 'Sleep', color: 'var(--info)', dotted: true },
   { key: 'restinghr', label: 'Resting HR', color: 'var(--z6)' },
   { key: 'weight', label: 'Weight', color: 'var(--z7)' },
-  { key: 'efficiency', label: 'Efficiency', color: 'var(--z3)' },
+  { key: 'efficiency', label: 'Watts per heartbeat', color: 'var(--z3)' },
   { key: 'drift', label: 'Drift', color: 'var(--z4)' },
 ];
 export const DEFAULT_OVERLAYS: OverlayKey[] = ['fitness', 'fatigue', 'form', 'load'];
@@ -61,6 +64,8 @@ export interface OverlayData {
   hr?: HrNumbers;
   /** Weight in pounds. */
   imperial: boolean;
+  /** The rider, for a planned session whose load needs a number of theirs. */
+  rider?: Profile;
 }
 
 export const hm = (h: number) => { const m = Math.round(h * 60); return `${Math.floor(m / 60)}h${String(m % 60).padStart(2, '0')}`; };
@@ -94,7 +99,7 @@ export function FitnessChart({ series, projection = [], range = '3m', events = [
   const dates = all.map((f) => f.date);
   const n = hist.length;
   const has = (k: OverlayKey) => on.includes(k);
-  const fmt = (d: string) => new Date(d + 'T00:00:00').toLocaleDateString(undefined, hist.length > 200 ? { month: 'short', year: '2-digit' } : { month: 'short', day: 'numeric' });
+  const fmt = (d: string) => (hist.length > 200 ? monthYear(d) : new Date(d + 'T00:00:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric' }));
   const fmtDay = (d: string) => new Date(d + 'T00:00:00').toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
   const histOnly = (f: (x: Fitness) => number) => all.map((x, i) => (i < n ? Math.round(f(x)) : null));
   const projOnly = (f: (x: Fitness) => number) => all.map((x, i) => (i >= n - 1 && proj.length ? Math.round(f(x)) : null));
@@ -123,9 +128,9 @@ export function FitnessChart({ series, projection = [], range = '3m', events = [
       for (const p of data.planned) {
         if (p.date <= dates[n - 1] || (p.status !== 'planned' && p.status !== 'sent')) continue;
         const w = findWorkout(data.mine, p.workoutId);
-        if (w) plannedOn.set(p.date, (plannedOn.get(p.date) ?? 0) + plannedTss(w));
+        if (w) plannedOn.set(p.date, (plannedOn.get(p.date) ?? 0) + shownLoad(w, data.rider, p));
       }
-      lines.push({ name: 'daily load', color: 'var(--ride)', kind: 'bars', projectedFrom: n, unit: 'TSS', explain: 'Training load done each day; beyond today, what the calendar plans',
+      lines.push({ name: `daily ${midSentence(metricNames().load)}`, color: 'var(--ride)', kind: 'bars', projectedFrom: n, explain: `${metricNames().load} done each day; beyond today, what the calendar plans`,
         values: dates.map((d, i) => { const v = i < n ? done.get(d)?.tss : plannedOn.get(d); return v ? Math.round(v) : null; }) });
     }
     // Wellness: each morning faint, the 7-day average bold, on one scale of its own; stops at today.
@@ -133,6 +138,12 @@ export function FitnessChart({ series, projection = [], range = '3m', events = [
     const histDates = dates.slice(0, n);
     const wellnessPair = (key: OverlayKey, label: string, color: string, get: (w: Wellness) => number | undefined, unit: string, extra: Partial<ChartSeries> = {}) => {
       const day = histDates.map((d) => { const w = byDate.get(d); const v = w ? get(w) : undefined; return v != null && v > 0 ? v : null; });
+      // Where its source changed (Sources), as Today's lines mark it: a thin dotted upright line between the two days (15 Dec 2026).
+      const kind = SOURCE_KIND_OF[key === 'restinghr' ? 'restingHr' : key];
+      if (kind) for (const d of sourceChangeDays(data.wellness, kind, (x) => { const w = byDate.get(x); const v = w ? get(w) : undefined; return v != null && v > 0; })) {
+        const i = histDates.indexOf(d);
+        if (i > 0) markers.push({ index: i - 0.5, label: `${label[0].toUpperCase()}${label.slice(1)}: ${SOURCE_CHANGED}, ${fmtDay(d)}`, quiet: true });
+      }
       const avg = rollingDays(histDates, day, 7);
       const pad = (xs: Array<number | null>) => [...xs, ...Array(all.length - n).fill(null)];
       lines.push({ name: `${label}, each morning`, group: label, color, values: pad(day), dots: true, opacity: 0.35, scale: 'own', scaleKey: key, unit, hideInLegend: true, ...extra });
@@ -140,7 +151,7 @@ export function FitnessChart({ series, projection = [], range = '3m', events = [
     };
     // Readiness: worked out for every day on the current calibration (it is never stored), on its own 0–100 scale.
     if (has('readiness')) {
-      const rs = new Map(readinessSeries(data.wellness, series, data.rides, histDates[0], histDates[histDates.length - 1]).map((r) => [r.date, r]));
+      const rs = new Map(readinessSeries(data.wellness, series, loadsOf(data.rides), histDates[0], histDates[histDates.length - 1]).map((r) => [r.date, r]));
       const vals = [...histDates.map((d) => rs.get(d)?.score ?? null), ...Array(all.length - n).fill(null)];
       lines.push({ name: 'readiness', group: 'readiness', color: 'var(--accent)', values: vals, width: 2, scale: 'own', scaleKey: 'readiness', ownRange: [0, 100], ownBands: has('form') ? undefined : READINESS_BANDS,
         explain: GLOSSARY.readiness.short, format: (v) => { const b = v >= 65 ? 'go' : v >= 50 ? 'ease' : v >= 35 ? 'easy' : 'rest'; return `${Math.round(v)} (${BAND_NAME[b]})`; } });
@@ -159,7 +170,7 @@ export function FitnessChart({ series, projection = [], range = '3m', events = [
         lines.push({ name: label, group: label, color, values: place(raw), dots: true, opacity: 0.6, scale: 'own', scaleKey: key, unit, format });
         if (raw.filter((v) => v != null).length >= 3) lines.push({ name: `${label}, 5-ride average`, group: `${label} average`, color, values: place(rollingMean(raw, 5)), width: 2, scale: 'own', scaleKey: key, unit, format, connectGaps: true });
       };
-      if (has('efficiency')) aero('efficiency', 'efficiency', 'var(--z3)', (p) => p.ef, 'W/beat', (v) => v.toFixed(2));
+      if (has('efficiency')) aero('efficiency', 'watts per heartbeat', 'var(--z3)', (p) => p.ef, 'W/beat', (v) => v.toFixed(2));
       if (has('drift')) aero('drift', 'drift', 'var(--z4)', (p) => p.drift, '%', (v) => v.toFixed(1));
     }
   }
@@ -168,7 +179,7 @@ export function FitnessChart({ series, projection = [], range = '3m', events = [
   const ridesOn = new Map<string, Ride[]>();
   for (const r of data?.rides ?? []) { const l = ridesOn.get(r.date) ?? []; l.push(r); ridesOn.set(r.date, l); }
   const suffix = (i: number) => {
-    if (i >= n) return ' · planned';
+    if (i >= n) return ` · planned${data && loadUnknownOn(dates[i], data.planned, data.mine, data.rider) ? `; the Ramp Test’s ${midSentence(metricNames().load)} is not known yet` : ''}`;
     if (!data) return '';
     const d = dates[i];
     const today = (ridesOn.get(d) ?? []).map((r) => `${r.name}, ${dur(r.seconds)}`).join('; ');
@@ -180,8 +191,8 @@ export function FitnessChart({ series, projection = [], range = '3m', events = [
       series={lines}
       xLabels={dates}
       xTick={(d, i) => (i === 0 || i === all.length - 1 || (i % step === 0 && i < all.length - step / 2)) ? fmt(d) : null}
-      yTitle="training load points"
-      bands={has('form') ? FORM_BANDS : []}
+      yTitle={`${midSentence(metricNames().load)} points`}
+      bands={has('form') ? formBands() : []}
       markers={markers}
       height={height}
       fmtX={fmtDay}

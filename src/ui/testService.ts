@@ -3,7 +3,7 @@
  * heart rate from a test, and it is saved and sent to Intervals.icu exactly as
  * Save in Settings does it. Also the "re-send this week's rides" offer.
  */
-import { db, saveProfile, setSetting, type ChangeWhy } from '../data/db';
+import { saveProfile, setSetting, type ChangeWhy, riderProfile } from '../data/db';
 import { addDays, today } from '../engine/load';
 import type { PlannedWorkout, Profile, Workout } from '../engine/types';
 import { garminSendable } from '../engine/workout';
@@ -40,7 +40,7 @@ export interface BreathPatch { vt1Ve?: number; vt2Ve?: number; pcts?: number[]; 
  * thresholds and table: saved, and the power and heart-rate tables sent to
  * Intervals.icu (breathing stays in Antogo; Intervals.icu has no breathing zones).
  */
-export async function applyZones(powerTops?: number[], hrTops?: number[], breath?: BreathPatch): Promise<{ ok: boolean; text: string }> {
+export async function applyZones(powerTops?: number[], hrTops?: number[], breath?: BreathPatch, from: ChangeWhy['breath'] = 'test'): Promise<{ ok: boolean; text: string }> {
   const patch: Partial<Profile> = {
     ...(powerTops ? { powerZoneMode: 'abs' as const, powerZoneWatts: powerTops } : {}),
     ...(hrTops ? { hrZoneMode: 'abs' as const, hrZoneTops: hrTops } : {}),
@@ -48,7 +48,7 @@ export async function applyZones(powerTops?: number[], hrTops?: number[], breath
   };
   const words = [powerTops ? 'the power zones' : '', hrTops ? 'the heart-rate zones' : '', breath && (breath.pcts || breath.tops || breath.vt2Ve) ? 'the breathing zones' : ''].filter(Boolean);
   const what = words.length > 1 ? `${words.slice(0, -1).join(', ')} and ${words[words.length - 1]}` : words[0] ?? 'nothing';
-  return applyNumbers(patch, what);
+  return applyNumbers(patch, what, { breath: from });
 }
 
 /** A breathing patch as profile fields: thresholds stamped with today's date, the table as shares of VT2 or in L/min. */
@@ -64,7 +64,7 @@ export function breathProfile(b?: BreathPatch): Partial<Profile> {
 
 /** Save numbers on the profile, freshen the coach's note, and send them to Intervals.icu, saying what happened as Settings does. */
 export async function applyNumbers(change: Partial<Profile>, what: string, why?: ChangeWhy): Promise<{ ok: boolean; text: string }> {
-  const before = await db.profile.get('me');
+  const before = await riderProfile();
   if (!before) return { ok: false, text: 'No profile on this device yet.' };
   const next: Profile = { ...before, ...change };
   await saveProfile(next, why, before);
@@ -72,7 +72,8 @@ export async function applyNumbers(change: Partial<Profile>, what: string, why?:
   void startChangeOver().catch(() => {});
   notify();
   const c = await credentials();
-  if (!c?.apiKey) return { ok: true, text: `Saved: ${what}. Connect Intervals.icu in Settings to send it there too.` };
+  // Antogo stands alone: a service the rider has not connected is not offered after each save (24 Dec 2026).
+  if (!c?.apiKey) return { ok: true, text: `Saved: ${what}.` };
   try {
     await pushAthleteNumbers(c, numbersToPush(next));
     return { ok: true, text: `Saved, and sent to Intervals.icu: ${what}. Workouts sent to your devices and Intervals.icu now use it.` };
@@ -94,7 +95,7 @@ export function sentRidesAhead(planned: PlannedWorkout[], mine: Workout[], on = 
 export async function resendRides(items: Array<{ p: PlannedWorkout; w: Workout }>): Promise<{ ok: boolean; text: string }> {
   const c = await credentials();
   if (!c) return { ok: false, text: 'Connect Intervals.icu in Settings to send rides to your devices.' };
-  const profile = await db.profile.get('me');
+  const profile = await riderProfile();
   let sent = 0;
   try {
     for (const { p, w } of items) { await sendPlanned(c, p, w, profile ?? undefined); sent++; }

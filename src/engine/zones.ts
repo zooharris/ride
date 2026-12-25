@@ -3,8 +3,8 @@ import type { Basis, Profile } from './types';
 export interface Zone {
   n: number;           // 1..7
   name: string;
-  low: number;         // fraction of threshold, inclusive
-  high: number;        // fraction of threshold, exclusive (Infinity for the top)
+  low: number;         // fraction of threshold where the zone begins
+  high: number;        // fraction of threshold where it ends (Infinity for the top); which zone a reading there is in: zoneAt
 }
 
 /** Coggan power zones as fractions of FTP: the standard ladder, and the fallback when a rider has set none. */
@@ -15,7 +15,7 @@ export const POWER_ZONES: Zone[] = [
   { n: 4, name: 'Threshold',     low: 0.90, high: 1.05 },
   { n: 5, name: 'VO2max',        low: 1.05, high: 1.20 },
   { n: 6, name: 'Anaerobic',     low: 1.20, high: 1.50 },
-  { n: 7, name: 'Neuromuscular', low: 1.50, high: Infinity },
+  { n: 7, name: 'Sprint', low: 1.50, high: Infinity },
 ];
 
 /**
@@ -33,7 +33,7 @@ export const HR_ZONES: Zone[] = [
   { n: 4, name: 'Threshold',     low: 0.94, high: 1.00 },
   { n: 5, name: 'VO2max',        low: 1.00, high: 1.06 },
   { n: 6, name: 'Anaerobic',     low: 1.06, high: 1.10 },
-  { n: 7, name: 'Neuromuscular', low: 1.10, high: Infinity },
+  { n: 7, name: 'Sprint', low: 1.10, high: Infinity },
 ];
 
 /**
@@ -91,15 +91,36 @@ export function ladderFor(standard: Zone[], threshold: number, mode: ZoneMode | 
   return standard;
 }
 
-/** The inclusive top of a zone in the threshold's unit: the last whole watt or beat that is still inside it. */
+/**
+ * The one rule for a zone's boundary (23 Dec 2026), for watts and for beats a minute. A zone's top is the last whole
+ * watt or beat inside it, and the next zone begins one above: with an FTP of 200, zone 1 ends at 110 W and zone 2 begins
+ * at 111. The zone table (tableOf), the tops sent to other platforms (ladderTops) and everything that says which zone a
+ * reading is in (zoneAt) follow it, so 110 W is in zone 1 everywhere. This is the inclusive top in the threshold's unit.
+ */
 export function topOf(zone: Zone, threshold: number): number {
   return Math.floor(zone.high * threshold + 1e-6);
+}
+
+/** The zone (1..7) a reading in watts or beats a minute is in, by the zone table: taken to the whole number it is shown as. */
+export function zoneAt(value: number, threshold: number, zones: Zone[]): number {
+  const v = Math.round(value);
+  for (const z of zones) if (!isFinite(z.high) || v <= topOf(z, threshold)) return z.n;
+  return zones.length;
+}
+
+/** The same rule as edges for an unrounded reading: from halfway above the last top to halfway above its own (low inside, high outside). */
+export function zoneEdges(zones: Zone[], threshold: number): Array<{ low: number; high: number }> {
+  const above = (z: Zone) => (isFinite(z.high) ? topOf(z, threshold) + 0.5 : Infinity);
+  return zones.map((z, i) => ({ low: i ? above(zones[i - 1]) : 0, high: above(z) }));
 }
 
 /** The zone tops of a ladder in the threshold's unit (watts or bpm), inclusive. */
 export function ladderTops(zones: Zone[], threshold: number): number[] {
   return zones.slice(0, 6).map((z) => topOf(z, threshold));
 }
+
+/** Heart-rate zone tops as a table of them shows: none above the rider's max heart rate. */
+export const hrTopsShown = (zones: Zone[], p: Parameters<typeof hrCeiling>[0], threshold = p.lthr): number[] => ladderTops(zones, threshold).map((t) => Math.min(t, hrCeiling(p, threshold) || Infinity));
 
 /** The zone tops of a ladder in whole percent of threshold. */
 export function ladderPcts(zones: Zone[]): number[] {
@@ -132,22 +153,33 @@ export function footHrZones(p: FootHrFields): Zone[] {
   return ladderFor(HR_ZONES, footLthr(p), p.footHrZoneMode, p.footHrZonePcts, p.footHrZoneTops);
 }
 
-/** Both ladders a ride is judged on. */
-export interface Ladders { hr: Zone[]; power: Zone[] }
-export function rideLadders(p: PowerFields & RideHrFields): Ladders {
-  return { hr: rideHrZones(p), power: ridePowerZones(p) };
+/**
+ * The rider's max heart rate where it limits zones and targets (24 Dec 2026): 0 when it is not known, and when it is not
+ * above the threshold, since one of the two is then wrong and nothing can be cut to fit it (Settings accepts no such pair).
+ */
+export const hrCeiling = (p: Pick<Profile, 'lthr'> & Partial<Pick<Profile, 'maxHr' | 'unsure'>>, threshold = p.lthr): number =>
+  (p.maxHr && p.maxHr > threshold && !(p.unsure?.maxHr && !p.unsure.maxHr.estimate) ? p.maxHr : 0);
+
+/** Both ladders a ride is judged on. `hrMax`: max heart rate as a share of threshold, which no heart-rate target passes. */
+export interface Ladders { hr: Zone[]; power: Zone[]; hrMax?: number }
+export function rideLadders(p: PowerFields & RideHrFields & Partial<Pick<Profile, 'maxHr' | 'unsure'>>): Ladders {
+  const max = hrCeiling(p);
+  return { hr: rideHrZones(p), power: ridePowerZones(p), ...(max ? { hrMax: max / p.lthr } : {}) };
 }
 
 export function zonesFor(basis: Basis, hr: Zone[] = HR_ZONES, power: Zone[] = POWER_ZONES): Zone[] {
   return basis === 'power' ? power : hr;
 }
 
-/** Zone number (1..7) for an intensity expressed as a fraction of FTP, on the given ladder. */
+/**
+ * Zone number (1..7) for a planned step's intensity, a fraction of FTP, on the given ladder. A step that begins where two
+ * zones meet belongs to the upper one: 90 to 105% is threshold. For a reading in watts or beats, use zoneAt.
+ */
 export function powerZone(intensity: number, zones: Zone[] = POWER_ZONES): number {
   return zoneOf(zones, intensity);
 }
 
-/** Zone number (1..7) for a heart rate expressed as a fraction of threshold, on the given ladder. */
+/** The same for a planned heart rate, a fraction of threshold. */
 export function hrZone(intensity: number, zones: Zone[] = HR_ZONES): number {
   return zoneOf(zones, intensity);
 }
@@ -195,6 +227,35 @@ export function powerToHrFraction(powerFraction: number, hr: Zone[] = HR_ZONES, 
   return round3(hz.low + t * (hiHigh - hz.low));
 }
 
+/** The least a heart-rate range spans, as a share of threshold heart rate: about 5 beats for most riders, the smallest change that can be ridden to. */
+export const HR_LEAST = 0.03;
+/** The least a breathing range spans, as a share of the second breathing threshold. */
+export const BREATH_LEAST = 0.03;
+
+/**
+ * A step's heart-rate range, as shares of threshold heart rate, from its power range (Build 2, 23 Dec 2026): each end
+ * carried through the zones as before, then never narrower than a third of the rider's own zone its middle is in, nor
+ * than HR_LEAST. A power range that spans little of a zone would otherwise be two or three beats wide. `most`: the
+ * rider's max heart rate as a share of threshold, where it is known.
+ */
+export function hrShares(lo: number, hi: number, hr: Zone[] = HR_ZONES, power: Zone[] = POWER_ZONES, most = Infinity): { lo: number; hi: number } {
+  const a = powerToHrFraction(lo, hr, power), b = powerToHrFraction(hi, hr, power), mid = (a + b) / 2;
+  const at = hr.findIndex((z) => mid < z.high), z = hr[at < 0 || at > 5 ? 5 : Math.max(1, at)];
+  const least = Math.max(HR_LEAST, (z.high - z.low) / 3);
+  const s = b - a >= least ? { lo: a, hi: b } : { lo: mid - least / 2, hi: mid + least / 2 };
+  // Nothing asks for more than the rider's max heart rate: the range ends there, and keeps its least width below it.
+  return s.hi <= most ? s : { lo: Math.min(s.lo, most - least), hi: most };
+}
+/** A ceiling in heart rate ("up to"), as a share of threshold, from one in power: never above the rider's max. */
+export const hrTopShare = (hi: number, l: Partial<Ladders> = {}): number => Math.min(powerToHrFraction(hi, l.hr, l.power), l.hrMax ?? Infinity);
+
+/** The same in beats a minute, as every screen shows it. */
+export function hrRangeOf(lo: number, hi: number, profile: Profile): { low: number; high: number } {
+  const l = rideLadders(profile), s = hrShares(lo, hi, l.hr, l.power, l.hrMax);
+  const low = Math.round(s.lo * profile.lthr);
+  return { low, high: Math.max(Math.round(s.hi * profile.lthr), low + 1) };
+}
+
 /**
  * The inverse, for scoring a ride by heart rate: a fraction of threshold heart
  * rate as the power fraction it costs. Piecewise linear through the zone
@@ -223,33 +284,49 @@ function hrToPowerPoints(hr: Zone[], power: Zone[]): Array<[number, number]> {
   return pts;
 }
 
-export interface ZoneRow { zone: Zone; low: number; high: number | null }
+/** `empty`: the whole zone lies above the rider's max heart rate, so no beat is ever in it. */
+export interface ZoneRow { zone: Zone; low: number; high: number | null; empty?: true }
 
-/** Absolute zone boundaries of a ladder for a threshold, in that threshold's unit. */
-export function tableOf(zones: Zone[], threshold: number): ZoneRow[] {
-  return zones.map((zone, i) => ({
-    zone,
-    low: i === 0 ? 0 : topOf(zones[i - 1], threshold) + 1,
-    high: isFinite(zone.high) ? topOf(zone, threshold) : null,
-  }));
+/**
+ * Absolute zone boundaries of a ladder for a threshold, in that threshold's unit. With a max heart rate, no zone is shown
+ * passing it (24 Dec 2026): the one it falls in ends there, and any above is empty. Which zone a beat is in, and what a
+ * ride scores, do not depend on it, so nothing already recorded changes.
+ */
+export function tableOf(zones: Zone[], threshold: number, max = 0): ZoneRow[] {
+  return zones.map((zone, i) => {
+    const low = i === 0 ? 0 : topOf(zones[i - 1], threshold) + 1, high = isFinite(zone.high) ? topOf(zone, threshold) : null;
+    if (!(max > threshold)) return { zone, low, high };
+    return low > max ? { zone, low, high, empty: true as const } : { zone, low, high: high == null ? max : Math.min(high, max) };
+  });
+}
+
+/**
+ * The tops of heart-rate zones 1 to 6 as another platform takes them: rising, and all below the max heart rate sent with
+ * them. The rider's own where they are already; else zones 5 and 6 are brought under it; undefined where there is no room.
+ */
+export function hrTopsUnder(tops: number[], max: number): number[] | undefined {
+  if (!(max > 0) || tops[5] < max) return tops;
+  const t = [...tops.slice(0, 4), Math.min(tops[4], max - 2), Math.min(tops[5], max - 1)];
+  return validTops(t) ? t : undefined;
 }
 
 /** Absolute zone boundaries for the profile, in watts or bpm (riding). */
 export function zoneTable(profile: Profile, basis: Basis): ZoneRow[] {
-  return basis === 'power' ? tableOf(ridePowerZones(profile), profile.ftp) : tableOf(rideHrZones(profile), profile.lthr);
+  return basis === 'power' ? tableOf(ridePowerZones(profile), profile.ftp) : tableOf(rideHrZones(profile), profile.lthr, hrCeiling(profile));
 }
 
 /** Absolute heart-rate zone boundaries on foot, in bpm. */
 export function footZoneTable(profile: Profile): ZoneRow[] {
-  return tableOf(footHrZones(profile), footLthr(profile));
+  return tableOf(footHrZones(profile), footLthr(profile), hrCeiling(profile, footLthr(profile)));
 }
 
 export function wattsFor(profile: Profile, intensity: number): number {
   return Math.round(intensity * profile.ftp);
 }
 
+/** The beats an easy step stays under: rounded down, as the zone table's tops are, and never past the rider's max heart rate. */
 export function bpmFor(profile: Profile, powerIntensity: number): number {
-  return Math.round(powerToHrFraction(powerIntensity, rideHrZones(profile), ridePowerZones(profile)) * profile.lthr);
+  return Math.floor(hrTopShare(powerIntensity, rideLadders(profile)) * profile.lthr + 1e-6);
 }
 
 function round3(n: number): number {
@@ -265,7 +342,10 @@ function round5(n: number): number {
 /** The breathing zones' names: below and up to the first threshold, between the two, just above the second, and the top. */
 export const BREATH_ZONE_NAMES = ['Easy', 'Endurance', 'Tempo', 'Above threshold', 'Max'] as const;
 
-/** One breathing zone in litres a minute: low inclusive, high exclusive (Infinity for zone 5). */
+/**
+ * One breathing zone in litres a minute, from where the one below ends to its own top (Infinity for zone 5). The top, to
+ * a tenth of a litre, is inside the zone, as in the power and heart-rate tables; the next begins a tenth above (breathFrom).
+ */
 export interface BreathZone { n: number; name: string; low: number; high: number }
 
 /** Four tops that go up, every one positive. */
@@ -307,10 +387,14 @@ export function breathZones(p: Pick<Profile, 'vt1Ve' | 'vt2Ve' | 'breathZoneMode
   return BREATH_ZONE_NAMES.map((name, i) => ({ n: i + 1, name, low: i === 0 ? 0 : Math.round(tops![i - 1] * 10) / 10, high: i < 4 ? Math.round(tops![i] * 10) / 10 : Infinity }));
 }
 
-/** The zone a ventilation falls in (1-5), or undefined with no table. */
+/** The first tenth of a litre inside a breathing zone, as the zone table shows it. */
+export const breathFrom = (z: BreathZone): number => (z.n === 1 ? 0 : Math.round(z.low * 10 + 1) / 10);
+
+/** The zone a ventilation falls in (1-5) by the zone table, taken to a tenth of a litre; undefined with no table. */
 export function breathZoneOf(ve: number, zones: BreathZone[] | undefined): number | undefined {
   if (!zones) return undefined;
-  return zones.find((z) => ve >= z.low && ve < z.high)?.n ?? 5;
+  const v = Math.round(ve * 10) / 10;
+  return zones.find((z) => v <= z.high)?.n ?? 5;
 }
 
 // ---- riding by breathing (Step 5, 11 Nov 2026) --------------------------------
@@ -368,16 +452,21 @@ export function breathTargetOf(lo: number, hi: number, noFloor: boolean, profile
   const zones = breathZones(profile);
   if (!zones || !profile.vt2Ve) return undefined;
   const power = ridePowerZones(profile);
-  const vLo = noFloor ? 0 : powerToVe(lo, power, zones), vHi = powerToVe(hi, power, zones);
+  let vLo = noFloor ? 0 : powerToVe(lo, power, zones), vHi = powerToVe(hi, power, zones);
+  // Never narrower than a third of the breathing zone its middle is in, nor than BREATH_LEAST, as a heart-rate range is (Build 2, 23 Dec 2026).
+  if (!noFloor) {
+    const at = zones[Math.max(1, Math.min(3, (breathZoneOf((vLo + vHi) / 2, zones) ?? 1) - 1))];
+    const least = Math.max(BREATH_LEAST * profile.vt2Ve, (at.high - at.low) / 3), m = (vLo + vHi) / 2;
+    if (vHi - vLo < least) { vLo = Math.max(0, Math.round((m - least / 2) * 10) / 10); vHi = Math.round((m + least / 2) * 10) / 10; }
+  }
   const pct = (v: number) => Math.round((v / profile.vt2Ve!) * 100);
   const mid = noFloor ? vHi * 0.97 : (vLo + vHi) / 2;
   return { lo: vLo, hi: vHi, loPct: pct(vLo), hiPct: pct(vHi), ceiling: noFloor, zone: breathZoneOf(mid, zones) ?? 1 };
 }
 
-/** The words for a breathing target, share first: "78–92% · 31–37 L/min", "under 70% · 28 L/min", "85% · 34 L/min". */
+/** The words for a breathing target, share first: "78–92% · 31–37 L/min", "under 70% · 28 L/min". */
 export function breathTargetWords(t: BreathTarget): string {
   const L = (v: number) => Math.round(v);
   if (t.ceiling) return `under ${t.hiPct}% · ${L(t.hi)} L/min`;
-  if (t.loPct === t.hiPct) return `${t.hiPct}% · ${L(t.hi)} L/min`;
   return `${t.loPct}–${t.hiPct}% · ${L(t.lo)}–${L(t.hi)} L/min`;
 }

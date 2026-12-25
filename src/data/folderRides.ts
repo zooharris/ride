@@ -1,4 +1,5 @@
-import { db, getSetting, setSetting } from './db';
+import { db, getSetting, setSetting, riderProfile } from './db';
+import { inBackground } from './background';
 import { FolderFault, type FolderStore } from './folder/store';
 
 /**
@@ -113,7 +114,7 @@ export function ridesPass(store: FolderStore, onChanged: () => void = () => {}):
       if (fresh.length) {
         const { readActivityFile, NOT_ACTIVITY } = await import('../import/readers');
         const { addActivity } = await import('../import/importer');
-        const p = (await db.profile.get('me')) ?? undefined;
+        const p = (await riderProfile()) ?? undefined;
         for (const [name, path] of fresh.slice(0, PER_PASS)) {
           let bytes: Uint8Array | null;
           try { bytes = await store.readBytes(path); }
@@ -134,12 +135,13 @@ export function ridesPass(store: FolderStore, onChanged: () => void = () => {}):
       }
       await setSetting(KEPT, { names: kept.names, seen: [...seen] });
       if (added.length) {
-        // Worked out and scored in the background, matched to planned sessions, and made one with any second copy.
+        // Worked out and scored in the background, made one with any second copy, and only then matched to planned
+        // sessions (24 Dec 2026): matched first, a second copy could complete another session planned that day.
         const { pairAdded, mergeFileCopies } = await import('../import/importer');
         const { startChangeOver } = await import('../sync/syncService');
-        await pairAdded(added).catch(() => undefined);
         await mergeFileCopies().catch(() => undefined);
-        void startChangeOver().catch(() => undefined);
+        await pairAdded(added).catch(() => undefined);
+        inBackground(startChangeOver);
         onChanged();
       }
       const left = { toSend: Math.max(0, owed.length - sent) + Math.max(0, unnamed.length - toName.length), toTake: Math.max(0, fresh.length - handled - waiting) };

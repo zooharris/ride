@@ -222,17 +222,17 @@ export async function folderCheck(store: FolderStore): Promise<CheckStep[]> {
   const file = `${CHECKS_DIR}/${me}.txt`;
   const text = checkText(me, await deviceName());
   const say = (step: CheckStep['step'], ok: boolean, words: string) => { out.push({ step, ok, words }); return ok; };
-  const why = (e: unknown) => (e as Error).message || 'no reason given';
-  try { await store.write(file, text); say('write', true, 'A file was written to the folder.'); }
-  catch (e) { say('write', false, `A file could not be written to the folder: ${why(e)}`); return out; }
+  const why = (e: unknown) => (e as Error).message || 'No reason was given.';
+  try { await store.write(file, text); say('write', true, 'A file was written to the folder you chose.'); }
+  catch (e) { say('write', false, `A file could not be written to the folder you chose. ${why(e)}`); return out; }
   try { say('read', (await store.read(file)) === text, (await store.read(file)) === text ? 'It was read back unchanged.' : 'It read back differently from what was written.'); }
   catch (e) { say('read', false, `It could not be read back: ${why(e)}`); }
   let listed: string[] = [];
-  try { listed = (await store.list(CHECKS_DIR)).map((e) => e.name); say('list', listed.includes(`${me}.txt`), listed.includes(`${me}.txt`) ? 'It shows in the folder\'s list of files.' : 'It does not show in the folder\'s list of files.'); }
-  catch (e) { say('list', false, `The folder's files could not be listed: ${why(e)}`); }
+  try { listed = (await store.list(CHECKS_DIR)).map((e) => e.name); say('list', listed.includes(`${me}.txt`), listed.includes(`${me}.txt`) ? 'It is in the list of files in the folder you chose.' : 'It is not in the list of files in the folder you chose.'); }
+  catch (e) { say('list', false, `The files in the folder you chose could not be listed. ${why(e)}`); }
   if (store.reopen) {
-    try { await store.reopen(); say('hold', (await store.read(file)) === text, 'This device kept hold of the folder, as it must between one opening of the app and the next.'); }
-    catch (e) { say('hold', false, `This device could not take hold of the folder again: ${why(e)} It would have to be chosen afresh each time the app opens.`); }
+    try { await store.reopen(); say('hold', (await store.read(file)) === text, 'This device kept its access to the folder you chose, as it must between one opening of the app and the next.'); }
+    catch (e) { say('hold', false, `This device could not open the folder you chose a second time. ${why(e)} You would have to choose it each time the app opens.`); }
   }
   const others = listed.filter((n) => n !== `${me}.txt` && /\.txt$/.test(n)).map((n) => n.replace(/\.txt$/, ''));
   const known = new Map(((await folderState()).devices ?? []).map((d) => [d.id, d.name]));
@@ -242,6 +242,6 @@ export async function folderCheck(store: FolderStore): Promise<CheckStep[]> {
     try { name = checkName(await store.read(`${CHECKS_DIR}/${id}.txt`)); } catch { /* not here yet: named as last known */ }
     named.push({ id, name: name ?? known.get(id) });
   }
-  say('others', true, others.length ? `Seen here from your other devices: ${devicesWords(named)}.` : 'No other device has checked this folder yet. Run the check there too, then here again, to see each other.');
+  say('others', true, others.length ? `Seen here from your other devices: ${devicesWords(named)}.` : 'No other device has checked the folder you chose yet. Run the check on another device too, and then here again, so that each shows the other.');
   return out;
 }

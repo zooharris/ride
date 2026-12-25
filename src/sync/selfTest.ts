@@ -1,3 +1,4 @@
+import { plural } from '../engine/plural';
 import type { IntervalsCredentials } from './intervals';
 import { BACKUP_DATE, createEvent, createManualActivity, deleteActivity, deleteEvent, fetchPowerCurve, fetchRides, fetchStreams, fetchWellness, pushAthleteNumbers, readBackupNote, testConnection } from './intervals';
 import { addDays, today } from '../engine/load';
@@ -33,7 +34,7 @@ export async function runSelfTest(c: IntervalsCredentials, onStep: (r: CheckResu
     const withGps = rides.filter((r) => r.distanceM && r.sport === 'ride');
     rideId = (withGps[0] ?? rides.find((r) => r.sport === 'ride') ?? rides[0])?.id ?? null;
     const kinds = Object.entries(rides.reduce<Record<string, number>>((m, r) => ({ ...m, [r.sport]: (m[r.sport] ?? 0) + 1 }), {})).map(([k, n]) => `${n} ${k}`).join(', ');
-    return rides.length ? `${rides.length} activities: ${kinds}.` : 'No activities in the last 90 days; the recording checks below are skipped.';
+    return rides.length ? `${plural(rides.length, 'activity', 'activities')}: ${kinds}.` : 'No activities in the last 90 days; the recording checks below are skipped.';
   });
   await step('Recording streams for the latest ride', async () => {
     if (!rideId) return 'Skipped: no ride to read.';
@@ -46,12 +47,12 @@ export async function runSelfTest(c: IntervalsCredentials, onStep: (r: CheckResu
     const pc = await fetchPowerCurve(c, addDays(t, -90), t);
     if (!pc.length) return 'Reached, but empty: Intervals.icu has no power data in the last 90 days.';
     const at = (sec: number) => pc.find((p) => p.seconds === sec)?.watts;
-    return `${pc.length} points. Best 5 s ${at(5) ?? '–'} W, 1 min ${at(60) ?? '–'} W, 5 min ${at(300) ?? '–'} W, 20 min ${at(1200) ?? '–'} W.`;
+    return `${plural(pc.length, 'point')}. Best 5 s ${at(5) ?? '–'} W, 1 min ${at(60) ?? '–'} W, 5 min ${at(300) ?? '–'} W, 20 min ${at(1200) ?? '–'} W.`;
   });
   await step('Wellness (last 30 days)', async () => {
     const w = await fetchWellness(c, addDays(t, -30), t);
     const n = (k: 'hrv' | 'restingHr' | 'sleepSeconds') => w.filter((d) => d[k] != null).length;
-    return w.length ? `${w.length} days; HRV on ${n('hrv')}, resting HR on ${n('restingHr')}, sleep on ${n('sleepSeconds')}.` : 'Reached, but empty: nothing is writing wellness to Intervals.icu, so readiness falls back to form alone.';
+    return w.length ? `${plural(w.length, 'day')}; HRV on ${n('hrv')}, resting HR on ${n('restingHr')}, sleep on ${n('sleepSeconds')}.` : 'Reached, but empty: nothing is writing wellness to Intervals.icu, so readiness falls back to form alone.';
   });
   await step('Pushing your numbers to Intervals.icu', async () => {
     if (!numbers) return 'Skipped: could not read them first.';

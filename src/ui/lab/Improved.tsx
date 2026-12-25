@@ -176,7 +176,7 @@ export function ImprovedPage({ L }: { L: LabData }) {
         <p class="lc-lead"><b style={`color:${headColor}`}>{head}</b> {lead}</p>
         <How>
           The period chosen at the top is set against the same length of time just before it, on four kinds of evidence. Each line gives the figure before, the figure now and the change, in its own unit.
-          {' '}<b>“Counts beyond”</b> is the size a change must pass before it is called improved or slipped. It is worked from your own riding: how much your efforts of that kind vary from one to the next, and how many there are, so a difference that chance alone could produce is marked Held. It is never less than a power meter or a heart strap can tell apart ({Math.round(IMPROVED.floorPower * 1000) / 10}% of power, {IMPROVED.floorBeats} beat, {IMPROVED.floorPoints} point, {IMPROVED.floorRepeat}%).
+          {' '}<b>“Counts beyond”</b> is the size a change must pass before it is called improved or slipped. It is worked from your own riding: how much your efforts of that kind vary from one to the next, and how many there are, so a difference that chance alone could produce is marked Held. It is never less than a power meter or a heart-rate sensor can tell apart ({Math.round(IMPROVED.floorPower * 1000) / 10}% of power, {IMPROVED.floorBeats} beat, {IMPROVED.floorPoints} point, {IMPROVED.floorRepeat}%).
           {' '}<b>Power you can hold</b> is the average of your {IMPROVED.best} best rides at each length; its spread is that of your {IMPROVED.spreadOf} best before. <b>What the same work costs</b> uses steady riding only, read from two minutes in, in the first hour and a half of a ride, with each effort set to the same power. <b>How you last</b> needs rides long enough to hold a 20-minute effort after an hour’s worth of work. <b>The same thing, done again</b> counts a workout your calendar ties to rides in both periods, and rides alike in place, length and effort; never rides matched by name.
           {' '}A line with too few efforts says so and is left out of the answer.
         </How>
@@ -186,7 +186,7 @@ export function ImprovedPage({ L }: { L: LabData }) {
       {!repeats && <div class="lc-deep"><button class="lnk" onClick={showRepeats}>Every repeated workout and ride, and two efforts displayed over each other ›</button></div>}
       <Figures name={`Have I improved ${L.from} to ${L.to}`} head={['Evidence', `Before (${R.before.from} to ${R.before.to})`, `Now (${R.now.from} to ${R.now.to})`, 'Change', 'Counts beyond', 'Reading', 'Rests on']}
         rows={R.lines.flatMap((l) => { const f = figures(l); const row = [NAME[l.key], f?.before ?? '', f?.now ?? '', f?.change ?? '', f?.beyond ?? '', CHIP[l.reading], rests(l, R.comparable)];
-          return l.key === 'power' ? [row, ...(l.lengths ?? []).map((x) => [`Power, ${lengthName(x.seconds, true)}`, x.before != null ? `${Math.round(x.before)} W` : '', x.now != null ? `${Math.round(x.now)} W` : '', x.change != null ? `${Math.round(x.change)} W` : '', x.beyond != null ? `${Math.max(1, Math.round(x.beyond))} W` : '', CHIP[x.reading], `${x.nNow} rides now, ${x.nBefore} before`])] : [row]; })} />
+          return l.key === 'power' ? [row, ...(l.lengths ?? []).map((x) => [`Power, ${lengthName(x.seconds, true)}`, x.before != null ? `${Math.round(x.before)} W` : '', x.now != null ? `${Math.round(x.now)} W` : '', x.change != null ? `${Math.round(x.change)} W` : '', x.beyond != null ? `${Math.max(1, Math.round(x.beyond))} W` : '', CHIP[x.reading], `${plural(x.nNow, 'ride')} now, ${x.nBefore} before`])] : [row]; })} />
       <div class="lc-up"><a class="lb-jump" href="#/insights/fitter">What does this mean? Am I getting fitter?</a></div>
     </div>
   );
@@ -243,7 +243,7 @@ function Detail({ L, line: l, R, onRepeats, len, onLen }: { L: LabData; line: Im
       {keys}
       <p class="hv-keynote">Each dot is one steady effort, read from two minutes in.</p>
       <Scope label="Heart rate against power in steady riding, before and now" height={H} x0={x0} x1={x1} xTicks={ticks} yUnit="bpm" series={series} snap={judged ? snap : undefined} at={judged ? p : null} onAt={judged ? setAt : undefined} />
-      {judged ? <div class="hv-read" aria-live="polite"><b>At {p} W: {nn} beats now, {nb} before.</b><span>{plural(l.nNow, 'steady effort')} now, {l.nBefore} before. A change counts beyond {beats(Math.max(1, Math.round(l.beyond!)))}. Drag or tap the chart to read another power.</span></div>
+      {judged ? <div class="hv-read" aria-live="polite"><b>At {p} W: {plural(nn, 'beat')} now, {nb} before.</b><span>{plural(l.nNow, 'steady effort')} now, {l.nBefore} before. A change counts beyond {beats(Math.max(1, Math.round(l.beyond!)))}. Drag or tap the chart to read another power.</span></div>
         : <div class="hv-read"><b>{plural(l.nNow, 'steady effort')} now, {l.nBefore} before.</b><span>{IMPROVED.minEfforts} are needed in each period before the two are compared.</span></div>}
       {links}
     </>);

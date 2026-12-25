@@ -1,3 +1,4 @@
+import { leadingWatts, family } from '../../engine/metrics';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { addDays } from '../../engine/load';
 import { inRange } from '../../engine/measures';
@@ -17,7 +18,7 @@ import { differences, firstPair, improvement, improvementWords, nominees, pairKi
 import { findWorkout } from '../store';
 import { improved } from '../../engine/improved';
 import { ImprovedPage } from './Improved';
-import { ridePowerZones } from '../../engine/zones';
+import { ridePowerZones, zoneAt } from '../../engine/zones';
 import { knownFtp } from '../../engine/known';
 import { PedalMap, type PedalRead } from './PedalMap';
 import { readQuery } from '../router';
@@ -125,7 +126,7 @@ export const heartChart: LabChart = {
   id: 'heart', name: 'Heart rate in full', about: 'Zones by week, every ride, and heart rate at steady power.', question: 'fitter', words: 'hr zones bpm lthr max efficiency',
   ready: (L) => {
     const n = L.rides.filter((r) => r.averageHr).length;
-    return n >= 3 ? { state: 'ok' } : n ? { state: 'some', so: `Your data so far: ${plural(n, 'activity', 'activities')} with heart rate` } : { state: 'none', why: 'Needs a heart-rate strap or watch' };
+    return n >= 3 ? { state: 'ok' } : n ? { state: 'some', so: `Your data so far: ${plural(n, 'activity', 'activities')} with heart rate` } : { state: 'none', why: 'Needs activities recorded with heart rate' };
   },
   tile: (L) => {
     const weeks = hrWeeks(L), n = Math.max(1, weeks.length), max = Math.max(1, ...weeks.map((w) => w.seconds.reduce((a, b) => a + b, 0)));
@@ -211,12 +212,12 @@ function BreathPage({ L }: { L: LabData }) {
         ]} />
       </> : null}
       how={<>{!noRamp ? <><b>Your ramp test, at the top,</b> runs across the minutes of the test. The green line is the air you breathed, smoothed over about two minutes so the rise and the bends show; the faint dots are the quarter-minute readings it is smoothed from. The grey steps are the power you rode (or, by the switch, your heart rate). Each threshold is a dot on the green line with a line dropped through the three bars beneath: a solid line for a threshold the test itself read from the bend in your breathing, a dashed one for a threshold placed where the line reaches the rate of air you have set. The bars are your zones laid along the test: as this test suggests, as set now, and as your rides suggest, so you can see in which zone each threshold lands on each. </> : null}<b>{noRamp ? 'The two strips at the top' : 'Where there is no ramp test, two strips'}</b> set your breathing thresholds against your zones. The upper strip is your zones as they stand in Settings. The lower is the same zones as your two breathing thresholds would set them: the first threshold as the top of zone 2, the second as the top of zone 4, the others kept in proportion. The dashed uprights are the thresholds themselves, each placed where your breathing in steady riding reaches the rate of air you set for it. A line joins each boundary to where it would go, and the table gives every figure. “Show the breathing behind this” opens the curve the placing rests on. <b>Beneath it,</b> the plots run across time. {vt1.length || vt2.length ? 'The first plot marks each test that read your breathing thresholds: the power where breathing first quickens, and the power where it runs away. ' : ''}The {vt1.length || vt2.length ? 'second' : 'first'} plot is one point for each ride with a breathing sensor: the air you breathed each minute while riding at 55 to 75% of FTP, and beneath it how many breaths a minute that took.</>}
-      plain={<>Thresholds moving up mean you can ride harder before breathing becomes the limit. Less air for the same endurance power, over weeks, is a sign of a growing aerobic base. A ride needs five minutes at endurance power to give a point.</>}
+      plain={<>Thresholds moving up mean you can ride harder before breathing becomes the limit. Less air for the same endurance power, over weeks, is a sign that your endurance fitness is improving. A ride needs five minutes at endurance power to give a point.</>}
       table={{ name: `Breathing ${L.from} to ${L.to}`, head: ['Date', 'Air at endurance power (L/min)', 'Breaths a minute', 'First threshold (W)', 'Second threshold (W)'], rows: snaps.map((k) => { const dd = addDays(L.from, k); const v = (id: string, n = 1) => M.values(id).get(dd)?.toFixed(n) ?? ''; return [dd, v('veEndurance'), v('breath'), v('vt1', 0), v('vt2', 0)]; }).reverse() }}
       question={{ id: 'fitter', ask: 'Am I getting fitter?' }}
     >
       {noRamp ? <BreathZones L={L} /> : <RampChart L={L} onNone={() => setNoRamp(true)} />}
-      {ve.length > 0 && ve.length < 8 && <p class="lb-note" style="margin:0">The plots below run across time and have few points yet: {plural(ve.length, 'ride')} with the strap in {periodWords(L)} held 5 minutes of steady riding at endurance power, and each gives one point. With so few, they are shown as separate dots, not joined into a line.{vt1.length + vt2.length > 0 ? ' The thresholds plot has a point only for each test that read one.' : ''}</p>}
+      {ve.length > 0 && ve.length < 8 && <p class="lb-note" style="margin:0">The plots below run across time and have few points yet: {plural(ve.length, 'ride')} with the breathing sensor in {periodWords(L)} held 5 minutes of steady riding at endurance power, and each gives one point. With so few, they are shown as separate dots, not joined into a line.{vt1.length + vt2.length > 0 ? ' The thresholds plot has a point only for each test that read one.' : ''}</p>}
       {(vt1.length > 0 || vt2.length > 0) && <div><h3 class="lc-sub">Both thresholds <em>each test that read them</em></h3>
         <Scope label="Breathing thresholds, each test" height={190} x0={0} x1={dayN(L.from, L.to)} xTicks={ticks} yUnit="W"
           series={[{ name: 'Second', kind: 'step', pts: vt2.map(([dd, v]) => [x(dd), v]), color: C.sprint, width: 1.8 }, { name: 'First', kind: 'step', pts: vt1.map(([dd, v]) => [x(dd), v]), color: C.end, width: 1.8 },
@@ -230,14 +231,14 @@ function BreathPage({ L }: { L: LabData }) {
         <Scope label="Hours below, between and above your breathing thresholds, by week" height={200} x0={0} x1={dayN(L.from, L.to)} xTicks={ticks} yUnit="h" yMin={0}
           stack={{ xs: bz.weeks.map((w) => x(w.start) + 3), barW: 5, parts: [{ name: 'Below the first', color: C.end, vals: bz.weeks.map((w) => w.s[0] / 3600) }, { name: 'Between', color: C.thr, vals: bz.weeks.map((w) => w.s[1] / 3600) }, { name: 'Above the second', color: C.sprint, vals: bz.weeks.map((w) => w.s[2] / 3600) }] }} />
         <Legend items={[{ name: 'Below the first threshold', color: C.end, kind: 'block' }, { name: 'Between the two', color: C.thr, kind: 'block' }, { name: 'Above the second', color: C.sprint, kind: 'block' }]} />
-        <p class="lb-note" style="margin:6px 0 0">From {bz.rides} rides read second by second. Each ride is sorted with the thresholds of the newest test on or before it.</p></div>}
+        <p class="lb-note" style="margin:6px 0 0">From {plural(bz.rides, 'ride')} read second by second. Each ride is sorted with the thresholds of the newest test on or before it.</p></div>}
     </ChartShell>
   );
 }
 
 const breathCount = (L: LabData) => readings(L.measures, 'veEndurance') + readings(L.measures, 'breath') / 2 + readings(L.measures, 'vt1') + readings(L.measures, 'vt2');
 export const breathChart: LabChart = {
-  id: 'breathing', name: 'Breathing across the season', about: 'Both thresholds, and the air you breathe at endurance power.', question: 'fitter', words: 'ventilation vt1 vt2 breaths sensor strap',
+  id: 'breathing', name: 'Breathing across the season', about: 'Both thresholds, and the air you breathe at endurance power.', question: 'fitter', words: 'ventilation vt1 vt2 breaths sensor',
   ready: (L) => {
     const n = Math.floor(breathCount(L));
     return n >= 3 ? { state: 'ok' } : n ? { state: 'some', so: `Your data so far: ${plural(n, 'reading')} from rides with a breathing sensor` } : { state: 'none', why: 'Needs a breathing sensor' };
@@ -279,7 +280,7 @@ function PedalPage({ L }: { L: LabData }) {
   const hasMap = cps.length >= 3;
   const [read, setRead] = useState<PedalRead | null>(null);
   const ladder = useMemo(() => ridePowerZones(L.profile), [L.profile]);
-  const zoneOf = (f: number) => { const z = ladder.findIndex((q) => f < q.high); return z < 0 ? Math.min(6, ladder.length - 1) : Math.min(6, z); };
+  const zoneOf = (f: number) => { const ftp = knownFtp(L.profile) ?? 1; return zoneAt(f * ftp, ftp, ladder) - 1; };
   return (
     <ChartShell
       context={<>How you pedal · {periodWords(L)}</>}
@@ -344,7 +345,7 @@ const sameDay = (a?: { id: string }, b?: { id: string }) => !a || !b || a.id ===
 const optionText = (r: Ride) => `${short(r.date)} · ${r.name} · ${hm((r.movingSeconds ?? r.seconds) / 3600)}${r.averagePower ? ` · ${Math.round(r.averagePower)} W` : ''}`;
 
 const allRides = (L: LabData) => L.rides.filter((r) => r.sport === 'ride' && (r.averageHr || r.averagePower)).sort((a, b) => a.date.localeCompare(b.date));
-const effortOf = (r: Ride) => r.normalizedPower || r.averagePower || 0;
+const effortOf = leadingWatts;
 
 /**
  * "Have I improved?" (28 Nov 2026). The page starts from what the rider has done more than once, or from one ride and
@@ -490,7 +491,7 @@ export function RepeatsPanel({ L }: { L: LabData }) {
           <td class="r"><button class={`btn sm${idsOr.includes(r.id) ? ' primary' : ' quiet'}`} aria-pressed={idsOr.includes(r.id)} onClick={() => lay(r.id)}>{idsOr.includes(r.id) ? 'Shown below' : 'Display'}</button></td></tr>)}</tbody>
       </table></div>
       {attempts.length > 12 && <p style="margin:0"><button class="btn sm quiet" onClick={() => setAllRows(!allRows)}>{allRows ? 'Show the newest 12' : `Show all ${attempts.length}`}</button>{!allRows && <span class="lb-note"> The newest 12 are listed; the charts above show every one.</span>}</p>}
-      <p class="lb-note" style="margin:0">Power is normalized power where the ride has it, else average power. Watts per beat is that power over average heart rate: rising across attempts of the same work is fitness. Two attempts are displayed over each other in step 3; press Display on another row to swap it in.</p>
+      <p class="lb-note" style="margin:0">Power is {family() === 'effective' ? 'Effective Power' : 'weighted power'} where the ride has it, else average power. Watts per beat is that power over average heart rate: rising across attempts of the same work is fitness. Two attempts are displayed over each other in step 3; press Display on another row to swap it in.</p>
     </div>}
 
     {!ids ? <div class="lc-deep lc-vs hi-step wait"><h3 class="hi-h"><i>3</i>Two attempts, displayed over each other</h3><p class="lb-note" style="margin:0">{mode === 'ride' ? 'Choose a ride in step 1, then press Compare.' : 'Two rides with power or heart rate are needed to compare.'}</p></div> : <>
@@ -500,9 +501,9 @@ export function RepeatsPanel({ L }: { L: LabData }) {
     </div>
     <ChartShell
       context={<>Two efforts, displayed over each other</>}
-      lead={a && b ? <>{kind === 'same' ? <>The same workout{workoutName ? <>, <b>{workoutName}</b></> : null}, {plural(Math.abs(dayN(a.date, b.date)), 'day')} apart</> : kind === 'alike' ? <>Two rides alike in place, length and effort, {plural(Math.abs(dayN(a.date, b.date)), 'day')} apart</> : <>Two different rides, {short(a.date)} and {short(b.date)} ({differ.join('; ')})</>}{dW != null ? <>: average power {Math.abs(dW) < 1.5 ? 'the same' : `${Math.round(Math.abs(dW))} W ${dW > 0 ? 'higher' : 'lower'}`} the second time</> : null}{dH != null ? <>{dW != null ? ', ' : ': '}average heart rate <b>{Math.abs(dH) < 1 ? 'the same' : `${Math.round(Math.abs(dH))} beats ${dH > 0 ? 'higher' : 'lower'}`}</b></> : null}.</> : <>Choose two rides.</>}
+      lead={a && b ? <>{kind === 'same' ? <>The same workout{workoutName ? <>, <b>{workoutName}</b></> : null}, {plural(Math.abs(dayN(a.date, b.date)), 'day')} apart</> : kind === 'alike' ? <>Two rides alike in place, length and effort, {plural(Math.abs(dayN(a.date, b.date)), 'day')} apart</> : <>Two different rides, {short(a.date)} and {short(b.date)} ({differ.join('; ')})</>}{dW != null ? <>: average power {Math.abs(dW) < 1.5 ? 'the same' : `${Math.round(Math.abs(dW))} W ${dW > 0 ? 'higher' : 'lower'}`} the second time</> : null}{dH != null ? <>{dW != null ? ', ' : ': '}average heart rate <b>{Math.abs(dH) < 1 ? 'the same' : `${plural(Math.round(Math.abs(dH)), 'beat')} ${dH > 0 ? 'higher' : 'lower'}`}</b></> : null}.</> : <>Choose two rides.</>}
       readout={<>
-        <div class="lc-when">{at != null ? `${at} minutes in` : 'The whole of each ride'}</div>
+        <div class="lc-when">{at != null ? `${plural(at, 'minute')} in` : 'The whole of each ride'}</div>
         <Kv rows={[
           { name: a ? `${short(a.date)}` : 'First', value: at != null ? `${pa?.w != null ? `${Math.round(pa.w)} W` : '–'} · ${pa?.hr != null ? `${Math.round(pa.hr)} bpm` : '–'}` : `${a?.averagePower ? `${Math.round(a.averagePower)} W` : '–'} · ${a?.averageHr ? `${Math.round(a.averageHr)} bpm` : '–'}`, color: C.grey, dash: '5 3' },
           { name: b ? `${short(b.date)}` : 'Second', value: at != null ? `${pb?.w != null ? `${Math.round(pb.w)} W` : '–'} · ${pb?.hr != null ? `${Math.round(pb.hr)} bpm` : '–'}` : `${b?.averagePower ? `${Math.round(b.averagePower)} W` : '–'} · ${b?.averageHr ? `${Math.round(b.averageHr)} bpm` : '–'}`, color: C.gold },

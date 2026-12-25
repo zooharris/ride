@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { breathVsNormal, hrDrift, hrVsNormal, powerFade, readActivity, readWords, zoneTime, type ActivityRead } from './reads';
 import { judgeSession } from './sessionVerdict';
-import { powerZone, ridePowerZones } from './zones';
+import { powerZone, ridePowerZones, zoneAt } from './zones';
 import type { Profile, Ride, Workout, WorkoutBlock } from './types';
 
 const profile: Profile = { name: 'Rider', ftp: 200, lthr: 160, maxHr: 185, restingHr: 50, weightKg: 80, basis: 'power', masters: true, units: 'imperial', rideDays: [0, 6], hoursPerWeek: 7 };
@@ -18,7 +18,7 @@ describe('A: Layer 1, what a recording shows', () => {
   it('time in each power zone from the stream against the rider\'s own table', () => {
     const r = rec([1200, 100, 120], [600, 160, 140]);   // 0.50 of FTP (zone 1), 0.80 (zone 3 on the default table)
     const ladder = ridePowerZones(profile);
-    const z = zoneTime(r.time, r.watts, 200, (f) => powerZone(f, ladder), ladder.length)!;
+    const z = zoneTime(r.time, r.watts, (w) => zoneAt(w, 200, ladder), ladder.length)!;
     expect(z[powerZone(0.5, ladder) - 1]).toBe(1200);
     expect(z[powerZone(0.8, ladder) - 1]).toBe(600);
   });
@@ -62,7 +62,7 @@ describe('A: Layer 1, what a recording shows', () => {
   it('a strength session with no recording: load and effort only', () => {
     const r = readActivity(ride({ sport: 'strength', type: 'WeightTraining', seconds: 2700, tss: 35 }), undefined, { profile, effort: 7 });
     expect(r.has.streams).toBe(false);
-    expect(readWords(r, { reads: [] })[0]).toBe('45 min strength session, training load 35 TSS: effort 7/10; no recording beyond its duration and load.');
+    expect(readWords(r, { reads: [] })[0]).toBe('45 min strength session, training load 35: effort 7/10; no recording beyond its duration and load.');
   });
   it('breathing cut at a freeze, and compared with the rider\'s normal', () => {
     const r = rec([3600, 150, 130]);

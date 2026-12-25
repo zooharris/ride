@@ -1,3 +1,5 @@
+import { NOT_KNOWN } from '../engine/known';
+import { hasRidePower, rideUncounted } from '../engine/metrics';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { ComponentChildren } from 'preact';
 import type { ActivityEdit, PlannedWorkout, Ride, SessionKind, Workout } from '../engine/types';
@@ -8,7 +10,7 @@ import { fixWords, validTrim, type Fix } from '../engine/corrections';
 import { getThresholdCtx, thresholdsOf } from '../engine/thresholdCtx';
 import { usedWords } from '../engine/thresholdHistory';
 import { today } from '../engine/load';
-import { isUnknown } from '../engine/known';
+import { numberChecks } from '../engine/numberChecks';
 import { renameActivity, saveActivityEffort, saveEffort, setActivityKind, setExcluded, setFix, setFromRideOnward } from '../sync/records';
 import { wholeRecordingOf } from '../sync/ownService';
 import { sportOf } from '../sync/intervals';
@@ -32,7 +34,8 @@ const KIND_WORD: Record<SessionKind, string> = { ride: 'ride', strength: 'streng
 
 /** When an activity started, as a rider would say it. */
 export function whenWords(iso: string): string {
-  const t = iso.slice(11, 16);
+  // The clock is written as the rider's own device writes it, as on a ride's summary (24 Dec 2026: "17:02" here, "5:02 PM" there).
+  const at = new Date(iso.slice(0, 16)), t = isNaN(at.getTime()) ? iso.slice(11, 16) : at.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
   return `${fmtDate(iso.slice(0, 10), { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })}, ${t}`;
 }
 
@@ -78,7 +81,9 @@ function Item({ title, state, children, cls }: { title: string; state?: Componen
   );
 }
 
-export function CorrectActivity({ ride: r, data, planned, workout, onDifferent, onUndoLogged, matchByHand }: {
+export function CorrectActivity({ ride: r, data, planned, workout, onDifferent, onUndoLogged, matchByHand, hasMap = false }: {
+  /** The page shows this activity's route on a map. */
+  hasMap?: boolean;
   ride: Ride; data: AppData; planned?: PlannedWorkout; workout?: Workout;
   onDifferent?: () => void; onUndoLogged?: () => void; matchByHand?: ComponentChildren;
 }) {
@@ -97,7 +102,7 @@ export function CorrectActivity({ ride: r, data, planned, workout, onDifferent, 
   };
   const isRide = r.sport === 'ride';
   const onFoot = r.sport === 'walk' || r.sport === 'run';
-  const hadPower = !!(r.normalizedPower || r.averagePower || r.setAside?.power?.normalizedPower || r.setAside?.power?.averagePower);
+  const hadPower = hasRidePower(r) || hasRidePower(r.setAside?.power ?? {});
   const hadHr = !!(r.averageHr || r.setAside?.hr?.averageHr);
   const used = thresholdsOf(r, profile, getThresholdCtx());
   const t = today();
@@ -113,8 +118,8 @@ export function CorrectActivity({ ride: r, data, planned, workout, onDifferent, 
   const [lthrScope, setLthrScope] = useState<'one' | 'onward'>('one');
   const saveThreshold = (what: 'ftp' | 'lthr') => {
     const v = Number(what === 'ftp' ? ftp : lthr), scope = what === 'ftp' ? ftpScope : lthrScope;
-    const [lo, hi, unit, label] = what === 'ftp' ? [50, 600, 'W', 'FTP'] as const : [80, 220, 'bpm', 'Threshold heart rate'] as const;
-    if (!(v >= lo && v <= hi)) { toast({ ok: false, text: `${label} is usually between ${lo} and ${hi}.` }); return; }
+    const label = what === 'ftp' ? 'FTP' : 'Threshold heart rate', unit = what === 'ftp' ? 'W' : 'bpm', bad = numberChecks({}, today())[what](v || 0);
+    if (bad) { toast({ ok: false, text: bad }); return; }
     if (scope === 'one') void run(() => setFix(r, { [what]: v }), `${label} for this ${noun} set to ${v} ${unit}. Its numbers are worked out again.`, () => setFix(r, { [what]: undefined }));
     else void run(async () => { await setFix(r, { [what]: undefined }); const res = await setFromRideOnward(r, what, v); return `${v} ${unit} from ${fmtDate(r.date)} onward is now an entry in your ${what === 'ftp' ? 'FTP' : 'threshold heart-rate'} history. ${res.rides} ${res.rides === 1 ? 'activity' : 'activities'} worked out again.`; }, 'Saved.');
     if (what === 'ftp') setFtp(''); else setLthr('');
@@ -125,10 +130,9 @@ export function CorrectActivity({ ride: r, data, planned, workout, onDifferent, 
     const unit = what === 'ftp' ? 'W' : 'bpm';
     const u = what === 'ftp' ? used.ftp : used.lthr;
     // Where the figure came from is said here, for the rider who opens this; the page's Numbers list the figure alone.
-    const standIn = what === 'ftp' && u?.why.kind === 'now' && isUnknown(profile, 'ftp');
     return (
       <>
-        {u && <p class="small fix-why" style="margin:0 0 6px">{standIn ? `${u.value} W · a stand-in until your FTP is known` : usedWords(u, unit, t, APP_SHORT_NAME)}</p>}
+        {u && <p class="small fix-why" style="margin:0 0 6px">{usedWords(u, unit, t, APP_SHORT_NAME)}</p>}
         <p class="faint small" style="margin:0 0 8px">{what === 'ftp' ? `Training load, intensity and time in power zones are measured against it. If the figure used for this ride is wrong, type the right one.` : `Heart-rate zones and heart-rate load are measured against it${onFoot ? ' (the one on foot, for a walk or run)' : ''}. If the figure used for this activity is wrong, type the right one.`}</p>
         <div class="row wrap" style="gap:8px;align-items:flex-end">
           <div class="field" style="width:130px"><label>{what === 'ftp' ? 'FTP (watts)' : 'Threshold (bpm)'}</label><input inputMode="numeric" value={val} placeholder={own ? String(own) : undefined} aria-label={what === 'ftp' ? 'FTP for this ride, in watts' : 'Threshold heart rate for this activity, in beats per minute'} onInput={(e) => set((e.target as HTMLInputElement).value.replace(/[^\d]/g, ''))} /></div>
@@ -155,10 +159,10 @@ export function CorrectActivity({ ride: r, data, planned, workout, onDifferent, 
   return (
     <section class="section correct">
       <h2>Correct this activity</h2>
-      <p class="faint small" style="margin:4px 0 10px">The recording itself is never changed. Each correction is labeled on this page, can be undone on its own, and stays with the activity through a sync, a restore and a move to another device. Corrections stay in {APP_SHORT_NAME}: they are not sent to Intervals.icu, whose own pages keep showing the activity as recorded.</p>
+      <p class="faint small" style="margin:4px 0 10px">The recording itself is never changed. Each correction is labeled on this page, can be undone on its own, and stays with the activity through a sync, a restore and a move to another device. Corrections stay in {APP_SHORT_NAME}{r.source === 'file' ? '.' : ': they are not sent to Intervals.icu, whose own pages keep showing the activity as recorded.'}</p>
       <div class="panel stack" style="gap:0">
-        {isRide && hadPower && <Item cls="fix-ftp" title="FTP used for this ride" state={used.ftp ? `${used.ftp.value} W` : 'none'}>{thresholdBody('ftp')}</Item>}
-        {hadHr && <Item cls="fix-lthr" title="Threshold heart rate used for this activity" state={used.lthr ? `${used.lthr.value} bpm` : 'none'}>{thresholdBody('lthr')}</Item>}
+        {isRide && hadPower && <Item cls="fix-ftp" title="FTP used for this ride" state={used.ftp ? `${used.ftp.value} W` : NOT_KNOWN}>{thresholdBody('ftp')}</Item>}
+        {hadHr && <Item cls="fix-lthr" title="Threshold heart rate used for this activity" state={used.lthr ? `${used.lthr.value} bpm` : NOT_KNOWN}>{thresholdBody('lthr')}</Item>}
         {(hadPower || hadHr) && (
           <Item cls="fix-leave" title="Leave out the power, or the heart rate" state={[edit?.noPower ? 'power left out' : '', edit?.noHr ? 'heart rate left out' : ''].filter(Boolean).join(', ') || 'both are used'}>
             {isRide && hadPower && (
@@ -170,7 +174,7 @@ export function CorrectActivity({ ride: r, data, planned, workout, onDifferent, 
             {hadHr && (
               <label class="row" style="gap:10px;align-items:flex-start;cursor:pointer;margin-top:10px">
                 <input type="checkbox" style="width:18px;height:18px;margin-top:2px;accent-color:var(--accent)" checked={!!edit?.noHr} disabled={busy} onChange={(e) => { const v = (e.target as HTMLInputElement).checked; void run(() => setFix(r, { noHr: v || undefined }), v ? 'Heart rate left out.' : 'Heart rate counted again.', () => setFix(r, { noHr: v ? undefined : true })); }} />
-                <span><b style="font-weight:600">Leave out the heart rate</b><br /><span class="faint small">For a strap that glitched. {isRide ? 'The ride is scored from its power (from its time alone if it has none), its' : 'The activity is scored from its time alone, its'} heart-rate numbers are hidden, and it is kept out of your heart-rate records.</span></span>
+                <span><b style="font-weight:600">Leave out the heart rate</b><br /><span class="faint small">For a sensor that glitched. {isRide ? 'The ride is scored from its power (from its time alone if it has none), its' : 'The activity is scored from its time alone, its'} heart-rate numbers are hidden, and it is kept out of your heart-rate records.</span></span>
               </label>
             )}
           </Item>
@@ -184,7 +188,7 @@ export function CorrectActivity({ ride: r, data, planned, workout, onDifferent, 
           </div>
         </Item>
         <Item cls="fix-trim" title="Trim the start or the end" state={edit?.trim ? `kept ${clock(Math.round(edit.trim.from))} to ${clock(Math.round(edit.trim.to))}` : 'the whole recording is used'}>
-          <TrimEditor ride={r} edit={edit} busy={busy} run={run} />
+          <TrimEditor ride={r} edit={edit} busy={busy} run={run} hasMap={hasMap} />
         </Item>
 
         <div class="fix-plain">
@@ -201,7 +205,7 @@ export function CorrectActivity({ ride: r, data, planned, workout, onDifferent, 
               <option value="">As recorded ({KIND_WORD[sportOf(r.type, r.averageSpeedMs)]})</option>
               {KIND_CHOICES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
             </select>
-            <span class="faint small">Correct it when the device filed it wrongly (a treadmill walk as a run, say). The training load is worked out again for that kind, and the type in Intervals.icu is corrected too.</span>
+            <span class="faint small">Correct it when the device filed it wrongly (a treadmill walk as a run, say). The training load is worked out again for that kind{r.source === 'file' ? '.' : ', and the type in Intervals.icu is corrected too.'}</span>
           </div>
         )}
         {(r.sport === 'strength' || r.sport === 'mobility' || r.sport === 'walk') && (!planned || (workout && workout.kind !== 'ride')) && (
@@ -212,7 +216,7 @@ export function CorrectActivity({ ride: r, data, planned, workout, onDifferent, 
         <div class="fix-plain">
           <label class="row" style="gap:10px;align-items:flex-start;cursor:pointer">
             <input type="checkbox" style="width:18px;height:18px;margin-top:2px;accent-color:var(--accent)" checked={excluded} disabled={busy} onChange={(e) => { const v = (e.target as HTMLInputElement).checked; void run(() => setExcluded(r, v), v ? 'Left out of training load.' : 'Counted toward training load again.', () => setExcluded(r, !v)); }} />
-            <span><b style="font-weight:600">Leave out of training load</b><br /><span class="faint small">{excluded ? `Counts 0 toward fitness, fatigue and your week (it would be ${r.uncountedTss ?? 0} TSS). It stays in your history.` : 'For something that happened but should not count, like carrying the bike or a walk to the shop. It stays in your history and counts 0 toward fitness, fatigue and your week.'}</span></span>
+            <span><b style="font-weight:600">Leave out of training load</b><br /><span class="faint small">{excluded ? `Counts 0 toward fitness, fatigue and your week (it would be ${rideUncounted(r) ?? 0}). It stays in your history.` : 'For something that happened but should not count, like carrying the bike or a walk to the shop. It stays in your history and counts 0 toward fitness, fatigue and your week.'}</span></span>
           </label>
         </div>
         <div class="fix-plain fix-match">
@@ -227,7 +231,7 @@ export function CorrectActivity({ ride: r, data, planned, workout, onDifferent, 
           ) : matchByHand ?? <p class="faint small" style="margin:4px 0 0">Not matched to a planned session, and none within a week either side is waiting to be done.</p>}
         </div>
       </div>
-      <p class="faint small" style="margin-top:8px">Normalized power, intensity, training load, time in zones, work and drift can't be typed over, on purpose: they follow from the recording and from what is set here. An activity whose load is wrong is put right by correcting what it is measured against, or by leaving it out of training load.</p>
+      <p class="faint small" style="margin-top:8px">Power, intensity and load figures, time in zones, work and drift can't be typed over, on purpose: they follow from the recording and from what is set here. An activity whose load is wrong is put right by correcting what it is measured against, or by leaving it out of training load.</p>
     </section>
   );
 }
@@ -236,7 +240,7 @@ export function CorrectActivity({ ride: r, data, planned, workout, onDifferent, 
  * C5: the part of the recording to keep. The two ends are dragged on a small chart of the whole recording, or typed.
  * The whole recording is always kept; Restore the whole recording undoes the trim.
  */
-function TrimEditor({ ride: r, edit, busy, run }: { ride: Ride; edit?: ActivityEdit; busy: boolean; run: (what: () => Promise<unknown>, ok: string, undo?: () => Promise<unknown>) => Promise<void> }) {
+function TrimEditor({ ride: r, edit, busy, run, hasMap }: { hasMap: boolean; ride: Ride; edit?: ActivityEdit; busy: boolean; run: (what: () => Promise<unknown>, ok: string, undo?: () => Promise<unknown>) => Promise<void> }) {
   const [whole, setWhole] = useState<StreamSet | null | undefined>(undefined);
   useEffect(() => { let alive = true; void wholeRecordingOf(r.id).then((s) => { if (alive) setWhole(s && s.time.length > 2 ? s : null); }).catch(() => { if (alive) setWhole(null); }); return () => { alive = false; }; }, [r.id]);
   const span = whole ? Math.round(whole.time[whole.time.length - 1]) : 0;
@@ -299,7 +303,7 @@ function TrimEditor({ ride: r, edit, busy, run }: { ride: Ride; edit?: ActivityE
   const same = edit?.trim && Math.round(edit.trim.from) === from && Math.round(edit.trim.to) === to;
   return (
     <div class="trim">
-      <p class="faint small" style="margin:0 0 8px">For a device left running in the car, or started early. Drag the two ends on the chart of the whole recording{shape?.what ? ` (${shape.what})` : ''}, or type the times. Everything is worked out again from the part kept: duration, distance, climbing, every number, laps, the map, the power curve and the load. The original recording is kept whole.</p>
+      <p class="faint small" style="margin:0 0 8px">For a device left running in the car, or started early. Drag the two ends on the chart of the whole recording{shape?.what ? ` (${shape.what})` : ''}, or type the times. Everything is worked out again from the part kept: duration, distance, climbing, every number, laps,{hasMap ? ' the map,' : ''} the power curve and the load. The original recording is kept whole.</p>
       <svg ref={box} class="trim-chart" viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" role="img" aria-label={`The whole recording, ${clock(span)} long. The part kept runs from ${clock(from)} to ${clock(to)}.`} onPointerDown={grab} onPointerMove={move} onPointerUp={() => { drag.current = null; }} onPointerCancel={() => { drag.current = null; }}>
         <rect x="0" y="0" width={W} height={H} class="trim-bg" />
         {shape?.path && <path d={shape.path} class="trim-line" />}

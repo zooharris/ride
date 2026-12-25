@@ -1,17 +1,26 @@
+import { shownLoad } from '../../player/shown';
+import { RowLines } from '../RowLines';
+import { fullNameTip } from '../glossary';
+import { metricNames, midSentence } from '../../engine/metrics';
 import { useEffect, useMemo, useState } from 'preact/hooks';
 import { How } from '../lab/Scope';
 import type { AppData } from '../store';
 import { findWorkout, sessionHref, setCurrentEquipment } from '../store';
-import { applyPlan, buildPlan, cancelPlan, changeSig, freshData, getActivePlan, getPlans, plannedTss, putPlan, rejectChanges, renamePlan, replan, type ActivePlan, type PlanWeekSummary } from '../planService';
+import { applyPlan, buildPlan, cancelPlan, changeSig, freshData, getActivePlan, getPlans, planIn, putPlan, rebuildScale, rejectChanges, renamePlan, replan, type ActivePlan, type PlanWeekSummary, plannedFitness } from '../planService';
+import { onScale } from '../../engine/metrics';
 import { changeKeys, diffPlan, type Change, type Replan } from '../../engine/adapt';
 import { weekSummary, type Availability, type AwayRange, type Plan as GeneratedPlan, type PlannedSession } from '../../engine/planner';
 import { contribution } from '../../engine/contribution';
+import { reasonFor } from '../../engine/rideReason';
+import { tooMuchWords } from '../../engine/planWords';
+import { eventDateProblem } from '../../engine/goals';
 import type { Goal } from '../../engine/goals';
-import type { PlannedWorkout, Workout } from '../../engine/types';
+import type { PlannedWorkout, Profile, Workout } from '../../engine/types';
 import { addDays, today } from '../../engine/load';
 import { fitnessFromRides, fitnessOn, fmtDate, weekStart } from '../derived';
 import { PlanTimeline } from '../Glance';
 import { FitnessChart } from '../FitnessChart';
+import { projectFitness } from '../week';
 import { StatusMark, StatusPill, statusOf } from '../StatusMark';
 import { Empty, PageHead } from '../PageHead';
 import { go } from '../router';
@@ -54,12 +63,18 @@ export function PlanPage({ data, id, editing }: { data: AppData; id: string; edi
   if (editing) return <EditPlan data={data} plan={plan} />;
 
   const sessions = data.planned.filter((p) => p.planId === plan.id).sort((a, b) => a.date.localeCompare(b.date));
-  const weeks = weeksOf(plan, sessions, data.mine);
+  const weeks = weeksOf(plan, sessions, data.mine, data.profile);
   const status = statusOfPlan(plan);
   const series = fitnessFromRides(data.rides);
   const now = fitnessOn(series, today())?.ctl;
-  const expected = plan.projection.find((f) => f.date === today())?.ctl;
-  const projection = plan.projection.filter((f) => f.date >= today());
+  // Restated in the family of metrics that leads; the plan itself keeps its own.
+  const shown = planIn(plan);
+  // Measured as the re-check measures it, so the page and the re-check speak of the same gap, and there is none on the day the plan is placed.
+  const expected = plannedFitness(data, shown, today());
+  // Carried forward over what is on the calendar now, the one way everywhere (week.ts projectFitness).
+  const projection = series.length ? projectFitness(series[series.length - 1], data.planned, data.mine, plan.goalDate, data.profile) : [];
+
+  const taperStart = (plan.weeks ?? []).find((w) => w.phase === 'taper')?.start, atTaper = projection.find((f) => f.date === taperStart);
 
   async function rename(n: string) {
     await renamePlan(plan!.id, n);
@@ -67,7 +82,7 @@ export function PlanPage({ data, id, editing }: { data: AppData; id: string; edi
   }
   async function cancel() {
     const pending = sessions.filter((x) => x.date >= today() && x.status !== 'completed').length;
-    if (!await ask(`Cancel “${plan!.name}”? ${pending} planned session${pending === 1 ? '' : 's'} from today onward will be removed from the calendar, from Intervals.icu and from your devices. Sessions already done, and anything you added by hand, are kept.`)) return;
+    if (!await ask(`Cancel “${plan!.name}”? ${pending} planned session${pending === 1 ? '' : 's'} from today onward will be removed from the calendar${sessions.some((x) => x.icuEventId && x.status !== 'completed') ? ', from Intervals.icu and from your devices' : ''}. Sessions already done, and anything you added by hand, are kept.`)) return;
     setBusy(true);
     try { await cancelPlan(data, plan!.id); go('plan'); } finally { setBusy(false); }
   }
@@ -115,10 +130,10 @@ export function PlanPage({ data, id, editing }: { data: AppData; id: string; edi
 
       {weeks.length > 0 && (
         <section class="section">
-          <h2 style="margin-bottom:12px">Weekly load</h2>
+          <h2 style="margin-bottom:12px">Weekly {midSentence(metricNames().load)}</h2>
           <div class="panel">
             <PlanTimeline weeks={weeks} goalDate={plan.goalDate} event={plan.goal.kind === 'event' ? (plan.goal.name || 'Event') : undefined} bars />
-            <How>Planned training load for each week as it stands on your calendar now, colored by phase. Tap or hover over a week for its name and load.</How>
+            <How>{metricNames().load} planned for each week as it stands on your calendar now, colored by phase. Tap or hover over a week for its name and figure.</How>
           </div>
         </section>
       )}
@@ -127,10 +142,11 @@ export function PlanPage({ data, id, editing }: { data: AppData; id: string; edi
         <h2 style="margin-bottom:12px">Fitness</h2>
         <div class="panel">
           <FitnessChart series={series} projection={projection} events={plan.goal.kind === 'event' ? [{ date: plan.goalDate, label: 'event' }] : []} />
-          <How>The solid lines are your fitness and fatigue to today, each day’s training load averaged over about six weeks and over one. The dashed lines carry them forward as the plan would take them, every session done as written. Form is fitness minus fatigue. Hover or touch the chart to read any day.</How>
+          <How>The solid lines are your fitness and fatigue to today, each day’s {midSentence(metricNames().load)} averaged over about six weeks and over one. The dashed lines carry them forward over what is on your calendar, with every session done as written. Form is fitness minus fatigue. Hover or touch the chart to read any day.</How>
+          {tooMuchWords(projection) && <p class="small" style="margin-top:6px">{tooMuchWords(projection)}</p>}
           <p class="faint small" style="margin-top:6px">
             {now != null && expected != null ? `Fitness today ${Math.round(now)}; the plan expected about ${Math.round(expected)} by now. ` : now != null ? `Fitness today ${Math.round(now)}. ` : ''}
-            {projection.length ? 'The dashed line is where the plan, as built, takes it.' : 'No fitness forecast is saved for this plan; editing it, or the next re-check you accept, adds one.'}
+            {projection.length ? `If you do every session on your calendar, it is expected to be about ${Math.round((atTaper ?? projection[projection.length - 1]).ctl)} ${atTaper ? 'when the taper starts' : 'at the end of the plan'}, ${fmtDate((atTaper ?? projection[projection.length - 1]).date, { month: 'short', day: 'numeric' })}.` : ''}
           </p>
         </div>
       </section>
@@ -145,11 +161,11 @@ export function PlanPage({ data, id, editing }: { data: AppData; id: string; edi
               <details class="panel" key={w.start} open={w.start === thisWeek || w.start === addDays(thisWeek, 7)} style="padding:10px 14px">
                 <summary class="row between" style="cursor:pointer;gap:8px">
                   <span class="small"><b>Week of {fmtDate(w.start, { month: 'short', day: 'numeric' })}</b> <span class="muted">· {w.label || w.phase}{away ? ' · away part of the week' : ''}</span></span>
-                  <span class="faint small">{ws.length} session{ws.length === 1 ? '' : 's'} · {w.tss} TSS</span>
+                  <span class="faint small" style="flex:none;text-align:right"><RowLines title={fullNameTip('load')} groups={[`${ws.length} session${ws.length === 1 ? '' : 's'}`, `${metricNames().load} ${w.tss}`]} /></span>
                 </summary>
                 {w.summary && <p class="small muted" style="margin:8px 0 0">{w.summary.charAt(0).toUpperCase() + w.summary.slice(1)}</p>}
                 <div class="stack" style="gap:6px;margin-top:10px">
-                  {ws.length === 0 && <span class="faint small">Nothing planned this week.</span>}
+                  {ws.length === 0 && !(plan.goal.kind === 'event' && weekStart(plan.goal.date) === w.start) && <span class="faint small">Nothing planned this week.</span>}
                   {ws.map((p) => {
                     const wk = findWorkout(data.mine, p.workoutId);
                     if (!wk) return null;
@@ -157,11 +173,12 @@ export function PlanPage({ data, id, editing }: { data: AppData; id: string; edi
                       <a class={`cal-item ${p.status}`} key={p.id} href={sessionHref(p, wk.id, 'calendar', p.date, data.rides)}>
                         <StatusMark status={statusOf(p.status)} />
                         <KindDot kind={wk.kind} big />
-                        <div class="t"><b>{wk.name}</b><span>{fmtDate(p.date, { weekday: 'short', month: 'short', day: 'numeric' })} · {KIND_LABEL[wk.kind]}{p.reason ? ` · ${p.reason}` : wk.purpose ? ` · ${wk.purpose}` : ''}</span></div>
+                        <div class="t"><b>{wk.name}</b><span>{fmtDate(p.date, { weekday: 'short', month: 'short', day: 'numeric' })} · {KIND_LABEL[wk.kind]}{p.reason ? ` · ${reasonFor(p, wk)}` : wk.purpose ? ` · ${wk.purpose}` : ''}</span></div>
                         <StatusPill status={statusOf(p.status)} />
                       </a>
                     );
                   })}
+                  {plan.goal.kind === 'event' && weekStart(plan.goal.date) === w.start && <div class="cal-item" style="border-color:var(--today)"><div class="t"><b>{plan.goal.name || 'The event'}</b><span>{fmtDate(plan.goal.date, { weekday: 'short', month: 'short', day: 'numeric' })} · Event</span></div></div>}
                 </div>
               </details>
             );
@@ -174,13 +191,13 @@ export function PlanPage({ data, id, editing }: { data: AppData; id: string; edi
 }
 
 /** The plan's weeks with each week's load as it stands on the calendar now (moves and swaps included). */
-function weeksOf(plan: ActivePlan, sessions: PlannedWorkout[], mine: Workout[]): PlanWeekSummary[] {
+function weeksOf(plan: ActivePlan, sessions: PlannedWorkout[], mine: Workout[], rider?: Profile | null): PlanWeekSummary[] {
   const load = new Map<string, number>();
   const label = new Map<string, string>();
   for (const s of sessions) {
     const ws = weekStart(s.date);
     const w = findWorkout(mine, s.workoutId);
-    load.set(ws, (load.get(ws) ?? 0) + (w ? plannedTss(w) : 0));
+    load.set(ws, (load.get(ws) ?? 0) + (w ? shownLoad(w, rider, s) : 0));
     if (s.note && !label.has(ws)) label.set(ws, s.note);
   }
   const stored = new Map((plan.weeks ?? []).map((w) => [weekStart(w.start), w]));
@@ -191,7 +208,7 @@ function weeksOf(plan: ActivePlan, sessions: PlannedWorkout[], mine: Workout[]):
     const phase = st?.phase ?? ((['recovery', 'taper', 'peak', 'build', 'base'] as const).find((ph) => lab.toLowerCase().startsWith(ph)) ?? 'base');
     // The week's sentence is read from the calendar as it stands, so a plan placed before the sentences existed, and a week rearranged by hand, both read true.
     const inWeek = sessions.filter((s) => weekStart(s.date) === ws);
-    const summary = inWeek.length ? calendarWeekSummary(inWeek, mine, ws) : st?.summary;
+    const summary = inWeek.length ? calendarWeekSummary(inWeek, mine, ws, plan.goal.kind === 'event' ? plan.goal : undefined) : st?.summary;
     return { start: ws, phase, label: lab, tss: Math.round(load.get(ws) ?? 0), summary };
   });
 }
@@ -223,10 +240,12 @@ function EditPlan({ data, plan }: { data: AppData; plan: ActivePlan }) {
   const mine = data.planned.filter((p) => !p.planId || p.planId === plan.id);
 
   async function build() {
-    const built = await buildPlan(data, goal, av, masters, upcoming ? startDate : plan.start, goal.kind === 'event' ? undefined : endDate, away);
-    const changes = diffPlan(mine, workouts, built, undefined, { includeEdited: true });
+    const built = await buildPlan(data, goal, av, masters, upcoming ? startDate : plan.start, goal.kind === 'event' ? undefined : endDate, away, undefined, undefined, false, rebuildScale(plan));
+    const changes = onScale(rebuildScale(plan), () => diffPlan(mine, workouts, built, undefined, { includeEdited: true }));
     return { built, changes };
   }
+
+  const badDate = goal.kind === 'event' && (!goal.date || !!eventDateProblem(goal.date, today(), upcoming ? startDate : undefined));
 
   async function makePreview() {
     setBusy(true, 'preview');
@@ -283,7 +302,7 @@ function EditPlan({ data, plan }: { data: AppData; plan: ActivePlan }) {
         <h2 style="margin-bottom:12px">Goal and dates</h2>
         <div class="panel"><div class="form">
           {upcoming && <div class="field"><label>Starts on</label><input type="date" value={startDate} min={today()} onInput={(e) => setStartDate((e.target as HTMLInputElement).value || startDate)} /></div>}
-          <GoalFields goal={goal} setGoal={setGoal} profile={profile} fixedKind was={plan.goal.kind} endDate={endDate} setEndDate={setEndDate} />
+          <GoalFields goal={goal} setGoal={setGoal} profile={profile} equipment={av.equipment} fixedKind was={plan.goal.kind} starts={upcoming ? startDate : today()} endDate={endDate} setEndDate={setEndDate} />
         </div></div>
       </section>
 
@@ -298,9 +317,9 @@ function EditPlan({ data, plan }: { data: AppData; plan: ActivePlan }) {
         <div class="panel"><AwayFields away={away} setAway={setAway} /></div>
       </section>
 
-      <div class="row" style="margin-top:20px;gap:8px">
-        {!preview && <button class="btn primary" style="flex:1" onClick={saveNow} disabled={!!busy || av.hours.reduce((s, h) => s + (h || 0), 0) < 2}>{busy === 'save' ? 'Saving…' : 'Save'}</button>}
-        <button class="btn" style="flex:1" onClick={makePreview} disabled={!!busy || av.hours.reduce((s, h) => s + (h || 0), 0) < 2}>{busy === 'preview' ? 'Working…' : 'Preview changes'}</button>
+      <div class="row plan-edit-btns" style="margin-top:20px;gap:8px">
+        {!preview && <button class="btn primary" style="flex:1" onClick={saveNow} disabled={!!busy || badDate || av.hours.reduce((s, h) => s + (h || 0), 0) < 2}>{busy === 'save' ? 'Saving…' : 'Save'}</button>}
+        <button class="btn" style="flex:1" onClick={makePreview} disabled={!!busy || badDate || av.hours.reduce((s, h) => s + (h || 0), 0) < 2}>{busy === 'preview' ? 'Working…' : 'Preview changes'}</button>
         <a class="btn quiet" href={`#/plan/${plan.id}`}>Cancel</a>
       </div>
 
@@ -338,7 +357,7 @@ function EditPlan({ data, plan }: { data: AppData; plan: ActivePlan }) {
 }
 
 /** "3½ hours easy, a 3-hour long ride, two hard days (threshold), one strength session, mobility, two rest days." from what is on the calendar. */
-function calendarWeekSummary(entries: PlannedWorkout[], mine: Workout[], ws: string): string {
+function calendarWeekSummary(entries: PlannedWorkout[], mine: Workout[], ws: string, event?: { date: string; name: string }): string {
   const items = entries.map((p) => ({ p, w: findWorkout(mine, p.workoutId) })).filter((x): x is { p: PlannedWorkout; w: Workout } => !!x.w);
   const rides = items.filter((x) => x.w.kind === 'ride');
   const minutesOf = (w: Workout) => contribution(w).minutes;
@@ -352,6 +371,6 @@ function calendarWeekSummary(entries: PlannedWorkout[], mine: Workout[], ws: str
     return { date: p.date, kind: w.kind, type: type as PlannedSession['type'], workout: w, seconds: Math.round(c.minutes * 60), tss: Math.round(c.tss), reason: p.reason ?? '' };
   });
   const days = new Set(entries.map((p) => p.date));
-  const rest = [0, 1, 2, 3, 4, 5, 6].map((k) => addDays(ws, k)).filter((d) => !days.has(d) && d >= today()).length;
-  return weekSummary(0, sessions, rest).replace(/^Week 0: /, '');
+  const rest = [0, 1, 2, 3, 4, 5, 6].map((k) => addDays(ws, k)).filter((d) => !days.has(d) && d >= today() && !(event && d >= event.date)).length;
+  return weekSummary(0, sessions, rest, event && weekStart(event.date) === ws ? event.name || 'the event' : undefined).replace(/^Week 0: /, '');
 }

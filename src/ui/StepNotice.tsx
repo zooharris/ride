@@ -23,11 +23,11 @@ export function StepNotice() {
   const device = thisDevice();
   let head = '', words = '';
   if (via === 'folder') {
-    if (f.arriving?.length && !f.joined) { head = 'Waiting for your other devices’ files'; words = `The folder holds them, but your storage service has not delivered them to ${device} yet. Nothing has been combined.`; }
-    else if (f.waiting) { head = 'The folder holds your other devices’ data'; words = `Nothing has been combined. Choose whether ${device} is kept in step with them, or kept separate.`; }
+    if (f.arriving?.length && !f.joined) { head = 'Waiting for your other devices’ files'; words = `Your Antogo folder holds them, but your storage service has not delivered them to ${device} yet. Nothing has been combined.`; }
+    else if (f.waiting) { head = 'Your Antogo folder holds your other devices’ data'; words = `Nothing has been combined. Choose whether ${device} is kept in step with them, or kept separate.`; }
     else if (f.held) { head = `Things would be removed from ${device}`; words = 'Another device deleted more than a few things at once, so nothing has been removed here until you say.'; }
-    else if (f.fault && f.fault.kind !== 'arriving') { head = f.fault.kind === 'permission' ? 'The folder must be allowed again' : 'The folder that keeps your devices in step cannot be reached'; words = faultWords(f.fault.kind, f.label); }
-  } else if (via === 'note' && n?.moved) { head = 'Another of your devices has moved to a folder'; words = `${deviceWordsFirst({ id: n.moved.device, name: n.moved.name })} now keeps in step through a folder. Choose the same folder on ${device} to be in step again.`; }
+    else if (f.fault && f.fault.kind !== 'arriving') { head = f.fault.kind === 'permission' ? 'Your Antogo folder needs your permission again' : 'Your Antogo folder could not be reached'; words = faultWords(f.fault.kind); }
+  } else if (via === 'note' && n?.moved) { head = 'Another of your devices now uses your Antogo folder'; words = `${deviceWordsFirst({ id: n.moved.device, name: n.moved.name })} now keeps in step through your Antogo folder. To be in step again, choose the same folder on ${device} that you chose on your other devices.`; }
   if (!head) return null;
   return (
     <div class="panel accent" style="margin-bottom:14px" role="status">

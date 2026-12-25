@@ -1,3 +1,4 @@
+import { metricNames, midSentence, rideLoad } from '../../engine/metrics';
 import { hasPowerHistory } from '../../engine/hrRecords';
 import { inRange } from '../../engine/measures';
 import { readings } from '../../engine/lab';
@@ -25,7 +26,7 @@ const weekly = (L: LabData, of: (r: LabData['rides'][number]) => number) => {
 
 export const overlayChart: LabChart = {
   id: 'overlay', name: 'Fitness Big Picture', about: 'Fitness, fatigue and form, with HRV, sleep, weight and more overlaid.', question: 'fitter', words: 'overlay compare stats progress chips lay over hrv sleep weight',
-  ready: (L) => { const n = new Set(L.rides.filter((r) => (r.tss ?? 0) > 0).map((r) => r.date)).size; return n >= 7 ? { state: 'ok' } : n ? { state: 'some', so: `Your data so far: ${plural(n, 'day')} of training` } : { state: 'none', why: 'Needs recorded activities' }; },
+  ready: (L) => { const n = new Set(L.rides.filter((r) => (rideLoad(r) ?? 0) > 0).map((r) => r.date)).size; return n >= 7 ? { state: 'ok' } : n ? { state: 'some', so: `Your data so far: ${plural(n, 'day')} of training` } : { state: 'none', why: 'Needs recorded activities' }; },
   tile: (L) => {
     const by = new Map(L.series.map((p) => [p.date, p])), last = L.series[L.series.length - 1];
     const over = ['hrv', 'sleep', 'weight'].find((id) => readings(L.measures, id) >= 3);
@@ -41,9 +42,9 @@ export const overlayChart: LabChart = {
 };
 
 export const weekLoadChart: LabChart = {
-  id: 'weekload', name: 'Weekly load against the plan', about: 'Each week’s training load, with what the plan asked for.', question: 'plan', words: 'tss week planned done',
+  id: 'weekload', name: 'Weekly load against the plan', get about() { return `Each week’s ${midSentence(metricNames().load)}, with what the plan asked for.`; }, question: 'plan', words: 'tss week planned done',
   ready: any,
-  tile: (L) => { const w = weekly(L, (r) => r.tss ?? 0); return { mini: <Mini label="Your training load, week by week" bars={{ vals: w, color: C.gold }} />, figure: w.length ? `${Math.round(w[w.length - 1])} TSS` : undefined, label: w.length ? 'this week so far' : 'no training in this period' }; },
+  tile: (L) => { const w = weekly(L, (r) => rideLoad(r) ?? 0); return { mini: <Mini label={`Your ${midSentence(metricNames().load)}, week by week`} bars={{ vals: w, color: C.gold }} />, figure: w.length ? `${Math.round(w[w.length - 1])}` : undefined, label: w.length ? `${metricNames().load}, this week so far` : 'no training in this period' }; },
   ownPeriod: true,
   Page: card(['load']),
 };
@@ -57,7 +58,7 @@ export const totalsChart: LabChart = {
 };
 
 export const aerobicChart: LabChart = {
-  id: 'aerobic', name: 'Aerobic efficiency', about: 'Power for each heartbeat on steady rides, and how far heart rate drifts.', question: 'fitter', words: 'efficiency factor decoupling drift ef',
+  id: 'aerobic', name: 'Aerobic efficiency', about: 'Power for each heartbeat on steady rides, and how far heart rate drifts.', question: 'fitter', words: 'watts per heartbeat efficiency decoupling drift ef',
   ready: any,
   tile: (L) => { const e = inRange(L.measures.values('ef'), L.from, L.to); const last = e[e.length - 1]; return { mini: <Mini label="Your efficiency on steady rides" lines={[{ vals: e.map((q) => q[1]), color: C.tempo, width: 1.8, area: true }]} />, figure: last ? last[1].toFixed(2) : undefined, label: last ? 'watts for each heartbeat, newest steady ride' : 'no steady rides in this period' }; },
   ownPeriod: true,
@@ -67,7 +68,7 @@ export const aerobicChart: LabChart = {
 export const testsChart: LabChart = {
   id: 'tests', name: 'Fitness tests', about: 'Every test you have ridden and what it found, against your FTP on record.', question: 'fitter', words: 'ramp test ftp vo2max 20 minute',
   ready: any,
-  tile: (L) => ({ mini: <Mini label="The FTP each of your tests found" lines={[{ vals: L.tests.filter((x) => x.result?.ftpEstimate).map((x) => x.result!.ftpEstimate!), color: C.vo2, width: 2 }]} />, figure: plural(L.tests.length, 'test'), label: L.tests.length ? `the newest on ${short(L.tests.reduce((m, x) => (x.date > m ? x.date : m), ''))}` : 'none ridden yet' }),
+  tile: (L) => ({ mini: <Mini label="The FTP each of your tests found" lines={[{ vals: L.tests.filter((x) => x.result?.ftpEstimate).sort((a, b) => a.date.localeCompare(b.date)).map((x) => x.result!.ftpEstimate!), color: C.vo2, width: 2 }]} />, figure: plural(L.tests.length, 'test'), label: L.tests.length ? `the newest on ${short(L.tests.reduce((m, x) => (x.date > m ? x.date : m), ''))}` : 'none ridden yet' }),
   ownPeriod: true,
   Page: card(['tests', 'body']),
 };

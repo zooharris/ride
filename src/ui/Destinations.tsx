@@ -12,7 +12,7 @@ import { fmtDate } from './derived';
 export const SEND_LABEL = 'Send to my devices';
 export const SEND_GENERAL = 'Goes to your Intervals.icu calendar, which passes it to the devices you\'ve connected there.';
 
-export type DestState = { kind: 'none' } | { kind: 'loading' } | { kind: 'error' } | { kind: 'ok'; d: Destinations };
+export type DestState = { kind: 'none' } | { kind: 'loading'; /** Intervals.icu is connected; who it passes workouts to is still being read. */ connected?: boolean } | { kind: 'error' } | { kind: 'ok'; d: Destinations };
 
 /** Who receives a sent workout, read when a Send is shown (kept five minutes). Never blocks sending: an error is just "unknown". */
 export function useDestinations(enabled = true, again = 0): DestState {
@@ -23,12 +23,16 @@ export function useDestinations(enabled = true, again = 0): DestState {
     setS({ kind: 'loading' });
     void credentials().then((c) => {
       if (!c) { if (alive) setS({ kind: 'none' }); return; }
+      if (alive) setS({ kind: 'loading', connected: true });
       return fetchDestinations(c, again > 0).then((d) => { if (alive) setS({ kind: 'ok', d }); });
     }).catch(() => { if (alive) setS({ kind: 'error' }); });
     return () => { alive = false; };
   }, [enabled, again]);
   return s;
 }
+
+/** Whether sending can be offered at all (24 Dec 2026): only through a connection that takes workouts. Without one, a session is saved as a file from its page. */
+export const canSend = (s: DestState): boolean => s.kind !== 'none' && !(s.kind === 'loading' && !s.connected);
 
 /** The steps to have Intervals.icu upload workouts, in a few lines. */
 export function UploadSteps() {

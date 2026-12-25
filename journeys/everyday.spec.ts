@@ -139,7 +139,7 @@ test('Progress: open a chart large, lay one measure over, close', async ({ page 
   await page.getByRole('button', { name: /^Open .* large$/ }).first().click();
   const large = page.getByRole('dialog').first();
   await expect(large).toBeVisible();
-  const lay = large.getByRole('button', { name: /^(Sleep|HRV|Training load|Resting heart rate|Daily load|Fitness)/ }).first();
+  const lay = large.getByRole('button', { name: /^(Sleep|HRV|Load|Training load|Resting heart rate|Daily load|Fitness)/ }).first();
   if (await lay.count()) await lay.click();
   await looksRight(s, info, 'A chart open large');
   await page.keyboard.press('Escape');

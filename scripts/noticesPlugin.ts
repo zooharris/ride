@@ -2,7 +2,9 @@
  * Open-source notices, made at every build from what that build actually ships (24 Nov 2026).
  *
  * The pages' own bundle is read for the packages it holds; to those are added what the bundle takes in by other
- * routes (the typeface, from the stylesheet; the offline support of the web version). Each package's licence text,
+ * routes (the typeface, from the stylesheet; the offline support of the web version, with what it depends on), and the
+ * packages already packed inside one of those (24 Dec 2026: MapLibre comes built, with some twenty others in it), read
+ * from the source map each comes with. Each package's licence text,
  * and any NOTICE file it ships, go into notices.txt, which Settings, About and legal shows. The iPhone and iPad app's
  * shell and the Mac app's engine have their own files, notices-ios.txt and notices-mac.txt.
  *
@@ -23,12 +25,59 @@ const NM = join(process.cwd(), 'node_modules');
 
 export interface Pkg { name: string; version: string; licence: string; texts: Array<{ file: string; text: string }> }
 
-function readPkg(name: string): Pkg {
-  const dir = join(NM, name);
+/**
+ * Packed inside another package's built file and not installed beside it, so its licence cannot be read here: the
+ * licence it names in the npm registry (looked up 24 Dec 2026), with that licence's text from a package that is here.
+ */
+const NOT_INSTALLED: Record<string, { version: string; licence: string; textFrom: string; note: string }> = {
+  'safari-14-idb-fix': { version: '3.0.0', licence: 'Apache-2.0', textFrom: 'dexie', note: 'Part of Dexie\'s built file. Its package names the Apache License 2.0, reproduced below.' },
+};
+
+/** `from`: the folder of the package that holds this one, which may carry its own version of it. */
+function readPkg(name: string, from?: string): Pkg {
+  const dir = dirOf(name, from), absent = NOT_INSTALLED[name];
+  if (absent && !existsSync(join(dir, 'package.json'))) {
+    const licence = readPkg(absent.textFrom).texts.find((t) => /^licen/i.test(t.file))!;
+    return { name, version: absent.version, licence: absent.licence, texts: [{ file: licence.file, text: `${absent.note}\n\n${licence.text}` }] };
+  }
   const json = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8')) as { version: string; license?: string | { type?: string } };
   const licence = typeof json.license === 'string' ? json.license : json.license?.type ?? '';
   const files = readdirSync(dir).filter((f) => /^(licen[cs]e|copying|notice|copyrightnotice)(\.(md|txt))?$/i.test(f)).sort();
-  return { name, version: json.version, licence, texts: files.map((f) => ({ file: f, text: readFileSync(join(dir, f), 'utf8').trim() })) };
+  const texts = files.map((f) => ({ file: f, text: readFileSync(join(dir, f), 'utf8').trim() }));
+  // A package that keeps its licence, in full, only in its README (murmurhash-js).
+  if (!texts.some((t) => /^(licen[cs]e|copying)/i.test(t.file)) && existsSync(join(dir, 'README.md'))) {
+    const said = /^#+\s*Licen[cs]e.*$[\s\S]*/im.exec(readFileSync(join(dir, 'README.md'), 'utf8'))?.[0] ?? '';
+    if (/copyright/i.test(said) && /permission/i.test(said)) texts.push({ file: 'LICENSE, from its README', text: said.replace(/^#+.*\n/, '').trim() });
+  }
+  return { name, version: json.version, licence, texts };
+}
+const dirOf = (name: string, from?: string): string => { const own = from && join(from, 'node_modules', name); return own && existsSync(join(own, 'package.json')) ? own : join(NM, name); };
+const last = (path: string): string | null => { const all = [...path.replace(/\\/g, '/').matchAll(/node_modules\/((?:@[^/]+\/)?[^/]+)\//g)]; return all.length ? all[all.length - 1][1] : null; };
+
+/** The packages packed inside a package's own built file, by the source map beside it. */
+function packedIn(dir: string): string[] {
+  const json = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8')) as { main?: string; module?: string };
+  const out = new Set<string>();
+  for (const f of [json.module, json.main]) {
+    const map = f && join(dir, `${f}.map`);
+    if (!map || !existsSync(map)) continue;
+    for (const s of (JSON.parse(readFileSync(map, 'utf8')) as { sources?: string[] }).sources ?? []) { const n = last(s); if (n) out.add(n); }
+  }
+  return [...out];
+}
+
+/** Every package that ships, from those the pages take in: with what each has packed inside it, and what the offline support depends on. */
+export function shippedPackages(taken: Iterable<string>): Pkg[] {
+  const out = new Map<string, Pkg>(), todo: Array<{ name: string; from?: string }> = [...taken].map((name) => ({ name }));
+  while (todo.length) {
+    const { name, from } = todo.pop()!, dir = dirOf(name, from), p = readPkg(name, from), id = `${p.name}@${p.version}`;
+    if (out.has(id)) continue;
+    out.set(id, p);
+    if (!existsSync(join(dir, 'package.json'))) continue;
+    todo.push(...packedIn(dir).filter((n) => n !== name).map((n) => ({ name: n, from: dir })));
+    if (name.startsWith('workbox-')) todo.push(...Object.keys((JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8')) as { dependencies?: object }).dependencies ?? {}).filter((n) => !n.startsWith('@types/')).map((n) => ({ name: n, from: dir })));
+  }
+  return [...out.values()].sort((a, b) => a.name.localeCompare(b.name) || a.version.localeCompare(b.version));
 }
 
 /** The problems with one package's licence, in words; empty when it is fine to ship. */
@@ -57,14 +106,19 @@ Copyright 2012 The Apache Software Foundation
 This product includes software developed at
 The Apache Software Foundation (http://www.apache.org/).`;
 
+/** The packages whose notices the pages carry, from the modules a build put in them. */
+export function pagePackages(moduleIds: Iterable<string>): Pkg[] {
+  const names = new Set<string>(ALSO_SHIPPED.filter((n) => existsSync(join(NM, n, 'package.json'))));
+  for (const id of moduleIds) { const n = pkgOf(id); if (n) names.add(n); }
+  return shippedPackages(names);
+}
+
 export function noticesPlugin(): Plugin {
   return {
     name: 'antogo-notices',
     apply: 'build',
     generateBundle() {
-      const names = new Set<string>(ALSO_SHIPPED.filter((n) => existsSync(join(NM, n, 'package.json'))));
-      for (const id of this.getModuleIds()) { const n = pkgOf(id); if (n) names.add(n); }
-      const pkgs = [...names].sort().map(readPkg);
+      const pkgs = pagePackages(this.getModuleIds());
       const problems = pkgs.flatMap(licenceProblems);
       if (problems.length) this.error(`Open-source licence check failed:\n- ${problems.join('\n- ')}`);
       this.emitFile({

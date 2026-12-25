@@ -5,7 +5,8 @@ import type { Profile, Ride, Workout } from '../engine/types';
 import { LIBRARY } from '../library/workouts';
 import { readyMadeSessions } from '../library/sessions';
 import { flattenSteps, NO_FLOOR, stepIntensity, workoutSeconds } from '../engine/workout';
-import { powerToHrFraction, rideLadders } from '../engine/zones';
+import { hrRangeOf, powerToHrFraction, rideLadders } from '../engine/zones';
+import { filePercents } from '../engine/ranges';
 import { versionFor, hasTwoVersions } from '../library/sendWhere';
 import { encodeFitWorkout } from './fitWorkout';
 import { encodeMrcErg, encodeZwo, heldPower } from './trainerFiles';
@@ -58,7 +59,7 @@ describe('Garmin workout files', () => {
       if (!workoutExportable(w).ok) continue;
       for (const basis of w.bases) {
         for (const where of hasTwoVersions(w) ? (['outdoor', 'trainer'] as const) : (['trainer'] as const)) {
-          const v = versionFor(w, where).workout;
+          const v = versionFor(w, where, profile.ftp);
           const m = decode(encodeFitWorkout(v, basis, profile));
           files++;
           expect(m.fileIdMesgs![0]).toMatchObject({ type: 'workout', manufacturer: 'development' });
@@ -71,12 +72,17 @@ describe('Garmin workout files', () => {
             if (isOpenEffort(w, s)) { expect(p.target).toBe('open'); return; }
             if (basis === 'power') {
               expect(p.target).toBe('power');
-              expect(p.high).toBe(Math.round((s.intensityHigh ?? s.intensity) * 100));
-              expect(p.low).toBe(Math.round((s.noFloor ? NO_FLOOR.power : s.intensity) * 100));
+              const share = filePercents(s, profile.ftp);
+              expect(p.high).toBe(share.hi);
+              expect(p.low).toBe(s.noFloor ? Math.round(NO_FLOOR.power * 100) : share.lo);
+              expect(p.high! > p.low!, `${w.name} ${s.label}`).toBe(true);
             } else {
-              const l = rideLadders(profile);
+              // Too short for heart rate to follow (24 Dec 2026): sent without a target.
+              if (s.noBpm) { expect(p.target).toBe('open'); return; }
+              const l = rideLadders(profile), hi = s.intensityHigh ?? s.intensity;
               expect(p.target).toBe('heartRate');
-              expect(p.high! - 100).toBe(Math.round(powerToHrFraction(s.intensityHigh ?? s.intensity, l.hr, l.power) * profile.lthr));
+              expect(p.high! - 100).toBe(s.noFloor ? Math.round(powerToHrFraction(hi, l.hr, l.power) * profile.lthr) : hrRangeOf(s.intensity, hi, profile).high);
+              expect(p.high! - p.low!, `${w.name} ${s.label}`).toBeGreaterThanOrEqual(4);
             }
             if (s.cadence) expect(p.cad).toBe(s.cadence);
           });
@@ -282,7 +288,7 @@ describe('file names and folders', () => {
     expect(crc32(new TextEncoder().encode('123456789'))).toBe(0xcbf43926);
   });
   it('the list escapes what a spreadsheet would misread', () => {
-    const t = csv([{ date: '2026-11-08', name: 'Ride, "fast"', kind: 'Ride', length: '1:00:00', load: '50', from: 'Garmin', file: 'x.fit', how: 'record' }, { date: '', name: '=SUM(A1)', kind: 'Ride', length: '', load: '', from: '', file: '', how: '' }]);
+    const t = csv([{ date: '2026-11-08', name: 'Ride, "fast"', kind: 'Ride', length: '1:00:00', figures: { load: 60, power: 210, intensity: 0.84, effectiveLoad: 50, effectivePower: 192, effectiveIntensity: 0.768 }, from: 'Garmin', file: 'x.fit', how: 'record' }, { date: '', name: '=SUM(A1)', kind: 'Ride', length: '', figures: {}, from: '', file: '', how: '' }]);
     expect(t).toContain('"Ride, ""fast"""');
     expect(t).toContain(`"'=SUM(A1)"`);
   });
@@ -333,7 +339,7 @@ describe('the bulk export', () => {
     expect(res.done).toBe(1);
   });
   it('the note lists where activities came from', () => {
-    const note = readMe({ at: new Date(2026, 10, 12), rows: [{ date: '2026-11-08', name: 'x', kind: 'Ride', length: '', load: '', from: 'Garmin', file: 'x.fit', how: 'original' }], failed: [], skipped: [], ftp: 250, ergUsed: true, hrUsed: false, how: { original: 1, player: 0, record: 0, summary: 0 }, sources: { Garmin: 1 } });
+    const note = readMe({ at: new Date(2026, 10, 12), rows: [{ date: '2026-11-08', name: 'x', kind: 'Ride', length: '', figures: {}, from: 'Garmin', file: 'x.fit', how: 'original' }], failed: [], skipped: [], ftp: 250, ergUsed: true, hrUsed: false, how: { original: 1, player: 0, record: 0, summary: 0 }, sources: { Garmin: 1 } });
     expect(note).toMatch(/1 from Garmin/);
     expect(note).toMatch(/duplicate/);
     expect(note).toMatch(/FTP of 250 W/);

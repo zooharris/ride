@@ -5,10 +5,11 @@
  * rider presses Update or Apply. The last answer is kept (and synced), so it is
  * still here after a reload or on another device until the rider decides.
  */
+import { knownFtp, knownLthr } from '../engine/known';
 import { useEffect, useState } from 'preact/hooks';
 import type { Profile } from '../engine/types';
 import type { FtpAdvice, ThresholdMode, ZoneAdvice } from '../coach/claude';
-import { BREATH_ZONE_NAMES, breathZones, ladderTops, rideHrZones, ridePowerZones } from '../engine/zones';
+import { BREATH_ZONE_NAMES, breathZones, hrTopsShown, ladderTops, rideHrZones, ridePowerZones } from '../engine/zones';
 import { askCoachThreshold, getAdvice, setAdviceChoice, type StoredAdvice } from './thresholdService';
 import { applyZones, resendRides, sentRidesAhead, takeThreshold, zonesFollowFtp } from './testService';
 import { loadAppData, type AppData } from './store';
@@ -79,7 +80,7 @@ export function CoachFtp({ profile, data, onChanged }: { profile: Profile; data?
           {open && a.ftp && a.ftp !== profile.ftp && (
             <div class="row wrap" style="gap:8px;margin-top:10px">
               <button class="btn primary" onClick={() => void update()}>Update my FTP to {a.ftp} W</button>
-              <button class="btn quiet" onClick={() => void choose('kept')}>Keep {profile.ftp} W</button>
+              <button class="btn quiet" onClick={() => void choose('kept')}>{knownFtp(profile) ? `Keep ${profile.ftp} W` : 'Not now'}</button>
             </div>
           )}
           {open && (!a.ftp || a.ftp === profile.ftp) && <div class="row" style="margin-top:8px"><button class="btn quiet sm" onClick={() => void choose('kept')}>Done</button></div>}
@@ -99,16 +100,17 @@ export function CoachZones({ profile, data, label = 'Analyze my zones', onEditFi
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const a = stored?.advice as ZoneAdvice | undefined;
   const open = !!a && (!stored?.choice || again);
-  const nowP = ladderTops(ridePowerZones(profile), profile.ftp);
-  const nowH = ladderTops(rideHrZones(profile), profile.lthr);
+  // No zones to compare with until the number they are percentages of is known.
+  const nowP = knownFtp(profile) ? ladderTops(ridePowerZones(profile), profile.ftp) : [];
+  const nowH = knownLthr(profile) ? hrTopsShown(rideHrZones(profile), profile) : [];
   const nowB = breathTopsOf(profile);
   const changed = (a?.powerTops && a.powerTops.some((t, i) => t !== nowP[i])) || (a?.hrTops && a.hrTops.some((t, i) => t !== nowH[i])) || (a?.breathTops && (!nowB || a.breathTops.some((t, i) => t !== nowB[i])));
-  const apply = async () => { setAgain(false); setMsg(await applyZones(a?.powerTops, a?.hrTops, a?.breathTops ? { tops: a.breathTops, vt1Ve: a.breathTops[1], vt2Ve: a.breathTops[2] } : undefined)); await choose('applied'); onChanged?.(); };
+  const apply = async () => { setAgain(false); setMsg(await applyZones(a?.powerTops, a?.hrTops, a?.breathTops ? { tops: a.breathTops, vt1Ve: a.breathTops[1], vt2Ve: a.breathTops[2] } : undefined, 'coach')); await choose('applied'); onChanged?.(); };
   // Each table can be taken on its own (28 Nov 2026): the three rest on different evidence, and a rider may trust one and not another.
   const [used, setUsed] = useState<string[]>([]);
   const differs = { power: !!a?.powerTops && a.powerTops.some((t, i) => t !== nowP[i]), hr: !!a?.hrTops && a.hrTops.some((t, i) => t !== nowH[i]), breath: !!a?.breathTops && (!nowB || a.breathTops.some((t, i) => t !== nowB[i])) };
   const useOne = async (which: 'power' | 'hr' | 'breath') => {
-    const r = await applyZones(which === 'power' ? a?.powerTops : undefined, which === 'hr' ? a?.hrTops : undefined, which === 'breath' && a?.breathTops ? { tops: a.breathTops, vt1Ve: a.breathTops[1], vt2Ve: a.breathTops[2] } : undefined);
+    const r = await applyZones(which === 'power' ? a?.powerTops : undefined, which === 'hr' ? a?.hrTops : undefined, which === 'breath' && a?.breathTops ? { tops: a.breathTops, vt1Ve: a.breathTops[1], vt2Ve: a.breathTops[2] } : undefined, 'coach');
     setMsg(r);
     if (r.ok) setUsed((u) => [...u, which]);
     onChanged?.();

@@ -1,3 +1,6 @@
+import { oneLoadName } from './activityNumbers';
+import { holdsBoth, metricNames } from '../engine/metrics';
+import { rideLoad } from '../engine/metrics';
 import { useState } from 'preact/hooks';
 import type { PlannedWorkout, Ride, Workout } from '../engine/types';
 import { clock } from '../engine/workout';
@@ -65,13 +68,13 @@ export function SessionLog({ planned, workout, defaultMinutes, recording, units,
     if (recording && !planned.loggedSeconds) {
       return (
         <div class="msg ok row between wrap" style="gap:10px">
-          <span>Done · {clock(recording.seconds)} recorded{recording.tss != null ? ` · training load ${recording.tss} TSS` : ''}.</span>
+          <span>Done · {clock(recording.seconds)} recorded{rideLoad(recording) != null ? ` · ${holdsBoth(recording) ? metricNames().load : oneLoadName()} ${rideLoad(recording)}` : ''}.</span>
           <a class="btn sm" href={`#/rides/${recording.id}`}>See how it went ›</a>
         </div>
       );
     }
     if (planned.activityId && !planned.loggedSeconds) {
-      return <div class="msg ok">Done. The recording is in Intervals.icu; press Sync on Today to bring it to this device and see how it went.</div>;
+      return <div class="msg ok">Done. The recording has not reached this device yet. Press Sync on Today to bring it here and see how it went.</div>;
     }
     return (
       <div class="stack" style="gap:12px">
@@ -89,11 +92,11 @@ export function SessionLog({ planned, workout, defaultMinutes, recording, units,
         <div class="field"><label>Minutes</label><input type="number" value={minutes} onInput={(e) => setMinutes(Number((e.target as HTMLInputElement).value) || defaultMinutes)} style="width:80px" /></div>
         {workout.kind === 'run' && <div class="field"><label>Distance ({miles ? 'miles' : 'km'}, optional)</label><input type="number" min="0" step="0.1" inputMode="decimal" value={distance} onInput={(e) => setDistance((e.target as HTMLInputElement).value)} style="width:90px" /></div>}
         <div class="field"><label>How hard was it? 1 easy, 10 all-out</label>
-          <div class="chips">{[2, 3, 4, 5, 6, 7, 8, 9].map((n) => <button key={n} class={`chip${rpe === n ? ' on' : ''}`} onClick={() => setRpe(n)}>{n}</button>)}</div></div>
+          <div class="chips">{[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => <button key={n} class={`chip${rpe === n ? ' on' : ''}`} onClick={() => setRpe(n)}>{n}</button>)}</div></div>
       </div>
       <button class="btn primary" style="margin-top:12px" onClick={done} disabled={busy}>{busy ? 'Saving…' : 'Mark done'}</button>
       {msg && <p class="muted small" style="margin-top:8px">{msg}</p>}
-      <p class="faint small" style="margin-top:8px">If a watch or app already recorded this, skip this and press Sync instead; it will be matched by date. You can correct the exercises, sets, reps and weights once it is done.</p>
+      <p class="faint small" style="margin-top:8px">If a device recorded this, leave this alone and bring in its recording: Antogo matches it by its date.{workout.kind === 'strength' || workout.kind === 'mobility' ? ' You can correct the exercises, sets, reps and weights once it is done.' : ''}</p>
     </div>
   );
 }

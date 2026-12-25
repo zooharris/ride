@@ -46,6 +46,8 @@ import type { Recording } from './types';
 import { sendWaitingRides, UNDER_FIVE, uploadRide, waitingRides } from './rides';
 import { applyGarminRule } from './garmin';
 import { addActivity } from '../import/importer';
+import { rideFigures } from './figures';
+import { rideLoad, ridePowerIntensity, rideWatts, setFamily } from '../engine/metrics';
 import { readActivityFile } from '../import/readers';
 import { encodeFitActivity } from '../export/activityFiles';
 
@@ -168,5 +170,40 @@ describe('saving a ride from the player', () => {
     expect(await db.rides.get(saved.activityId!)).toBeUndefined();
     expect(await db.planned.get('p1')).toMatchObject({ status: 'completed', activityId: left[0].id });
     expect(await db.recordings.get('rec1')).toMatchObject({ status: 'superseded', supersededBy: left[0].id });
+  });
+});
+
+/** 24 Dec 2026: one ride showed a load of 20 while riding, 18 on its summary and another on its activity. */
+describe('one ride, one set of figures: on the ride screen, on its summary and on its activity', () => {
+  const surging = (seconds: number) => Array.from({ length: seconds }, (_, t) => ({ t, w: t % 300 < 60 ? 330 : 170, hr: 130 + (t % 30), p: t }));
+  const cases: Array<[string, Partial<Profile>, Partial<Recording>]> = [
+    ['ridden at the rider’s own FTP', {}, {}],
+    ['built on another FTP than the rider’s (a ramp with none known, an STC test)', {}, { ftp: 200 }],
+    ['by heart rate, with power recorded', {}, { basis: 'hr' }],
+    ['with a pause', {}, { events: [{ t: 0, type: 'start' }, { t: 1200, type: 'pause' }, { t: 1500, type: 'resume' }] }],
+    ['practice on a simulated trainer', {}, { simulated: true }],
+    ['no FTP known, a threshold heart rate known', { ftp: 200, unsure: { ftp: {} } } as Partial<Profile>, { ftp: 200 }],
+    ['neither known', { ftp: 200, lthr: 160, unsure: { ftp: {}, lthr: {} } } as Partial<Profile>, { ftp: 200 }],
+  ];
+  for (const fam of ['effective', 'conventional'] as const) for (const [name, who, what] of cases) it(`${name} (${fam})`, async () => {
+    setFamily(fam);
+    try {
+      const p = { ...profile, ...who };
+      await db.profile.put({ ...p, id: 'me' });
+      let samples = surging(3000);
+      if (what.events) samples = samples.map((x) => (x.t > 1200 ? { ...x, t: x.t + 300 } : x));
+      const r0 = rec({ samples: samples as never, timerSeconds: 3000, ...what });
+      await db.recordings.put(r0);
+      const riding = rideFigures({ samples: r0.samples, events: r0.events, date: r0.date }, p, { live: true });
+      const summary = rideFigures(r0, p);
+      const r = await uploadRide('rec1');
+      const ride = (await db.rides.get(r.activityId!))!;
+      if (!what.simulated) expect(riding.load).toBe(summary.load);
+      else expect(summary.load).toBe(0);
+      expect(summary.load).toBe(rideLoad(ride));
+      expect(summary.np).toBe(rideWatts(ride));
+      expect(summary.intensity == null ? undefined : Math.round(summary.intensity * 100) / 100).toBe(ridePowerIntensity(ride));
+      expect(!!summary.waiting).toBe(name === 'neither known');
+    } finally { setFamily('conventional'); }
   });
 });

@@ -9,6 +9,13 @@ export interface Profile {
   updatedAt?: string;       // set by the database on every write; drives the sync across devices
   /** When each number last changed (see profileMerge): devices merge the profile number by number, the later change winning. */
   changed?: Record<string, string>;
+  /** Thresholds the rider removed on purpose, and when (see profileMerge): without a mark here, one that is missing is never taken as removed. */
+  removed?: Record<string, string>;
+  /**
+   * When a number was really set, where its time in `changed` had to be made later for devices on older versions to take it
+   * (see profileMerge, setTime). `stamp` is the time it explains; `atMost`: not known, only that it was no later than `at`.
+   */
+  setAt?: Record<string, { at: string; stamp: string; atMost?: true }>;
   name: string;
   ftp: number;          // watts
   /** The day the FTP last changed (YYYY-MM-DD), stamped by the database whenever it does. */
@@ -17,7 +24,15 @@ export interface Profile {
   /** The day the threshold heart rate last changed (YYYY-MM-DD), stamped by the database whenever it does. */
   lthrSetOn?: string;
   maxHr: number;        // bpm
-  restingHr: number;    // bpm
+  /**
+   * The max heart rate Antogo learned from the rider's recordings (15 Dec 2026), kept beside `maxHr` when it set it: while
+   * the two are equal, the max heart rate in use is a learned one, and a number the rider typed, on any device, wins over
+   * it when devices combine (see profileMerge). Typing any other number leaves them unequal. Builds before this one
+   * carry it unread.
+   */
+  maxHrLearned?: number;
+  /** Beats a minute; 0 while not known (24 Dec 2026). */
+  restingHr: number;
   /**
    * The rider's zone tables. Each has a mode: 'pct' (shares of the threshold,
    * which move when the threshold changes) or 'abs' (watts or bpm, which stay
@@ -62,7 +77,7 @@ export interface Profile {
   /**
    * First-run setup without made-up numbers (13 Nov 2026): a number listed here is not the rider's own. With an
    * `estimate`, it is the app's estimate, shown marked as one ("estimate from your age"). Without, it is not known:
-   * the stored figure is a stand-in for the maths only and is never shown, and no target is built on it. An entry
+   * the stored figure is a stand-in kept for devices on older versions, and every reader gets 0 instead (engine/known). An entry
    * goes when the rider types the number, a test sets it, Intervals.icu supplies it, or (max heart rate) a recording
    * shows a higher one. Absent for every rider set up before: their numbers are theirs.
    */
@@ -85,7 +100,8 @@ export interface Profile {
   weightUnits?: 'lb' | 'kg';
   /** First day of the week on calendars, lists and printouts: 0 = Sunday, 1 = Monday. */
   weekStartsOn?: 0 | 1;
-  rideDays: number[];   // 0 = Sunday .. 6 = Saturday
+  /** 0 = Sunday .. 6 = Saturday; empty until the rider chooses (24 Dec 2026). */
+  rideDays: number[];
   hoursPerWeek: number;
 }
 
@@ -111,13 +127,31 @@ export interface WorkoutStep {
    * the step's end. `rep` limits a line in a repeated set to one repetition ('last' for the final one).
    * Not sent to the Garmin, which shows the step's label as it always has.
    */
-  cues?: Array<{ at: number; text: string; rep?: number | 'last'; kind?: CueKind }>;
+  cues?: Array<{ at: number; text: string; rep?: number | 'last'; kind?: CueKind; /** What it says in the road version, where that differs (steps joined there make the next effort longer). */ road?: string }>;
   /**
    * All out (12 Nov 2026, the ride design guide, section 6): no target. The player lets go of the trainer and the
    * rider pushes freely; a bike computer gets an open step. `intensity` is then only the stand-in a load estimate
    * uses (library/trains ALL_OUT_STANDIN), never shown or held as a target.
    */
   allOut?: boolean;
+  /**
+   * The middle of the target, when it is not halfway between its two ends (Build 2, 23 Dec 2026; engine/ranges): what
+   * the trainer holds and planned load counts. Written on a ceiling step ("up to 55%", usually ridden at 50%).
+   */
+  mid?: number;
+  /** Only on a ride as shown (engine/ranges rideVersion), never stored: the range in this rider's watts, the least width kept. */
+  watts?: [low: number, high: number];
+  /** Only on a ride as shown (engine/ranges, isMeasured): the effort a test takes its number from. No target; the player lets go of the trainer, and a file leaves the step open. */
+  letGo?: boolean;
+  /** Only on a ride as shown (engine/ranges, withMarks): too short for heart rate to follow, so it has no target in beats per minute. */
+  noBpm?: boolean;
+  /** Only on a ride as shown: a test's set watts, shown as the one number the trainer holds and judged in its range. */
+  single?: boolean;
+  /**
+   * The Ramp Test for a rider whose FTP is not known (24 Dec 2026): the step is this many watts, and a share of nothing.
+   * `intensity` then only gives its height in a drawing; no zone, percentage, load or heart rate is said of it.
+   */
+  fixedWatts?: number;
 }
 
 /**
@@ -221,7 +255,7 @@ export interface Workout {
   /** Ridden only in the ride player on a trainer: never sent to the Garmin (a Garmin workout is a fixed list of steps; it can't run until you fail). */
   trainerOnly?: boolean;
   /** A fitness test whose recording the app turns into results (FTP, VO2max, threshold heart rate). */
-  test?: 'ramp' | '20min';
+  test?: 'ramp' | '20min' | 'stc' | 'lthr';
   /**
    * A Library strength session's quality, focus and equipment (30 Oct 2026). `dose` is set on the copy
    * a plan or the rider puts on the calendar; the Library's own session carries none and is shown at
@@ -231,13 +265,20 @@ export interface Workout {
   /** For a calendar copy of a Library session: the Library session it came from. */
   libraryId?: string;
   /** What it is for, how long, how hard, and how it rides outdoors (9 Nov 2026): set on every Library workout; see library/tags.ts. */
-  tags?: import('../library/tags').WorkoutTags;
+  tags?: import('../library/tags').StoredTags;
   /** Skills the ride teaches (12 Nov 2026, the ride design guide, section 12). */
   skills?: import('../library/trains').Skill[];
   /** One or two sentences on why its efforts come in the order they do (the guide, section 5). */
   why?: string;
   /** In a family: what this level changes from the one before ("one more VO2max effort"). */
   levelChange?: string;
+  /**
+   * The ride's road version written out in full, for a ride the rule for the road (engine/ranges rideVersion) does not
+   * suit, such as one with timed bursts. Left out, the road version is worked out from `blocks`, the trainer version.
+   */
+  road?: WorkoutBlock[];
+  /** Set only on a ride as shown (engine/ranges rideVersion), never stored: which version it is, and for which FTP. */
+  shown?: import('./ranges').RideShown;
   /** Why a ride has no outdoor version, in plain words (its drills are not safe or not possible on a road). */
   indoorWhy?: string;
 }
@@ -263,6 +304,8 @@ export interface PlannedWorkout {
   sentOn?: string;
   activityId?: string;
   note?: string;
+  /** A ride started from the Library, not from the calendar, made this entry for itself (24 Dec 2026): done, but never planned. */
+  extra?: boolean;
   /** Set when a plan put this on the calendar; hand-added sessions have none. */
   planId?: string;
   /** The plan's name when it was put here, so a plan record lost to a sync can be rebuilt under its real name. */
@@ -352,6 +395,8 @@ export interface ActivityEdit {
   rpe?: number;
   /** Made by the Antogo ride player (uploaded from a ride on the trainer). Only such activities may ever be deleted by the Garmin rule. */
   source?: 'veloiq';
+  /** Ridden on a simulated trainer or sensor, for practice (engine/practice). */
+  practice?: boolean;
   /** The rider chose to keep Antogo's recording over the Garmin's: the Garmin rule leaves it alone. */
   keepVeloiq?: boolean;
   /** Ridden with a breathing strap (its name): every device reads the breathing back for the activity's page. */
@@ -403,6 +448,12 @@ export interface Ride {
   seconds: number;          // the duration the app uses: moving time for rides (and runs), elapsed time for walks, strength and mobility
   movingSeconds?: number;   // as the device judged it; a watch on a still arm (treadmill, phone in hand) under-counts it
   elapsedSeconds?: number;  // start to finish
+  /**
+   * The time its timer ran, where its file says and some of it was stopped; since 24 Dec 2026, for an activity brought in
+   * from then on. Average heart rate leaves the stops out, so a load worked out from it does too (syncService). Not
+   * `movingSeconds` from a data service, which is a watch's guess from the movement of an arm.
+   */
+  timerSeconds?: number;
   distanceM?: number;
   elevationM?: number;
   tss?: number;             // as computed by the engine
@@ -412,10 +463,31 @@ export interface Ride {
   intensityFactor?: number; // a fraction of FTP (0.84), known only for rides with power
   averageHr?: number;
   maxHr?: number;
-  /** How `tss` was arrived at: 'power', 'heart-rate', Intervals.icu's own load, or a duration estimate (no power, no heart rate). */
-  tssBasis?: 'power' | 'heart-rate' | 'intervals' | 'estimate' | 'effort';
-  /** Not training: a "ride" at car speed, or a recording too short to mean anything. Counts 0 and is hidden from lists. */
-  notTraining?: 'drive' | 'trivial';
+  /**
+   * Antogo's metrics (Build 1, Stage 1, 22 Dec 2026), beside the conventional figures above. Read them through
+   * engine/metrics, which gives the family the rider chose. `effectiveLoad` is there only when the activity has a
+   * second load: one scored by heart rate, a walk or a strength session has the one load, `tss`, in both families.
+   */
+  effectivePower?: number;
+  effectiveIntensity?: number;
+  effectiveLoad?: number;
+  /** Carbohydrate used by Antogo's own estimate, from Effective Intensity. */
+  effectiveCarbsG?: number;
+  /**
+   * Where Effective Power came from: the ride's recording, the data service's second-by-second data, or the ride's two
+   * totals ('summary'). 'load': nothing to work it out from, so the ride's conventional load counts in Effective totals.
+   */
+  effectiveFrom?: 'recording' | 'stream' | 'summary' | 'load';
+  /** The data service was asked for this ride's second-by-second data and has none (not asked again). */
+  effectiveTried?: boolean;
+  /** Which version of the calculation gave the figure from the data service's second-by-second data (sync/ownService, STREAM_VERSION). */
+  streamV?: number;
+  /** Left out of training load by the rider: what `effectiveLoad` would have been, beside `uncountedTss`. */
+  uncountedEffective?: number;
+  /** How `tss` was arrived at: 'power', 'heart-rate', Intervals.icu's own load, or a duration estimate (no power, no heart rate). 'waiting': power or heart rate was recorded, but neither the FTP nor the threshold heart rate it would be scored against is known yet, so there is no `tss`. */
+  tssBasis?: 'power' | 'heart-rate' | 'intervals' | 'estimate' | 'effort' | 'waiting';
+  /** Not training: a "ride" at car speed, a recording too short to mean anything, or a practice ride on a simulated trainer (engine/practice). Counts 0 and is hidden from lists. */
+  notTraining?: 'drive' | 'trivial' | 'practice';
   averageCadence?: number;
   averageSpeedMs?: number;
   averageTempC?: number;
@@ -465,8 +537,11 @@ export interface Ride {
   rpe?: number;
   /** Carbohydrate used, grams, as Intervals.icu estimates it. */
   carbsUsedG?: number;
-  /** The deepest the reserve above FTP (W') was drawn down, kJ. */
-  reserveUsedKj?: number;
+  /** Peak STC use (Build 1, Stage 3): the deepest the rider's STC was drawn down, as a share of it; and the most work above FTP in one unbroken effort, joules. For a rider with an STC test. */
+  peakStc?: number;
+  stcEffortJ?: number;
+  /** The STC those were worked out with (engine/stc, stcSig). */
+  stcSig?: string;
   /** Weather on the ride, from Intervals.icu: air temperature, how it felt, wind speed (m/s), share of the ride into a headwind (%). */
   weatherTempC?: number;
   feelsLikeC?: number;
@@ -494,6 +569,11 @@ export interface Ride {
    * a backup's activities or anything else an older copy of Antogo reads.
    */
   health?: string;
+  /**
+   * Figures this activity lacked that were filled in from the same workout in Apple Health (24 Dec 2026), as they were
+   * filled. A figure that no longer reads the same is the activity's own again. See data/healthFill.
+   */
+  healthFill?: { averageHr?: number; calories?: number };
 }
 
 export interface Wellness {

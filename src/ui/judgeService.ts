@@ -1,25 +1,35 @@
-import { coachView } from '../coach/gate';
+import { shown } from '../player/shown';
+import { asPlacedThen } from '../data/uppervilleMove';
+import { formZone } from '../engine/formZones';
+import { plural } from '../engine/plural';
+import { loadsOf, NUMBERS_NOW, rideLoad, plannedLoad, withNumbers, type NumbersSet } from '../engine/metrics';
+import { coachView, WITHHELD_LINE } from '../coach/gate';
 import { coachConfig, noteModelResult } from './coachConfig';
 import type { CoachConfig } from '../coach/llm';
 import { db, getSetting, setSetting } from '../data/db';
 import { assess, type PowerCurve } from '../engine/assessment';
-import { addDays, today } from '../engine/load';
+import { addDays, today, reachesIntensity, ridingRatio } from '../engine/load';
 import { contribution } from '../engine/contribution';
+import { reasonFor } from '../engine/rideReason';
 import { changeKeys, type Change, type Replan } from '../engine/adapt';
-import type { PlanWeek } from '../engine/planner';
+import { alreadyThere, type PlanWeek } from '../engine/planner';
 import type { PlannedWorkout, Profile, SessionKind, Workout } from '../engine/types';
-import { newId } from '../engine/workout';
+import { forTrainerOnly, newId } from '../engine/workout';
 import { hrVsNormal, minutesWords, readWords, type ActivityRead } from '../engine/reads';
 import { activityLine, driverWords, judgeDay, riderLine } from '../coach/claude';
 import { buildPacket, type PacketDay, type PacketGroup, type PacketInput, type PacketOption, type PacketSession } from '../coach/packet';
 import { ceilingsFrom, checkChanges, judgeSig, kindAllowed, plainWords, toChange, type CheckContext, type CheckSession, type CheckWorkout, type Judgment, type ResolvedChange } from '../coach/judge';
 import { deleteEvent } from '../sync/intervals';
 import { credentials } from '../sync/syncService';
+import { demandWord } from '../engine/stc';
+import { mayPropose, shownShare, withinStc, type RiderStc } from '../engine/stcRule';
+import { whereFor } from '../library/sendWhere';
+import { riderStc } from '../data/thresholds';
 import { fitnessFromRides, fitnessOn, loadRatio, readinessToday, weekStart } from './derived';
 import { readsContext } from './reads';
 import { allWorkouts, findWorkout, notify, type AppData } from './store';
 import { judgeTheDay, type DayJudgeInput, type DayJudgment, type DayOption, type DaySession } from '../engine/dayJudge';
-import { ownRecommendation } from './planService';
+import { ownRecommendation, ownScale } from './planService';
 import { applyPlan, changeSig, changeWords, getActivePlan, goalWords, movePlanned, pruneOrphanWorkouts, recentNoteLines, rejectedSigs, replan, replacePlanned, storeSessionWorkout, withTimeout, type ActivePlan, type Recommended } from './planService';
 
 /**
@@ -81,12 +91,18 @@ export function waitForMorning(data: AppData, date = today(), hour = new Date().
 }
 
 function minutesOf(w: Workout): number { return Math.round(contribution(w).minutes); }
-function tssOf(w: Workout): number | undefined { const t = contribution(w).tss; return t ? Math.round(t) : undefined; }
+/** What the coach is told of a workout's length and load: the figures on its card. The Ramp Test's are this rider's, and it has no load while there is no FTP. */
+function toldOf(w: Workout, rider: Profile): { minutes: number; tss?: number } {
+  const s = w.test === 'ramp' ? shown(w, rider) : undefined, t = s ? s.load ?? 0 : contribution(w).tss;
+  return { minutes: s ? Math.round(s.seconds / 60) : minutesOf(w), tss: t ? Math.round(t) : undefined };
+}
 
 function needsWords(w: PlanWeek | undefined): string | undefined {
   const n = w?.needs;
   if (!n) return undefined;
-  const parts = [`about ${Math.round(n.budgetTss)} TSS in ${n.budgetHours.toFixed(1)} h`];
+  // The budget is on the plan's own scale. Said beside its rides' planned loads as the rider sees them, it is restated by those same rides.
+  const own = w!.sessions.reduce((t, s) => t + s.tss, 0), seen = w!.sessions.reduce((t, s) => t + plannedLoad(s.workout), 0);
+  const parts = [`a load of about ${Math.round(n.budgetTss * (own > 0 ? seen / own : 1))} in ${n.budgetHours.toFixed(1)} h`];
   if (n.hardSessions) parts.push(`${n.hardSessions} hard ride day${n.hardSessions === 1 ? '' : 's'}`);
   if (n.longRideSeconds) parts.push(`a long ride of ${(n.longRideSeconds / 3600).toFixed(1)} h${n.secondLongRideSeconds ? ` and a second of ${(n.secondLongRideSeconds / 3600).toFixed(1)} h` : ''}`);
   if (n.test) parts.push('a test');
@@ -96,18 +112,39 @@ function needsWords(w: PlanWeek | undefined): string | undefined {
   return parts.join(', ');
 }
 
+/** The plan's own verdict; when its figures are on the other scale, the same verdict with them restated. */
+function adviceIn(check: Replan): string {
+  const { plan } = check, k = check.scale ?? 1;
+  if (k === 1) return plan.advice;
+  if (plan.verdict === 'no-target') return '';
+  const now = check.fitnessNow, projected = Math.round(check.projected ?? plan.projectedCtl * k), required = Math.round(plan.requiredCtl * k);
+  return alreadyThere(plan.verdict, now, projected, required) ?? `${plan.verdict === 'on-track' ? 'On track' : plan.verdict === 'close' ? 'Close' : 'Short'}: fitness should reach about ${projected} against a goal that wants roughly ${required}.`;
+}
+
+/** The set of fixed numbers a day is judged with: the plan's own, so a correction to them never brings a suggestion of its own to a plan already placed; with no plan, today's. */
+const planNumbers = (active: ActivePlan | null): NumbersSet => (active ? ownScale(active).numbers ?? 1 : NUMBERS_NOW);
+
 /** Everything the judgment is made from. */
 export async function judgeInputs(data: AppData, check?: Replan | null, date = today()): Promise<JudgeInputs> {
   // The coach's gate for Apple Health (coach/gate): everything below is worked out from what the coach may have.
+  const all = data;
   data = await coachView(data);
+  // Something was held back: the plan's own check rests on every activity, so it is made again from what is left, without
+  // the days whose session an Apple Health workout completed (the plan would offer to put it on the calendar again).
+  const held = data !== all;
+  if (held && check) {
+    check = await replan(data).catch(() => null);
+    const kept = new Set(data.planned.map((p) => p.id)), days = new Set(all.planned.filter((p) => !kept.has(p.id)).map((p) => p.date));
+    if (check) check = { ...check, changes: check.changes.filter((c) => !days.has(c.date)) };
+  }
   const profile = data.profile as Profile;
   const active = await getActivePlan();
   const series = fitnessFromRides(data.rides);
   const fit = fitnessOn(series, date);
-  const ready = readinessToday(data.wellness, fit, date, data.rides);
+  const ready = readinessToday(data.wellness, fit, date, loadsOf(data.rides));
   const setAside = data.dayNotes.some((n) => n.date === date && n.badWellness);
   const curve = (await getSetting<{ curve: PowerCurve } | null>('powerCurve', null))?.curve;
-  const assessment = assess({ today: date, profile, rides: data.rides, wellness: data.wellness, planned: data.planned, powerCurve: curve });
+  const assessment = withNumbers(planNumbers(active), () => assess({ today: date, profile, rides: data.rides, wellness: data.wellness, planned: data.planned, powerCurve: curve }));
   const rctx = await readsContext();
 
   // 1. The rider.
@@ -118,13 +155,15 @@ export async function judgeInputs(data: AppData, check?: Replan | null, date = t
 
   // 2. This morning.
   const morning: string[] = [];
-  morning.push(setAside ? `The rider set this morning's HRV, sleep and resting heart rate aside as wrong; readiness ${ready.score}/100 comes from form alone.`
+  if (held) morning.push(WITHHELD_LINE);
+  morning.push(!ready.known ? 'Readiness is not scored: there is not yet a week of training or of overnight readings to judge this morning against. Do not call the rider recovered or tired.'
+    : setAside ? `The rider set this morning's HRV, sleep and resting heart rate aside as wrong; readiness ${ready.score}/100 comes from form alone.`
     : ready.formOnly ? `No overnight numbers this morning; readiness ${ready.score}/100 comes from form alone.`
     : `Readiness ${ready.score}/100 (${ready.band}), each input against the rider's own four-week normal: ${ready.drivers.map(driverWords).join('; ')}.`);
-  if (fit) morning.push(`Fitness ${Math.round(fit.ctl)}, fatigue ${Math.round(fit.atl)}, form ${Math.round(fit.tsb)} (42-day and 7-day weighted daily load; form is fitness minus fatigue).`);
+  if (fit) morning.push(`Fitness ${Math.round(fit.ctl)}, fatigue ${Math.round(fit.atl)}, form ${Math.round(fit.tsb)}, which the app calls ${formZone(fit.tsb).name} (42-day and 7-day weighted daily load; form is fitness minus fatigue).`);
   const forms = series.filter((f) => f.date > addDays(date, -90) && f.date <= date).map((f) => f.tsb).sort((a, b) => a - b);
   if (forms.length >= 30) morning.push(`This rider's form over the last 90 days: lowest ${Math.round(forms[0])}, middle ${Math.round(forms[Math.floor(forms.length / 2)])}, highest ${Math.round(forms[forms.length - 1])}.`);
-  const ratio = loadRatio(data.rides, date);
+  const ratio = loadRatio(loadsOf(data.rides), date);
   if (ratio != null) morning.push(`Load of the last 7 days against the last 28: ${ratio.toFixed(2)} (1.00 is steady).`);
   const last7 = data.wellness.filter((w) => w.date > addDays(date, -7) && w.date <= date).sort((a, b) => b.date.localeCompare(a.date));
   for (const w of last7) {
@@ -137,6 +176,11 @@ export async function judgeInputs(data: AppData, check?: Replan | null, date = t
 
   // 4. Recent activities, every one, planned or not.
   const doneBy = new Map(data.planned.filter((p) => p.activityId).map((p) => [p.activityId!, p]));
+  // Read against the other activities' reads, so those of activities held back, or filled in from Apple Health, are left out too.
+  if (held) {
+    const plain = new Set(data.ridesAll.filter((r) => all.ridesAll.includes(r)).map((r) => r.id));
+    rctx.reads = rctx.reads.filter((r) => plain.has(r.id));
+  }
   const reads = new Map(rctx.reads.map((r) => [r.id, r]));
   const activities = data.rides.filter((r) => r.date > addDays(date, -14) && r.date <= date).sort((a, b) => b.date.localeCompare(a.date) || b.startTime.localeCompare(a.startTime)).map((r) => {
     const rd = reads.get(r.id);
@@ -150,12 +194,13 @@ export async function judgeInputs(data: AppData, check?: Replan | null, date = t
   const nw = needsWords(thisWeek);
   if (nw) week.push(`The plan meant this week (${thisWeek!.label}) to carry ${nw}.`);
   const doneWeek = data.rides.filter((r) => r.date >= wk && r.date < date);
-  week.push(doneWeek.length ? `Done this week before today: ${doneWeek.map((r) => `${r.date} ${r.sport} ${Math.round(r.seconds / 60)} min ${Math.round(r.tss ?? 0)} TSS`).join('; ')} (total ${Math.round(doneWeek.reduce((t, r) => t + (r.tss ?? 0), 0))} TSS).` : 'Nothing done yet this week before today.');
+  week.push(doneWeek.length ? `Done this week before today: ${doneWeek.map((r) => `${r.date} ${r.sport} ${Math.round(r.seconds / 60)} min load ${Math.round(rideLoad(r) ?? 0)}`).join('; ')} (total load ${Math.round(doneWeek.reduce((t, r) => t + (rideLoad(r) ?? 0), 0))}).` : 'Nothing done yet this week before today.');
   if (check?.review.lines.length) week.push(...check.review.lines.map((l) => `Last week: ${l}`));
 
   // 6. The calendar, with refs.
   const to = addDays(date, HORIZON);
-  const cal = data.planned.filter((p) => p.date >= date && p.date <= to).sort((a, b) => a.date.localeCompare(b.date));
+  const given = new Set(data.planned.map((p) => p.id));
+  const cal = all.planned.filter((p) => p.date >= date && p.date <= to).sort((a, b) => a.date.localeCompare(b.date));
   const sessions: PacketSession[] = [];
   const checkSessions: CheckSession[] = [];
   let ci = 0;
@@ -165,14 +210,16 @@ export async function judgeInputs(data: AppData, check?: Replan | null, date = t
     const ref = `C${++ci}`;
     const hand = !p.planId || !!p.userEdited;
     const status: PacketSession['status'] = p.status === 'completed' ? 'done' : p.status === 'missed' ? 'missed' : 'to do';
-    sessions.push({ ref, date: p.date, kind: w.kind, name: w.subtitle ? `${w.name} (${w.subtitle})` : w.name, minutes: minutesOf(w), tss: tssOf(w), purpose: p.reason ?? w.purpose, status, handPlaced: hand });
-    checkSessions.push({ ref, id: p.id, date: p.date, kind: w.kind, name: w.name, minutes: minutesOf(w), done: p.status === 'completed', handPlaced: hand, workoutKey: keyOf(w) });
+    // A session held back is still known to the app's own check of the coach's changes, so the day is not filled twice.
+    // A kept reason may be the coach's or the app's own words about a morning's readings: the workout's purpose stands in for it.
+    if (given.has(p.id)) sessions.push({ ref, date: p.date, kind: w.kind, name: w.subtitle ? `${w.name} (${w.subtitle})` : w.name, ...toldOf(w, profile), purpose: (held ? undefined : reasonFor(p, w)) ?? w.purpose, status, handPlaced: hand });
+    checkSessions.push({ ref, id: p.id, date: p.date, kind: w.kind, name: w.name, minutes: minutesOf(w), done: p.status === 'completed', handPlaced: hand, workoutKey: keyOf(w), ...(forTrainerOnly(w) ? { trainerOnly: true } : {}) });
   }
 
   // 7. The plan.
   const plan: string[] = [];
   if (active) {
-    plan.push(`Plan "${active.name}": ${goalWords(active.goal)}; runs ${active.start} to ${active.goalDate} (${Math.max(0, Math.round((Date.parse(active.goalDate) - Date.parse(date)) / 864e5))} days left).`);
+    plan.push(`Plan "${active.name}": ${goalWords(active.goal)}; runs ${active.start} to ${active.goalDate} (${plural(Math.max(0, Math.round((Date.parse(active.goalDate) - Date.parse(date)) / 864e5)), 'day')} left).`);
     const weeks = [...(active.weeks ?? [])].sort((a, b) => a.start.localeCompare(b.start));
     const cur = weeks.filter((w) => w.start <= date).pop();
     const next = weeks.find((w) => w.start > date);
@@ -180,7 +227,7 @@ export async function judgeInputs(data: AppData, check?: Replan | null, date = t
     const nextBuilt = check?.plan.weeks.find((w) => w.start === next?.start);
     if (next) plan.push(`Next week: ${next.label}${next.phase === 'recovery' ? ' (a recovery week)' : ''}${needsWords(nextBuilt) ? `; it needs ${needsWords(nextBuilt)}` : ''}.`);
     if (check) {
-      plan.push(`Fitness now ${Math.round(check.fitnessNow)}${check.fitnessPlanned != null ? `; the plan expected ${Math.round(check.fitnessPlanned)} today` : ''}. ${check.plan.advice}`.trim());
+      plan.push(`Fitness now ${Math.round(check.fitnessNow)}${check.fitnessPlanned != null && !held ? `; the plan expected ${Math.round(check.fitnessPlanned)} today` : ''}. ${adviceIn(check)}`.trim());
     }
   }
 
@@ -209,12 +256,18 @@ export async function judgeInputs(data: AppData, check?: Replan | null, date = t
   for (const r of away) params.push(`Away ${r.from} to ${r.to}${r.note ? ` (${r.note})` : ''}: nothing may go on these days.`);
 
   // 9. The next 7 days, and the Library once: every kind some day allows, up to the longest day's hours.
-  const pool = allWorkouts(data.mine).filter((w) => w.source !== 'generated' && (w.kind !== 'ride' || w.bases.includes(profile.basis)));
+  // Once the rider's STC is measured, each ride says what it asks of it, and one that asks too much is not among them
+  // (engine/stcRule). The STC itself is not sent.
+  const stc = await riderStc(profile);
+  // A ride that uses more of the rider's STC than the app proposes is never moved to another day (24 Dec 2026).
+  for (const x of checkSessions) if (stc && x.kind === 'ride' && staysPut(data, x.id, stc)) x.stays = true;
+  const demand = (w: Workout) => { const x = stc && shownShare(w, stc); return x == null ? undefined : `${demandWord(x)}, ${Math.round(x * 100)}%`; };
+  const pool = allWorkouts(data.mine).filter((w) => w.source !== 'generated' && (w.kind !== 'ride' || (w.bases.includes(profile.basis) && mayPropose(w, stc))));
   const refOf = new Map<string, string>();
   const checkWorkouts: CheckWorkout[] = [];
   const ref = (w: Workout) => {
     let r = refOf.get(w.id);
-    if (!r) { r = `W${refOf.size + 1}`; refOf.set(w.id, r); checkWorkouts.push({ ref: r, id: w.id, kind: w.kind, name: w.name, minutes: minutesOf(w), key: keyOf(w) }); }
+    if (!r) { r = `W${refOf.size + 1}`; refOf.set(w.id, r); checkWorkouts.push({ ref: r, id: w.id, kind: w.kind, name: w.name, minutes: minutesOf(w), key: keyOf(w), ...(forTrainerOnly(w) ? { trainerOnly: true } : {}) }); }
     return r;
   };
   const days: PacketDay[] = [];
@@ -232,18 +285,18 @@ export async function judgeInputs(data: AppData, check?: Replan | null, date = t
   }
   const catalogue: PacketGroup[] = [];
   for (const kind of KIND_ORDER.filter((x) => kindsAny.has(x))) {
-    const fit = pool.filter((w) => w.kind === kind && minutesOf(w) > 0 && minutesOf(w) <= maxCap * 1.1 + 5 && (kind !== 'ride' || settings.has('any') || w.setting === 'any' || settings.has(w.setting ?? 'any')));
+    const fit = pool.filter((w) => w.kind === kind && minutesOf(w) > 0 && minutesOf(w) <= maxCap * 1.1 + 5 && (kind !== 'ride' || settings.has('any') || ((w.setting === 'any' || settings.has(w.setting ?? 'any')) && (settings.has('indoor') || !forTrainerOnly(w)))));
     const families = kind === 'ride' ? [...new Set(fit.map((w) => w.family))] : [kind];
     for (const fam of families) {
       const items = fit.filter((w) => (kind === 'ride' ? w.family === fam : true));
-      catalogue.push({ label: kind === 'ride' ? `ride · ${fam}` : kind, items: items.map((w): PacketOption => ({ ref: ref(w), name: `${w.subtitle ? `${w.name} (${w.subtitle})` : w.name}${kind === 'ride' && w.setting && w.setting !== 'any' ? `, ${w.setting} only` : ''}`, kind: w.kind, minutes: minutesOf(w), tss: tssOf(w), family: w.family })) });
+      catalogue.push({ label: kind === 'ride' ? `ride · ${fam}` : kind, items: items.map((w): PacketOption => ({ ref: ref(w), name: `${w.subtitle ? `${w.name} (${w.subtitle})` : w.name}${kind === 'ride' && forTrainerOnly(w) ? ', trainer only' : kind === 'ride' && w.setting && w.setting !== 'any' ? `, ${w.setting} only` : ''}`, kind: w.kind, ...toldOf(w, profile), family: w.family, ...(demand(w) ? { demand: demand(w) } : {}) })) });
     }
   }
 
   // 10. The app's own view.
   const appView = check ? check.changes.map(changeWords) : [];
 
-  const packet: PacketInput = { date, rider, morning, notes, activities, week, calendar: sessions, plan, params, days, catalogue, appView };
+  const packet: PacketInput = { date, rider, morning, notes, activities, week, calendar: sessions, plan, params, days, catalogue, appView, ...(stc ? { stc: true } : {}) };
   return { packet, check: { today: date, horizon: HORIZON, availability: av, away, sessions: checkSessions, workouts: checkWorkouts, ...(ceilings ? { ceilingMinutes: ceilings } : {}) }, sig: signatureOf(data, date), active };
 }
 
@@ -295,9 +348,9 @@ async function ask(data: AppData, key: CoachConfig, sig: string, check?: Replan 
     const c = check ?? await replan(data).catch(() => null);
     const inputs = await judgeInputs(data, c);
     const text = buildPacket(inputs.packet);
-    let reply = await judgeDay(key, data.profile as Profile, inputs.packet.date, text);
+    let reply = await judgeDay(key, data.profile as Profile, inputs.packet.date, text, inputs.packet.stc);
     // A reply that does not keep to the form is asked for once more.
-    if ('failed' in reply) reply = await judgeDay(key, data.profile as Profile, inputs.packet.date, `${text}\n\nAnswer only in the JSON form given: note, assessment, stance, changes.`);
+    if ('failed' in reply) reply = await judgeDay(key, data.profile as Profile, inputs.packet.date, `${text}\n\nAnswer only in the JSON form given: note, assessment, stance, changes.`, inputs.packet.stc);
     if ('failed' in reply) { failedThisSession.add(sig); await noteModelResult(false); return getJudgment(); }
     await noteModelResult(true);
     const { ok, dropped } = checkChanges(reply.changes, inputs.check);
@@ -377,7 +430,7 @@ export async function applyJudged(data: AppData, changes: ResolvedChange[], acti
   if (j && made) {
     const applied = new Set(changes.map((x) => `${x.action}|${x.plannedId ?? ''}|${x.workoutId ?? ''}|${x.date}`));
     const left = j.changes.filter((x) => !applied.has(`${x.action}|${x.plannedId ?? ''}|${x.workoutId ?? ''}|${x.date}`));
-    await setSetting(JUDGMENT_KEY, { ...j, changes: left, sig: signatureOf({ ...data, planned: await db.planned.toArray() }) });
+    await setSetting(JUDGMENT_KEY, { ...j, changes: left, sig: signatureOf({ ...data, planned: asPlacedThen(await db.planned.toArray()) }) });
   }
   notify();
   return { made, wereSent };
@@ -424,6 +477,8 @@ export async function acceptRecommended(data: AppData, check: Replan | null, rec
 
 // ---- without a coach: the app's own day judge (Part E) ----------------------
 
+const staysPut = (data: AppData, id: string, stc: RiderStc): boolean => { const p = data.planned.find((x) => x.id === id), w = p && findWorkout(data.mine, p.workoutId); return !!w && !withinStc(w, stc, whereFor(p, w)); };
+
 /**
  * The day judged by the app itself, from the same data the coach's packet is
  * made from: this morning against the rider's normal, recent load among the
@@ -437,18 +492,18 @@ export async function dayJudgment(data: AppData, date = today()): Promise<DayJud
   const av = active?.availability;
   const away = active?.away ?? [];
   const fit = fitnessOn(fitnessFromRides(data.rides), date);
-  const ready = readinessToday(data.wellness, fit, date, data.rides);
+  const ready = readinessToday(data.wellness, fit, date, loadsOf(data.rides));
   const setAside = data.dayNotes.some((n) => n.date === date && n.badWellness);
   // Yesterday's kind, for the rider's own morning-after evidence.
   const y = addDays(date, -1);
   const yRides = data.rides.filter((r) => r.date === y);
   const yesterdayKind = yRides.some((r) => r.sport === 'ride' && r.seconds >= 2.5 * 3600) ? 'long' as const
-    : yRides.some((r) => r.sport === 'ride' && (r.intensityFactor ?? 0) >= 0.85) ? 'hard' as const
+    : withNumbers(planNumbers(active), () => { const own = ridingRatio(data.rides, date); return yRides.some((r) => r.sport === 'ride' && reachesIntensity(r, 'hard', 0, undefined, own)); }) ? 'hard' as const
     : yRides.some((r) => r.sport === 'strength') ? 'strength' as const : undefined;
   let morningAfterCost: number | undefined;
   if (yesterdayKind) {
     const curve = (await getSetting<{ curve: PowerCurve } | null>('powerCurve', null))?.curve;
-    const a = assess({ today: date, profile, rides: data.rides, wellness: data.wellness, planned: data.planned, powerCurve: curve });
+    const a = withNumbers(planNumbers(active), () => assess({ today: date, profile, rides: data.rides, wellness: data.wellness, planned: data.planned, powerCurve: curve }));
     const ev = yesterdayKind === 'long' ? a.afterLongRide : yesterdayKind === 'hard' ? a.afterHardRide : a.afterStrength;
     if (ev.confidence !== 'none') morningAfterCost = ev.value;
   }
@@ -477,15 +532,18 @@ export async function dayJudgment(data: AppData, date = today()): Promise<DayJud
   const end = addDays(date, 6 - ((dowOf(date) + 6) % 7));
   const week: DaySession[] = data.planned.filter((p) => p.date >= date && p.date <= end).map((p): DaySession | undefined => {
     const w = findWorkout(data.mine, p.workoutId);
-    return w ? { id: p.id, date: p.date, kind: w.kind, name: w.name, ...(w.kind === 'ride' ? { family: w.family as string } : {}), minutes: minutesOf(w), done: p.status === 'completed', handPlaced: !p.planId || !!p.userEdited } : undefined;
+    return w ? { id: p.id, date: p.date, kind: w.kind, name: w.name, ...(w.kind === 'ride' ? { family: w.family as string } : {}), minutes: minutesOf(w), done: p.status === 'completed', handPlaced: !p.planId || !!p.userEdited, ...(forTrainerOnly(w) ? { trainerOnly: true } : {}) } : undefined;
   }).filter((x): x is DaySession => !!x);
   const outdoor = av?.outdoor[dowOf(date)];
-  const rides: DayOption[] = allWorkouts(data.mine).filter((w) => w.kind === 'ride' && w.source !== 'generated' && w.bases.includes(profile.basis) && w.family !== 'test' && (!av || w.setting === 'any' || w.setting === (outdoor ? 'outdoor' : 'indoor')))
+  const stc = await riderStc(profile);
+  // A ride that uses more of the rider's STC than the app proposes is never moved to another day (24 Dec 2026).
+  for (const x of week) if (stc && x.kind === 'ride' && staysPut(data, x.id, stc)) x.stays = true;
+  const rides: DayOption[] = allWorkouts(data.mine).filter((w) => w.kind === 'ride' && mayPropose(w, stc, outdoor ? 'outdoor' : 'trainer') && w.source !== 'generated' && w.bases.includes(profile.basis) && w.family !== 'test' && (!av || ((w.setting === 'any' || w.setting === (outdoor ? 'outdoor' : 'indoor')) && !(outdoor && forTrainerOnly(w)))))
     .map((w) => ({ id: w.id, name: w.name, family: w.family, minutes: minutesOf(w), setting: w.setting }));
   return judgeTheDay({
-    date, readiness: ready, setAside, loads: data.rides.map((r) => ({ date: r.date, tss: r.tss ?? 0 })),
+    date, readiness: ready, setAside, loads: loadsOf(data.rides),
     yesterdayKind, morningAfterCost, performance, week,
-    hours: av?.hours, rideAllowed: (d) => !kindAllowed('ride', d, { availability: av, away }), rides,
+    hours: av?.hours, rideAllowed: (d) => !kindAllowed('ride', d, { availability: av, away }), outdoor: (d) => !!av?.outdoor[dowOf(d)], rides,
   });
 }
 

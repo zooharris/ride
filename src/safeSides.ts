@@ -78,7 +78,7 @@ export function inSafariTab(): boolean {
   return /iPhone|iPod/.test(navigator.userAgent);
 }
 
-/** One line for Settings, so a screenshot of it says exactly what a device reports. */
+/** One line for the report a rider can send (Help, Get help), so it says exactly what a device reports about its screen. */
 export function sideReport(): string {
   const f = sideFacts(), cs = getComputedStyle(document.documentElement);
   return `window ${window.innerWidth} by ${window.innerHeight}, screen ${screen.width} by ${screen.height}, turned ${f.angle}°, ${inSafariTab() ? `a Safari tab (${known() ?? 'not yet checked'})` : 'not a Safari tab'}, side room reported ${Math.round(f.envL)} and ${Math.round(f.envR)}, kept ${cs.getPropertyValue('--safe-l').trim() || '0'} and ${cs.getPropertyValue('--safe-r').trim() || '0'}`;

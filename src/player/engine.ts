@@ -7,9 +7,13 @@
  */
 import { endRamp, ergWatts, stepAt, totalSeconds, type TimelineStep } from './timeline';
 import { rampGaveOut } from './tests';
+import { EFFORT_LEAST_S, EFFORT_MOST_S, effortGaveOut, endOpen, heldPart, type OpenEnd } from './stcTest';
 import { guardStep, type GuardState } from './erg';
 import type { Lap, RideEvent, Sample } from './types';
 import type { TrainerCommand } from './hub';
+
+/** Whether the trainer lets go for a step, whatever mode the player is in: an all-out sprint, and the effort a test measures (24 Dec 2026: held at the rider's present FTP, a 20-minute test could only give that FTP back). */
+const letsGo = (s: TimelineStep | undefined): boolean => !!s && (!!s.step.allOut || !!s.step.letGo);
 
 /** After an all-out step, the trainer eases back to the next target over this many seconds, starting from this share of it. */
 export const EASE_IN_S = 8;
@@ -35,7 +39,7 @@ export interface EngineOptions {
   autoPause: boolean;
   guard: boolean;
   /** The target in the units recorded beside each sample: watts for power, bpm for heart rate. */
-  targetOf?: (s: TimelineStep, scale: number) => number;
+  targetOf?: (s: TimelineStep, scale: number) => number | undefined;
 }
 
 export interface TickOut {
@@ -86,6 +90,8 @@ export class RideEngine {
   private lastWall = 0;
   /** The Ramp Test: where in the workout the ramp ended (seconds), once it has. */
   rampEndAt?: number;
+  /** The STC test: where each effort ended, and what followed it. */
+  openEnds: OpenEnd[] = [];
 
   constructor(private o: EngineOptions, private startMs: number) {
     this.mode = o.mode;
@@ -97,6 +103,8 @@ export class RideEngine {
   /** Where in the workout the ride is. */
   get position(): number { return this.timer + this.shift; }
   get step(): TimelineStep | undefined { return this.workoutDone ? undefined : stepAt(this.o.timeline, this.position); }
+  /** In the STC test's efforts or the easy minutes between them: nothing is skipped, and no other control changes them. */
+  get testing(): boolean { const s = this.step; return !!s && (!!s.open || (!!this.o.timeline[s.index - 1]?.open && !!this.o.timeline[s.index + 1]?.open)); }
   get next(): TimelineStep | undefined { const s = this.step; return s ? this.o.timeline[s.index + 1] : undefined; }
   get total(): number { return totalSeconds(this.o.timeline); }
   get isAutoPaused(): boolean { return this.autoPaused; }
@@ -124,13 +132,13 @@ export class RideEngine {
     if (this.mode === 'resistance') return { grade: this.level };
     // An all-out sprint (12 Nov 2026): the trainer lets go, as on a flat road, and the rider pushes freely.
     const s = this.step;
-    if (s?.step.allOut) return { grade: 0 };
+    if (letsGo(s)) return { grade: 0 };
     const t = this.ergTarget();
     if (t == null) return { grade: 0 };
     // After an all-out step the trainer takes the resistance back gently over the first seconds, never as a wall.
     const prev = s ? this.o.timeline[s.index - 1] : undefined;
     const into = s ? this.position - s.start : EASE_IN_S;
-    if (prev?.step.allOut && into < EASE_IN_S) return { erg: Math.round(t * (EASE_IN_FROM + (1 - EASE_IN_FROM) * (into / EASE_IN_S))) };
+    if (letsGo(prev) && into < EASE_IN_S) return { erg: Math.round(t * (EASE_IN_FROM + (1 - EASE_IN_FROM) * (into / EASE_IN_S))) };
     return { erg: t };
   }
 
@@ -154,6 +162,15 @@ export class RideEngine {
   private closeLap(t: number) {
     if (this.openLap && t > this.openLap.start) { this.openLap.end = t; this.laps.push(this.openLap); }
     this.openLap = undefined;
+  }
+
+  /**
+   * The laps as they stand now, the step being ridden among them, ended where the recording has got to. Every save during
+   * a ride takes these (24 Dec 2026): a ride recovered after the page was closed was missing its last step.
+   */
+  get lapsNow(): Lap[] {
+    const end = this.samples.length ? this.samples[this.samples.length - 1].t + 1 : 0;
+    return this.openLap && end > this.openLap.start ? [...this.laps, { ...this.openLap, end }] : [...this.laps];
   }
 
   /** Once a second. */
@@ -205,13 +222,13 @@ export class RideEngine {
       if (step) { this.openLap = { start: t, end: t, step: step.index }; out.beep = 'go'; }
       else if (!this.workoutDone) { this.workoutDone = true; this.event(t, 'done'); out.note = 'Workout complete. Keep riding, or end the ride.'; this.openLap = { start: t, end: t }; }
     }
-    if (step && !out.beep) {
+    if (step && !step.open && !out.beep) {
       const left = step.end - this.position;
       if (left <= 3 && left >= 1 && this.o.timeline[step.index + 1]) out.beep = 'count';
     }
 
     this.distanceM += ((live.speedKmh ?? 0) / 3.6);
-    const tgt = step && !step.step.allOut ? (this.o.targetOf ? this.o.targetOf(step, this.scale) : ergWatts(step, this.o.ftp, this.scale)) : undefined;
+    const tgt = step && !letsGo(step) ? (this.o.targetOf ? this.o.targetOf(step, this.scale) : ergWatts(step, this.o.ftp, this.scale)) : undefined;
     this.samples.push({
       t,
       w: live.watts != null ? Math.round(live.watts) : undefined,
@@ -232,8 +249,35 @@ export class RideEngine {
         out.note = 'Legs went \u2014 test over. Cooling down.';
       }
     }
+    // An effort of the STC test ends by itself once its power has fallen away (stcTest, effortGaveOut), or after its longest time.
+    if (step?.open) {
+      const into = this.position - step.start;
+      if (into >= EFFORT_MOST_S) { this.endEffort(now, step, 'long'); out.note = 'Twenty minutes: the test is over. Cooling down.'; }
+      else if (effortGaveOut(this.samples.filter((x) => x.s === step.index).map((x) => x.w), ergWatts(step, this.o.ftp, this.scale))) out.note = this.effortWords(this.endEffort(now, step, 'auto'), step);
+    }
     out.command = this.send(now / 1000, live.cadence);
     return out;
+  }
+
+  /**
+   * An effort of the STC test ends here. After the first, the 3 easy minutes start at once, unless it was too short or
+   * too long to measure from; then, and after the second, the cool-down does.
+   */
+  private endEffort(now: number, s: TimelineStep, by: 'rider' | 'auto' | 'long'): OpenEnd['to'] {
+    const at = this.position;
+    const last = !this.o.timeline.slice(s.index + 1).some((x) => x.open);
+    const held = heldPart(this.samples.filter((x) => x.s === s.index), ergWatts(s, this.o.ftp, this.scale))?.to ?? 0;
+    const to: OpenEnd['to'] = last || by === 'long' || held < EFFORT_LEAST_S ? 'cool' : 'next';
+    const next = endOpen(this.o.timeline, s.index, at, to);
+    this.o.timeline.splice(0, this.o.timeline.length, ...next);
+    this.openEnds = [...this.openEnds, { at, to }];
+    this.lastCommand = undefined;
+    this.event(this.wall(now), 'test', by);
+    return to;
+  }
+  /** What the rider is told as an effort ends. */
+  effortWords(to: OpenEnd['to'], s: TimelineStep): string {
+    return to === 'next' ? 'First effort done. Three easy minutes, then the same power again.' : /^First/.test(s.name) ? 'The first effort was too short to measure from. Cooling down.' : 'Test over. Cooling down.';
   }
 
   /**
@@ -244,6 +288,7 @@ export class RideEngine {
    */
   endTest(now: number, by: 'rider' | 'auto'): boolean {
     const s = this.step;
+    if (s?.open && this.phase !== 'finished' && this.phase !== 'countdown') { this.endEffort(now, s, by); return true; }
     if (!s?.ramp || this.rampEndAt != null || this.phase === 'finished' || this.phase === 'countdown') return false;
     const at = this.position;
     const next = endRamp(this.o.timeline, at);
@@ -256,6 +301,8 @@ export class RideEngine {
 
   pause(now: number, auto = false): void {
     if (this.phase !== 'riding') return;
+    // Stopping in the middle of an effort is the end of that effort: its clock cannot wait for the rider.
+    if (this.step?.open) this.endEffort(now, this.step, auto ? 'auto' : 'rider');
     this.phase = 'paused';
     this.autoPaused = auto;
     this.still = 0;
@@ -274,7 +321,7 @@ export class RideEngine {
   /** Move on to the next step now. */
   skip(now: number): void {
     const s = this.step;
-    if (!s || this.phase === 'finished') return;
+    if (!s || this.phase === 'finished' || this.testing) return;
     this.shift += s.end - this.position;
     this.event(this.wall(now), 'skip', s.index);
   }
@@ -330,7 +377,7 @@ export class RideEngine {
       const at = now + k * 1000;
       const step = twin.step;
       // Power as asked, so a test that ends when the legs give out does not end in the copy.
-      const watts = step && !step.step.allOut ? ergWatts(step, this.o.ftp, twin.scale) : live.watts;
+      const watts = step && !letsGo(step) ? ergWatts(step, this.o.ftp, twin.scale) : live.watts;
       const t = twin.tick(at, { ...live, watts });
       if (t.command) out.push({ at, command: t.command });
       if (twin.workoutDone && !t.command && k > 5 && twin.step == null) break;

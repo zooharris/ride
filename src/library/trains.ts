@@ -1,4 +1,5 @@
 import type { Workout, WorkoutBlock, WorkoutStep } from '../engine/types';
+import { middleOf } from '../engine/ranges';
 
 /**
  * What a ride trains, measured from its own steps (12 Nov 2026, the ride design guide, section 1; brief B1). Seven
@@ -46,7 +47,7 @@ export const ALL_OUT_STANDIN = 1.8;
 /** Which system a step's effort is in, by the middle of its target; undefined below endurance. */
 export function bandOf(st: WorkoutStep): Exclude<System, 'sprint'> | 'sprint' | undefined {
   if (st.allOut) return st.seconds <= SPRINT_MAX_S ? 'sprint' : 'anaerobic';
-  const i = st.intensityHigh ? (st.intensity + st.intensityHigh) / 2 : st.intensity;
+  const i = middleOf(st);
   // A very hard short step with a percentage target (older rides): a sprint in all but name.
   if (i >= 1.5 && st.seconds <= SPRINT_MAX_S) return 'sprint';
   if (i > 1.2) return 'anaerobic';
@@ -62,7 +63,7 @@ const WARM_COOL = /warm|cool/i;
 const EASY_LABEL = /easy|recover|rest|between|spin it out/i;
 /** A step named as zone 2 or endurance riding is never a rest, whatever else its label says ("Zone 2 for the rest" of the ride; 13 Nov 2026). */
 const NAMED_ENDURANCE = /zone 2|endurance/i;
-const isWork = (st: WorkoutStep) => !!st.allOut || (st.intensityHigh ? (st.intensity + st.intensityHigh) / 2 : st.intensity) >= 0.75;
+const isWork = (st: WorkoutStep) => !!st.allOut || middleOf(st) >= 0.75;
 
 interface Flat { st: WorkoutStep; inWorkSet: boolean; top: boolean }
 
@@ -76,7 +77,7 @@ function flat(blocks: WorkoutBlock[]): Flat[] {
   return out;
 }
 
-export interface TrainsPart { sys: System; amount: number; counts: boolean }
+export interface TrainsPart { sys: System; amount: number; counts: boolean; /** Seconds of `amount` that are the short rests of an on-off set, which counts whole: said beside the figure (24 Dec 2026). */ rests?: number }
 export interface Trains {
   /** Every system present, hardest first, with how much and whether it reaches the least that counts. */
   parts: TrainsPart[];
@@ -95,6 +96,7 @@ export function trainsOf(w: Pick<Workout, 'blocks' | 'family' | 'skills'>): Trai
   const steps = flat(w.blocks);
   const amount: Record<System, number> = { sprint: 0, anaerobic: 0, vo2: 0, threshold: 0, sweetspot: 0, tempo: 0, endurance: 0 };
   const taken = new Set<number>();
+  let rests = 0;
   const gave: Array<{ k: number; sys: System; amt: number }> = [];
   // A short on-off set: efforts of a minute or less at VO2max or above, each followed by a rest no longer than it
   // and below tempo; three pairs or more in a row. The whole set's length counts as VO2max.
@@ -102,10 +104,10 @@ export function trainsOf(w: Pick<Workout, 'blocks' | 'family' | 'skills'>): Trai
     let j = i, pairs = 0;
     while (j + 1 < steps.length) {
       const on = steps[j].st, off = steps[j + 1].st;
-      const onI = on.intensityHigh ? (on.intensity + on.intensityHigh) / 2 : on.intensity;
+      const onI = middleOf(on);
       if (!on.allOut && onI > 1.05 && on.seconds <= 60 && !isWork(off) && off.seconds <= on.seconds) { pairs++; j += 2; } else break;
     }
-    if (pairs >= 3) { for (let k = i; k < j; k++) { taken.add(k); amount.vo2 += steps[k].st.seconds; gave.push({ k, sys: 'vo2', amt: steps[k].st.seconds }); } i = j; } else i++;
+    if (pairs >= 3) { for (let k = i; k < j; k++) { taken.add(k); amount.vo2 += steps[k].st.seconds; if ((k - i) % 2) rests += steps[k].st.seconds; gave.push({ k, sys: 'vo2', amt: steps[k].st.seconds }); } i = j; } else i++;
   }
   // The first and last runs of easy steps are the warm-up and cool-down, whatever their labels say, in a ride with work.
   const anyWork = steps.some((x) => isWork(x.st));
@@ -129,7 +131,7 @@ export function trainsOf(w: Pick<Workout, 'blocks' | 'family' | 'skills'>): Trai
     amount[sys] += sys === 'sprint' ? 1 : st.seconds;
     gave.push({ k, sys, amt: sys === 'sprint' ? 1 : st.seconds });
   });
-  const parts: TrainsPart[] = SYSTEMS.filter((s) => amount[s.id] > 0).map((s) => ({ sys: s.id, amount: amount[s.id], counts: amount[s.id] >= s.min }));
+  const parts: TrainsPart[] = SYSTEMS.filter((s) => amount[s.id] > 0).map((s) => ({ sys: s.id, amount: amount[s.id], counts: amount[s.id] >= s.min, ...(s.id === 'vo2' && rests ? { rests } : {}) }));
   const counted = parts.filter((p) => p.counts).map((p) => p.sys);
   // What a ride merely touches (13 Nov 2026): efforts short of their system's minimum, once the main work has begun.
   const begins = counted.length ? Math.min(...gave.filter((g) => counted.includes(g.sys)).map((g) => g.k)) : -1;

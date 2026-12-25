@@ -6,7 +6,8 @@ import { setThresholdCtx } from '../engine/thresholdCtx';
 import { encodeFitActivity } from '../export/activityFiles';
 import { fitType, readActivityFile, fromGpx, fromTcx } from './readers';
 import { addActivity, importFiles, mergeFileCopies, rideFromParsed, sameActivity } from './importer';
-import { ownNumbers, normalizedPower, perSecond } from '../engine/ownNumbers';
+import { ownNumbers, perSecond } from '../engine/ownNumbers';
+import { powerOfSeconds, weightedPower } from '../engine/ridePower';
 import { POWER_ZONES, HR_ZONES } from '../engine/zones';
 import { changeOver, thresholdsFor } from '../sync/ownService';
 import { scoreActivity } from '../sync/syncService';
@@ -127,7 +128,7 @@ describe('Antogo\'s own numbers, against hand-worked figures', () => {
   it('a pause is not counted, a short gap is filled', () => {
     const time = [0, 1, 2, 5, 6, 60, 61];
     expect(perSecond(time, [100, 100, 100, 100, 100, 100, 100]).filter((x) => x != null)).toHaveLength(9);   // 0-6 (3 and 4 filled, a gap of 3 s), then 60-61; 7-59 a pause
-    expect(normalizedPower(new Array(60).fill(250))).toBe(250);
+    expect(weightedPower(powerOfSeconds(new Array(60).fill(250)))).toBeCloseTo(250, 9);
   });
   it('drift: the second half\'s power per heartbeat falling behind the first, the warm-up skipped (the one rule the whole app uses)', () => {
     // An hour at 200 W. After the first ten minutes: 25 minutes at 140 bpm, then 25 at 154. 200/140 against 200/154 is 9.1%.

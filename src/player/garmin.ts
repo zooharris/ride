@@ -36,8 +36,8 @@ import type { Recording } from './types';
 export const KEPT_GARMIN = "Your bike computer or watch recorded this ride too, so Antogo kept its recording: it's the one in your device's own app.";
 
 /** Mark an activity as the player's own (synced, so every device knows). */
-export async function markPlayerMade(activityId: string, date: string, keep?: boolean, breathSensor?: string): Promise<void> {
-  await upsertEdit(activityId, date, { source: 'veloiq', keepVeloiq: keep || undefined, ...(breathSensor ? { breathSensor } : {}) });
+export async function markPlayerMade(activityId: string, date: string, keep?: boolean, breathSensor?: string, practice?: boolean): Promise<void> {
+  await upsertEdit(activityId, date, { source: 'veloiq', ...(practice ? { practice } : {}), keepVeloiq: keep || undefined, ...(breathSensor ? { breathSensor } : {}) });
 }
 
 async function mineNow(): Promise<Set<string>> {

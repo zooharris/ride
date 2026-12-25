@@ -1,12 +1,15 @@
 import { mergeProfile } from '../engine/profileMerge';
+import { BREATH_LOG, breathSetOf, mergeBreathLogs, sameLog, type BreathLog } from '../engine/breathLog';
 import { APP_NAME } from '../appName';
 import { mergeRemoved, mergeSent, ridesRemoved, sentAll, RIDE_TABLES, RIDES_REMOVED, SENT, type RideGone, type Sent } from './marks';
-import { db, getSetting, setSetting, untracked, type Settings, type Tombstone } from './db';
+import { db, getSetting, noteBreath, setSetting, untracked, type Settings, type Tombstone } from './db';
 import { readBackupNote, writeBackupNote, type IntervalsCredentials } from '../sync/intervals';
 import type { DayNote, PlannedWorkout, Profile, Workout, ActivityEdit } from '../engine/types';
 import type { ActivePlan } from '../ui/planService';
 import { HISTORY_KEYS } from '../engine/thresholdCtx';
+import { STC_HISTORY } from '../engine/stc';
 import { mergeHistories, sameHistory, type ThresholdHistory } from '../engine/thresholdHistory';
+import { later, type Later } from './background';
 import { decodeSealed, encodeSealed, isSealed, makeLock, newDataKey, open, seal, unlockWithAnswer, unlockWithPassphrase, type LockEnvelope } from './notecrypto';
 
 /**
@@ -71,7 +74,13 @@ export const LOCAL_ONLY = new Set(['powerCurve', 'lastAutoBackup', 'lastBackup',
   // 2 Dec 2026: which way this device is kept in step (off, a folder, or the note), how the folder stands, and its hold on the folder.
   'deviceVia', 'folderSync', 'folderHold', 'deviceName', 'folderRides', 'folderWellnessWrote',
   // 11 Dec 2026 (Sources, Apple Health): this device's own bookkeeping, and Apple Health, which Apple allows phone by phone.
-  'readingsSeeded', 'readingSourcesApplied', 'healthRead', 'healthSave', 'healthProgress', 'healthWrote', 'folderHealth']);
+  // 22 Dec 2026 (Build 1): whether this device has worked out every past ride's Effective figures, and the sheet that says so.
+  'effectiveReady', 'effectiveTotal', 'numbersChangedSeen',
+  'readingsSeeded', 'readingSourcesApplied', 'healthRead', 'healthSave', 'healthProgress', 'healthWrote', 'folderHealth',
+  // 24 Dec 2026: which removal of Apple Health's readings this device has carried out (the removal itself travels).
+  'healthRemovedApplied', 'healthRemovedFolder',
+  // 24 Dec 2026: the rider's numbers as Intervals.icu held them at this device's last sync.
+  'serviceNumbers']);
 /**
  * Secrets never leave the device in the sync note: the Intervals.icu key and the
  * Claude key are pasted once on each device. A file backup may carry them, at
@@ -79,6 +88,15 @@ export const LOCAL_ONLY = new Set(['powerCurve', 'lastAutoBackup', 'lastBackup',
  */
 export const SECRET_SETTINGS = new Set(['intervals', 'claudeKey', 'coachKey', 'garminPersonalKey']);
 const inNote = (s: Settings) => !LOCAL_ONLY.has(s.key) && !SECRET_SETTINGS.has(s.key);
+/**
+ * What travels through the rider's own folder and backups but never into the note, which is kept in Intervals.icu
+ * (Build 1, Stage 3): the STC history, STC tests' results, and the power of the ramp tests they are worked out with.
+ */
+export const notForService = (key: string): boolean => key === STC_HISTORY || key.startsWith('stcTest:') || key.startsWith('rampPower:');
+/** Histories merged day by day: the thresholds', the STC's, and the breathing thresholds'. */
+export const MERGED = [...HISTORY_KEYS, STC_HISTORY, BREATH_LOG] as const;
+const mergeOne = (key: string, a: unknown, b: unknown): unknown => (key === BREATH_LOG ? mergeBreathLogs(a as BreathLog, b as BreathLog) : mergeHistories(a as ThresholdHistory, b as ThresholdHistory));
+const sameOne = (key: string, a: unknown, b: unknown): boolean => (key === BREATH_LOG ? sameLog(a as BreathLog, b as BreathLog) : sameHistory(a as ThresholdHistory, b as ThresholdHistory));
 const TOMBSTONE_DAYS = 120;
 
 export interface DeviceSyncState {
@@ -201,7 +219,8 @@ export async function deviceName(): Promise<string> {
   return (await getSetting<string | null>(DEVICE_NAME, null))?.trim() || deviceDefaultName();
 }
 
-export async function localDoc(opts: { withSecrets?: boolean } = {}): Promise<SyncDoc> {
+/** `note`: for the note in Intervals.icu, which leaves out what stays on the rider's devices. */
+export async function localDoc(opts: { withSecrets?: boolean; note?: boolean } = {}): Promise<SyncDoc> {
   const cutoff = new Date(Date.now() - TOMBSTONE_DAYS * 864e5).toISOString();
   const keep = opts.withSecrets ? (s: Settings) => !LOCAL_ONLY.has(s.key) : inNote;
   return {
@@ -211,7 +230,7 @@ export async function localDoc(opts: { withSecrets?: boolean } = {}): Promise<Sy
     device: await deviceId(),
     deviceName: await deviceName(),
     profile: await db.profile.get('me'),
-    settings: (await db.settings.toArray()).filter(keep),
+    settings: (await db.settings.toArray()).filter((s) => keep(s) && !(opts.note && notForService(s.key))),
     workouts: await db.workouts.toArray(),
     planned: await db.planned.toArray(),
     dayNotes: await db.dayNotes.toArray(),
@@ -293,7 +312,8 @@ export interface Tally { added: Record<string, number>; changed: Record<string, 
 export const newTally = (): Tally => ({ added: {}, changed: {}, removed: {} });
 const count = (m: Record<string, number> | undefined, name: string) => { if (m) m[name] = (m[name] ?? 0) + 1; };
 
-export async function mergeRemote(remote: SyncDoc, tally?: Tally): Promise<{ applied: number; localNewer: boolean }> {
+/** `note`: the document is the note in Intervals.icu, which is not owed what it never holds. */
+export async function mergeRemote(remote: SyncDoc, tally?: Tally, note = false): Promise<{ applied: number; localNewer: boolean }> {
   let applied = 0;
   let localNewer = false;
   const remoteTomb = new Map((remote.tombstones ?? []).map((x) => [x.id, x.at]));
@@ -352,24 +372,26 @@ export async function mergeRemote(remote: SyncDoc, tally?: Tally): Promise<{ app
         // Number by number, the later change to each winning: never one device's whole profile over another's
         // (1 Dec 2026: a copy that had sat unused put breathing thresholds set elsewhere back to nothing).
         const m = mergeProfile(mine, remote.profile);
-        if (m.changedHere) { await db.profile.put(m.merged); applied++; count(tally?.changed, 'profile'); }
+        if (m.changedHere) { await db.profile.put(m.merged); await noteBreath(breathSetOf(mine), breathSetOf(m.merged), 'start'); applied++; count(tally?.changed, 'profile'); }
         if (m.localNewer) localNewer = true;
       }
     } else if (await db.profile.get('me')) localNewer = true;
     // Antogo's threshold histories (22 Nov 2026) are merged day by day, never one device's whole list over another's:
     // an entry added on the phone and one corrected on the laptop both stand.
-    const isHistory = (s: Settings) => (HISTORY_KEYS as readonly string[]).includes(s.key);
-    for (const key of HISTORY_KEYS) {
+    const isHistory = (s: Settings) => (MERGED as readonly string[]).includes(s.key);
+    const kept = (s: Settings) => inNote(s) && !isHistory(s) && !(note && notForService(s.key));
+    for (const key of MERGED) {
+      if (note && notForService(key)) continue;
       const theirs = (remote.settings ?? []).find((s) => s.key === key);
       const mine = await db.settings.get(key);
       if (!theirs && !mine) continue;
       if (!mine) { await db.settings.put(theirs!); applied++; continue; }
       if (!theirs) { localNewer = true; continue; }
-      const merged = mergeHistories(mine.value as ThresholdHistory, theirs.value as ThresholdHistory);
-      if (!sameHistory(merged, mine.value as ThresholdHistory)) { await db.settings.put({ key, value: merged, updatedAt: t(theirs.updatedAt) > t(mine.updatedAt) ? theirs.updatedAt : mine.updatedAt }); applied++; }
-      if (!sameHistory(merged, theirs.value as ThresholdHistory)) localNewer = true;
+      const merged = mergeOne(key, mine.value, theirs.value);
+      if (!sameOne(key, merged, mine.value)) { await db.settings.put({ key, value: merged, updatedAt: t(theirs.updatedAt) > t(mine.updatedAt) ? theirs.updatedAt : mine.updatedAt }); applied++; }
+      if (!sameOne(key, merged, theirs.value)) localNewer = true;
     }
-    await mergeTable<Settings>('settings', db.settings, (remote.settings ?? []).filter((s) => inNote(s) && !isHistory(s)), (s) => s.key, (s) => inNote(s) && !isHistory(s));
+    await mergeTable<Settings>('settings', db.settings, (remote.settings ?? []).filter(kept), (s) => s.key, kept);
     await mergeTable<Workout>('workouts', db.workouts, remote.workouts ?? [], (w) => w.id);
     await mergeTable<PlannedWorkout>('planned', db.planned, remote.planned ?? [], (p) => p.id);
     await mergeTable<DayNote>('dayNotes', db.dayNotes, remote.dayNotes ?? [], (n) => n.date);
@@ -428,7 +450,7 @@ export async function readRemote(c: IntervalsCredentials): Promise<SyncDoc | nul
 }
 
 export async function writeRemote(c: IntervalsCredentials): Promise<SyncDoc> {
-  const doc = await localDoc();
+  const doc = await localDoc({ note: true });
   let payload = await gzipBase64(JSON.stringify(doc));
   const key = await getSetting<string | null>('noteKey', null);
   const lock = await getSetting<LockEnvelope | null>('noteLock', null);
@@ -512,7 +534,7 @@ export function syncDevices(c: IntervalsCredentials): Promise<DeviceSyncState> {
       }
       let applied = 0, push = true, from: string | undefined, fromName: string | undefined;
       if (remote) {
-        const r = await mergeRemote(remote);
+        const r = await mergeRemote(remote, undefined, true);
         applied = r.applied; push = r.localNewer; from = remote.device; fromName = remote.deviceName;
       }
       const now = new Date().toISOString();
@@ -541,8 +563,8 @@ export function syncDevices(c: IntervalsCredentials): Promise<DeviceSyncState> {
 }
 
 /** A push a few seconds after the last local change, so edits reach the note without a Sync tap. */
-let timer: ReturnType<typeof setTimeout> | undefined;
+let timer: Later | undefined;
 export function schedulePush(getCredentials: () => Promise<IntervalsCredentials | null>, delayMs = 4000): void {
-  clearTimeout(timer);
-  timer = setTimeout(async () => { const c = await getCredentials(); if (c) syncDevices(c); }, delayMs);
+  timer?.cancel();
+  timer = later(async () => { const c = await getCredentials(); if (c) await syncDevices(c); }, delayMs);
 }

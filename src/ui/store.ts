@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'preact/hooks';
+import { asPlacedThen } from '../data/uppervilleMove';
 import { db, getSetting, loadProfile, setSetting } from '../data/db';
 import { walkBand } from '../engine/foot';
 import type { ActivityEdit, DayNote, Equipment, PlannedWorkout, Profile, Ride, Wellness, Workout } from '../engine/types';
@@ -8,11 +9,14 @@ import { newId } from '../engine/workout';
 import { dayPossessive, setFirstDay } from './derived';
 import { onDeviceSync } from '../data/devicesync';
 import { stepSoon } from '../data/inStep';
+import { inBackground } from '../data/background';
 import { credentials, onSyncRunning, recheckMatches, syncRunning } from '../sync/syncService';
 import { setLastWeightLookup } from '../sync/intervals';
 import { lastDone, weightText } from '../engine/record';
 import { today } from '../engine/load';
 import { packUnit, sameSessionName, setPackUnit, weightUnitsOf } from '../engine/units';
+import { refreshMetrics } from '../data/metrics';
+import { REMEMBERED, setPlanDays, setRemembered, type PlanDays, type Remembered } from '../library/sendWhere';
 import { learnWalkRates, setWalkRates, WALK_RATES_KEY, type WalkRates } from '../engine/walkRates';
 
 /** A tiny change bus: screens re-read from IndexedDB after any write. */
@@ -59,7 +63,7 @@ let rechecked = false;
 
 /** Everything the screens read, as it is in storage now. Also used by the automatic pull to give the coach the same picture. */
 export async function loadAppData(): Promise<AppData> {
-  const [profile, planned, ridesAll, wellnessAll, mine, dayNotes, edits] = await Promise.all([
+  const [profile, stored, ridesAll, wellnessAll, mine, dayNotes, edits] = await Promise.all([
     loadProfile(),
     db.planned.toArray(),
     db.rides.orderBy('date').reverse().toArray(),
@@ -68,18 +72,27 @@ export async function loadAppData(): Promise<AppData> {
     db.dayNotes.toArray(),
     db.activityEdits.toArray(),
   ]);
+  const planned = asPlacedThen(stored);
+  // The family of metrics that leads, before anything is worked out from the data (Build 1, Stage 1).
+  await refreshMetrics();
+  // Which version each day shows (library/sendWhere): the plans' outdoor days, and what the rider chose last when sending.
+  setPlanDays((await db.plans.toArray()) as unknown as PlanDays[]);
+  setRemembered(await getSetting<Remembered>(REMEMBERED, {}));
   setFirstDay(profile?.weekStartsOn === 0 ? 0 : 1);
   setPackUnit(weightUnitsOf(profile));
   // The rider's own walk rates: worked out again from their recorded walks, kept (and synced) only when they change.
+  // Planned loads reach the coach, so a rider with a coach who has not shared Apple Health has their rates without its walks (coach/gate).
+  const heldBack = !!(await getSetting<string>('coachKey', '')).trim() && ridesAll.some((r) => r.health || r.healthFill) && !(await (await import('../coach/gate')).coachSharesHealth());
   const walks = planned.filter((p) => p.status === 'completed' && p.activityId).flatMap((p) => {
     const w = mine.find((x) => x.id === p.workoutId);
     const r = ridesAll.find((x) => x.id === p.activityId);
+    if (heldBack && (r?.health || r?.healthFill)) return [];
     return w?.walk && r && r.sport === 'walk' && r.tssBasis === 'heart-rate' && r.tss ? [{ band: walkBand(w.walk), seconds: r.seconds, tss: r.tss }] : [];
   });
   const rates = learnWalkRates(walks);
   const kept = await getSetting<WalkRates>(WALK_RATES_KEY, {});
   if (JSON.stringify(rates) !== JSON.stringify(kept) && Object.keys(rates).length) await setSetting(WALK_RATES_KEY, rates);
-  setWalkRates(Object.keys(rates).length ? rates : kept);
+  setWalkRates(Object.keys(rates).length || heldBack ? rates : kept);
   // "last 35 lb" in the step text sent to the Garmin comes from the calendar's done records.
   const history = doneHistory(planned, edits);
   setLastWeightLookup((name) => { const l = lastDone(name, history, today()); return l ? weightText(l) : undefined; });
@@ -98,7 +111,7 @@ export function useAppData(): AppData {
     listeners.add(load);
     // Once per launch: apply the matching rules to what this device already has, so a rule
     // change, a deleted recording or a refused match shows without waiting for a Sync.
-    if (!rechecked) { rechecked = true; recheckMatches().then((n) => { if (n) notify(); }).catch(() => {}); }
+    if (!rechecked) { rechecked = true; inBackground(() => recheckMatches().then((n) => { if (n) notify(); })); }
     return () => { alive = false; listeners.delete(load); };
   }, []);
   return data;
@@ -187,13 +200,13 @@ export function sessionHref(p: { status: string; activityId?: string }, workoutI
 }
 
 /** This device's pull from Intervals.icu: when it last succeeded, when it last failed, and whether one is running now. */
-export function useSyncState(): { last?: string; errorAt?: string; running: boolean } {
-  const [state, setState] = useState<{ last?: string; errorAt?: string; running: boolean }>({ running: syncRunning() });
+export function useSyncState(): { last?: string; errorAt?: string; running: boolean; /** Intervals.icu is connected; undefined until read. Without it there is no sync to report on. */ connected?: boolean } {
+  const [state, setState] = useState<{ last?: string; errorAt?: string; running: boolean; connected?: boolean }>({ running: syncRunning() });
   useEffect(() => {
     let alive = true;
     const read = async () => {
-      const s = await db.sync.get('intervals');
-      if (alive) setState({ last: s?.lastActivitySync, errorAt: s?.lastErrorAt, running: syncRunning() });
+      const [s, c] = await Promise.all([db.sync.get('intervals'), credentials()]);
+      if (alive) setState({ connected: !!c, last: s?.lastActivitySync, errorAt: s?.lastErrorAt, running: syncRunning() });
     };
     read();
     listeners.add(read);

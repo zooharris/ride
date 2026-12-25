@@ -1,5 +1,7 @@
-import type { Workout, WorkoutBlock, WorkoutStep } from '../engine/types';
-import { workoutStats } from '../engine/workout';
+import type { Workout, WorkoutStep } from '../engine/types';
+import { family, fixedNumbers } from '../engine/metrics';
+import { workoutSeconds, workoutStats } from '../engine/workout';
+import { middleOf, rideVersion, sameStepsOnRoad } from '../engine/ranges';
 import { trainsOf } from './trains';
 
 /**
@@ -21,10 +23,10 @@ export type Purpose =
 export type Intensity = 'easy' | 'moderate' | 'hard' | 'very-hard';
 
 /**
- * How a ride fares outdoors on a bike computer, where the rider steers the watts by feel:
- * 'well': long steady steps, sent as they are; 'adjustable': tight targets or clusters of
- * short steps the app will soften when sending it outdoors (Part C); 'indoor': fast on/off
- * work or drills with no honest outdoor version.
+ * How a ride fares outdoors on a bike computer, where the rider steers the watts by feel. Every ride has a road version
+ * (Build 2, 23 Dec 2026; engine/ranges), so this only says what kind: 'well': the same steps with the road's wider
+ * ranges, or a road version written for it; 'adjustable': steps too alike to tell apart on a road are joined; 'indoor':
+ * fast on/off work or drills that have no honest road version, though the rider may still send one.
  */
 export type OutdoorRating = 'well' | 'adjustable' | 'indoor';
 
@@ -38,13 +40,23 @@ export interface WorkoutTags {
   series?: { id: string; rung: number };
 }
 
+/** The tags a workout carries as data. A ride's hardness is left out unless the ride states it (see tagsOf). */
+export type StoredTags = Omit<WorkoutTags, 'intensity'> & { intensity?: Intensity };
+
 export const PURPOSE_LABEL: Record<Purpose, string> = {
   recovery: 'Recovery', endurance: 'Endurance', tempo: 'Tempo', sweetspot: 'Sweet spot', threshold: 'Threshold',
   vo2: 'VO2max', anaerobic: 'Anaerobic and sprints', mixed: 'Race and group rides', test: 'Test',
   strength: 'Strength', mobility: 'Mobility',
 };
+/**
+ * The zone whose color a ride's label takes (24 Dec 2026): one for each purpose, so the same label is the same color on
+ * every ride. Until then it took the zone the ride spent longest in, and "Threshold" could be blue on one card and orange on the next.
+ */
+const PURPOSE_ZONE: Record<Purpose, number> = { recovery: 1, endurance: 2, tempo: 3, sweetspot: 3, threshold: 4, vo2: 5, anaerobic: 6, mixed: 5, test: 4, strength: 1, mobility: 1 };
+export const purposeColor = (p: Purpose): string => `var(--z${PURPOSE_ZONE[p]})`;
+export const familyColor = (f: Workout['family']): string => purposeColor(RIDE_PURPOSE[f]);
 export const INTENSITY_LABEL: Record<Intensity, string> = { easy: 'Easy', moderate: 'Moderate', hard: 'Hard', 'very-hard': 'Very hard' };
-export const OUTDOOR_LABEL: Record<OutdoorRating, string> = { well: 'Rides well outdoors', adjustable: 'Adjusted for outdoors', indoor: 'Indoors only' };
+export const OUTDOOR_LABEL: Record<OutdoorRating, string> = { well: 'Rides well outdoors', adjustable: 'Some steps joined on the road', indoor: 'Indoors only' };
 
 /**
  * The few rides the rules can't judge from their steps alone. A ride written from now on
@@ -89,10 +101,8 @@ const PURPOSE_FLOOR: Record<Purpose, Intensity> = {
 const LEVELS: Intensity[] = ['easy', 'moderate', 'hard', 'very-hard'];
 const atLeast = (a: Intensity, b: Intensity): Intensity => (LEVELS.indexOf(a) >= LEVELS.indexOf(b) ? a : b);
 
-/** Effort at or above tempo: where a target has to be held. */
-const WORK = 0.76;
-/** Above this a short effort is "as hard as you can", not a band to hold, on any device. */
-const ALL_OUT = 1.2;
+/** Effort above endurance: where a target has to be held. */
+const WORK = 0.75;
 
 function flatSteps(w: Workout): WorkoutStep[] {
   const out: WorkoutStep[] = [];
@@ -103,15 +113,16 @@ function flatSteps(w: Workout): WorkoutStep[] {
   return out;
 }
 
-/** The outdoor rule, from the steps alone: indoors only for fast on/off work; otherwise adjusted when the outdoor version changes anything. */
+/** The outdoor rule, from the road version's own steps: indoors only for fast on/off work or changes too quick to follow; otherwise by whether the road joins any steps. */
 export function outdoorRating(w: Workout): OutdoorRating {
   if (w.trainerOnly) return 'indoor';
-  const s = flatSteps(w);
+  const s = flatSteps(rideVersion(w, 'outdoor'));
+  const work = (x: WorkoutStep) => middleOf(x) > WORK;
   // Fast on/off: four or more on/off pairs in a row, every step under a minute, with work among them (30/30s, 40/20s).
   let run = 0;
   for (let i = 0; i < s.length; i++) {
     run = s[i].seconds < 60 ? run + 1 : 0;
-    if (run >= 8 && s.slice(i - 7, i + 1).some((x) => x.intensity >= WORK)) return 'indoor';
+    if (run >= 8 && s.slice(i - 7, i + 1).some(work)) return 'indoor';
   }
   // Too busy to follow on a road: more than eight changes of target inside any ten minutes of hard riding (a criterium simulation).
   let t = 0;
@@ -119,93 +130,25 @@ export function outdoorRating(w: Workout): OutdoorRating {
   for (let i = 0; i < s.length; i++) {
     let j = i;
     while (j + 1 < s.length && starts[j + 1] < starts[i] + 600) j++;
-    if (j - i > 8 && s.slice(i, j + 1).some((x) => x.intensity >= WORK)) return 'indoor';
+    if (j - i > 8 && s.slice(i, j + 1).some(work)) return 'indoor';
   }
-  return adjustBlocks(w.blocks).changes.length ? 'adjustable' : 'well';
-}
-
-/** Narrower than about 4% of FTP (a single number, in practice) a held target is too tight for an open road; an outdoor band is 6% wide. */
-const TIGHT = 0.035;
-const OUTDOOR_BAND = 0.06;
-/** Efforts shorter than this are ridden by feel anywhere (a pickup, a surge): left alone. */
-const HELD = 120;
-const isWork = (x: WorkoutStep) => x.intensity >= WORK && x.intensity < ALL_OUT;
-
-/**
- * The outdoor version of a ride's steps (9 Nov 2026, Part C): back-to-back efforts of two minutes or
- * less at different targets (over-unders, pyramids) become one steady effort at their average, and a
- * target held for two minutes or more whose range is narrower than about 4% of FTP is widened to 6%,
- * centred on the same effort. Sprints, surges, recoveries and everything else are left as they are.
- * `changes` says, in plain words, what was softened (nothing: the ride needs no adjusting).
- */
-function adjustBlocks(blocks: WorkoutBlock[]): { blocks: WorkoutBlock[]; changes: string[] } {
-  let merged = 0, widened = 0;
-  const mergeRun = (steps: WorkoutStep[]): WorkoutStep[] => {
-    const out: WorkoutStep[] = [];
-    for (let i = 0; i < steps.length; i++) {
-      let j = i;
-      while (j < steps.length && isWork(steps[j]) && steps[j].seconds <= HELD) j++;
-      const group = steps.slice(i, j);
-      if (group.length >= 2 && new Set(group.map((x) => x.intensity)).size > 1) {
-        const secs = group.reduce((a, x) => a + x.seconds, 0);
-        const avg = (f: (x: WorkoutStep) => number) => Math.round(group.reduce((a, x) => a + f(x) * x.seconds, 0) / secs * 1000) / 1000;
-        out.push({ kind: 'step', seconds: secs, intensity: avg((x) => x.intensity), intensityHigh: avg((x) => x.intensityHigh ?? x.intensity), label: `${group[0].label ?? 'Effort'}, ridden steady` });
-        merged++;
-        i = j - 1;
-      } else out.push(steps[i]);
-    }
-    return out;
-  };
-  const widen = (x: WorkoutStep): WorkoutStep => {
-    if (!isWork(x) || x.noFloor || x.seconds < HELD) return x;
-    const hi = x.intensityHigh ?? x.intensity;
-    if (hi - x.intensity >= TIGHT) return x;
-    const mid = (x.intensity + hi) / 2;
-    widened++;
-    return { ...x, intensity: Math.round((mid - OUTDOOR_BAND / 2) * 1000) / 1000, intensityHigh: Math.round((mid + OUTDOOR_BAND / 2) * 1000) / 1000 };
-  };
-  // Runs of plain steps at the top level are merged together; a repeated set is merged within itself.
-  const out: WorkoutBlock[] = [];
-  let pending: WorkoutStep[] = [];
-  const flush = () => { out.push(...mergeRun(pending).map(widen)); pending = []; };
-  for (const b of blocks) {
-    if (b.kind === 'step') { pending.push(b); continue; }
-    flush();
-    out.push({ ...b, steps: mergeRun(b.steps).map(widen) });
-  }
-  flush();
-  const changes: string[] = [];
-  if (merged) changes.push('quick back-and-forth changes of target are ridden as steady efforts at their average');
-  if (widened) changes.push('held targets get a wider range (6% of FTP) around the same effort');
-  return { blocks: out, changes };
-}
-
-/**
- * The ride as it goes to a bike computer for an open road: unchanged unless it is rated adjusted for
- * outdoors, then softened as above. `note` is one plain sentence for the rider; absent when nothing changed.
- */
-export function outdoorVersion(w: Workout): { workout: Workout; note?: string } {
-  if (w.kind !== 'ride' || tagsOf(w).outdoor !== 'adjustable') return { workout: w };
-  const { blocks, changes } = adjustBlocks(w.blocks);
-  if (!changes.length) return { workout: w };
-  const said = changes.join(', and ');
-  return { workout: { ...w, blocks }, note: `Adjusted for riding outdoors: ${said}.` };
+  return w.road || sameStepsOnRoad(w) ? 'well' : 'adjustable';
 }
 
 function rideIntensity(w: Workout, purpose: Purpose): Intensity {
-  const IF = workoutStats(w.blocks).intensityFactor;
-  const byIf: Intensity = IF >= 0.88 ? 'very-hard' : IF >= 0.8 ? 'hard' : IF >= 0.7 ? 'moderate' : 'easy';
-  return atLeast(byIf, PURPOSE_FLOOR[purpose]);
+  const planned = workoutStats(w.blocks).intensityFactor, [moderate, hard, veryHard] = fixedNumbers().intensity.labels;
+  const byPlan: Intensity = planned >= veryHard ? 'very-hard' : planned >= hard ? 'hard' : planned >= moderate ? 'moderate' : 'easy';
+  return atLeast(byPlan, PURPOSE_FLOOR[purpose]);
 }
 
-function compute(w: Workout, given: Partial<WorkoutTags> = {}): WorkoutTags {
+function compute(w: Workout, given: Partial<WorkoutTags> = {}): StoredTags {
   if (w.kind === 'ride') {
     const o = { ...(OVERRIDES[w.id] ?? {}), ...given };
     const purpose = o.purpose ?? purposeOf(w);
     return {
       purpose,
-      minutes: Math.round(workoutStats(w.blocks).seconds / 60),
-      intensity: o.intensity ?? rideIntensity(w, purpose),
+      minutes: Math.round(workoutSeconds(w.blocks) / 60),
+      ...(o.intensity ? { intensity: o.intensity } : {}),
       outdoor: o.outdoor ?? outdoorRating(w),
       ...(o.series ? { series: o.series } : {}),
     };
@@ -230,16 +173,20 @@ function compute(w: Workout, given: Partial<WorkoutTags> = {}): WorkoutTags {
   return { purpose: 'mobility', minutes, intensity: 'easy' };
 }
 
+/**
+ * How hard a ride is depends on the family of metrics that leads (Build 1, Stage 2), so it is not kept with a ride's
+ * other tags: it is worked out when asked for, and kept for each family. A ride that states its own keeps that.
+ */
+const withHardness = (w: Workout, t: StoredTags): WorkoutTags => ({ ...t, intensity: t.intensity ?? rideIntensity(w, t.purpose) });
 const cache = new Map<string, WorkoutTags>();
-
 /** A workout's tags: its own when it carries them, otherwise worked out from its content (and kept for Library workouts). */
 export function tagsOf(w: Workout): WorkoutTags {
   // A copy (on the calendar, or edited into the rider's own) may have changed since it was tagged: work it out again.
-  if (w.source !== 'library' || w.libraryId) return compute(w);
-  if (w.tags) return w.tags;
-  const key = `${w.kind}|${w.id}`;
-  if (!cache.has(key)) cache.set(key, compute(w));
-  return cache.get(key)!;
+  if (w.source !== 'library' || w.libraryId) return withHardness(w, compute(w));
+  const key = `${family()}|${w.kind}|${w.id}`;
+  let t = cache.get(key);
+  if (!t) cache.set(key, t = withHardness(w, w.tags ?? compute(w)));
+  return t;
 }
 
 /**

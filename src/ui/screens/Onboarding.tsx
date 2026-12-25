@@ -1,3 +1,5 @@
+import { ensureHistories } from '../../data/thresholds';
+import { plural } from '../../engine/plural';
 import { useState } from 'preact/hooks';
 import type { ComponentChildren } from 'preact';
 import { Glyph, Promise_, Tile, type CxIcon } from '../connect/parts';
@@ -7,9 +9,12 @@ import { notify } from '../store';
 import { StackedLogo } from '../Brand';
 import { NumberBox } from '../NumberBox';
 import { COPYRIGHT, TAGLINE } from '../../appName';
+import { settleNumbers, numberDiffs } from '../../sync/serviceNumbers';
 import { applyAthleteNumbers, fetchRides, testConnection, type AthleteNumbers, type IntervalsCredentials } from '../../sync/intervals';
 import { syncAll } from '../../sync/syncService';
-import { backupSummaryOf, fetchAutoBackup, restoreBackup, restoreBackupFile } from '../../data/backup';
+import { backupSummaryOf, enterAgainWords, fetchAutoBackup, restoreBackup, restoreBackupFile } from '../../data/backup';
+import { INTERVALS_STANDING } from '../intervalsWords';
+import { keyWords, NOTE_HOLDS } from '../dataWords';
 import { DEVICE_CHOICE, DEVICES_ASK } from '../../data/devicesync';
 import { backupMade } from '../../data/restoreWords';
 import { deviceWords } from '../../data/deviceWords';
@@ -17,8 +22,10 @@ import { setupFolderWords, storagePlace } from '../storageWords';
 import { appKind, inApp, thisDevice } from '../../shell';
 import { APP_SHORT_NAME } from '../../appName';
 import { addDays, today } from '../../engine/load';
+import { afterSetup, replaceRoute } from '../router';
 import { deviceRegion, distUnitsOf, legacyUnits, mastersFor, miles, pounds, unitsForRegion, weightUnitsOf, type DistUnits, type WeightUnits } from '../../engine/units';
-import { maxHrFromAge, standIns } from '../../engine/known';
+import { numberChecks } from '../../engine/numberChecks';
+import { maxHrFromAge, standIns, targetsStart } from '../../engine/known';
 import { fmtDate } from '../derived';
 import { ask } from '../ask';
 
@@ -88,7 +95,7 @@ export function historyHints(rides: Ride[], todayIso: string): HistoryHints {
 /** The profile the setup saves: the rider's own numbers, estimates marked, unknowns marked with stand-ins for the maths. */
 export function setupProfile(base: Profile, boxes: Record<UnsureNumber, Box>, hours: number, hasPower: boolean | undefined, hasHr: boolean | undefined, historyPower: boolean): Profile {
   const unsure: NonNullable<Profile['unsure']> = {};
-  const p: Profile = { ...base, hoursPerWeek: hours, hasPower, hasHr };
+  const p: Profile = { ...base, hoursPerWeek: hours, hasPower: hasPower ?? (historyPower || undefined), hasHr };
   delete p.unsure;
   const keys = Object.keys(boxes) as UnsureNumber[];
   for (const k of keys) {
@@ -102,7 +109,9 @@ export function setupProfile(base: Profile, boxes: Record<UnsureNumber, Box>, ho
   const s = standIns(p);
   for (const k of keys) if (unsure[k] && !unsure[k]!.estimate) p[k] = s[k];
   // Targets start on heart rate unless the rider's history shows power, or they said they ride with power, and the FTP is not unknown.
-  const power = (historyPower || hasPower === true) && !(p.unsure?.ftp && !p.unsure.ftp.estimate);
+  // An FTP with no threshold heart rate can only give targets in power, whatever was picked.
+  const known = (k: 'ftp' | 'lthr') => !(p.unsure?.[k] && !p.unsure[k]!.estimate);
+  const power = known('ftp') && (historyPower || hasPower === true || (hasPower == null && hasHr == null && !known('lthr')));
   p.basis = power ? 'power' : 'hr';
   return p;
 }
@@ -126,13 +135,9 @@ export function Onboarding() {
   const [boxes, setBoxes] = useState<Record<UnsureNumber, Box>>(EMPTY);
   const [answered, setAnswered] = useState<Answered>({ ftp: false, lthr: false, maxHr: false, weightKg: false });
   const [hours, setHours] = useState<number | undefined>(undefined);
-  // The birth year as typed. The box shows this, not the year the profile holds: a year is only a year once all four
-  // digits are in, and showing the profile's value wiped each digit as it was typed (found 27 Nov 2026).
-  const [birth, setBirth] = useState<string | null>(null);
   const [hasPower, setHasPower] = useState<boolean | undefined>(undefined);
   const [hasHr, setHasHr] = useState<boolean | undefined>(undefined);
   const setUnits = (d: DistUnits, w: WeightUnits) => setP({ ...p, distUnits: d, weightUnits: w, units: legacyUnits(d, w) });
-  const thisYear = Number(today().slice(0, 4));
   const upd = <K extends keyof Profile>(k: K, v: Profile[K]) => setP({ ...p, [k]: v });
   // The first screen's options (11 Dec 2026, board 9): one open at a time; "then" goes to setup, and on to its page after.
   const [opt, setOpt] = useState<string | null>(null);
@@ -179,7 +184,8 @@ export function Onboarding() {
       setWorking(null);
       if (!await ask(`${backupMade(sum.exportedAt)}\n\nIt holds ${sum.words}.\n\nRestore it? Everything in it is brought onto ${thisDevice()} as it was then, and ${APP_SHORT_NAME} opens with it.\n\nYour other devices are not changed. If ${APP_SHORT_NAME} finds its saved copy from them, it asks what to do, and if you keep this device in step, the newer version of each thing is kept.`)) { input.value = ''; return; }
       setWorking('Restoring. With a long history this can take a minute or two. Keep this page open.');
-      await restoreBackupFile(f, 'device');
+      const again = enterAgainWords(await restoreBackupFile(f, 'device'));
+      if (again) { setWorking(null); await ask(again, { ok: 'Continue', cancel: 'Close' }); }
       // If a saved copy from the rider's other devices turns up, the choice is asked at once.
       if (!(await getSetting<string | null>(DEVICE_CHOICE, null))) await setSetting(DEVICES_ASK, true);
       notify();
@@ -203,7 +209,11 @@ export function Onboarding() {
   );
 
   const historyPower = (hints?.ridesWithPower ?? 0) > 0;
-  const ready = !!hours && hours > 0 && (Object.keys(answered) as UnsureNumber[]).every((k) => answered[k]);
+  // The checks Settings has (engine/numberChecks), each number against the others as they stand here.
+  const inBox = (k: UnsureNumber) => (boxes[k].source === 'estimate' ? boxes[k].estimate?.value : boxes[k].source === 'unknown' ? undefined : boxes[k].value);
+  const checks = numberChecks({ lthr: inBox('lthr'), maxHr: inBox('maxHr') }, today());
+  const clash = inBox('lthr') ? checks.lthr(inBox('lthr')!) : undefined;
+  const ready = !!hours && hours > 0 && !clash && (Object.keys(answered) as UnsureNumber[]).every((k) => answered[k]);
   const notAnswered = (Object.keys(answered) as UnsureNumber[]).filter((k) => !answered[k]);
 
   async function start() {
@@ -211,18 +221,22 @@ export function Onboarding() {
     const prof = setupProfile(p, boxes, hours, hasPower, hasHr, historyPower);
     // Masters recovery from the birth year: on from 40, off when younger or not given.
     await saveProfile({ ...prof, masters: mastersFor(prof.birthYear, today()) });
+    // What the rider corrected on this screen, or said they do not know, is their answer: the same figures are not offered again.
+    if (found) await settleNumbers(found, numberDiffs(prof, found).map((d) => d.key));
+    // The app's start-up ran before there was a rider: what it sets up for one (the threshold histories) is set up now.
+    if (!found) await ensureHistories();
     notify();
     // Where the first screen's option said it would go next (Garmin's page, Apple Health's, the folder, files), else Today.
     let after: string | null = null;
     try { after = sessionStorage.getItem(AFTER_SETUP); sessionStorage.removeItem(AFTER_SETUP); } catch { /* none */ }
-    location.hash = after && /^#\/settings\/connections/.test(after) ? after.slice(1) : '/today';
+    // In place of set-up in the visit's history, so that the first screen has no Back that leads to itself (24 Dec 2026).
+    replaceRoute(after && /^#\/settings\/connections/.test(after) ? after.slice(1) : afterSetup(location.hash));
     if (found) syncAll().then(notify).catch(() => { /* Today shows the sync state; a failed first pull is retried from the Sync button */ });
   }
 
   const W = pounds(p) ? 'lb' : 'kg';
   const toShown = (k: UnsureNumber, v: number | undefined) => (v == null ? undefined : k === 'weightKg' && pounds(p) ? Math.round(v * 2.2046) : Math.round(v));
   const fromShown = (k: UnsureNumber, v: number) => (k === 'weightKg' && pounds(p) ? v / 2.2046 : v);
-  const within = (lo: number, hi: number, what: string) => (v: number) => (v < lo || v > hi ? `${what} is usually between ${lo} and ${hi}.` : undefined);
 
   /** One number: its box, where it came from, and "I don't know" with what that leads to. */
   const numberField = (k: UnsureNumber, label: string, what: string, check: (v: number) => string | undefined, unknownPanel: () => preact.JSX.Element) => {
@@ -240,9 +254,9 @@ export function Onboarding() {
           <div class="ob-unknown">{unknownPanel()}<button class="btn sm quiet" onClick={() => setBox(k, { ...BLANK }, false)}>I know it after all</button></div>
         ) : (
           <div class="row wrap" style="gap:8px;align-items:flex-start">
-            <NumberBox ariaLabel={label} style="max-width:140px" value={typedOrService ? toShown(k, b.value) : undefined} check={check}
+            <NumberBox ariaLabel={label} style="max-width:140px" value={typedOrService ? toShown(k, b.value) : undefined} check={check} onRefused={() => setBox(k, { ...BLANK }, false)}
               onValue={(v) => setBox(k, v ? { value: fromShown(k, v), source: 'typed' } : { ...BLANK }, !!v)} />
-            <button class="btn quiet" onClick={() => setBox(k, { ...BLANK }, true)}>I don't know</button>
+            <button class="btn" onClick={() => setBox(k, { ...BLANK }, true)}>I don't know</button>
             {b.source === 'service' && <span class="faint small" style="align-self:center">from your Intervals.icu settings</span>}
           </div>
         )}
@@ -250,7 +264,8 @@ export function Onboarding() {
     );
   };
 
-  const ageEstimate = p.birthYear ? { value: maxHrFromAge(p.birthYear, today()), from: 'your age' } : undefined;
+  // An estimate that does not fit what the rider typed is not offered.
+  const ageEstimate = p.birthYear && !(checks.maxHr(maxHrFromAge(p.birthYear, today()))) ? { value: maxHrFromAge(p.birthYear, today()), from: 'your age' } : undefined;
 
   return (
     <main class="main onboard">
@@ -275,19 +290,19 @@ export function Onboarding() {
                 {appKind() === 'ios'
                   ? <><p>After a few questions about you, {APP_SHORT_NAME} opens Apple Health's page, where you turn reading on. Apple then asks which readings {APP_SHORT_NAME} may read.</p>
                     <div><button class="btn sm" onClick={() => then(GO.health)} disabled={busy}>Answer the questions, then turn on Apple Health</button></div></>
-                  : <p>Apple Health is turned on in the {APP_SHORT_NAME} app on your iPhone or iPad. Its readings then reach {thisDevice()} through a folder you share between your devices: see “I have {APP_SHORT_NAME} on another device”.</p>}
+                  : <p>Apple Health is turned on in the {APP_SHORT_NAME} app on your iPhone or iPad. Its readings then reach {thisDevice()} through your Antogo folder: see “I have {APP_SHORT_NAME} on another device”.</p>}
               </Opt>
               <Opt icon="link" name="Intervals.icu" what="Whatever your devices send there" open={opt === 'intervals'} onToggle={() => toggle('intervals')}>
-                <p>If you use Intervals.icu, connect it now: {APP_SHORT_NAME} takes your FTP, heart rates and weight from it, receives the rides and readings your devices send there, and finds its saved copy from your other devices if there is one.</p>
+                <p>If you use Intervals.icu, connect it now: {APP_SHORT_NAME} takes your FTP, heart rates, zones and weight from it, receives the rides and readings your devices send there, and finds its saved copy from your other devices if there is one.</p>
                 <div><button class="btn sm" onClick={() => { setErr(null); setStep('connect'); }} disabled={busy}>Connect Intervals.icu</button></div>
               </Opt>
               <Opt icon="file" name="Files" what="Add ride files by hand" open={opt === 'files'} onToggle={() => toggle('files')}>
                 <p>Any .fit, .tcx or .gpx file from any device or app, or your device maker's whole-account export. After a few questions about you, {APP_SHORT_NAME} opens Connections, where Add files brings them in.</p>
                 <div><button class="btn sm" onClick={() => then(GO.files)} disabled={busy}>Answer the questions, then add files</button></div>
               </Opt>
-              <Opt icon="folder" name={`I have ${APP_SHORT_NAME} on another device`} what="Choose the folder your other devices use" open={opt === 'device'} onToggle={() => toggle('device')} last>
-                <p><b>Through a folder:</b> {setupFolderWords(storagePlace(appKind()))} After a few questions about you, {APP_SHORT_NAME} opens the page where you choose the same folder, and shows what joining would bring before it does.</p>
-                <div><button class="btn sm" onClick={() => then(GO.folder)} disabled={busy}>Answer the questions, then choose the folder</button></div>
+              <Opt icon="folder" name={`I have ${APP_SHORT_NAME} on another device`} what="Choose the same folder that you chose there" open={opt === 'device'} onToggle={() => toggle('device')} last>
+                <p><b>Through your Antogo folder:</b> {setupFolderWords(storagePlace(appKind()))} After a few questions about you, {APP_SHORT_NAME} opens the page where you choose your Antogo folder, and shows what joining would bring before it does.</p>
+                <div><button class="btn sm" onClick={() => then(GO.folder)} disabled={busy}>Answer, then choose your Antogo folder</button></div>
                 <p><b>From a backup file:</b> choose a file you made with <i>Back up everything</i>, from wherever you keep it. You are shown what it holds before anything is restored.</p>
                 <div>{filePick('Choose a backup file', 'btn sm')}</div>
                 <p><b>Through Intervals.icu:</b> if your other devices keep in step there, connect it above; {APP_SHORT_NAME} finds their saved copy and asks what to do.</p>
@@ -302,7 +317,7 @@ export function Onboarding() {
           <p class="small" style="margin:6px 0 10px"><b>{APP_SHORT_NAME} found its saved copy in your Intervals.icu account.</b></p>
           <ul class="small muted" style="margin:0 0 16px;padding-left:18px">
             <li><b>What it is:</b> a private note in your own Intervals.icu calendar (dated 31 Dec 2099), written by {APP_SHORT_NAME} on {noteDevice ? <>another of your devices ({noteDevice})</> : 'another of your devices'}.</li>
-            <li><b>What it holds:</b> your profile, settings, plans, calendar and your own workouts.</li>
+            <li><b>What it holds:</b> {NOTE_HOLDS}.</li>
             <li><b>What it doesn't hold:</b> your rides and recordings. Each device fetches those for itself.</li>
             <li><b>Last saved:</b> {new Date(backup.exportedAt).toLocaleString()}.</li>
           </ul>
@@ -325,14 +340,14 @@ export function Onboarding() {
       ) : step === 'connect' ? (
         <div class="panel ob-card">
           <h2>Connect Intervals.icu</h2>
-          <p class="muted small" style="margin:6px 0 14px">Intervals.icu is one of the platforms {APP_SHORT_NAME} can connect to, if you choose. It is a free service: workouts go out through it to the bike computers and watches you connect there, and your recordings, sleep and HRV come back through it. If it already has your FTP and heart rates, the app uses them. On intervals.icu, open <b>Settings</b> and scroll to <b>Developer</b>: your athlete ID is there, and a button makes the API key.</p>
+          <p class="muted small" style="margin:6px 0 14px">Intervals.icu is one of the platforms {APP_SHORT_NAME} can connect to, if you choose. It is a free service, {INTERVALS_STANDING}: workouts go out through it to the bike computers and watches you connect there, and your recordings, sleep and HRV come back through it. If it has your FTP, heart rates, zones and weight, pressing Connect takes them from it, and the next screen shows the FTP, heart rates and weight for you to check or change. On intervals.icu, open <b>Settings</b> and scroll to <b>Developer</b>: your athlete ID is there, and a button makes the API key.</p>
           <details class="ob-help">
             <summary>New to Intervals.icu? How to set it up</summary>
             <ol class="small muted">
               <li>Go to <b>intervals.icu</b> and sign up (free).</li>
               <li>In Intervals.icu, open <b>Settings</b> and connect the maker of your bike computer or watch (Garmin, Wahoo, Coros, Suunto and others), letting it import your activities and wellness (sleep, HRV, resting heart rate). Then tick <b>Upload planned workouts</b> for it on the same page: that is how sessions from this app reach your device. If you use an Oura ring or Strava, connect them there too.</li>
               <li>Give it a little while to pull your history. If you know your FTP and threshold heart rate, you can set them in its cycling sport settings; if you don't, this app finds them with a test.</li>
-              <li>Still in Settings, scroll to <b>Developer</b>. Copy your <b>athlete ID</b> (it starts with i) and press the button to make an <b>API key</b>. Paste both here. The key stays on this device; the app sends it only to Intervals.icu.</li>
+              <li>Still in Settings, scroll to <b>Developer</b>. Copy your <b>athlete ID</b> (it starts with i) and press the button to make an <b>API key</b>. Paste both here. </li>
             </ol>
           </details>
           {err && <div class="msg err" style="margin-bottom:12px">{err}</div>}
@@ -340,6 +355,7 @@ export function Onboarding() {
             <div class="field"><label for="ob-aid">Athlete ID</label><input id="ob-aid" placeholder="i123456" value={creds.athleteId} onInput={(e) => setCreds({ ...creds, athleteId: (e.target as HTMLInputElement).value })} autofocus /></div>
             <div class="field"><label for="ob-key">API key</label><input id="ob-key" type="password" autocomplete="off" value={creds.apiKey} onInput={(e) => setCreds({ ...creds, apiKey: (e.target as HTMLInputElement).value })} /></div>
           </div>
+          <p class="faint small" style="margin:10px 0 0">{keyWords('Intervals.icu')}</p>
           <button class="btn primary block" style="margin-top:22px" onClick={connect} disabled={busy || !creds.athleteId || !creds.apiKey}>{busy ? 'Connecting…' : 'Connect'}</button>
           <button class="btn quiet block" style="margin-top:8px" onClick={() => { setErr(null); setStep('welcome'); }}>Back</button>
         </div>
@@ -347,61 +363,62 @@ export function Onboarding() {
         <div class="panel ob-card">
           <h2>Your numbers</h2>
           <p class="muted small" style="margin:6px 0 18px">
-            {found ? `Connected as ${found.name}. Numbers Intervals.icu holds are filled in; check them. ` : ''}Type any number you know. For one you don't, press <b>I don't know</b>: the app finds it with a test in your first week, or estimates it and marks it as an estimate. You can change any of them later in Settings.
+            {found ? `Connected as ${found.name}. Numbers Intervals.icu holds are filled in; check them. ` : ''}Type any number you know. For one you don't, press <b>I don't know</b>: what is written under it then says how Antogo can find it. You can change any of them later in Settings.
           </p>
           <div class="form">
             <div class="field"><label for="ob-name">Name</label><input id="ob-name" value={p.name} onInput={(e) => upd('name', (e.target as HTMLInputElement).value)} /></div>
             <div class="field"><label for="ob-birth">Birth year (optional)</label>
-              <input id="ob-birth" type="number" inputMode="numeric" placeholder="e.g. 1975" value={birth ?? p.birthYear ?? ''} onInput={(e) => { const t = (e.target as HTMLInputElement).value; setBirth(t); const v = Number(t); upd('birthYear', v >= 1920 && v <= thisYear - 10 ? v : undefined); }} /></div>
+              <NumberBox id="ob-birth" placeholder="e.g. 1975" value={p.birthYear} check={checks.birthYear} onValue={(v) => upd('birthYear', v || undefined)} /></div>
           </div>
 
           <div class="field" style="margin-top:16px"><label>What do you ride with?</label>
             <p class="faint small ob-what">This decides how targets are given. Pick each that applies.</p>
             <div class="chips">
               <button class={`chip${hasPower ? ' on' : ''}`} aria-pressed={!!hasPower} onClick={() => setHasPower(hasPower ? false : true)}>A power meter or smart trainer</button>
-              <button class={`chip${hasHr ? ' on' : ''}`} aria-pressed={!!hasHr} onClick={() => setHasHr(hasHr ? false : true)}>A heart-rate strap or a watch that reads heart rate</button>
+              <button class={`chip${hasHr ? ' on' : ''}`} aria-pressed={!!hasHr} onClick={() => setHasHr(hasHr ? false : true)}>A heart-rate sensor or a watch that reads heart rate</button>
             </div>
             {historyPower && <p class="faint small" style="margin:6px 0 0">{hints!.ridesWithPower} of your recent rides have power.</p>}
           </div>
 
           <div class="ob-numbers">
-            {numberField('ftp', 'FTP (watts)', 'The most power you can hold for about an hour. Power targets are shares of it.', within(50, 600, 'FTP'), () => (
+            {numberField('ftp', 'FTP (watts)', 'FTP stands for functional threshold power: the highest power you can hold in a steady state. Power targets are percentages of it.', checks.ftp, () => (
               <p class="small" style="margin:0">
                 {hints?.ftp
                   ? <>Your history has an estimate: <b>{hints.ftp.value} W</b>, {hints.ftp.from}. <button class="btn sm" onClick={() => setBox('ftp', { source: 'estimate', estimate: hints.ftp! })}>Use this estimate</button><br /></>
                   : null}
                 {hasPower || historyPower
-                  ? 'Your plan puts an FTP test in your first week, and rides go by heart rate until it is done.'
+                  ? 'When you build a plan, it starts with the Ramp Test on your first riding day, which finds it.'
                   : 'Without a power meter or smart trainer there is nothing to set it from, and you don\'t need it: rides go by heart rate.'}
               </p>
             ))}
-            {numberField('lthr', 'Threshold heart rate (bpm)', 'The heart rate you can hold for about an hour, flat out. Heart-rate targets are shares of it.', within(80, 220, 'Threshold heart rate'), () => (
+            {numberField('lthr', 'Threshold heart rate (bpm)', 'Your heart rate when you ride steadily at your FTP. Heart-rate targets are percentages of it.', checks.lthr, () => (
               <p class="small" style="margin:0">
                 {hints?.lthr ? <>Your history has an estimate: <b>{hints.lthr.value} bpm</b>, from {hints.lthr.from}. <button class="btn sm" onClick={() => setBox('lthr', { source: 'estimate', estimate: hints.lthr! })}>Use this estimate</button><br /></> : null}
                 {(hasPower || historyPower) && isFtpPending(boxes)
-                  ? 'The FTP test in your first week finds it too, if you wear a heart-rate strap for it.'
-                  : hasHr || hasPower || historyPower ? 'Your plan puts a threshold heart-rate test in your first week. Until then, rides show zones without beats per minute.'
-                  : 'Without a heart-rate strap or watch there is nothing to measure it with yet. Rides show zones and how they should feel.'}
+                  ? 'The Ramp Test that your plan starts with finds it too, if you wear a heart-rate sensor for it.'
+                  : hasHr && !(hasPower || historyPower) ? 'When you build a plan, it starts with a threshold heart-rate test on your first riding day, which finds it.'
+                  : hasHr ? 'The threshold heart-rate test in the Library finds it, on a day you choose. Until then, no ride shows a target in beats per minute.'
+                  : 'Without a heart-rate sensor or watch there is nothing to measure it with yet. Rides show zones and how they should feel.'}
               </p>
             ))}
-            {numberField('maxHr', 'Max heart rate (bpm)', 'The highest your heart reaches flat out. Used to read your rides, not for targets.', within(100, 230, 'Max heart rate'), () => (
+            {numberField('maxHr', 'Max heart rate (bpm)', 'The highest your heart reaches flat out. Used to read your rides, not for targets.', checks.maxHr, () => (
               <p class="small" style="margin:0">
                 {hints?.maxHr ? <><b>{hints.maxHr.value} bpm</b> is {hints.maxHr.from}. <button class="btn sm" onClick={() => setBox('maxHr', { source: 'estimate', estimate: hints.maxHr! })}>Use it</button><br /></> : null}
                 {ageEstimate ? <><b>{ageEstimate.value} bpm</b> is an estimate from your age. <button class="btn sm" onClick={() => setBox('maxHr', { source: 'estimate', estimate: ageEstimate })}>Use this estimate</button><br /></> : null}
-                Left unknown, it is set the first time a recording shows it. {ageEstimate || hints?.maxHr ? '' : 'Add your birth year above for an estimate from your age.'}
+                Left unknown, {APP_SHORT_NAME} asks you about it once a hard effort, such as a ramp test, shows it. {ageEstimate || hints?.maxHr ? '' : 'Add your birth year above for an estimate from your age.'}
               </p>
             ))}
-            {numberField('weightKg', `Weight (${W})`, 'For watts per kilogram and for how hard a trainer starts when riding by heart rate.', pounds(p) ? within(66, 550, 'Weight in pounds') : within(30, 250, 'Weight in kilograms'), () => (
+            {numberField('weightKg', `Weight (${W})`, 'For watts per kilogram and for how hard a trainer starts when riding by heart rate.', checks.weight(pounds(p) ? 'lb' : 'kg'), () => (
               <p class="small" style="margin:0">Left unknown, watts per kilogram are not shown. You can add it in Settings at any time.</p>
             ))}
           </div>
 
           <div class="field" style="margin-top:16px"><label>Hours a week you can train</label>
             <p class="faint small ob-what">Your plan is built to fit this. It is needed to make a plan.</p>
-            {hints?.weeklyHours ? <p class="small" style="margin:0 0 6px">You have averaged <b>{hints.weeklyHours} hours</b> a week over the last eight weeks. <button class="btn sm" onClick={() => setHours(hints.weeklyHours)}>Use {hints.weeklyHours}</button></p> : null}
+            {hints?.weeklyHours ? <p class="small" style="margin:0 0 6px">You have averaged <b>{plural(hints.weeklyHours, 'hour')}</b> a week over the last eight weeks. <button class="btn sm" onClick={() => setHours(hints.weeklyHours)}>Use {hints.weeklyHours}</button></p> : null}
             <div class="chips" role="group" aria-label="Hours a week">
               {[3, 4, 5, 6, 8, 10, 12].map((h) => <button key={h} class={`chip${hours === h ? ' on' : ''}`} aria-pressed={hours === h} onClick={() => setHours(h)}>{h} h</button>)}
-              <span class="row" style="gap:6px;align-items:center"><span class="faint small">or</span><NumberBox decimals ariaLabel="Hours a week, typed" style="width:80px" value={hours && ![3, 4, 5, 6, 8, 10, 12].includes(hours) ? hours : undefined} placeholder="other" check={within(1, 30, 'Hours a week')} onValue={(v) => setHours(v)} /></span>
+              <span class="row" style="gap:6px;align-items:center"><span class="faint small">or</span><NumberBox decimals ariaLabel="Hours a week, typed" style="width:80px" value={hours && ![3, 4, 5, 6, 8, 10, 12].includes(hours) ? hours : undefined} placeholder="other" check={checks.hours} onRefused={() => setHours(undefined)} onValue={(v) => setHours(v)} /></span>
             </div>
           </div>
 
@@ -414,8 +431,10 @@ export function Onboarding() {
           <p class="faint small" style="margin:10px 0 0">{p.birthYear
             ? (mastersFor(p.birthYear, today()) ? 'Masters recovery will be on: from 40, plans give you a lighter week every third week. You can turn it off in Settings.' : 'Masters recovery will be off: it is for riders of 40 and over. You can turn it on in Settings.')
             : 'Masters recovery, a lighter week every third week for riders of 40 and over, starts off. Turn it on in Settings, under You, if you want it.'}</p>
-          <p class="faint small" style="margin:6px 0 0">Targets start {setupProfile(p, boxes, hours ?? 1, hasPower, hasHr, historyPower).basis === 'power' ? 'on power' : 'on heart rate'}. You can change this in Settings.</p>
-          {!ready && <p class="small" style="margin:18px 0 0;color:var(--ink-2)">Still to answer: {[...notAnswered.map((k) => ({ ftp: 'FTP', lthr: 'threshold heart rate', maxHr: 'max heart rate', weightKg: 'weight' }[k])), !hours && 'hours a week'].filter(Boolean).join(', ')}. A number or “I don't know” for each.</p>}
+          {hasPower == null && hasHr == null && !historyPower && <p class="small" style="margin:10px 0 0;color:var(--ink-2)">You have not picked anything under “What do you ride with?”. Antogo then takes it that you have neither a power meter or smart trainer, nor a heart-rate sensor.</p>}
+          <p class="faint small" style="margin:6px 0 0">{targetsStart(setupProfile(p, boxes, hours ?? 1, hasPower, hasHr, historyPower))}</p>
+          {clash && <p class="small" style="margin:18px 0 0;color:var(--bad)">Threshold heart rate and max heart rate do not fit each other. {clash}</p>}
+          {!ready && (notAnswered.length > 0 || !hours) && <p class="small" style="margin:18px 0 0;color:var(--ink-2)">Still to answer: {[...notAnswered.map((k) => ({ ftp: 'FTP', lthr: 'threshold heart rate', maxHr: 'max heart rate', weightKg: 'weight' }[k])), !hours && 'hours a week'].filter(Boolean).join(', ')}.{notAnswered.length > 0 && <> For {notAnswered.length === 1 ? 'that number' : 'each number'}, type it or press <b>I don't know</b>.</>}{!hours && ' Choose the hours above.'}</p>}
           <button class="btn primary block" style="margin-top:14px" onClick={start} disabled={!ready}>{found ? 'Start and pull my rides' : 'Start'}</button>
           {!found && <button class="btn quiet block" style="margin-top:8px" onClick={() => setStep('welcome')}>Back</button>}
         </div>

@@ -6,14 +6,15 @@
  * rule for second copies makes the two one activity.
  */
 import { thisDevice } from '../shell';
-import { testLines, testResultKey } from './tests';
-import { db, setSetting } from '../data/db';
+import { rampPowerKey, resultKeyFor, testLines, type TestResult } from './tests';
+import { rampStretches } from './stcTest';
+import { db, setSetting, riderProfile } from '../data/db';
 import { credentials, plannedSeconds, syncAll, TRIVIAL_SECONDS } from '../sync/syncService';
 import { uploadActivityFile, updateActivityEffort } from '../sync/intervals';
 import { matchByHand, saveActivityEffort } from '../sync/records';
 import { findWorkout } from '../ui/store';
 import { encodeFit } from './fit';
-import { totals } from './summary';
+import { stopsOf, totals } from './summary';
 import type { Recording } from './types';
 import type { PlannedWorkout, Ride } from '../engine/types';
 import { addActivity } from '../import/importer';
@@ -22,25 +23,33 @@ import { newId } from '../engine/workout';
 import { today } from '../engine/load';
 import { garminFirst, markPlayerMade } from './garmin';
 import { noteBreathingDate } from './breathRead';
+import { inOtherWindow } from './inHand';
 
 export async function putRecording(r: Recording): Promise<void> { await db.recordings.put({ ...r, savedMs: Date.now() }); }
 export async function getRecording(id: string): Promise<Recording | undefined> { return db.recordings.get(id); }
 export async function patchRecording(id: string, patch: Partial<Recording>): Promise<void> { await db.recordings.update(id, patch); }
 export async function deleteRecording(id: string): Promise<void> { await db.recordings.delete(id); }
 
-/** Rides the browser closed in the middle of (not the one being ridden now). */
-export async function unfinishedRides(exceptId?: string): Promise<Recording[]> {
-  return (await db.recordings.where('status').equals('recording').toArray()).filter((r) => r.id !== exceptId && r.samples.length > 0);
+/**
+ * Rides whose recording never ended (not the one being ridden in this window): `left` were left behind by a browser that
+ * closed, to be saved or discarded; `elsewhere` are being recorded in another window now, and are only named.
+ */
+export async function unfinishedRides(exceptId?: string): Promise<{ left: Recording[]; elsewhere: Recording[] }> {
+  const all = (await db.recordings.where('status').equals('recording').toArray()).filter((r) => r.id !== exceptId && r.samples.length > 0);
+  const away = await inOtherWindow();
+  return { left: all.filter((r) => !away(r)), elsewhere: all.filter(away) };
 }
 
-/** Finished rides that are not saved anywhere yet (a ride saved in Antogo's record is not waiting, whatever is still to send). */
+/** Finished rides that are not saved anywhere yet (a ride saved in Antogo's record is not waiting, whatever is still to send). One on its summary in another window is that window's to save or discard. */
 export async function waitingRides(): Promise<Recording[]> {
-  return (await db.recordings.where('status').equals('finished').toArray()).filter((r) => !r.activityId && !r.localId);
+  const away = await inOtherWindow();
+  return (await db.recordings.where('status').equals('finished').toArray()).filter((r) => !r.activityId && !r.localId && !away(r));
 }
 
 /** Finished rides still to be saved or to be sent on to the data service. */
 async function unsentRides(): Promise<Recording[]> {
-  return (await db.recordings.where('status').equals('finished').toArray()).filter((r) => !r.activityId);
+  const away = await inOtherWindow();
+  return (await db.recordings.where('status').equals('finished').toArray()).filter((r) => !r.activityId && !away(r));
 }
 
 /** Uploaded rides are kept 30 days (for downloads and the Garmin rule's Undo), then removed. */
@@ -50,7 +59,7 @@ export async function tidyRecordings(now = Date.now()): Promise<void> {
 }
 
 export function rideFile(r: Recording): Uint8Array {
-  return encodeFit(r, totals(r.samples, r.ftp, r.lthr, undefined, r.basis));
+  return encodeFit(r, totals(r.samples, r.ftp, r.lthr, undefined, r.basis, stopsOf(r.events)));
 }
 
 export function fileName(r: Recording): string {
@@ -93,8 +102,18 @@ export async function longEnough(r: Recording): Promise<boolean> {
   return secs >= TRIVIAL_SECONDS && (!want || secs >= want * 0.2);
 }
 
+/** Where a practice ride is found. */
+export const PRACTICE_WHERE = 'In Activities, tick the box for recordings that are not training to see it.';
 /** Where a ride under five minutes is found: it is kept, counts 0, and is not listed. */
-export const UNDER_FIVE = 'It ran under five minutes, so it counts 0 and is not listed: in Activities, tick "Show the recordings that are not training" to see it.';
+export const UNDER_FIVE = 'It ran under five minutes, so it counts 0 and is not listed: in Activities, tick the box for recordings that are not training to see it.';
+
+/** A test's result kept with its activity, so it outlasts the recording and reaches the rider's other devices; and a ramp's power, which an STC test is worked out with. */
+async function keepTest(activityId: string, r: Recording, test: TestResult): Promise<void> {
+  // What the rider had before it is only for a ride that is discarded.
+  const { before: _before, ...kept } = test;
+  await setSetting(resultKeyFor(test, activityId), kept);
+  if (test.kind === 'ramp') await setSetting(rampPowerKey(activityId), rampStretches(r.samples.filter((s) => (s.p ?? 0) < (r.rampEndAt ?? Infinity)).map((s) => s.w)));
+}
 
 /**
  * The ride put into Antogo's own record: its file is read back like any activity file, kept with the activity, and
@@ -104,9 +123,11 @@ async function addToRecord(r: Recording): Promise<Ride> {
   const bytes = rideFile(r);
   const parsed = await readActivityFile(fileName(r), bytes);
   if (!parsed || parsed === NOT_ACTIVITY) throw new Error("The ride's recording could not be read back.");
-  const profile = (await db.profile.get('me')) ?? undefined;
+  const profile = (await riderProfile()) ?? undefined;
   // Its own activity under its own id, whatever else was recorded at that time: a device's recording of the same
   // ride is dealt with by the player's rule for that, before the save and whenever one arrives later.
+  // Marked as the player's (and as practice, when it was) before it is scored, so it never counts, not even for a moment.
+  await markPlayerMade(`file-${r.id}`, r.date, r.keepVeloiq, r.breathing ? (r.breathSensor ?? 'Breathing sensor') : undefined, r.simulated);
   const added = await addActivity(parsed, bytes, profile, { own: `file-${r.id}` });
   if (added === 'already') throw new Error('The ride could not be added to your record.');
   const named: Ride = { ...added, name: r.name };
@@ -127,7 +148,7 @@ export async function uploadRide(id: string): Promise<UploadResult> {
   if (r.status === 'superseded' && r.supersededBy) return { ok: true, text: 'Kept your device\'s recording of this ride.', activityId: r.supersededBy, superseded: true };
   if (r.status === 'saved' && r.localId && (await db.rides.get(r.localId))) return { ok: true, text: 'Already saved.', activityId: r.localId };
   // The rider's own device recorded it too and its recording is already here: keep the device's.
-  if (!r.keepVeloiq && !r.localId) { const g = await garminFirst(r); if (g) return g; }
+  if (!r.keepVeloiq && !r.localId && !r.simulated) { const g = await garminFirst(r); if (g) return g; }
 
   // 1. Into Antogo's own record.
   const tooShort = !(await longEnough(r));
@@ -142,10 +163,9 @@ export async function uploadRide(id: string): Promise<UploadResult> {
       return { ok: false, text: `Not saved: ${why} The ride is kept on ${thisDevice()}.` };
     }
     await patchRecording(id, { localId: local.id, error: undefined });
-    await markPlayerMade(local.id, r.date, r.keepVeloiq, r.breathing ? (r.breathSensor ?? 'Breathing strap') : undefined);
-    if (r.test) await setSetting(testResultKey(local.id), r.test);
-    if (r.breathing) await noteBreathingDate(r.date);
-    entry = tooShort ? undefined : await calendarEntryFor(r, local.id);
+    if (r.test) await keepTest(local.id, r, r.test);
+    if (r.breathing && !r.simulated) await noteBreathingDate(r.date);
+    entry = tooShort || r.simulated ? undefined : await calendarEntryFor(r, local.id);
     if (entry) {
       const w = findWorkout(await db.workouts.toArray(), entry.p.workoutId);
       if (w) await matchByHand((await db.planned.get(entry.p.id)) ?? entry.p, w, local);
@@ -155,10 +175,16 @@ export async function uploadRide(id: string): Promise<UploadResult> {
     void import('../health').then((m) => m.saveSession(id)).catch(() => undefined);
   }
   const day = r.date === today() ? "today's" : `${new Date(r.date + 'T12:00').toLocaleDateString(undefined, { weekday: 'long' })}'s`;
-  const text = tiny ? `Saved. ${UNDER_FIVE}${r.workoutId ? ' The session is still on your calendar.' : ''}`
-    : tooShort ? `Saved. Too short to count as ${r.name}, so it's saved as a ride on its own. The session is still on your calendar.`
+  // Only a ride started from the calendar has a session there that is still to do.
+  const planned = r.plannedId ? await db.planned.get(r.plannedId) : undefined, toDo = !!planned && planned.status !== 'completed';
+  const text = r.simulated ? `Saved as a practice ride. It counts toward nothing${toDo ? ', and the session is still to do' : ''}. ${PRACTICE_WHERE}`
+    : tiny ? `Saved. ${UNDER_FIVE}${toDo ? ' The session is still on your calendar.' : ''}`
+    : tooShort ? `Saved. Too short to count as ${r.name}, so it's saved as a ride on its own.${toDo ? ' The session is still on your calendar.' : ''}`
     : !entry ? 'Saved.' : entry.added ? `Saved, and added to ${day} calendar as done.` : `Saved, and matched to ${r.name} on ${day} calendar.`;
   const done = (activityId: string): UploadResult => ({ ok: true, text, activityId, matched: entry ? r.name : undefined, tooShort });
+
+  // A practice ride is a made-up rider's: it stays on this device and the rider's other devices, and goes to no service.
+  if (r.simulated) { await patchRecording(id, { status: 'saved', error: undefined }); return done(local.id); }
 
   // 2. On to Intervals.icu, for a rider who is connected. The ride is saved either way.
   const c = await credentials();
@@ -173,7 +199,7 @@ export async function uploadRide(id: string): Promise<UploadResult> {
   }
   await patchRecording(id, { status: 'uploaded', activityId, uploadedAt: new Date().toISOString(), error: undefined });
   const test = (await getRecording(id))?.test ?? r.test;
-  if (test) await setSetting(testResultKey(activityId), test);
+  if (test) await keepTest(activityId, r, test);
   // The service's copy is pulled back; the rule for second copies makes it and the one saved here one activity,
   // which carries the session, the effort, the file and the note that the player made it. (That note is written for
   // the service's copy only afterwards: written first, it would stand in the way of the saved one's being carried over.)
@@ -181,7 +207,7 @@ export async function uploadRide(id: string): Promise<UploadResult> {
     await syncAll();
     if (r.rpe) { try { await updateActivityEffort(c, activityId, r.rpe); } catch { /* the app keeps it either way */ } }
   } catch { /* the next sync brings it back and makes them one */ }
-  if (await db.rides.get(activityId)) await markPlayerMade(activityId, r.date, r.keepVeloiq, r.breathing ? (r.breathSensor ?? 'Breathing strap') : undefined);
+  if (await db.rides.get(activityId)) await markPlayerMade(activityId, r.date, r.keepVeloiq, r.breathing ? (r.breathSensor ?? 'Breathing sensor') : undefined);
   return done((await db.rides.get(activityId)) ? activityId : local.id);
 }
 
@@ -203,7 +229,7 @@ export async function calendarEntryFor(r: Recording, activityId: string): Promis
     await db.planned.update(sameDay.id, hold);
     return { p: { ...sameDay, ...hold }, added: false };
   }
-  const p: PlannedWorkout = { id: newId(), date: r.date, workoutId: from?.workoutId ?? r.workoutId, basis: r.basis, status: 'planned', ...hold };
+  const p: PlannedWorkout = { id: newId(), date: r.date, workoutId: from?.workoutId ?? r.workoutId, basis: r.basis, status: 'planned', extra: true, ...hold };
   await db.planned.add(p);
   return { p, added: true };
 }

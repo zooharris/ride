@@ -192,9 +192,9 @@ export function breathDetails(id: string, commands?: string[]): string {
   const now = Date.now();
   const ago = (t?: number) => (t == null ? 'never' : `${Math.round((now - t) / 1000)} s ago`);
   return [
-    `Breathing strap: ${s?.name ?? 'unknown'}`,
+    `Breathing sensor: ${s?.name ?? 'unknown'}`,
     `Status: ${s?.status ?? 'gone'}${s?.battery != null ? `, battery ${s.battery}%` : ''}`,
-    `Strap status: ${st.status ? statusWords(st.status) : 'not yet asked'}`,
+    `Sensor status: ${st.status ? statusWords(st.status) : 'not yet asked'}`,
     `Minute beacon: ${st.beacon != null ? `#${st.beacon}, ${ago(st.beaconAt)}` : 'none yet'}`,
     `Last breath: ${ago(st.lastBreathAt)}. Motion clock: ${st.clock == null ? 'no motion frames' : `${st.clock}, last advanced ${ago(st.clockAt)}`}`,
     ...(st.lastWake ? [`Last wake: ${st.lastWake}`] : []),
@@ -260,7 +260,7 @@ export function strapRideDetails(): string | undefined {
   if (!ids.length) return undefined;
   const text = ids.map((id) => {
     const sim = sensors.find((x) => x.id === id)?.simulated;
-    return breathDetails(id, trimRideLog(rideLogs.get(id) ?? [])) + (sim ? '\n(Simulated strap: no commands are sent to it.)' : '');
+    return breathDetails(id, trimRideLog(rideLogs.get(id) ?? [])) + (sim ? '\n(Simulated sensor: no commands are sent to it.)' : '');
   }).join('\n\n');
   return text.length > STRAP_DETAILS_MAX ? `${text.slice(0, STRAP_DETAILS_MAX - 30)}\n… cut to fit …` : text;
 }
@@ -399,7 +399,7 @@ const controlListeners = new Set<() => void>();
  */
 export function onTrainerControl(fn: () => void): () => void { controlListeners.add(fn); return () => { controlListeners.delete(fn); }; }
 
-const KIND_FALLBACK: Record<SensorKind, string> = { trainer: 'Smart trainer', power: 'Power meter', hr: 'Heart-rate monitor', csc: 'Speed/cadence sensor', breath: 'Breathing strap' };
+const KIND_FALLBACK: Record<SensorKind, string> = { trainer: 'Smart trainer', power: 'Power meter', hr: 'Heart-rate monitor', csc: 'Speed/cadence sensor', breath: 'Breathing sensor' };
 
 /**
  * Opens the browser's list of devices nearby of one kind (call from a click)
@@ -476,19 +476,38 @@ export function knownNow(): SavedDevice[] { return savedCache ?? []; }
 // ── Simulated sensors (practice mode) ───────────────────────────────────────
 
 let rider: SimRider | undefined;
+/** What the simulated rider can do above threshold on this ride: in an STC test they give out as a real rider does. */
+export function setSimLimit(l: { ftp: number; joules: number; fast: number } | undefined): void {
+  if (rider) rider.setLimit(l);
+}
+/** On a ramp test the simulated rider's legs give out too (24 Dec 2026: they rode on past 700 W, and the result was an FTP nobody has). */
+export function setSimRamp(): void { rider?.limitForRamp(); }
+/** While the trainer has let go for a test, the simulated rider paces themselves. */
+export function setSimEffort(on: boolean): void { rider?.setEffort(on); }
 let simTimer: ReturnType<typeof setInterval> | undefined;
 
-export function setRiderNumbers(p: RiderNumbers): void {
+/**
+ * Whether a sensor's readings are a made-up rider's, so that the ride is practice (engine/practice). The one exception is the
+ * journeys' own build of the site (VITE_MAP_ORIGIN, see map/look): there a journey may have the simulated trainer stand for a
+ * real one, since what a real rider's ride goes through can be ridden no other way. In a build for riders that is left out.
+ */
+export const madeUp = (s: Pick<SensorState, 'simulated'>): boolean => !!s.simulated && !(import.meta.env.VITE_MAP_ORIGIN && standsForReal());
+function standsForReal(): boolean { try { return localStorage.getItem('antogo-journeys-real-rider') === '1'; } catch { return false; } }
+
+/** The made-up rider of practice, for any number the real one does not know. Theirs alone: no screen reads these. */
+const MADE_UP: RiderNumbers = { ftp: 220, lthr: 160, restingHr: 55, maxHr: 180 };
+export function setRiderNumbers(given: RiderNumbers): void {
+  const p = { ftp: given.ftp || MADE_UP.ftp, lthr: given.lthr || MADE_UP.lthr, restingHr: given.restingHr || MADE_UP.restingHr, maxHr: given.maxHr || Math.max(MADE_UP.maxHr, (given.lthr || 0) + 15) };
   if (rider) rider.setNumbers(p); else rider = new SimRider(p);
 }
 
-const SIM_NAME: Record<SensorKind, string> = { trainer: 'Simulated trainer', power: 'Simulated power meter', hr: 'Simulated heart rate', csc: 'Simulated cadence sensor', breath: 'Simulated breathing strap' };
+const SIM_NAME: Record<SensorKind, string> = { trainer: 'Simulated trainer', power: 'Simulated power meter', hr: 'Simulated heart rate', csc: 'Simulated cadence sensor', breath: 'Simulated breathing sensor' };
 
 export function addSimulated(kind: SensorKind): void {
   const id = `sim-${kind}`;
   for (const s of sensors.filter((x) => x.kind === kind)) drop(s.id);
   sensors = [...sensors, { id, kind, name: SIM_NAME[kind], status: 'connected', simulated: true, connectedAt: Date.now(), controllable: kind === 'trainer' ? true : undefined, powerRange: kind === 'trainer' ? { min: 0, max: 2000, step: 1 } : undefined }];
-  rider ??= new SimRider({ ftp: 220, lthr: 160, restingHr: 55, maxHr: 180 });
+  rider ??= new SimRider(MADE_UP);
   simTimer ??= setInterval(simTick, 1000);
   emitNow();
 }

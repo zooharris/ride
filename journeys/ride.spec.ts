@@ -64,6 +64,18 @@ test('ride the day\'s session on the simulated trainer, save it, see it done', a
   // 23 Nov 2026: saved in Antogo's record and sent on to the data service, it is one activity, not two.
   await expect(page.locator('a[href*="#/rides/"]').filter({ hasText: rideName })).toHaveCount(1);
   await page.locator('a[href*="#/rides/"]').filter({ hasText: rideName }).first().click();
+  // 24 Dec 2026: credited to the session it was ridden for and to no other, on a day with a test planned beside it too.
+  await expect(page.locator('.hub')).toContainText(`against ${rideName}`);
+  await expect(page.locator('main')).not.toContainText('That suggests an FTP');
+  const creditedTo = await page.evaluate(async () => {
+    const d = await new Promise<IDBDatabase>((ok, no) => { const q = indexedDB.open('ride'); q.onsuccess = () => ok(q.result); q.onerror = () => no(q.error); });
+    const all = <T,>(t: string) => new Promise<T[]>((ok, no) => { const q = d.transaction(t).objectStore(t).getAll(); q.onsuccess = () => ok(q.result as T[]); q.onerror = () => no(q.error); });
+    const [planned, recs] = [await all<{ activityId?: string }>('planned'), await all<{ activityId?: string; localId?: string }>('recordings')];
+    const mine = recs.flatMap((r) => [r.activityId, r.localId]);
+    d.close();
+    return planned.filter((p) => p.activityId && mine.includes(p.activityId)).length;
+  });
+  expect(creditedTo, 'sessions the ride completed').toBe(1);
   await page.getByRole('button', { name: 'Open power large' }).click();
   const large = page.getByRole('dialog');
   const target = large.getByRole('group', { name: 'Show' }).getByRole('button', { name: 'Planned target' });
@@ -135,7 +147,7 @@ test('a rider with no data service saves rides from the player', async ({ page }
   await page.clock.install({ time: new Date(new Date().setHours(15, 0, 0, 0)) });
   const short = await rideFor(3);
   expect(short).toContain('under five minutes');
-  expect(short).toContain('Show the recordings that are not training');
+  expect(short).toContain('tick the box for recordings that are not training');
   await page.clock.resume();
   await go(page, '#/rides');
   await expect(page.locator('main')).toContainText('1 activity · 1 not training');

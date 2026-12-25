@@ -3,6 +3,8 @@
  * test results, notes, readiness) and builds the evidence. The AI call and the
  * periodic check live here too (Parts B and C).
  */
+import { practiceTest } from '../engine/practice';
+import { loadsOf } from '../engine/metrics';
 import { coachView } from '../coach/gate';
 import { addDays } from '../engine/load';
 import { coachConfig, coachKey } from './coachConfig';
@@ -11,20 +13,20 @@ import { db, getSetting, setSetting } from '../data/db';
 import { askThreshold, type ThresholdAdvice, type ThresholdMode } from '../coach/claude';
 import { today } from '../engine/load';
 import { gatherEvidence, type TestInput, type ThresholdEvidence } from '../engine/thresholdEvidence';
-import { breathCoveredRamp, ftpBasisWords, testResultKey, type TestResult } from '../player/tests';
+import { breathCoveredRamp, ftpBasisWords, stcResultKey, testResultKey, type TestResult } from '../player/tests';
 import { LIBRARY } from '../library/workouts';
 import { fitnessFromRides, fitnessOn, readinessToday } from './derived';
 import { findWorkout, type AppData } from './store';
 
 /** Why a test's breathing threshold is missing, for the coach's evidence. */
 const BREATH_MISSING_FOR_COACH: Record<string, string | undefined> = {
-  patchy: 'the strap\'s readings had gaps, no thresholds read',
+  patchy: 'the breathing sensor\'s readings had gaps, no thresholds read',
   'too-short': 'the ramp was too short to read thresholds',
   none: 'no clear bend in breathing',
   'no-vt1': 'the first threshold did not show',
   'no-vt2': 'the second threshold did not show (the test may have stopped before it)',
-  'strap-stopped': 'the strap stopped sending readings before the ramp ended, so the second threshold could not be found',
-  flat: 'breathing barely rose with the effort (the strap was likely loose), no thresholds read',
+  'strap-stopped': 'the breathing sensor stopped sending readings before the ramp ended, so the second threshold could not be found',
+  flat: 'breathing barely rose with the effort (the breathing sensor was likely loose), no thresholds read',
 };
 
 const BAND_WORDS: Record<string, string> = { go: 'Ready', ease: 'Ease off a little', easy: 'Keep it easy', rest: 'Rest' };
@@ -33,12 +35,12 @@ const BAND_WORDS: Record<string, string> = { go: 'Ready', ease: 'Ease off a litt
 export async function loadTests(data: AppData): Promise<TestInput[]> {
   const prefix = testResultKey('');
   const kept = await db.settings.where('key').startsWith(prefix).toArray();
-  const recs = await db.recordings.filter((r) => !!r.test && r.status !== 'discarded').toArray();
+  const recs = await db.recordings.filter((r) => !!r.test && r.status !== 'discarded' && !r.simulated && !practiceTest(r.test)).toArray();
   const out: TestInput[] = [];
   const seen = new Set<string>();
   const take = (date: string, r: TestResult) => out.push({
     date, kind: r.kind, ftpEstimate: r.ftpEstimate, lthrEstimate: r.lthrEstimate, vo2maxMlKgMin: r.vo2maxMlKgMin, ftpAction: r.ftpAction, zonesAction: r.zonesAction, vt2Action: r.vt2Action,
-    ...(r.breath ? { vt1: r.breath.vt1, vt2: r.breath.vt2, peakVe: r.breath.peakVe && breathCoveredRamp(r.breath) ? r.breath.peakVe : undefined, breathMissing: r.breath.estimated ? 'the rider chose a best estimate from imperfect strap readings; treat these thresholds as less certain' : BREATH_MISSING_FOR_COACH[r.breath.missing ?? ''] } : {}),
+    ...(r.breath ? { vt1: r.breath.vt1, vt2: r.breath.vt2, peakVe: r.breath.peakVe && breathCoveredRamp(r.breath) ? r.breath.peakVe : undefined, breathMissing: r.breath.estimated ? 'the rider chose a best estimate from imperfect sensor readings; treat these thresholds as less certain' : BREATH_MISSING_FOR_COACH[r.breath.missing ?? ''] } : {}),
     ...(r.judge ? { judgeLines: [`All-out: ${r.judge.allOut ?? 'unknown'}; went past the second threshold: ${r.judge.pastVt2 ?? 'unknown'}.`, ...r.judge.lines] } : {}),
     ...(r.kind === 'ramp' && r.ftpEstimate != null ? { ftpBasis: `${ftpBasisWords(r)}${r.ftpDisagree ? ' (the witnesses disagreed by more than 8%, so the best-minute figure was offered)' : ''}${r.stepWatts ? `; ramp of ${r.stepWatts} W a minute` : ''}${r.hrAtFtp != null ? `; heart rate at that power ${r.hrAtFtp} bpm` : ''}` } : {}),
   });
@@ -47,7 +49,14 @@ export async function loadTests(data: AppData): Promise<TestInput[]> {
     const ride = data.rides.find((x) => x.id === id);
     if (ride) { take(ride.date, s.value as TestResult); seen.add(id); }
   }
-  for (const r of recs) if (!r.activityId || !seen.has(r.activityId)) { take(r.date, r.test!); if (r.activityId) seen.add(r.activityId); }
+  // An STC test is known here only as a test ridden on its day: its figures stay on the rider's devices, never with the coach.
+  const stcPrefix = stcResultKey('');
+  for (const s of await db.settings.where('key').startsWith(stcPrefix).toArray()) {
+    const id = s.key.slice(stcPrefix.length), ride = data.rides.find((x) => x.id === id);
+    if (ride && !seen.has(id)) { out.push({ date: ride.date, kind: 'stc' }); seen.add(id); }
+  }
+  for (const r of recs) if (r.test!.kind === 'stc') { if (![r.activityId, r.localId].some((id) => id && seen.has(id))) out.push({ date: r.date, kind: 'stc' }); for (const id of [r.activityId, r.localId]) if (id) seen.add(id); }
+  else if (![r.activityId, r.localId].some((id) => id && seen.has(id))) { take(r.date, r.test!); for (const id of [r.activityId, r.localId]) if (id) seen.add(id); }
   // A test ridden elsewhere and never opened has no result yet; it still counts as a test for "how long since" (no numbers).
   for (const ride of data.rides) {
     if (seen.has(ride.id)) continue;
@@ -69,8 +78,8 @@ export async function loadEvidence(data: AppData): Promise<ThresholdEvidence | u
   const health = new Set((await db.rides.filter((r) => !!r.health).primaryKeys()) as string[]);
   const curves = allCurves.filter((c) => !left.has(c.id) && !(health.has(c.id) && !given.has(c.id)));
   const fit = fitnessOn(fitnessFromRides(data.rides), t);
-  const band = readinessToday(data.wellness, fit, t, data.rides).band;
-  return gatherEvidence({ profile: data.profile, rides: data.rides, curves, tests, notes: data.dayNotes, readinessBand: BAND_WORDS[band], today: t });
+  const { band, known } = readinessToday(data.wellness, fit, t, loadsOf(data.rides));
+  return gatherEvidence({ profile: data.profile, rides: data.rides, curves, tests, notes: data.dayNotes, readinessBand: known ? BAND_WORDS[band] : undefined, today: t });
 }
 
 /** The evidence for the screen, rebuilt when the rides or the profile change. */

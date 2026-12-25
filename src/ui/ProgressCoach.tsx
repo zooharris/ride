@@ -1,3 +1,4 @@
+import { metricNames, midSentence } from '../engine/metrics';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { AppData } from './store';
 import type { RangeKey } from './FitnessChart';
@@ -16,7 +17,7 @@ import type { PageFacts } from './screens/Progress';
  */
 
 export const CARD_TITLE: Record<string, string> = {
-  fitness: 'Fitness, fatigue and form', key: 'Key numbers', load: 'Weekly training load', zones: 'Time in zone by week', power: 'Power curve',
+  fitness: 'Fitness, fatigue and form', key: 'Key numbers', get load() { return `Weekly ${midSentence(metricNames().load)}`; }, zones: 'Time in zone by week', power: 'Power curve',
   records: 'Records', durability: 'Durability', aerobic: 'Aerobic fitness', wellness: 'Wellness', morning: 'The morning after',
   consistency: 'Consistency', totals: 'Totals by month', hrrecords: 'Records', weight: 'Weight and power to weight', tests: 'Tests and goal', body: 'Whole body', breathing: 'Breathing',
 };
@@ -49,6 +50,8 @@ export interface ProgressCoachState {
   askCard: (id: string, q: string, card?: { title: string; readout: string; extra?: string }) => void;
   /** What is switched on in a card (its chips, its comparison), sent with a question about it. */
   setExtra: (id: string, words: string) => void;
+  /** Whether an activity may be used in what the coach is told: not one from Apple Health it may not have (coach/gate). */
+  mayUse: (id: string) => boolean;
 }
 
 /** What changes when new data arrives: a new recording, a new morning, a new FTP, a session marked done. */
@@ -71,7 +74,8 @@ export function sentFacts(data: AppData, facts: PageFacts, from: string, to: str
   };
 }
 
-export function useProgressCoach({ data, range, from, to, facts }: { data: AppData; range: RangeKey; from: string; to: string; facts: PageFacts }): ProgressCoachState {
+/** `data`, `from` and `facts` are what the coach may have: from `coachPage` (screens/Progress), which passes its gate for Apple Health. */
+export function useProgressCoach({ data, range, from, to, facts, mayUse }: { data: AppData; range: RangeKey; from: string; to: string; facts: PageFacts; mayUse: (id: string) => boolean }): ProgressCoachState {
   const [cfg, setCfg] = useState<CoachConfig | null>(null);
   const [written, setWritten] = useState<Written | null>(null);
   const [status, setStatus] = useState<'idle' | 'waiting' | 'error'>('idle');
@@ -164,7 +168,7 @@ export function useProgressCoach({ data, range, from, to, facts }: { data: AppDa
     on: !!cfg, status, error, written, refresh: () => setNonce((n) => n + 1),
     answer, showAnswer, setShowAnswer, askBusy, pending, askError, ask, ready,
     asking, setAsking: (id) => { setAsking(id); setCardError(null); }, cardAnswers, cardBusy, cardError, askCard,
-    setExtra: (id, words) => { extras.current[id] = words; },
+    setExtra: (id, words) => { extras.current[id] = words; }, mayUse,
   };
 }
 

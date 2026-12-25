@@ -1,8 +1,9 @@
+import { metricNames } from '../engine/metrics';
+import { shown } from '../player/shown';
 import { EXERCISES } from '../library/strength';
 import { useEffect, useState } from 'preact/hooks';
 import { useNarrow } from './Glance';
-import { workoutStats } from '../engine/workout';
-import type { StrengthFocus, Workout } from '../engine/types';
+import type { Profile, StrengthFocus, Workout } from '../engine/types';
 import { PURPOSE_LABEL, tagsOf, type Intensity, type Purpose } from '../library/tags';
 import { FOCUS_WORDS } from '../library/strengthSessions';
 import { readQuery, useUrlSync } from './router';
@@ -39,7 +40,7 @@ export const SORTS: Record<string, SortKey[]> = {
   walk: ['suggested', 'name', 'length', 'tss', 'last'],
   run: ['suggested', 'name', 'length', 'tss', 'last'],
 };
-export const SORT_LABEL: Record<SortKey, string> = { suggested: 'Suggested', name: 'Name', length: 'Length', tss: 'Training load (TSS)', intensity: 'Intensity', exercises: 'Number of exercises', last: 'Last done' };
+export const SORT_LABEL: Record<SortKey, string> = { suggested: 'Suggested', name: 'Name', length: 'Length', get tss() { return metricNames().load; }, get intensity() { return metricNames().intensity; }, exercises: 'Number of exercises', last: 'Last done' };
 /** Each sort's two directions, in words: [as it starts, flipped]. */
 export const SORT_WAYS: Record<SortKey, [string, string]> = {
   suggested: ['by purpose', 'by purpose'], name: ['A to Z', 'Z to A'], length: ['shortest first', 'longest first'], tss: ['lowest first', 'highest first'],
@@ -98,12 +99,12 @@ export interface Mine { favorites: Set<string>; recent: Map<string, string>; las
 const NOBODY: Mine = { favorites: new Set(), recent: new Map() };
 
 /** The value a sort orders by. Rides take load and intensity from their steps; other kinds from their estimate. */
-export function sortValue(w: Workout, key: SortKey, mine: Mine = NOBODY): string | number {
+export function sortValue(w: Workout, key: SortKey, mine: Mine = NOBODY, rider?: Profile | null): string | number {
   switch (key) {
     case 'name': return w.name.toLocaleLowerCase();
-    case 'length': return minutesOf(w);
-    case 'tss': return w.kind === 'ride' ? workoutStats(w.blocks).tss : (w.estimatedTss ?? 0);
-    case 'intensity': return w.kind === 'ride' ? workoutStats(w.blocks).intensityFactor : 0;
+    case 'length': return minutesOf(w, rider);
+    case 'tss': return shown(w, rider).load ?? 0;
+    case 'intensity': return shown(w, rider).intensity ?? 0;
     case 'exercises': return w.exercises?.length ?? 0;
     case 'last': return (mine.last ?? mine.recent).get(libraryKey(w)) ?? '';   // never done: '' sorts first
     default: return 0;
@@ -111,7 +112,7 @@ export function sortValue(w: Workout, key: SortKey, mine: Mine = NOBODY): string
 }
 
 /** A workout's length in minutes: a ride from its steps, anything else from its stated minutes. */
-export const minutesOf = (w: Workout): number => (w.kind === 'ride' ? workoutStats(w.blocks).seconds / 60 : (w.minutes ?? 0));
+export const minutesOf = (w: Workout, rider?: Profile | null): number => (w.kind === 'ride' ? shown(w, rider).seconds / 60 : (w.minutes ?? 0));
 
 /**
  * The filters applied to a list of workouts of one kind: favourites or recent, search (name,
@@ -119,7 +120,7 @@ export const minutesOf = (w: Workout): number => (w.kind === 'ride' ? workoutSta
  * (strength), length band, then the order. Recently done lists the most recent first unless
  * the rider asked for an order by length.
  */
-export function applyFilters(list: Workout[], f: Filters, kind: string, mine: Mine = NOBODY): Workout[] {
+export function applyFilters(list: Workout[], f: Filters, kind: string, mine: Mine = NOBODY, rider?: Profile | null): Workout[] {
   const q = f.query.trim().toLowerCase();
   const [lo, hi] = DURATIONS.find((d) => d[0] === f.duration)![2];
   const kept = list.filter((w) => {
@@ -129,21 +130,21 @@ export function applyFilters(list: Workout[], f: Filters, kind: string, mine: Mi
     if (f.show === 'recent' && !mine.recent.has(key)) return false;
     // The rider's own workouts sit among the library's (28 Nov 2026): this shows only theirs.
     if (f.show === 'mine' && w.source !== 'mine') return false;
-    const m = minutesOf(w);
+    const m = minutesOf(w, rider);
     if (m < lo || m >= hi) return false;
     if (kind === 'ride' && f.purpose !== 'all' && t.purpose !== f.purpose) return false;
     if (f.intensity !== 'all' && t.intensity !== f.intensity) return false;
-    if (kind === 'ride' && f.outdoor && t.outdoor !== 'well') return false;
+    if (kind === 'ride' && f.outdoor && t.outdoor === 'indoor') return false;
     if (kind === 'ride' && f.hrOnly && !w.bases.includes('hr')) return false;
     if (kind === 'ride' && f.trains.length && !f.trains.every((x) => rideTrains(w, x))) return false;
     if (kind === 'strength' && f.focus !== 'all' && w.strength?.focus !== f.focus) return false;
     if (kind === 'strength' && f.includes.length && !f.includes.every((x) => sessionIncludes(w, x))) return false;
-    return !q || `${w.name} ${w.subtitle ?? ''} ${PURPOSE_LABEL[t.purpose]} ${w.purpose}`.toLowerCase().includes(q);
+    return !q || `${w.name} ${w.subtitle ?? ''} ${PURPOSE_LABEL[t.purpose]} ${w.purpose}`.toLowerCase().replace(/’/g, "'").includes(q.replace(/’/g, "'"));
   });
   // A sort the kind doesn't offer falls back to Suggested; ties keep the Suggested order (the sort is stable).
   const key = sortIn(f, kind);
   if (key !== 'suggested') {
-    const v = new Map(kept.map((w) => [w, sortValue(w, key, mine)]));
+    const v = new Map(kept.map((w) => [w, sortValue(w, key, mine, rider)]));
     const dir = f.desc ? -1 : 1;
     return [...kept].sort((a, b) => { const x = v.get(a)!, y = v.get(b)!; return dir * (typeof x === 'number' ? x - (y as number) : (x as string).localeCompare(y as string)); });
   }
@@ -206,6 +207,9 @@ export function useFilters(opts: { url?: boolean } = {}): [Filters, (next: Parti
   useUrlSync(opts.url ? filtersToQuery(f) : {}, opts.url ? ['t'] : []);
   return [f, (next) => setF((prev) => ({ ...prev, ...next }))];
 }
+
+/** A workout the rider made, marked among the library's own (28 Nov 2026). */
+export const YoursTag = () => <span class="yours-tag" title="A workout you made">Yours</span>;
 
 const SHOW_LABEL: Record<Show, string> = { all: 'All workouts', favorites: 'Favorites', recent: 'Recently done', mine: 'My workouts' };
 

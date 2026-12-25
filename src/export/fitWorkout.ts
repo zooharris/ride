@@ -7,7 +7,8 @@
  */
 import type { Profile, RunStep, Workout, WorkoutBlock, WorkoutStep } from '../engine/types';
 import { NO_FLOOR } from '../engine/workout';
-import { footLthr, powerToHrFraction, rideLadders } from '../engine/zones';
+import { filePercents, middleOf, rideVersion } from '../engine/ranges';
+import { footLthr, hrRangeOf, hrTopShare, rideLadders } from '../engine/zones';
 import { EASY_WALK, bandBpm, hasNoFloor, recoveryBand, stepBand, walkBand, type FootBand } from '../engine/foot';
 import { ENUM, FILE_ID, FitWriter, MANUFACTURER_DEVELOPMENT, STRING, UINT16, UINT32, fitTime, type MesgDef } from './fitWriter';
 import { isOpenEffort, stepNoteText } from './workoutText';
@@ -37,17 +38,19 @@ function intensityOf(step: { label?: string; low?: number }, frac: number, index
 
 /** A ride's step as a Garmin step, by power (share of FTP) or heart rate (beats, through the rider's tables). */
 function rideStep(w: Workout, s: WorkoutStep, targets: 'power' | 'hr', profile: Profile, index: number, last: number): StepOut {
-  const base = { name: s.label, seconds: s.seconds, cadence: s.cadence, intensity: intensityOf(s, s.intensity, index, last), notes: stepNoteText(s) };
+  const base = { name: s.label, seconds: s.seconds, cadence: s.cadence, intensity: intensityOf(s, middleOf(s), index, last), notes: stepNoteText(s) };
   if (isOpenEffort(w, s)) return { ...base, target: 'open' };
   const hi = s.intensityHigh ?? s.intensity;
   if (targets === 'power') {
-    const lo = s.noFloor ? NO_FLOOR.power : s.intensity;
-    return { ...base, target: 'power', low: Math.round(lo * 100), high: Math.round(hi * 100) };
+    const f = filePercents(s, profile.ftp);
+    return { ...base, target: 'power', low: s.noFloor ? Math.round(NO_FLOOR.power * 100) : f.lo, high: f.hi };
   }
+  // No threshold heart rate, or a step too short for heart rate to follow, no beats a minute: the step goes with its name and time and no target, as a run's does.
+  if (!(profile.lthr > 0) || s.noBpm) return { ...base, target: 'open' };
+  if (!s.noFloor) { const r = hrRangeOf(s.intensity, hi, profile); return { ...base, target: 'hr', low: BPM(r.low), high: BPM(r.high) }; }
   const l = rideLadders(profile);
-  const bpm = (f: number) => powerToHrFraction(f, l.hr, l.power) * profile.lthr;
-  const lo = s.noFloor ? NO_FLOOR.hr * profile.lthr : bpm(s.intensity);
-  return { ...base, target: 'hr', low: BPM(lo), high: BPM(bpm(hi)) };
+  const bpm = (f: number) => hrTopShare(f, l) * profile.lthr;
+  return { ...base, target: 'hr', low: BPM(NO_FLOOR.hr * profile.lthr), high: BPM(bpm(hi)) };
 }
 
 function rideItems(w: Workout, targets: 'power' | 'hr', profile: Profile): Item[] {
@@ -96,7 +99,7 @@ export function fitWorkoutKind(w: Workout): boolean {
  * sent by breathing); `targets` is power or heart rate for a ride (runs and walks are always heart rate).
  */
 export function encodeFitWorkout(w: Workout, targets: 'power' | 'hr', profile: Profile, now = Date.now()): Uint8Array {
-  const items = w.kind === 'run' ? runItems(w, profile) : w.kind === 'walk' ? walkItems(w, profile) : rideItems(w, targets, profile);
+  const items = w.kind === 'run' ? runItems(w, profile) : w.kind === 'walk' ? walkItems(w, profile) : rideItems(w.shown ? w : rideVersion(w, 'trainer', profile.ftp), targets, profile);
   const sport = w.kind === 'run' ? SPORT.running : w.kind === 'walk' ? SPORT.walking : SPORT.cycling;
   const f = new FitWriter();
   f.write(FILE_ID, { 0: 5, 1: MANUFACTURER_DEVELOPMENT, 2: 0, 4: fitTime(now), 8: 'Antogo' });

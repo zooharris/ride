@@ -1,4 +1,9 @@
-import { useEffect, useState } from 'preact/hooks';
+import { drawn, loadFigure, shown } from '../../player/shown';
+import { fullNameTip } from '../glossary';
+import { RowLines } from '../RowLines';
+import { loadWords, oneLoadName } from '../activityNumbers';
+import { rideWatts, rideWattsWord } from '../../engine/metrics';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import { readQuery, replaceQuery, useUrlSync } from '../router';
 import { MonthGrid, monthOf, shiftMonth } from '../MonthGrid';
 import { STATUS_WORD, StatusMark, StatusPill, statusOf } from '../StatusMark';
@@ -12,25 +17,26 @@ import { clock, garminSendable, workoutStats } from '../../engine/workout';
 import { fmtDate, plannedOn, shortDay, weekStart } from '../derived';
 import type { PlannedWorkout, Ride, Workout } from '../../engine/types';
 import { KIND_LABEL, KindDot } from './Plan';
-import { getPlans, replacePlanned } from '../planService';
+import { eventName, eventOn, getPlans, restBefore, type ActivePlan } from '../planService';
 import { sentRowWord, WeekSendButton } from '../SendButton';
-import type { PlanDays } from '../../library/sendWhere';
-import { ChangeSheet, WorkoutPicker, moveSession } from '../ChangeSheet';
+import { type PlanDays } from '../../library/sendWhere';
+import { ChangeSheet, WorkoutPicker, moveSession, replaceSession } from '../ChangeSheet';
 import { useDragMove } from '../useDragMove';
 import { toast } from '../Toast';
 import { PageHead } from '../PageHead';
 import { WeekBar } from '../Glance';
 import { weekSummary } from '../week';
 import { Icon } from '../icons';
+import { getSetting, setSetting } from '../../data/db';
 import { ActivityPicture } from '../Thumbs';
 import { WeekNote } from '../MonthGrid';
 
-/** A name short enough for a month cell: the part before any colon ("Strength A"), at most 14 characters. The full name is the cell's title. */
-function shortName(name: string): string {
-  const n = name.split(':')[0].trim();
-  return n.length > 14 ? `${n.slice(0, 13).trimEnd()}…` : n;
-}
+/** The name in a month cell: the part before any colon ("Mobility"), whole, on as many lines as it takes (24 Dec 2026: "Bluemont Junc…" had room under it). The full name is the cell's title. */
+const shortName = (name: string): string => name.split(':')[0].trim();
 
+
+/** The view last chosen, so that coming back to the Calendar does not first draw the other one. */
+let lastView: 'list' | 'month' = 'month';
 
 export function Calendar({ data, params }: { data: AppData; params?: URLSearchParams }) {
   const profile = data.profile!;
@@ -41,7 +47,10 @@ export function Calendar({ data, params }: { data: AppData; params?: URLSearchPa
   const q0 = readQuery();
   const isDay = (x?: string | null) => !!x && /^\d{4}-\d{2}-\d{2}$/.test(x);
   const [start, setStart] = useState(weekStart(isDay(focus) ? focus! : isDay(q0.get('w')) ? q0.get('w')! : today()));
-  const [view, setView] = useState<'list' | 'month'>(focus || q0.get('v') === 'list' ? 'list' : 'month');
+  const [view, setView] = useState<'list' | 'month'>(focus || (q0.get('v') ?? lastView) === 'list' ? 'list' : 'month');
+  const picked = useRef(false);
+  // The view the rider last chose is the one the Calendar opens in, on this visit and the next (24 Dec 2026).
+  useEffect(() => { if (!focus && !q0.get('v')) void getSetting<'list' | 'month'>('calendarView', 'month').then((v) => { if (!picked.current) { lastView = v; setView(v); } }); }, []);
   const [month, setMonth] = useState(/^\d{4}-\d{2}$/.test(q0.get('m') ?? '') ? q0.get('m')! : monthOf(today()));
   useUrlSync({ v: view === 'list' ? 'list' : undefined, m: month !== monthOf(today()) ? month : undefined, w: start !== weekStart(today()) ? start : undefined }, ['d']);
   // ...and scroll to that day, outlined for a moment. After a short delay, so it lands after the
@@ -58,7 +67,7 @@ export function Calendar({ data, params }: { data: AppData; params?: URLSearchPa
     // Once per focused day: moving between weeks or views afterwards must not scroll or flash again.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [focus]);
-  const pickView = (v: 'list' | 'month') => setView(v);
+  const pickView = (v: 'list' | 'month') => { picked.current = true; lastView = v; setView(v); void setSetting('calendarView', v); };
   const [picking, setPicking] = useState<{ date: string; replace?: PlannedWorkout } | null>(null);
   const [changing, setChanging] = useState<PlannedWorkout | null>(null);
   // A month cell with more than one session to change: choose which first.
@@ -66,7 +75,7 @@ export function Calendar({ data, params }: { data: AppData; params?: URLSearchPa
   // Recovery weeks of every plan, to shade them on the month view.
   const [recoveryWeeks, setRecoveryWeeks] = useState<Set<string>>(new Set());
   // The plans' outdoor weekdays, for the version each two-version ride goes in when sent (10 Nov 2026 evening).
-  const [planDays, setPlanDays] = useState<PlanDays[]>([]);
+  const [planDays, setPlanDays] = useState<Array<PlanDays & ActivePlan>>([]);
   useEffect(() => { getPlans().then((ps) => setPlanDays(ps)).catch(() => {}); }, [data.planned]);
   useEffect(() => { getPlans().then((ps) => setRecoveryWeeks(new Set(ps.flatMap((p) => (p.weeks ?? []).filter((w) => w.phase === 'recovery').map((w) => weekStart(w.start)))))); }, [data.planned.length]);
   const changeId = params?.get('change');
@@ -83,8 +92,9 @@ export function Calendar({ data, params }: { data: AppData; params?: URLSearchPa
   const dnd = useDragMove((id, date) => { const p = data.planned.find((x) => x.id === id); if (p) moveSession(data, p, date); });
   const movable = (p: PlannedWorkout) => p.status !== 'completed';
   async function add(date: string, w: Workout) {
-    const r = picking?.replace ? await replacePlanned(picking.replace, w, profile.basis) : await scheduleWorkout(w, date, profile.basis);
-    if (r === 'already') { toast({ ok: false, text: alreadyText(w.name, picking?.replace?.date ?? date) }); return; }
+    if (picking?.replace) { if (await replaceSession(data, picking.replace, w, profile.basis)) setPicking(null); return; }
+    const r = await scheduleWorkout(w, date, profile.basis);
+    if (r === 'already') { toast({ ok: false, text: alreadyText(w.name, date) }); return; }
     setPicking(null);
   }
 
@@ -105,22 +115,25 @@ export function Calendar({ data, params }: { data: AppData; params?: URLSearchPa
       {view === 'month' && (
         <MonthGrid month={month} onPrev={() => setMonth(shiftMonth(month, -1))} onNext={() => setMonth(shiftMonth(month, 1))} onToday={() => setMonth(monthOf(today()))}
           cellClass={(d) => `${recoveryWeeks.has(weekStart(d)) ? 'recovery' : ''} ${dnd.dropClass(d)}`}
-          weekNote={(ws) => { const wk = weekSummary(ws, data.planned, data.rides, data.mine); return wk.plannedTss || wk.doneTss ? <WeekNote done={wk.doneTss} planned={wk.plannedTss} tag={recoveryWeeks.has(ws) ? 'recovery' : undefined} /> : null; }}
+          weekNote={(ws) => { const wk = weekSummary(ws, data.planned, data.rides, data.mine, profile); return wk.plannedTss || wk.doneTss ? <WeekNote done={wk.plannedTss ? wk.ofPlanTss : wk.doneTss} planned={wk.plannedTss} tag={recoveryWeeks.has(ws) ? 'recovery' : undefined} /> : null; }}
           render={(d) => {
             const plans = plannedOn(data.planned, d, (id) => findWorkout(data.mine, id)?.kind ?? 'ride');
             const rides = data.rides.filter((r) => r.date === d && !plans.some((p) => p.activityId === r.id));
             const changeable = plans.filter(movable);
+            const event = eventOn(planDays, d);
             return (
               <>
+                {event && <a class="month-item" href={`#/plan/${event.id}`} title={`${eventName(event)} · the event of your plan`} style="--c:var(--today)"><span class="mi-top"><span class="mi-name"><b>{eventName(event)}</b></span></span><span>Event</span></a>}
+                {rides.length === 0 && restBefore(planDays, data.planned, d) && <span class="faint small">Rest</span>}
                 {changeable.length > 0 && <button class="month-more" title="Move, replace or remove" aria-label={`Move, replace or remove ${fmtDate(d)}'s session${changeable.length > 1 ? 's' : ''}`} onClick={() => (changeable.length === 1 ? setChanging(changeable[0]) : setChoosing(d))}><Icon.more size={14} /></button>}
                 {plans.map((p) => {
                   const w = findWorkout(data.mine, p.workoutId);
                   if (!w) return null;
-                  const colour = w.kind === 'ride' ? ZONE_VAR[workoutStats(w.blocks).dominantZone - 1] : KIND_COLOR[w.kind];
+                  const colour = w.kind === 'ride' ? ZONE_VAR[shown(w, profile, p).load == null ? 0 : workoutStats(drawn(w, profile, p).blocks).dominantZone - 1] : KIND_COLOR[w.kind];
                   const rec = p.status === 'completed' && p.activityId ? data.rides.find((r) => r.id === p.activityId) : undefined;
                   // The picture: the route or effort shape of a done ride or walk, else a planned ride's diagram; other kinds show only their icon beside the name.
                   const pic = rec ? <ActivityPicture ride={rec} w={w} profile={profile} height={56} />
-                    : w.kind === 'ride' ? <span class="mi-diag"><WorkoutProfile blocks={w.blocks} height={30} ratio={6} /></span>
+                    : w.kind === 'ride' ? <span class="mi-diag"><WorkoutProfile blocks={drawn(w, profile, p).blocks} height={30} ratio={6} /></span>
                     : null;
                   return (
                     <a class={`month-item ${p.status} k-${w.kind}${pic ? ' has-pic' : ''}${movable(p) ? ' movable' : ''}${dnd.dragging === p.id ? ' drag-src' : ''}`} key={p.id} {...(movable(p) ? dnd.source(p.id, d, w.name) : {})} href={sessionHref(p, w.id, 'calendar', d, data.rides)} title={`${w.name} · ${STATUS_WORD[statusOf(p.status)]}${p.plannedFor ? ` · planned for ${shortDay(p.plannedFor)}` : ''}`} style={`--c:${colour}`}>
@@ -140,7 +153,7 @@ export function Calendar({ data, params }: { data: AppData; params?: URLSearchPa
 
       {[0, 7].map((offset) => {
         const ws = addDays(start, offset);
-        const wk = weekSummary(ws, data.planned, data.rides, data.mine);
+        const wk = weekSummary(ws, data.planned, data.rides, data.mine, profile);
         const unsent = data.planned.filter((p) => p.date >= ws && p.date <= addDays(ws, 6) && p.date >= today() && p.status === 'planned' && garminSendable(findWorkout(data.mine, p.workoutId)))
           .map((p) => ({ p, w: findWorkout(data.mine, p.workoutId)! })).sort((a, b) => a.p.date.localeCompare(b.p.date));
         return (
@@ -153,26 +166,29 @@ export function Calendar({ data, params }: { data: AppData; params?: URLSearchPa
                 const plans = plannedOn(data.planned, d, (id) => findWorkout(data.mine, id)?.kind ?? 'ride');
                 const rides = data.rides.filter((r) => r.date === d);
                 const isToday = d === today();
+                const event = eventOn(planDays, d);
                 return (
                   <div class={`cal-day${isToday ? ' today' : ''}${flash === d ? ' focused' : ''} ${dnd.dropClass(d)}`} key={d} data-date={d}>
                     <div class="d" id={`day-${d}`}>{fmtDate(d, { weekday: 'short' })}<b>{Number(d.slice(8))}</b></div>
                     <div class="c">
+                      {event && <a class="cal-item" href={`#/plan/${event.id}`} style="border-color:var(--today)"><div class="t"><b>{eventName(event)}</b><span>Event · the day your plan leads to</span></div></a>}
+                      {rides.length === 0 && restBefore(planDays, data.planned, d) && <span class="faint small">Rest</span>}
                       {plans.map((p) => {
                         const w = findWorkout(data.mine, p.workoutId);
                         if (!w) return null;
-                        const s = workoutStats(w.blocks);
+                        const s = shown(w, profile, p);
                         const rec = p.status === 'completed' && p.activityId ? data.rides.find((r) => r.id === p.activityId) : undefined;
                         // A done row shows what was recorded; a scheduled one what is planned.
-                        const recorded = rec ? `${clock(rec.seconds)} · ${rec.tss ?? '–'} TSS${rec.normalizedPower ? ` · ${rec.normalizedPower} W normalized` : rec.averageHr ? ` · ${rec.averageHr} bpm` : ''}` : p.status === 'completed' ? 'logged by hand' : '';
-                        const plannedLine = w.kind === 'ride' ? `${w.subtitle ? `${w.subtitle} · ` : ''}${clock(s.seconds)} · ${s.tss} TSS` : `${KIND_LABEL[w.kind]}${w.minutes ? ` · ${w.minutes} min` : ''}${w.estimatedTss ? ` · ≈ ${w.estimatedTss} TSS` : ''}`;
+                        const recorded = rec ? [`${clock(rec.seconds)} · ${loadWords(rec)}`, rideWatts(rec) ? `${rideWatts(rec)} W ${rideWattsWord(rec)}` : rec.averageHr ? `${rec.averageHr} bpm` : ''] : p.status === 'completed' ? ['logged by hand'] : [];
+                        const plannedLine = w.kind === 'ride' ? [w.subtitle, [clock(s.seconds), loadFigure(s)].filter(Boolean).join(' · ')] : [`${KIND_LABEL[w.kind]}${w.minutes ? ` · ${w.minutes} min` : ''}`, w.estimatedTss ? `${oneLoadName()} ≈ ${w.estimatedTss}` : ''];
                         const st = statusOf(p.status);
                         const rowWord = sentRowWord(p, w, planDays);
                         return (
                           <div class={`cal-item ${p.status}${movable(p) ? ' movable' : ''}${dnd.dragging === p.id ? ' drag-src' : ''}`} key={p.id} {...(movable(p) ? dnd.source(p.id, d, w.name) : {})}>
                             <a href={sessionHref(p, w.id, 'calendar', d, data.rides)} draggable={false} class="row" style="flex:1;min-width:0;text-decoration:none">
                               <StatusMark status={st} />
-                              {rec ? <ActivityPicture ride={rec} w={w} profile={profile} height={52} width={88}  /> : <PlanPicture w={w} />}
-                              <div class="t"><b>{w.name}</b><span>{st === 'done' ? recorded : plannedLine}</span>{rowWord && <span class="t2 row-sent">{rowWord}</span>}{(p.note || p.userEdited || p.plannedFor) && <span class="t2">{[p.note, p.plannedFor ? `planned for ${shortDay(p.plannedFor)}` : p.userEdited ? (p.movedFrom && p.movedFrom !== p.date ? `moved by you from ${fmtDate(p.movedFrom, { month: 'short', day: 'numeric' })}` : 'changed by you') : ''].filter(Boolean).join(' · ')}</span>}</div>
+                              {rec ? <ActivityPicture ride={rec} w={w} profile={profile} height={52} width={88}  /> : <PlanPicture w={drawn(w, profile, p)} />}
+                              <div class="t"><b>{w.name}</b><RowLines title={fullNameTip('load')} groups={st === 'done' ? recorded : plannedLine} />{rowWord && <span class="t2 row-sent">{rowWord}</span>}{(p.note || p.userEdited || p.plannedFor) && <span class="t2">{[p.note, p.plannedFor ? `planned for ${shortDay(p.plannedFor)}` : p.userEdited ? (p.movedFrom && p.movedFrom !== p.date ? `moved by you from ${fmtDate(p.movedFrom, { month: 'short', day: 'numeric' })}` : 'changed by you') : ''].filter(Boolean).join(' · ')}</span>}</div>
                             </a>
                             <StatusPill status={st} word={rowWord} />
                             {p.status !== 'completed' && <button class="btn sm quiet" aria-label="Change" title="Move, replace or remove" onClick={() => setChanging(p)}>⋯</button>}
@@ -184,7 +200,7 @@ export function Calendar({ data, params }: { data: AppData; params?: URLSearchPa
                         <a class="cal-item completed" key={r.id} href={`#/rides/${r.id}`}>
                           <StatusMark status="done" />
                           <ActivityPicture ride={r} profile={profile} height={52} width={88} />
-                          <div class="t"><b>{r.name}</b><span>{clock(r.seconds)} · {r.tss ?? '–'} TSS{r.normalizedPower ? ` · ${r.normalizedPower} W normalized` : r.averageHr ? ` · ${r.averageHr} bpm` : ''} · unscheduled</span></div>
+                          <div class="t"><b>{r.name}</b><RowLines title={fullNameTip('load')} groups={[`${clock(r.seconds)} · ${loadWords(r)}`, `${rideWatts(r) ? `${rideWatts(r)} W ${rideWattsWord(r)} · ` : r.averageHr ? `${r.averageHr} bpm · ` : ''}unscheduled`]} /></div>
                           <StatusPill status="done" />
                         </a>
                       ))}
@@ -214,7 +230,7 @@ export function Calendar({ data, params }: { data: AppData; params?: URLSearchPa
                 return (
                   <button class="cal-item" key={p.id} style="cursor:pointer;text-align:left" onClick={() => { setChoosing(null); setChanging(p); }}>
                     <StatusMark status={statusOf(p.status)} />
-                    {w.kind === 'ride' ? <WorkoutProfile blocks={w.blocks} height={28} ratio={2.2} /> : <KindDot kind={w.kind} big />}
+                    {w.kind === 'ride' ? <WorkoutProfile blocks={drawn(w, profile, p).blocks} height={28} ratio={2.2} /> : <KindDot kind={w.kind} big />}
                     <div class="t"><b>{w.name}</b><span>{KIND_LABEL[w.kind]}</span></div>
                   </button>
                 );
@@ -224,7 +240,7 @@ export function Calendar({ data, params }: { data: AppData; params?: URLSearchPa
         </div>
       )}
 
-      {picking && <WorkoutPicker data={data} title={picking.replace ? `Replace ${findWorkout(data.mine, picking.replace.workoutId)?.name ?? 'this session'}` : fmtDate(picking.date)} onPick={(w) => add(picking.date, w)} onClose={() => setPicking(null)} />}
+      {picking && <WorkoutPicker data={data} replacing={picking.replace} title={picking.replace ? `Replace ${findWorkout(data.mine, picking.replace.workoutId)?.name ?? 'this session'}` : fmtDate(picking.date)} onPick={(w) => add(picking.date, w)} onClose={() => setPicking(null)} />}
       {dnd.ghost}
     </div>
   );

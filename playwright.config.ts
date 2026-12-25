@@ -19,7 +19,10 @@ export default defineConfig({
   expect: { timeout: 10_000 },
   fullyParallel: true,
   workers: process.env.CI ? 2 : 4,
-  retries: 0,
+  // On the publishing machine a journey that fails is tried once more (25 Dec 2026): in the run of 24 Dec a page in Chrome stood
+  // still for over a minute in a journey that then passed fourteen times of fourteen here. One that passes only on its second
+  // try is listed as flaky at the end of the run: read that list, as it is not proof that nothing is wrong.
+  retries: process.env.CI ? 1 : 0,
   reporter: process.env.CI ? [['list'], ['html', { open: 'never', outputFolder: 'journeys-report' }]] : 'list',
   use: {
     baseURL: 'http://localhost:4173/ride/',

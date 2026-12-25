@@ -83,7 +83,7 @@ export function BarChart({ categories, series, outline, outlineName = 'planned',
           });
           return <g key={i}>{segs}{partialLast && i === n - 1 && acc > 0 && <rect x={x(i)} y={y(acc)} width={bw} height={H - padB - y(acc)} fill={`url(#${pid})`} />}</g>;
         })}
-        {markers.map((m) => { const mx = padL + m.at * cw; return <g key={m.label}><line x1={mx} x2={mx} y1={padT} y2={H - padB} stroke={m.color ?? 'var(--accent)'} stroke-dasharray="3 3" /><text x={mx + 3} y={padT + 9} font-size="10" fill={m.color ?? 'var(--accent)'}>{m.label}</text></g>; })}
+        {markers.map((m) => { const mx = padL + m.at * cw; return <g key={m.label}><line x1={mx} x2={mx} y1={padT} y2={H - padB} stroke={m.color ?? 'var(--accent)'} stroke-dasharray="3 3" /><text x={mx + 3 + m.label.length * 6 > W ? Math.min(mx - 3, W - 2) : mx + 3} y={padT + 9} font-size="10" text-anchor={mx + 3 + m.label.length * 6 > W ? 'end' : 'start'} fill={m.color ?? 'var(--accent)'}>{m.label}</text></g>; })}
         <line x1={padL} x2={W - padR} y1={H - padB} y2={H - padB} stroke="var(--line-2)" />
         {fitAxisLabels(xt.map(([i, t]) => ({ x: x(i) + bw / 2, text: String(t), anchor: i === 0 ? 'start' as const : i === n - 1 ? 'end' as const : 'middle' as const })), { min: 0, max: W, charW: 6.2 }).map((l) => <text key={xt[l.i][0]} x={l.x} y={H - 7} fill="var(--ink-3)" font-size="10" text-anchor={l.anchor}>{l.text}</text>)}
       </svg>

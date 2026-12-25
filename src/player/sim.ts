@@ -5,6 +5,11 @@
  * way a real heart does, and drifts up over a long effort.
  */
 
+import { StcRun, USUAL_FAST } from '../engine/stc';
+
+/** The work above threshold the made-up rider has in them on a ramp test, in joules for each watt of their FTP: they give out a few steps past their threshold, as a real rider does. */
+export const RAMP_LEGS_J = 78;
+
 export interface RiderNumbers { ftp: number; lthr: number; restingHr: number; maxHr: number }
 
 /** Road speed on a trainer from power, roughly: 200 W ≈ 27 km/h. */
@@ -48,14 +53,27 @@ export class SimRider {
   /** Ventilation, L/min: follows power with a lag of about 30 seconds. */
   ve = 14;
   private seconds = 0;
+  /** The work above threshold they have in them, when it is limited, and whether it is spent. */
+  private limit?: { ftp: number; joules: number; run: StcRun; spent: boolean };
   constructor(private p: RiderNumbers) { this.bpm = p.restingHr + 8; }
   setNumbers(p: RiderNumbers): void { this.p = p; }
+  /** The power they choose for themselves while the trainer has let go for a test: a little over threshold, never quite even. */
+  effort?: number;
+  /** A ramp test: legs that give out. */
+  limitForRamp(): void { this.setLimit({ ftp: this.p.ftp, joules: RAMP_LEGS_J * this.p.ftp, fast: USUAL_FAST }); }
+  /** The effort a test measures begins or ends. */
+  setEffort(on: boolean): void { this.effort = on ? this.p.ftp * 1.09 : undefined; }
+  setLimit(l: { ftp: number; joules: number; fast: number } | undefined): void { this.limit = l && { ftp: l.ftp, joules: l.joules, run: new StcRun(l.ftp, l), spent: false }; }
 
   tick(dtS = 1): { watts: number; cadence: number; speedKmh: number; bpm: number; ve: number; br: number; tv: number; ie: number } {
     this.seconds += dtS;
-    this.watts = nextPower(this.watts, this.target, dtS);
+    const l = this.limit, target = this.effort != null ? this.effort * (1 + 0.035 * Math.sin(this.seconds / 40)) : this.target;
+    if (l) { if (target <= l.ftp) l.spent = false; else if (l.run.used >= l.joules) l.spent = true; }
+    // Legs that have gone turn over at a little more than half of threshold, whatever the trainer asks.
+    this.watts = nextPower(this.watts, l?.spent ? Math.min(target, l.ftp * 0.55) : target, dtS);
+    l?.run.second(this.watts);
     const noisy = Math.max(0, this.watts * (1 + (Math.random() - 0.5) * 0.06));
-    this.cadence = this.target > 0 ? 88 + Math.round((Math.random() - 0.5) * 8) : 0;
+    this.cadence = target > 0 ? 88 + Math.round((Math.random() - 0.5) * 8) : 0;
     this.bpm = nextHr(this.bpm, this.watts, this.p, dtS, this.seconds / 60);
     this.ve += (steadyVe(this.watts) - this.ve) * (1 - Math.exp(-dtS / 30));
     const ve = Math.max(5, this.ve * (1 + (Math.random() - 0.5) * 0.08));

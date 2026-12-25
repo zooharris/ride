@@ -1,5 +1,7 @@
 import type { Equipment, StrengthFocus, StrengthQuality, Workout, WorkoutBlock, WorkoutStep } from './types';
+import { family, plannedScoring } from './metrics';
 import { workoutStats } from './workout';
+import { middleOf } from './ranges';
 import { EXERCISES, type Pattern } from '../library/strength';
 import { MOBILITY, type Target } from '../library/mobility';
 
@@ -36,7 +38,7 @@ function stepMinutes(s: WorkoutStep, out: Minutes, times = 1): void {
   const min = (s.seconds / 60) * times;
   const add = (a: Ability | 'recovery', m: number) => { if (a === 'recovery') out.easy += m * 0.5; else out[a] += m; };
   // No floor: the rider may go as easy as they like; the step is ridden around its expected effort.
-  if (s.intensityHigh == null || s.noFloor || s.intensityHigh <= s.intensity) { add(abilityOf(s.intensity), min); return; }
+  if (s.intensityHigh == null || s.noFloor || s.intensityHigh <= s.intensity) { add(abilityOf(s.noFloor ? s.intensity : middleOf(s)), min); return; }
   const lo = s.intensity, hi = s.intensityHigh, span = hi - lo;
   let from = lo;
   for (const [a, top] of EDGES) {
@@ -84,9 +86,9 @@ export interface Contribution {
 
 const cache = new Map<string, Contribution>();
 
-/** Memoised by id for Library workouts (their content never changes in a session); anything else is computed each time. */
+/** Memoised by id, family and way of scoring for Library workouts (their content never changes in a session); anything else is computed each time. */
 export function contribution(w: Workout): Contribution {
-  const key = w.source === 'library' ? `${w.id}|${w.strength?.dose ?? ''}` : '';
+  const key = w.source === 'library' ? `${family()}|${plannedScoring()}|${w.id}|${w.strength?.dose ?? ''}` : '';
   if (key && cache.has(key)) return cache.get(key)!;
   const c = compute(w);
   if (key) cache.set(key, c);

@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { hrAtPower, steadyAtHr } from './hrPower';
+import { inRange } from './measures';
 import { judgeSession, offVerdict } from './sessionVerdict';
 import { aerobicTrend } from './aerobicTrend';
 import { gatherEvidence, type CurveInput } from './thresholdEvidence';
 import { ftpCheck } from './ftpCheck';
 import { addDays } from './load';
-import { curveRecord } from '../ui/powerCurves';
+import { curveRecord, judgedAgain } from '../ui/powerCurves';
 import type { Profile, Workout, WorkoutBlock } from './types';
 
 const profile: Profile = { name: 'T', ftp: 200, lthr: 160, maxHr: 185, restingHr: 50, weightKg: 80, basis: 'power', masters: true, units: 'imperial', rideDays: [0, 6], hoursPerWeek: 7 };
@@ -30,6 +31,13 @@ describe('B1: heart rate kept alongside power', () => {
     expect(steadyAtHr(r.time, r.watts, r.hr, 160)).toEqual({ watts: 150, seconds: 900 });
     const short = rec([600, 100, 100], [840, 150, 120]);
     expect(steadyAtHr(short.time, short.watts, short.hr, 160)).toBeUndefined();
+  });
+  it('a second with no power reading is left out, and never leaves the ride, the trend or a chart without a number', () => {
+    const r = rec([600, 100, 100], [1000, 150, 120]); r.watts[1200] = NaN;
+    expect(steadyAtHr(r.time, r.watts, r.hr, 160)).toMatchObject({ watts: 150 });
+    const weeks = aerobicTrend([...[1, 2, 3].flatMap((k) => [0, 1, 2].map((d) => ({ date: addDays(TODAY, -k * 7 + d - 4), steadyAtHr: { watts: d === 2 ? NaN : 150, seconds: 1200 }, lthrAtBuild: 160 })))], 160, TODAY).weeks;
+    expect(weeks.map((w) => w.watts)).toEqual([150, 150, 150]);
+    expect(inRange(new Map([['2026-10-01', 150], ['2026-10-02', NaN]]), '2026-09-01', '2026-11-01')).toEqual([['2026-10-01', 150]]);
   });
   it('a record keeps the thresholds it was read with; a ride with no planned session is not judged', () => {
     const r = rec([1800, 150, 120]);
@@ -161,7 +169,17 @@ describe('sessions judged by the laps (31 Oct)', () => {
   });
   it('a record carries the judging it was made with', () => {
     const c = curveRecord({ id: 'a', date: TODAY }, { time: stopped.time, watts: stopped.watts, heartrate: stopped.hr }, { profile, sessionOf: () => ({ workout: thr3x10, basis: 'power' }) }, laps);
-    expect(c).toMatchObject({ judged: true, jv: 2 });
+    expect(c).toMatchObject({ judged: true, jv: 3 });
     expect(c.verdict!.kind).toBe('held');
+  });
+  it('judged once more for coasting (24 Dec 2026): by the FTP it was judged by, with nothing else in the record changed', () => {
+    const ctx = (ftp: number) => ({ profile: { ...profile, ftp }, sessionOf: () => ({ workout: thr3x10, basis: 'power' as const }) }), s = { time: stopped.time, watts: stopped.watts, heartrate: stopped.hr };
+    const first = curveRecord({ id: 'a', date: TODAY }, s, ctx(200), laps), was = { ...first, jv: 2, verdict: { ...first.verdict!, kind: 'under' as const } };
+    // The rider's FTP is 260 by now: the ride of that day is not held to it.
+    expect(judgedAgain(was, { id: 'a', date: TODAY }, s, ctx(260), laps)).toEqual(first);
+    expect(curveRecord({ id: 'a', date: TODAY }, s, ctx(260), laps).verdict!.kind).toBe('short');
+    // Coasting two seconds in ten: it was read as held.
+    const coasted = { ...s, watts: s.watts.map((x, i) => (i % 10 < 2 ? 0 : x)) };
+    expect(judgedAgain(was, { id: 'a', date: TODAY }, coasted, ctx(260), laps).verdict!.kind).toBe('short');
   });
 });

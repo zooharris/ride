@@ -9,6 +9,7 @@
  * - the fastest ride is the average speed of a whole outdoor ride of FAST_RIDE_M or more;
  * - top speed is the fastest speed held for TOP_SPEED_SECONDS, which leaves a GPS jump out.
  */
+import { metricNames, midSentence, rideLoad } from './metrics';
 import type { Ride } from './types';
 import { CURVE_SECONDS } from './progress';
 import { RECORD_EFFORTS } from './progressMore';
@@ -60,7 +61,7 @@ export function recordLines(rides: Ride[], curves: Curve[], weekStartOf: (d: str
   add({ key: 'fast', group: 'rides', label: 'Fastest ride', sub: 'average, outdoors', unit: 'speed', points: of(outside.filter((r) => (r.distanceM ?? 0) >= FAST_RIDE_M), (r) => r.averageSpeedMs) });
   add({ key: 'vout', group: 'rides', label: 'Top speed', sub: `outdoors, held ${TOP_SPEED_SECONDS} s`, unit: 'speed', points: curves.filter((c) => kind.get(c.id) === false).map((c) => ({ date: c.date, value: c.vmax ?? 0, id: c.id })) });
   add({ key: 'vin', group: 'rides', label: 'Top speed', sub: 'indoors', unit: 'speed', points: curves.filter((c) => kind.get(c.id) === true).map((c) => ({ date: c.date, value: c.vmax ?? 0, id: c.id })) });
-  add({ key: 'load', group: 'rides', label: 'Biggest load', sub: 'in one ride', unit: 'load', points: of(bike, (r) => r.tss) });
+  add({ key: 'load', group: 'rides', label: `Biggest ${midSentence(metricNames().load)}`, sub: 'in one ride', unit: 'load', points: of(bike, (r) => rideLoad(r)) });
   add({ key: 'work', group: 'rides', label: 'Most work', sub: 'in one ride', unit: 'kJ', points: of(bike, (r) => r.workKj) });
 
   // Weeks and months: riding added up, each week or month a point on its first day.
@@ -73,7 +74,7 @@ export function recordLines(rides: Ride[], curves: Curve[], weekStartOf: (d: str
   add({ key: 'wtime', group: 'weeks', label: 'Biggest week', sub: 'by riding time', unit: 'time', points: sums(weekStartOf, bike, (r) => r.seconds) });
   add({ key: 'wdist', group: 'weeks', label: 'Biggest week', sub: 'by distance, outdoors', unit: 'distance', points: sums(weekStartOf, outside, (r) => r.distanceM) });
   add({ key: 'wclimb', group: 'weeks', label: 'Biggest week', sub: 'by climbing, outdoors', unit: 'climb', points: sums(weekStartOf, outside, (r) => r.elevationM) });
-  add({ key: 'wload', group: 'weeks', label: 'Biggest week', sub: 'by training load', unit: 'load', points: sums(weekStartOf, bike, (r) => r.tss) });
+  add({ key: 'wload', group: 'weeks', label: 'Biggest week', sub: `by ${midSentence(metricNames().load)}`, unit: 'load', points: sums(weekStartOf, bike, (r) => rideLoad(r)) });
   add({ key: 'mtime', group: 'weeks', label: 'Biggest month', sub: 'by riding time', unit: 'time', points: sums(month, bike, (r) => r.seconds) });
   add({ key: 'mdist', group: 'weeks', label: 'Biggest month', sub: 'by distance, outdoors', unit: 'distance', points: sums(month, outside, (r) => r.distanceM) });
   // The longest run of days in a row with a ride: each run a point on its last day.

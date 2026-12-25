@@ -1,6 +1,7 @@
-import { db, getSetting, setSetting } from './db';
+import { db, getSetting, setSetting, riderProfile } from './db';
 import { deviceId } from './devicesync';
 import { nameOf } from './folderRides';
+import { HEALTH_REMOVED_APPLIED, HEALTH_REMOVED_FOLDER, removedAt, sinceRemoval } from './healthRemoved';
 import { FolderFault, type FolderStore } from './folder/store';
 
 /**
@@ -16,13 +17,35 @@ import { FolderFault, type FolderStore } from './folder/store';
  */
 export const HEALTH_DIR = 'health';
 const SEEN = 'folderHealth';
+/** What stands in a removed workout's file: the folder offers no way to delete one. Shorter than any recording. */
+const REMOVED = new TextEncoder().encode('This workout was removed in Antogo.');
 interface Entry { name: string; writer: string; date: string }
 
 export async function healthPass(store: FolderStore): Promise<{ put: number; taken: number; waiting: number }> {
   const me = await deviceId();
   const seen = new Set((await getSetting<{ seen: string[] } | null>(SEEN, null))?.seen ?? []);
   let put = 0, taken = 0, waiting = 0;
-  const there = new Set((await store.list(HEALTH_DIR)).filter((e) => !e.dir).map((e) => e.name));
+  const listed = (await store.list(HEALTH_DIR)).filter((e) => !e.dir);
+  const there = new Set(listed.filter((e) => /\.json$/i.test(e.name) || e.size !== REMOVED.byteLength).map((e) => e.name));
+  const removed = await removedAt(), applied = await getSetting<string | null>(HEALTH_REMOVED_APPLIED, null);
+  // The other devices' lists, read once: those written since the removal that stands say which files are current.
+  const lists: Entry[][] = [];
+  let unread = 0;
+  for (const name of [...there]) {
+    if (!/\.json$/i.test(name) || name === `${me}.json`) continue;
+    try {
+      const doc = JSON.parse((await store.read(`${HEALTH_DIR}/${name}`)) ?? '{}') as { files?: Entry[]; healthRemoved?: string };
+      if (sinceRemoval(doc.healthRemoved, removed)) lists.push(doc.files ?? []);
+    } catch (e) { if (e instanceof FolderFault || e instanceof SyntaxError) { waiting++; unread++; continue; } throw e; }
+  }
+  // Once for each removal this device has carried out: the files made from the removed workouts are emptied.
+  if (applied && !unread && ((await getSetting<string | null>(HEALTH_REMOVED_FOLDER, null)) ?? '') < applied) {
+    // Not those another device has read since, nor this one's own.
+    const own = await db.files.where('id').anyOf((await db.rides.filter((r) => !!r.health).primaryKeys()) as string[]).toArray();
+    const current = new Set([...lists.flat().map((e) => e?.name), ...own.flatMap((f) => (f.bytes ? [nameOf(f.bytes)] : []))]);
+    for (const name of [...there]) if (!/\.json$/i.test(name) && !current.has(name)) { await store.writeBytes(`${HEALTH_DIR}/${name}`, REMOVED); there.delete(name); }
+    await setSetting(HEALTH_REMOVED_FOLDER, applied);
+  }
   // ---- this device's ----
   const rides = await db.rides.filter((r) => !!r.health).toArray();
   const mine: Entry[] = [];
@@ -34,19 +57,15 @@ export async function healthPass(store: FolderStore): Promise<{ put: number; tak
     if (!there.has(name)) { await store.writeBytes(`${HEALTH_DIR}/${name}`, f.bytes); put++; }
     seen.add(name);
   }
-  if (mine.length) {
-    const index = JSON.stringify({ app: 'Antogo', device: me, files: mine });
+  if (mine.length || there.has(`${me}.json`)) {
+    const index = JSON.stringify({ app: 'Antogo', device: me, files: mine, ...(applied ? { healthRemoved: applied } : {}) });
     const was = await store.read(`${HEALTH_DIR}/${me}.json`).catch(() => null);
-    if (was == null || JSON.stringify(JSON.parse(was).files) !== JSON.stringify(mine)) await store.write(`${HEALTH_DIR}/${me}.json`, JSON.stringify({ ...JSON.parse(index), at: new Date().toISOString() }));
+    if (was == null || JSON.stringify(JSON.parse(was).files) !== JSON.stringify(mine) || (JSON.parse(was).healthRemoved ?? null) !== applied) await store.write(`${HEALTH_DIR}/${me}.json`, JSON.stringify({ ...JSON.parse(index), at: new Date().toISOString() }));
   }
   // ---- the others' ----
   const { bringIn } = await import('../health');
-  const profile = (await db.profile.get('me')) ?? undefined;
-  for (const name of there) {
-    if (!/\.json$/i.test(name) || name === `${me}.json`) continue;
-    let entries: Entry[];
-    try { entries = (JSON.parse((await store.read(`${HEALTH_DIR}/${name}`)) ?? '{}') as { files?: Entry[] }).files ?? []; }
-    catch (e) { if (e instanceof FolderFault || e instanceof SyntaxError) { waiting++; continue; } throw e; }
+  const profile = (await riderProfile()) ?? undefined;
+  for (const entries of lists) {
     for (const en of entries.slice(0, 200)) {
       if (!en?.name || seen.has(en.name) || !there.has(en.name)) continue;
       let bytes: Uint8Array | null;

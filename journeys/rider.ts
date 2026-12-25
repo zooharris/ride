@@ -81,7 +81,7 @@ export async function setUp(page: Page, kind: RiderKind, opts?: StandInOptions):
     await page.getByLabel('Name').fill('Nova Example');
     for (let i = 0; i < 4; i++) await page.getByRole('button', { name: "I don't know" }).first().click();
     await page.getByRole('button', { name: '5 h', exact: true }).click();
-    await expect(page.getByText('Targets start on heart rate.')).toBeVisible();
+    await expect(page.getByText('You ride by feel')).toBeVisible();
     await page.getByRole('button', { name: 'Start', exact: true }).click();
   } else {
     await firstRunOption(page, INTERVALS_OPTION);
@@ -97,14 +97,16 @@ export async function setUp(page: Page, kind: RiderKind, opts?: StandInOptions):
     }
     await connect.click();
     await expect(page.getByRole('heading', { name: 'Your numbers' })).toBeVisible();
-    await page.getByRole('button', { name: kind === 'hr' ? 'A heart-rate strap or a watch that reads heart rate' : 'A power meter or smart trainer' }).click();
+    // Already on for a rider whose history has power: pressed again it would be taken off, and the rider would have said they have none.
+    const have = page.getByRole('button', { name: kind === 'hr' ? 'A heart-rate sensor or a watch that reads heart rate' : 'A power meter or smart trainer' });
+    if ((await have.getAttribute('aria-pressed')) !== 'true') await have.click();
     // What Intervals.icu doesn't hold, the rider doesn't know.
     for (const box of await page.locator('.ob-number').all()) {
       const input = box.locator('input');
       if (await input.count() && !(await input.inputValue())) await box.getByRole('button', { name: "I don't know" }).click();
     }
     await page.getByRole('button', { name: /^Use \d/ }).click();
-    await expect(page.getByText(kind === 'hr' ? 'Targets start on heart rate.' : 'Targets start on power.')).toBeVisible();
+    await expect(page.getByText(opts?.noNumbers ? 'You ride by feel' : kind === 'hr' ? 'Targets start on heart rate.' : 'Targets start on power.')).toBeVisible();
     await page.getByRole('button', { name: 'Start and pull my rides' }).click();
   }
   await expect(page).toHaveURL(/#\/today/);
@@ -166,8 +168,12 @@ export async function go(page: Page, hash: string): Promise<void> {
   if (!page.url().includes(hash)) await page.evaluate((h) => { location.hash = h; }, hash);
 }
 
-/** Settings, Ride player: practise with a simulated trainer. */
-export async function simulatedTrainer(page: Page): Promise<void> {
+/**
+ * Settings, Ride player: practise with a simulated trainer. A ride on it is a practice ride, which counts toward nothing
+ * (24 Dec 2026); so unless a journey is about practice itself, the simulated trainer stands for a real one (player/hub, madeUp).
+ */
+export async function simulatedTrainer(page: Page, as: 'real' | 'practice' = 'real'): Promise<void> {
+  await page.evaluate((v) => localStorage.setItem('antogo-journeys-real-rider', v), as === 'real' ? '1' : '0');
   await go(page, '#/settings');
   await page.getByRole('button', { name: 'Ride player' }).click();
   const field = page.locator('.field', { hasText: 'Practice with a simulated trainer' });
@@ -200,3 +206,36 @@ export async function openFirstRide(page: Page, notDone: boolean): Promise<void>
   throw new Error('No ride for the trainer among the first sessions on the calendar.');
 }
 
+/** What a page gives back when it reads a folder the app may be writing to: what it read, or why it could not yet. */
+export type FolderRead<T> = { got: T } | { notYet: string };
+/**
+ * Read a folder the app keeps in step (23 Dec 2026). The app may be rewriting a file at the very moment the page reads
+ * it, and the browser then says the file is not there. `read` catches that inside the page and says "not yet", and it is
+ * read again until it is read whole. One that never can be fails here, with the browser's last reason.
+ */
+export async function readFolderWhole<T>(read: () => Promise<FolderRead<T>>): Promise<T> {
+  const whole: T[] = [];
+  await expect.poll(async () => { const r = await read(); if (!('got' in r)) return r.notYet; whole.push(r.got); return 'read'; }, { message: 'the folder can be read' }).toBe('read');
+  return whole[whole.length - 1];
+}
+
+/** What a rider says at setup (24 Dec 2026): what they ride with, and the numbers they know. A number left out is "I don't know". */
+export interface Answers { power?: boolean; hr?: boolean; ftp?: number; lthr?: number; maxHr?: number; weightLb?: number }
+/** First-run setup answered by hand, with nothing connected, through to Today. */
+export async function setUpByHand(page: Page, a: Answers, opts?: StandInOptions): Promise<Session> {
+  const s = await open(page, 'new', undefined, opts);
+  await page.getByRole('button', { name: 'Start using Antogo' }).click();
+  await page.getByLabel('Name').fill('Nova Example');
+  if (a.power) await page.getByRole('button', { name: 'A power meter or smart trainer' }).click();
+  if (a.hr) await page.getByRole('button', { name: 'A heart-rate sensor or a watch that reads heart rate' }).click();
+  const boxes = page.locator('.ob-number');
+  for (const [i, v] of [a.ftp, a.lthr, a.maxHr, a.weightLb].entries()) {
+    if (v == null) await boxes.nth(i).getByRole('button', { name: "I don't know" }).click();
+    else { await boxes.nth(i).locator('input').fill(String(v)); await boxes.nth(i).locator('input').blur(); }
+  }
+  await page.getByRole('button', { name: '5 h', exact: true }).click();
+  await page.getByRole('button', { name: 'Start', exact: true }).click();
+  await expect(page).toHaveURL(/#\/today/);
+  await expect(page.locator('main')).toBeVisible();
+  return s;
+}

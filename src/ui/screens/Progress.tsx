@@ -1,4 +1,9 @@
-import { coachView, forCoach } from '../../coach/gate';
+import { shownLoad } from '../../player/shown';
+import { lthrFromStreams } from '../../player/lthrTest';
+import { practiceTest } from '../../engine/practice';
+import { plural } from '../../engine/plural';
+import { fixedNumbers, rideLoad, loadsOf, metricNames, midSentence } from '../../engine/metrics';
+import { coachView, forCoach, WITHHELD_LINE } from '../../coach/gate';
 import { useCoachShares } from '../useCoachShares';
 import { cachedRecording, corrected } from '../../sync/ownService';
 import { replaceQuery } from '../router';
@@ -11,6 +16,8 @@ import type { HrNumbers } from '../../engine/mornings';
 import type { Profile } from '../../engine/types';
 /** The heart-rate numbers a day or a ride is judged by. */
 export function hrNumbers(p?: Profile | null): HrNumbers { return p ? { ladders: rideLadders(p), footLthr: footLthr(p) } : {}; }
+/** The same with the rider's own rate between the two families of metrics, for telling a hard day from another. */
+export const dayNumbers = (p: Profile | null | undefined, rides: Ride[]): HrNumbers => ({ ...hrNumbers(p), ratio: ridingRatio(rides, today()) });
 import { createContext } from 'preact';
 import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { AppData } from '../store';
@@ -24,9 +31,9 @@ import type { Fitness, PlannedWorkout, Wellness } from '../../engine/types';
 import { LineChart } from '../LineChart';
 import { BarChart } from '../BarChart';
 import { db, getSetting, setSetting, type PowerCurve } from '../../data/db';
-import { addDays, today } from '../../engine/load';
+import { addDays, ridingRatio, today } from '../../engine/load';
 import { fitnessFromRides, fmtDate, readinessSeries, weekStart } from '../derived';
-import { lastPlannedDate, plannedTss, projectFitness, weekSummary } from '../week';
+import { lastPlannedDate, projectFitness, weekSummary } from '../week';
 import { aerobicPoints, bestCurve, CURVE_LABELS, dailyLoad, ftpByDay, monthlyTotals, rollingDays, rollingMean, weekStarts, weekStreak, weeklyLoad, weeklyZones, wellnessDays } from '../../engine/progress';
 import {
   BODY_GROUPS, BODY_GROUP_LABEL, BALANCE_MIN_SESSIONS, DURABILITY_MIN_RIDES, durability, enduranceBreathRate, fitnessOnDay, ftpGoal, helpful, lateKj, planDone, ramp,
@@ -37,10 +44,11 @@ import { buildPowerCurves, curveContext } from '../powerCurves';
 import { getActivePlan, type ActivePlan } from '../planService';
 import type { Ride, SessionKind } from '../../engine/types';
 import { ZONE_VAR } from '../Profile';
-import { ZONE_KEY } from '../glossary';
-import { LIBRARY } from '../../library/workouts';
+import { ZONE_KEY, fullNameTip } from '../glossary';
+import { RAMP_FRESH_DAYS } from '../../player/stcTest';
+import { LIBRARY, testNameFor } from '../../library/workouts';
 import { EXERCISES } from '../../library/strength';
-import { resultFromStreams, testResultKey, type TestResult } from '../../player/tests';
+import { readAsTest, resultFromStreams, stcResultKey, testResultKey, testsWithoutRide, type TestResult } from '../../player/tests';
 import { go } from '../router';
 import { ProgressCoach, CardCoachLine, useProgressCoach, type ProgressCoachState } from '../ProgressCoach';
 import { Measures } from '../../engine/measures';
@@ -118,10 +126,10 @@ export function Progress({ data, params, embed }: { data: AppData; params?: URLS
   const series = useMemo(() => fitnessFromRides(data.rides), [data.rides]);
   const last = series[series.length - 1];
   const projEnd = lastPlannedDate(data.planned, t);
-  const projection = last && projEnd ? projectFitness(last, data.planned, data.mine, projEnd > addDays(t, 180) ? addDays(t, 180) : projEnd) : [];
+  const projection = last && projEnd ? projectFitness(last, data.planned, data.mine, projEnd > addDays(t, 180) ? addDays(t, 180) : projEnd, profile) : [];
   const events = active && active.goal.kind === 'event' ? [{ date: active.goalDate, label: 'event' }] : [];
   const imperial = miles(profile);
-  const overlayData: OverlayData = { rides: data.rides, wellness: data.wellness, planned: data.planned, mine: data.mine, lthr: profile.lthr, hr: hrNumbers(profile), imperial: pounds(profile) };
+  const overlayData: OverlayData = { rides: data.rides, wellness: data.wellness, planned: data.planned, mine: data.mine, lthr: profile.lthr, hr: dayNumbers(profile, data.rides), imperial: pounds(profile), rider: profile };
   const available = useMemo(() => overlayAvailability(data, from, t), [data, from, t]);
   const curvesState = useCurves(data);
   const tests = useTests(data);
@@ -136,30 +144,30 @@ export function Progress({ data, params, embed }: { data: AppData; params?: URLS
   // The coach's gate for Apple Health (coach/gate): without the rider's yes, the coach's facts are worked out without
   // Apple Health's readings and activities (and the curves of those activities).
   const coachShares = useCoachShares();
-  const cdata = useMemo(() => forCoach(data, coachShares), [data, coachShares]);
-  const coachFacts = useMemo(() => {
-    if (cdata === data) return facts;
-    const kept = new Set(cdata.ridesAll.map((r) => r.id));
-    const f = pageFacts({ data: cdata, from, to: t, range, series: fitnessFromRides(cdata.rides), curves: curvesState.curves.filter((c) => kept.has(c.id)), tests, plan: active, earliest });
-    if (!powerHistory) f.readouts.hrrecords = hrReadout(hrRecords(cdata.rides, hr20, from, t, (d) => weekStart(d)), profile);
-    return f;
-  }, [cdata, facts]);
-  const coach: ProgressCoachState = useProgressCoach({ data: cdata, range, from, to: t, facts: coachFacts });
+  const given = useMemo(() => {
+    const g = coachPage({ data, shares: coachShares, facts, from, to: t, range, curves: curvesState.curves, tests, plan: active, earliest });
+    if (g.data !== data && !powerHistory) g.facts.readouts.hrrecords = hrReadout(hrRecords(g.data.rides, hr20, from, t, (d) => weekStart(d)), profile);
+    return g;
+  }, [data, coachShares, facts]);
+  const coach: ProgressCoachState = useProgressCoach({ data: given.data, range, from: given.from, to: t, facts: given.facts, mayUse: given.mayUse });
 
   // Everything the large view can draw, worked out once for the data on hand.
-  const measures = useMemo(() => new Measures({
+  const measuresOf = (data: AppData, series: Fitness[], breathCurves: PowerCurve[]) => new Measures({
     rides: data.rides, wellness: data.wellness, series, profile, today: t, weekStartOf: (d) => weekStart(d),
-    breath: curvesState.curves.filter((c) => c.breathAtPower?.length),
+    breath: breathCurves.filter((c) => c.breathAtPower?.length),
     isEndurance: (r) => { const p = data.planned.find((x) => x.activityId === r.id); const w = p ? findWorkout(data.mine, p.workoutId) : undefined; return w ? (w.family === 'endurance' || w.family === 'recovery') : undefined; },
     hrZones: hrNumbers(profile).ladders?.hr,
     weightUnit: pounds(profile) ? 'lb' : 'kg', distUnit: miles(profile) ? 'mi' : 'km',
-    readiness: () => new Map(readinessSeries(data.wellness, series, data.rides, data.wellness.reduce((m, w) => (!m || w.date < m ? w.date : m), t), t).map((x) => [x.date, x.score])),
-  }), [data.rides, data.wellness, series, profile, t, curvesState.curves.length, data.planned, data.mine]);
+    readiness: () => new Map(readinessSeries(data.wellness, series, loadsOf(data.rides), data.wellness.reduce((m, w) => (!m || w.date < m ? w.date : m), t), t).map((x) => [x.date, x.score])),
+  });
+  const measures = useMemo(() => measuresOf(data, series, curvesState.curves), [data.rides, data.wellness, series, profile, t, curvesState.curves.length, data.planned, data.mine]);
+  // What the coach is told of a chart opened large is worked out from what it may have.
+  const coachMeasures = useMemo(() => (given.data === data ? measures : measuresOf(given.data, fitnessFromRides(given.data.rides), given.curves)), [measures, given]);
   const hardDays = useMemo(() => {
     const by = new Map<string, Ride[]>();
     for (const r of data.rides) { const l = by.get(r.date) ?? []; l.push(r); by.set(r.date, l); }
-    const out = new Set<string>();
-    for (const [d, l] of by) if (dayKind(l, profile.lthr ?? 0, hrNumbers(profile)) === 'hard') out.add(d);
+    const out = new Set<string>(), hr = dayNumbers(profile, data.rides);
+    for (const [d, l] of by) if (dayKind(l, profile.lthr ?? 0, hr) === 'hard') out.add(d);
     return out;
   }, [data.rides, profile]);
   // Which card or measure is open large: in the address, so Back from a day opened there returns to it.
@@ -224,7 +232,7 @@ export function Progress({ data, params, embed }: { data: AppData; params?: URLS
 
   const largeEl = big && (big.id.startsWith('card:')
     ? (() => { const c = cards.find((x) => x.id === big.id.slice(5)); return c ? <BigCard title={CARD_TITLES[c.id] ?? ''} onClose={closeBig}><BigCtx.Provider value={{ ...bigApi, inBig: true }}>{c.el(true)}</BigCtx.Provider></BigCard> : null; })()
-    : measures.def(big.id) ? <LargeView measures={measures} target={big} pageFrom={from} pageTo={t} pageRange={range as LargeRange} rides={data.rides}
+    : measures.def(big.id) ? <LargeView measures={measures} coachMeasures={coachMeasures} target={big} pageFrom={from} pageTo={t} pageRange={range as LargeRange} rides={data.rides}
         hardDays={hardDays} testDays={tests.map((x) => x.date)} asideDays={data.dayNotes.filter((n) => n.badWellness).map((n) => n.date)} coach={coach} onClose={closeBig} /> : null);
   if (embed) {
     const mine = cards.filter((c) => embed.only.includes(c.id));
@@ -245,7 +253,7 @@ export function Progress({ data, params, embed }: { data: AppData; params?: URLS
     <InfoCtx.Provider value={{ open: openInfo, set: setOpenInfo }}>
     <BigCtx.Provider value={bigApi}>
       <div class="progress">
-        <PageHead eyebrow={`${inRange.length} activities in this range`} title="Progress" help="progress">
+        <PageHead eyebrow={`${plural(inRange.length, 'activity', 'activities')} in this range`} title="Progress" help="progress">
           <RangePicker value={range} onChange={pick} keys={['6w', '3m', '6m', '1y', 'all']} />
         </PageHead>
 
@@ -365,7 +373,7 @@ function PCard({ id, title, explain, readout, aside, children, coach, foot, big 
         <h2>{title}</h2>
         {explain && <button ref={btn} class="lnk pc-how" aria-expanded={open} aria-controls={`${id}-explain`} onClick={() => info.set(open ? null : id)}>How to read this {open ? '‹' : '›'}</button>}
         {aside && <div class="pc-aside">{aside}</div>}
-        {canBig && <button class="pc-big" aria-label={`Open ${title.toLowerCase()} large`} title="Open large" onClick={() => bigApi.open({ id: big!, card: id })}><BigIcon /></button>}
+        {canBig && <button class="pc-big" aria-label={`Open ${midSentence(title)} large`} title="Open large" onClick={() => bigApi.open({ id: big!, card: id })}><BigIcon /></button>}
       </div>
       {open && explain && <div class="pc-pop small" id={`${id}-explain`} role="note" ref={pop}>{explain}</div>}
       <div class="panel pc-body">
@@ -494,6 +502,24 @@ export interface PageFacts {
   context: string[];
 }
 
+/**
+ * What the coach is given of this page and of the Lab, through its one gate for Apple Health (coach/gate): without the
+ * rider's yes, the same facts worked out again from the data without Apple Health's readings and activities, the curves
+ * and tests of those activities; "All" starts where what is left begins.
+ */
+export function coachPage({ data, shares, facts, from, to, range, curves, tests, plan, earliest }: {
+  data: AppData; shares: boolean; facts: PageFacts; from: string; to: string; range: RangeKey; curves: PowerCurve[]; tests: TestEntry[]; plan: ActivePlan | null; earliest: string;
+}): { data: AppData; facts: PageFacts; from: string; curves: PowerCurve[]; tests: TestEntry[]; mayUse: (id: string) => boolean } {
+  const cdata = forCoach(data, shares);
+  if (cdata === data) return { data, facts, from, curves, tests, mayUse: () => true };
+  const kept = new Set(cdata.ridesAll.map((r) => r.id)), held = new Set(data.ridesAll.filter((r) => !kept.has(r.id)).map((r) => r.id));
+  const mayUse = (id: string) => !held.has(id);
+  const first = [...cdata.rides.map((r) => r.date), ...cdata.wellness.map((w) => w.date), to].reduce((a, b) => (a < b ? a : b));
+  const cfrom = range === 'all' && from < first ? first : from, ccurves = curves.filter((c) => mayUse(c.id)), ctests = tests.filter((x) => !x.rideId || mayUse(x.rideId));
+  const f = pageFacts({ data: cdata, from: cfrom, to, range, series: fitnessFromRides(cdata.rides), curves: ccurves, tests: ctests, plan, earliest: earliest < first ? first : earliest });
+  return { data: cdata, facts: { ...f, context: [WITHHELD_LINE, ...f.context] }, from: cfrom, curves: ccurves, tests: ctests, mayUse };
+}
+
 export function pageFacts({ data, from, to, range, series, curves, tests, plan, earliest }: {
   data: AppData; from: string; to: string; range: RangeKey; series: Fitness[]; curves: PowerCurve[]; tests: TestEntry[]; plan: ActivePlan | null; earliest: string;
 }): PageFacts {
@@ -537,14 +563,14 @@ export function pageFacts({ data, from, to, range, series, curves, tests, plan, 
 
   // this week, weeks in a row, plan done
   const ws = weekStart(to);
-  const week = weekSummary(ws, data.planned, data.rides, data.mine);
-  ticker.push({ label: 'This week', value: `${week.doneTss}`, change: week.plannedTss > 0 ? `of ${week.plannedTss}` : 'TSS', card: 'load' });
+  const week = weekSummary(ws, data.planned, data.rides, data.mine, profile);
+  ticker.push({ label: 'This week', value: `${week.plannedTss > 0 ? week.ofPlanTss : week.doneTss}`, change: week.plannedTss > 0 ? `of ${week.plannedTss} ${midSentence(metricNames().load)}` : midSentence(metricNames().load), card: 'load' });
   const streak = weekStreak(data.rides, to, (d) => weekStart(d));
   ticker.push({ label: 'Weeks in a row', value: `${streak}`, card: 'consistency' });
   const entries = data.planned.filter((p) => p.date >= from && p.date <= to).map((p) => {
     const w = findWorkout(data.mine, p.workoutId);
     const rec = p.activityId ? data.rides.find((r) => r.id === p.activityId) : undefined;
-    return { date: p.date, status: p.status, plannedTss: w ? plannedTss(w) : 0, doneTss: rec?.tss };
+    return { date: p.date, status: p.status, plannedTss: w ? shownLoad(w, profile, p) : 0, doneTss: rec && rideLoad(rec) };
   });
   const pd = planDone(entries, from, to);
   if (pd.share != null) ticker.push({ label: 'Plan done', value: `${pd.share}%`, card: 'load' });
@@ -555,15 +581,15 @@ export function pageFacts({ data, from, to, range, series, curves, tests, plan, 
   const rp = ramp(whole);
   const big = weeks.reduce((m, w) => (w.total > (m?.total ?? -1) ? w : m), weeks[0]);
   readouts.load = [
-    `this week ${week.doneTss}${week.plannedTss > 0 ? ` of ${week.plannedTss} planned` : ''}`,
+    `this week ${week.plannedTss > 0 ? week.ofPlanTss : week.doneTss}${week.plannedTss > 0 ? ` of ${week.plannedTss} planned` : ''}`,
     pd.share != null ? `done vs planned ${pd.share}%` : '',
-    rp != null ? `ramp ${sg(rp)} TSS a week over the last six weeks` : '',
+    rp != null ? `ramp ${sg(rp)} a week over the last six weeks` : '',
     big ? `biggest week ${Math.round(big.total)} (week of ${short(big.start)})` : '',
   ].filter(Boolean).join(' · ');
 
   // zones
   const mix = zoneMix(weeklyZones(data.rides, from, to, (d) => weekStart(d)));
-  readouts.zones = mix ? `zones 1–2 ${mix.easy}% · zone 3 ${mix.mid}% · zone 4 and up ${mix.hard}% · ${mix.hoursPerWeek} h riding a week${mix.polarised ? ' · polarised' : ''}` : 'no ride time in this range';
+  readouts.zones = mix ? `zones 1–2 ${mix.easy}% · zone 3 ${mix.mid}% · zone 4 and up ${mix.hard}% · ${mix.hoursPerWeek} h riding a week${mix.polarized ? ' · polarized' : ''}` : 'no ride time in this range';
 
   // power and records
   const withPower = curves.filter((c) => c.w.some((x) => x > 0));
@@ -585,7 +611,7 @@ export function pageFacts({ data, from, to, range, series, curves, tests, plan, 
   const ptsIn = pts.filter((p) => p.date >= from);
   const avgTo = (d: string, get: (p: typeof pts[number]) => number | undefined) => { const xs = pts.filter((p) => p.date <= d).map(get).filter((v): v is number => v != null).slice(-5); return xs.length >= 3 ? xs.reduce((a, b) => a + b, 0) / xs.length : undefined; };
   const efNow = avgTo(to, (p) => p.ef), efFrom = avgTo(from, (p) => p.ef), drNow = avgTo(to, (p) => p.drift), drFrom = avgTo(from, (p) => p.drift);
-  readouts.aerobic = ptsIn.length ? [`${ptsIn.length} steady ride${ptsIn.length === 1 ? '' : 's'}`, efNow != null ? `efficiency ${efNow.toFixed(2)}${efFrom != null ? ` (${sg(efNow - efFrom, 2)})` : ''}` : '', drNow != null ? `drift ${drNow.toFixed(1)}%${drFrom != null ? ` (was ${drFrom.toFixed(1)}%)` : ''}`.replace(/-/g, '−') : ''].filter(Boolean).join(' · ') : '';
+  readouts.aerobic = ptsIn.length ? [`${ptsIn.length} steady ride${ptsIn.length === 1 ? '' : 's'}`, efNow != null ? `watts per heartbeat ${efNow.toFixed(2)}${efFrom != null ? ` (${sg(efNow - efFrom, 2)})` : ''}` : '', drNow != null ? `drift ${drNow.toFixed(1)}%${drFrom != null ? ` (was ${drFrom.toFixed(1)}%)` : ''}`.replace(/-/g, '−') : ''].filter(Boolean).join(' · ') : '';
 
   // wellness
   const wm = (d: string, get: (w: Wellness) => number | undefined) => weekMean(data.wellness, d, get);
@@ -595,8 +621,8 @@ export function pageFacts({ data, from, to, range, series, curves, tests, plan, 
 
   // morning after
   const mornings = data.wellness.filter((w) => w.date >= from && w.date <= to).length;
-  const mRows = morningsAfter(data.rides, data.wellness, from, to, profile.lthr ?? 0, hrNumbers(profile)).filter((r) => r.n > 0);
-  readouts.morning = mornings ? `against your normal over ${mornings} mornings in this range: ${mRows.map((r) => `after ${KIND_ROW[r.kind].toLowerCase()} (${r.n} mornings) HRV ${r.hrv != null ? sg(r.hrv, 1) : '–'} ms, resting HR ${r.restingHr != null ? sg(r.restingHr, 1) : '–'}, sleep ${r.sleepSeconds != null ? sg(r.sleepSeconds / 60) : '–'} min`).join('; ')}` : '';
+  const mRows = morningsAfter(data.rides, data.wellness, from, to, profile.lthr ?? 0, dayNumbers(profile, data.rides)).filter((r) => r.n > 0);
+  readouts.morning = mornings ? `against your normal over ${plural(mornings, 'morning')} in this range: ${mRows.map((r) => `after ${KIND_ROW[r.kind].toLowerCase()} (${plural(r.n, 'morning')}) HRV ${r.hrv != null ? sg(r.hrv, 1) : '–'} ms, resting HR ${r.restingHr != null ? sg(r.restingHr, 1) : '–'}, sleep ${r.sleepSeconds != null ? sg(r.sleepSeconds / 60) : '–'} min`).join('; ')}` : '';
 
   // consistency
   const load = dailyLoad(data.rides);
@@ -604,13 +630,13 @@ export function pageFacts({ data, from, to, range, series, curves, tests, plan, 
   let trained = 0, daysIn = 0;
   for (let d = heatFrom; d <= to; d = addDays(d, 1)) { daysIn++; if (load.has(d)) trained++; }
   const longest = rides.reduce((m, r) => (r.seconds > (m?.seconds ?? 0) ? r : m), undefined as Ride | undefined);
-  readouts.consistency = `${streak} week${streak === 1 ? '' : 's'} in a row with training · trained ${trained} of ${daysIn} days in this range${longest ? ` · longest ${hm(longest.seconds / 3600)} (${short(longest.date)})` : ''}`;
+  readouts.consistency = `${streak} week${streak === 1 ? '' : 's'} in a row with training · trained ${trained} of ${plural(daysIn, 'day')} in this range${longest ? ` · longest ${hm(longest.seconds / 3600)} (${short(longest.date)})` : ''}`;
 
   // totals: this calendar year so far
   const year = to.slice(0, 4);
   const yr = data.rides.filter((r) => r.date.slice(0, 4) === year);
   const yH = yr.reduce((a, r) => a + r.seconds, 0) / 3600, yD = yr.reduce((a, r) => a + (r.distanceM ?? 0), 0), yC = yr.reduce((a, r) => a + (r.elevationM ?? 0), 0);
-  readouts.totals = `${year} so far: ${Math.round(yH)} h · ${Math.round(imperial ? yD / 1609.344 : yD / 1000).toLocaleString()} ${imperial ? 'mi' : 'km'} · ${Math.round(imperial ? yC * 3.28084 : yC).toLocaleString()} ${imperial ? 'ft' : 'm'} climbed · ${yr.length} sessions`;
+  readouts.totals = `${year} so far: ${Math.round(yH)} h · ${Math.round(imperial ? yD / 1609.344 : yD / 1000).toLocaleString()} ${imperial ? 'mi' : 'km'} · ${Math.round(imperial ? yC * 3.28084 : yC).toLocaleString()} ${imperial ? 'ft' : 'm'} climbed · ${plural(yr.length, 'session')}`;
 
   // weight
   const hasWeight = data.wellness.some((w) => w.date >= from && w.date <= to && w.weightKg);
@@ -625,15 +651,15 @@ export function pageFacts({ data, from, to, range, series, curves, tests, plan, 
     context.push(`Plan: ${plan.name}, ${short(plan.start)} to ${short(plan.goalDate)}.`);
     if (g.kind === 'ftp') {
       const fg = ftpGoal(ftpDays, to, profile.ftp, g.targetWatts, plan.goalDate);
-      const words = `target FTP ${g.targetWatts} W by ${short(plan.goalDate)} · ${fg.needed} W still needed in ${fg.daysLeft} days${fg.neededPerWeek != null ? ` (${fg.neededPerWeek} W a week)` : ''}${fg.ownPerWeek != null ? ` · your last 12 weeks: ${sg(fg.ownPerWeek, 1)} W a week` : ''}${fg.verdict ? ` · ${fg.verdict}` : ''}`;
+      const words = `target FTP ${g.targetWatts} W by ${short(plan.goalDate)} · ${fg.needed} W still needed in ${plural(fg.daysLeft, 'day')}${fg.neededPerWeek != null ? ` (${fg.neededPerWeek} W a week)` : ''}${fg.ownPerWeek != null ? ` · your last 12 weeks: ${sg(fg.ownPerWeek, 1)} W a week` : ''}${fg.verdict ? ` · ${fg.verdict}` : ''}`;
       readouts.testsGoal = words;
       context.push(`Goal: ${words}.`);
     } else if (g.kind === 'event') {
       const days = Math.max(0, Math.round((Date.parse(g.date) - Date.parse(to)) / 864e5));
-      readouts.tests += ` · ${days} days to ${g.name || 'the event'}`;
-      context.push(`Goal: the event ${g.name || ''} on ${short(g.date)}, ${days} days away.`);
+      readouts.tests += ` · ${plural(days, 'day')} to ${g.name || 'the event'}`;
+      context.push(`Goal: the event ${g.name || ''} on ${short(g.date)}, ${plural(days, 'day')} away.`);
     } else if (g.kind === 'endurance') {
-      context.push(`Goal: ${g.targetHours} hours of riding a week by ${short(plan.goalDate)}.`);
+      context.push(`Goal: ${plural(g.targetHours, 'hour')} of riding a week by ${short(plan.goalDate)}.`);
       readouts.tests += ` · target ${g.targetHours} h a week`;
     } else if (g.kind === 'weight' && g.targetKg) {
       context.push(`Goal: weight ${kgShow(g.targetKg).toFixed(1)} ${kgUnit} by ${short(plan.goalDate)}.`);
@@ -671,7 +697,7 @@ export function pageFacts({ data, from, to, range, series, curves, tests, plan, 
   if (ftpKnown) row('ftp', 'FTP', 'tests', profile.ftp, ftpAt(ago), (v) => `${Math.round(v)} W`, (v) => sg(v), (d) => ftpAt(d));
   const wkgAt = (d: string) => { const f = ftpAt(d), w = weekMean(data.wellness, d, (x) => x.weightKg); return f && w ? f / w : undefined; };
   row('wkg', 'W/kg', 'weight', wkgNow, wkgAt(ago), (v) => v.toFixed(2), (v) => sg(v, 2), wkgAt, 100);
-  row('load', '7-day load', 'load', sevenDayLoad(data.rides, to), sevenDayLoad(data.rides, ago), (v) => `${Math.round(v)}`, (v) => sg(v), (d) => sevenDayLoad(data.rides, d));
+  row('load', `7-day ${midSentence(metricNames().load)}`, 'load', sevenDayLoad(data.rides, to), sevenDayLoad(data.rides, ago), (v) => `${Math.round(v)}`, (v) => sg(v), (d) => sevenDayLoad(data.rides, d));
   row('hrv', 'HRV', 'wellness', hrvN, wm(ago, (w) => w.hrv), (v) => `${Math.round(v)} ms`, (v) => sg(v), (d) => wm(d, (w) => w.hrv));
   row('rhr', 'Resting HR', 'wellness', rhrN, wm(ago, (w) => w.restingHr), (v) => `${Math.round(v)}`, (v) => sg(v), (d) => wm(d, (w) => w.restingHr));
   const slp = (d: string) => wm(d, (w) => (w.sleepSeconds ? w.sleepSeconds / 3600 : undefined));
@@ -685,7 +711,7 @@ export function pageFacts({ data, from, to, range, series, curves, tests, plan, 
   row('steps', 'Steps a day', 'wellness', stp(to), stp(ago), (v) => Math.round(v).toLocaleString(), (v) => sg(v), stp);
   row('vo2watch', "VO2max, your device's", 'tests', vo(to), vo(ago), (v) => v.toFixed(1), (v) => sg(v, 1), vo);
   row('bodyfat', 'Body fat', 'weight', bf(to), bf(ago), (v) => `${v.toFixed(1)}%`, (v) => sg(v, 1), bf);
-  row('ef', 'Efficiency', 'aerobic', efNow, avgTo(ago, (p) => p.ef), (v) => v.toFixed(2), (v) => sg(v, 2), (d) => avgTo(d, (p) => p.ef), 100);
+  row('ef', 'Watts per heartbeat', 'aerobic', efNow, avgTo(ago, (p) => p.ef), (v) => v.toFixed(2), (v) => sg(v, 2), (d) => avgTo(d, (p) => p.ef), 100);
   row('drift', 'HR drift', 'aerobic', drNow, avgTo(ago, (p) => p.drift), (v) => `${v.toFixed(1)}%`, (v) => sg(v, 1), (d) => avgTo(d, (p) => p.drift), 10);
 
   context.unshift(`Range shown: ${short(from)} to ${short(to)} (${range === 'all' ? 'all history' : range}).`);
@@ -695,7 +721,7 @@ export function pageFacts({ data, from, to, range, series, curves, tests, plan, 
 function durabilityWords(d: Durability, kj: number): string {
   const eff = d.effort === 300 ? '5-minute' : '20-minute';
   if (!d.enough) return `${d.rides.length} ride${d.rides.length === 1 ? '' : 's'} in this range went past ${kj} kJ with a ${eff} effort to spare on both sides; ${DURABILITY_MIN_RIDES} are needed`;
-  return `late = after ${kj} kJ (an hour at FTP) · best ${eff} before ${d.before} W, after ${d.after} W · fade ${d.fade}%${d.fadeBefore != null ? ` (was ${d.fadeBefore}%)` : ''} · ${d.rides.length} rides`;
+  return `late = after ${kj} kJ (an hour at FTP) · best ${eff} before ${d.before} W, after ${d.after} W · fade ${d.fade}%${d.fadeBefore != null ? ` (was ${d.fadeBefore}%)` : ''} · ${plural(d.rides.length, 'ride')}`;
 }
 
 /** Strength sessions done in the range that the app can match to a Library or own session, and those it cannot. */
@@ -727,14 +753,14 @@ function breathingWords(data: AppData, curves: PowerCurve[], tests: TestEntry[],
     now.vt1 ? `first threshold ${now.vt1} W${was.vt1 && was.vt1 !== now.vt1 ? ` (was ${was.vt1})` : ''} from the ${short(now.date!)} test` : '',
     now.vt2 ? `second ${now.vt2} W${was.vt2 && was.vt2 !== now.vt2 ? ` (was ${was.vt2})` : ''}` : '',
     hist.vt1 ? `ordinary rides read the first threshold at ${hist.vt1.watts} W` : '',
-    rates.length ? `${rates[rates.length - 1]} breaths a minute at endurance power on the latest ride (${rates.length} rides)` : '',
+    rates.length ? `${rates[rates.length - 1]} breaths a minute at endurance power on the latest ride (${plural(rates.length, 'ride')})` : '',
   ].filter(Boolean);
   return parts.length ? parts.join(' · ') : 'breathing recorded, not yet enough for thresholds';
 }
 
 // ---------- the cards ----------
 
-const FITNESS_EXPLAIN = 'Fitness is the 42-day weighted average of daily training load, fatigue the 7-day average, form the difference. Form mirrors fatigue because fitness moves slowly: a hard week pushes it down, a rest week lets it climb. Turn on anything below to lay it over the same days.';
+const fitnessExplain = () => `Fitness is the 42-day weighted average of daily ${midSentence(metricNames().load)}, fatigue the 7-day average, form the difference. Form mirrors fatigue because fitness moves slowly: a hard week pushes it down, a rest week lets it climb. Turn on anything below to lay it over the same days.`;
 
 function FitnessCard({ data, series, projection, events, range, on, available, overlayData, pickOn, from, to, coach }: {
   data: AppData; series: Fitness[]; projection: Fitness[]; events: Array<{ date: string; label: string }>; range: RangeKey; on: OverlayKey[]; available: Record<OverlayKey, boolean>;
@@ -754,7 +780,7 @@ function FitnessCard({ data, series, projection, events, range, on, available, o
       case 'fitness': return f ? `${Math.round(f.ctl)}` : null;
       case 'fatigue': return f ? `${Math.round(f.atl)}` : null;
       case 'form': return f ? sg(f.tsb) : null;
-      case 'load': return load != null ? `${Math.round(load)} TSS` : '0';
+      case 'load': return load != null ? `${Math.round(load)}` : '0';
       case 'hrv': return w?.hrv ? `${Math.round(w.hrv)} ms` : '–';
       case 'sleep': return w?.sleepSeconds ? hm(w.sleepSeconds / 3600) : '–';
       case 'restinghr': return w?.restingHr ? `${Math.round(w.restingHr)} bpm` : '–';
@@ -765,7 +791,7 @@ function FitnessCard({ data, series, projection, events, range, on, available, o
   const label = (k: OverlayKey) => OVERLAYS.find((o) => o.key === k)!;
   return (
     <PCard id="fitness" title="Fitness, fatigue and form" coach={coach} big="fitness"
-      explain={<><p style="margin:0 0 8px">{FITNESS_EXPLAIN}</p><p style="margin:0">{CHART_CAPTION}</p></>}
+      explain={<><p style="margin:0 0 8px">{fitnessExplain()}</p><p style="margin:0">{CHART_CAPTION}</p></>}
       readout={<>
         <b>{day && day !== to ? fmtDate(d, { weekday: 'short', month: 'short', day: 'numeric' }) : 'Today'}</b>
         {shown.map((k) => { const v = val(k); return v == null ? null : <span key={k} class="pr-item"><span class="sw-dot" style={`background:${label(k).color}`} />{label(k).label} <b>{v}</b></span>; })}
@@ -810,7 +836,7 @@ function KeyRowEl({ r, spark, since }: { r: KeyRow; spark: (vs: Array<number | n
   const m = KEY_MEASURE[r.key];
   const opens = !!m && b.has(m) && !b.inBig;
   return (
-          <button class="kn-r" onClick={() => (opens ? b.open({ id: m, card: 'key' }) : document.getElementById(`${r.card}-card`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }))} aria-label={`${r.label}: ${r.now} now, ${r.was} on ${since}, change ${r.change}. ${opens ? 'Open it large.' : 'Go to its card.'}`}>
+          <button class="kn-r" title={r.key === 'load' ? fullNameTip('load') : undefined} onClick={() => (opens ? b.open({ id: m, card: 'key' }) : document.getElementById(`${r.card}-card`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }))} aria-label={`${r.label}: ${r.now} now, ${r.was} on ${since}, change ${r.change}. ${opens ? 'Open it large.' : 'Go to its card.'}`}>
             <span class="kn-m">{r.label}</span><span class="kn-n">{r.now}</span><span class="kn-w">{r.was}</span><span class={`kn-c${r.good === true ? ' good' : ''}`}>{r.change}</span>
             <span class="kn-t"><svg width="56" height="16" viewBox="0 0 56 16" aria-hidden="true"><polyline points={spark(r.trend)} fill="none" stroke={r.good === true ? 'var(--good)' : 'var(--info)'} stroke-width="1.6" stroke-linejoin="round" /></svg></span>
           </button>
@@ -820,13 +846,13 @@ function KeyRowEl({ r, spark, since }: { r: KeyRow; spark: (vs: Array<number | n
 /** Weekly training load: done, stacked by kind, against what was planned (the dashed outline). */
 function WeeklyLoadCard({ data, from, to, readout, coach }: { data: AppData; from: string; to: string; readout: string; coach: ProgressCoachState }) {
   const weeks = weeklyLoad(data.rides, from, to, (d) => weekStart(d));
-  const planned = weeks.map((w) => weekSummary(w.start, data.planned, data.rides, data.mine).plannedTss);
+  const planned = weeks.map((w) => weekSummary(w.start, data.planned, data.rides, data.mine, data.profile).plannedTss);
   const hasPlan = planned.some((p) => p > 0);
   const [vsPlan, setVsPlan] = useState(true);
-  coach.setExtra('load', hasPlan && vsPlan ? 'the planned load outlined behind each week' : 'load done only');
+  coach.setExtra('load', hasPlan && vsPlan ? `the planned ${midSentence(metricNames().load)} outlined behind each week` : `${midSentence(metricNames().load)} done only`);
   return (
-    <PCard id="load" title="Weekly training load" coach={coach} readout={readout} big="weekLoad"
-      explain={`Training load (TSS) done each week, by kind of session${hasPlan ? '; the dashed outline is what the calendar had planned for that week' : ''}. Done vs planned counts each planned session done at its recorded load, and a missed one as nothing. The ramp is how much the weekly load has changed, on average, from week to week over the last six whole weeks. Tap a week to open it on the Calendar.`}
+    <PCard id="load" title={`Weekly ${midSentence(metricNames().load)}`} coach={coach} readout={readout} big="weekLoad"
+      explain={`${metricNames().load} done each week, by kind of session${hasPlan ? '; the dashed outline is what the calendar had planned for that week' : ''}. Done vs planned counts each planned session done at its recorded load, and a missed one as nothing. The ramp is how much the weekly figure has changed, on average, from week to week over the last six whole weeks. Tap a week to open it on the Calendar.`}
       aside={hasPlan ? <button class={`chip sm${vsPlan ? ' on' : ''}`} aria-pressed={vsPlan} onClick={() => setVsPlan(!vsPlan)}>vs planned</button> : undefined}>
       <Fill initial={180}>{(h) => <BarChart
         categories={weeks.map((w) => w.start)}
@@ -834,7 +860,7 @@ function WeeklyLoadCard({ data, from, to, readout, coach }: { data: AppData; fro
         outline={hasPlan && vsPlan ? planned : undefined}
         outlineName="planned"
         xTick={(d, i) => (i === 0 || i === weeks.length - 1 || i % Math.ceil(weeks.length / 6) === 0) ? short(d) : null}
-        yTitle="TSS a week"
+        yTitle={`${midSentence(metricNames().load)} a week`}
         height={h}
         readout={(i) => { const w = weeks[i]; const parts = KINDS.filter((k) => w.byKind[k.k] > 0).map((k) => `${k.name.toLowerCase()} ${Math.round(w.byKind[k.k])}`); return `Week of ${short(w.start)} · done ${Math.round(w.total)}${parts.length ? ` (${parts.join(', ')})` : ''}${hasPlan ? ` · planned ${planned[i]}` : ''}`; }}
         onPick={(i) => go(`calendar?v=list&w=${weeks[i].start}`)} pickLabel={() => 'open the week'}
@@ -846,12 +872,12 @@ function WeeklyLoadCard({ data, from, to, readout, coach }: { data: AppData; fro
 /** Ride time per zone by week, in hours or as shares. */
 function ZonesCard({ rides, from, to, readout, coach }: { rides: Ride[]; from: string; to: string; readout: string; coach: ProgressCoachState }) {
   const [share, setShare] = useState(false);
-  coach.setExtra('zones', share ? 'shown as shares of each week' : 'shown in hours');
+  coach.setExtra('zones', share ? 'shown as percentages of each week' : 'shown in hours');
   const weeks = weeklyZones(rides, from, to, (d) => weekStart(d));
   const hours = (s: number) => Math.round((s / 3600) * 10) / 10;
   return (
     <PCard id="zones" title="Time in zone by week" coach={coach} readout={readout} big="zoneHard"
-      explain={<><p style="margin:0 0 8px">Ride time in each power zone (heart-rate zones for rides without power). Most of it in zones 1–2 with a little at 4 and above is the polarised pattern most riders do best on; a thick zone 3 is the 'gray zone'. The card says polarised when at least three quarters of the time is in zones 1–2, at least 5% is at zone 4 and above, and zone 3 has less time than zone 4 and above. Tap a week to open it on the Calendar.</p><p style="margin:0">{ZONE_KEY}</p></>}
+      explain={<><p style="margin:0 0 8px">Ride time in each power zone (heart-rate zones for rides without power). Most of it in zones 1–2 with a little at 4 and above is the polarized pattern most riders do best on; a thick zone 3 is the 'gray zone'. The card says polarized when at least three quarters of the time is in zones 1–2, at least 5% is at zone 4 and above, and zone 3 has less time than zone 4 and above. Tap a week to open it on the Calendar.</p><p style="margin:0">{ZONE_KEY}</p></>}
       aside={<div class="seg range sm"><button class={!share ? 'on' : ''} onClick={() => setShare(false)}>Hours</button><button class={share ? 'on' : ''} onClick={() => setShare(true)}>Share</button></div>}>
       <Fill initial={180}>{(h) => <BarChart
         categories={weeks.map((w) => w.start)}
@@ -894,15 +920,20 @@ function PowerCurveCard({ curvesState, from, to, range, ftp, weightKg, readout, 
   const other = cmp === 'all' ? bestCurve(withPower.map((c) => c.w))
     : cmp === 'year' ? bestCurve(withPower.filter((c) => c.date >= yearStart && c.date <= to).map((c) => c.w))
     : prevFrom ? bestCurve(withPower.filter((c) => c.date >= prevFrom && c.date < from).map((c) => c.w)) : CURVE_LABELS.map(() => 0);
+  // The same comparison for the coach, over the curves it may have (coach/gate).
+  const mayBest = (on: (c: PowerCurve) => boolean) => bestCurve(withPower.filter((c) => coach.mayUse(c.id) && on(c)).map((c) => c.w));
+  const cBest = mayBest((c) => c.date >= from && c.date <= to);
+  const cOther = cmp === 'all' ? mayBest(() => true) : cmp === 'year' ? mayBest((c) => c.date >= yearStart && c.date <= to) : prevFrom ? mayBest((c) => c.date >= prevFrom && c.date < from) : CURVE_LABELS.map(() => 0);
+  const coachCompared = CURVE_LABELS.map((l, i) => `${l} ${cBest[i] || '–'} vs ${cOther[i] || '–'} W`).join(', ');
   const otherName = cmp === 'all' ? 'all-time best' : cmp === 'year' ? `${to.slice(0, 4)} best` : 'the range before';
-  coach.setExtra('power', `compared with ${otherName}: ${CURVE_LABELS.map((l, i) => `${l} ${best[i] || '–'} vs ${other[i] || '–'} W`).join(', ')}`);
+  coach.setExtra('power', `compared with ${otherName}: ${coachCompared}`);
   const opts: Array<['before' | 'year' | 'all', string]> = [...(prevFrom ? [['before', 'range before'] as ['before', string]] : []), ['year', 'this year'], ['all', 'all-time']];
   return (
     <PCard id="power" title="Power curve" coach={coach} readout={readout || undefined} big={withPower.length ? 'card:power' : undefined}
       explain={`Your best average power for each length of effort, from a 1-second sprint to two hours. The solid line is the best in the range above; the dashed line is what you compare it with: the range of the same length before it, this calendar year's best, or the best of everything synced.`}
       foot={withPower.length ? <div class="pc-ctl"><span class="faint small">compare with</span>{opts.map(([k, l]) => <button key={k} class={`chip sm${cmp === k ? ' on' : ''}`} aria-pressed={cmp === k} onClick={() => setCmp(k)}>{l}</button>)}</div> : undefined}>
       {withPower.length === 0 ? (
-        <div class="empty small">{prog?.error ? `Could not build the curve: ${prog.error}` : building ? `Building the power curve: ${prog!.done} of ${prog!.total} rides read…` : 'Rides with a power meter draw here.'}</div>
+        <div class="empty small">{prog?.error ? `Could not build the curve: ${prog.error}` : building ? `Building the power curve: ${prog!.done} of ${plural(prog!.total, 'ride')} read…` : 'Rides with a power meter draw here.'}</div>
       ) : (
         <>
           <Opens target="card:power" card="power"><Fill initial={180}>{(h) => <LineChart
@@ -956,7 +987,7 @@ function DurabilityCard({ curves, from, to, range, ftp, building, coach }: { cur
   const kj = lateKj(ftp);
   const shown = d.rides.slice(-8);
   const eff = effort === 300 ? '5-minute' : '20-minute';
-  coach.setExtra('durability', `the ${eff} effort: ${durabilityWords(d, kj)}`);
+  coach.setExtra('durability', `the ${eff} effort: ${durabilityWords(durability(curves.filter((c) => coach.mayUse(c.id)), from, to, effort, prevFrom), kj)}`);
   return (
     <PCard id="durability" title="Durability" coach={coach} big={shown.length ? 'card:durability' : undefined}
       readout={d.enough ? <>after <b>{kj} kJ</b> · best {eff} before <b>{d.before} W</b>, after <b>{d.after} W</b> · fade <b class={d.fadeBefore != null && d.fade! < d.fadeBefore ? 'good-t' : ''}>{d.fade}%</b>{d.fadeBefore != null ? ` (was ${d.fadeBefore}%)` : ''}</> : undefined}
@@ -976,13 +1007,14 @@ function DurabilityCard({ curves, from, to, range, ftp, building, coach }: { cur
   );
 }
 
-/** Efficiency factor and heart-rate drift on steady rides of an hour or more, as two panels on one time axis. */
+/** Watts per heartbeat and heart-rate drift on steady rides of an hour or more, as two panels on one time axis. */
 function AerobicCard({ data, rides, readout, coach, wide }: { data: AppData; rides: Ride[]; readout: string; coach: ProgressCoachState; wide?: boolean }) {
   const isEndurance = (r: Ride) => { const p = data.planned.find((x) => x.activityId === r.id); const w = p ? findWorkout(data.mine, p.workoutId) : undefined; return w ? (w.family === 'endurance' || w.family === 'recovery') : undefined; };
   const pts = aerobicPoints(rides, isEndurance, data.profile?.lthr, hrNumbers(data.profile).ladders?.hr);
-  const explain = 'On steady rides of an hour or more: efficiency factor (normalized power per heartbeat) rising and heart-rate drift falling on the same kind of ride means the aerobic base is improving. Dots are single rides; the line is the average of the last five. Tap a ride to open it.';
+  const perBeat = `watts per heartbeat (${midSentence(metricNames().power)} over average heart rate)`;
+  const explain = `On steady rides of an hour or more: ${perBeat} rising and heart-rate drift falling on the same kind of ride mean that your endurance fitness is improving. Dots are single rides; the line is the average of the last five. Tap a ride to open it.`;
   if (pts.length < 2) {
-    return <PCard id="aerobic" title="Aerobic fitness" coach={coach} explain="Efficiency factor (normalized power per heartbeat) and heart-rate drift on steady rides of an hour or more."><div class="empty small">Two or more steady rides of an hour or longer in this range draw here: endurance rides with power and heart rate, at or under 78% of FTP (or zone 2 by heart rate), whose drift reading is believable.</div></PCard>;
+    return <PCard id="aerobic" title="Aerobic fitness" coach={coach} explain={`${perBeat.charAt(0).toUpperCase()}${perBeat.slice(1)} and heart-rate drift on steady rides of an hour or more.`}><div class="empty small">Two or more steady rides of an hour or longer in this range draw here: endurance rides with power and heart rate, at or under {Math.round(fixedNumbers().intensity.steady * 100)}% of FTP (or zone 2 by heart rate), whose drift reading is believable.</div></PCard>;
   }
   const labels = pts.map((p) => p.date);
   const tick = (d: string, i: number) => (i === 0 || i === pts.length - 1 || i % Math.ceil(pts.length / 4) === 0) ? short(d) : null;
@@ -992,15 +1024,15 @@ function AerobicCard({ data, rides, readout, coach, wide }: { data: AppData; rid
       <Fill initial={236}>{(h) => {
         const each = wide ? Math.max(90, h - 50) : Math.max(64, Math.round((h - 44) / 2));
         return (<div class={wide ? 'pmulti two' : undefined}><div>
-          <div class="small" style="margin-bottom:2px"><b>Efficiency factor</b> <span class="faint">(watts per beat; higher is better)</span></div>
-          <LineChart series={[{ name: 'ride', color: 'var(--info)', values: pts.map((p) => p.ef ?? null), dots: true }, { name: '5-ride average', color: 'var(--info)', values: rollingMean(pts.map((p) => p.ef), 5), width: 2 }]}
+          <div class="small" style="margin-bottom:2px"><b>Watts per heartbeat</b> <span class="faint">(higher is better)</span></div>
+          {!pts.some((p) => p.ef != null) ? <div class="empty small">None of the steady rides in this range has a watts per heartbeat figure to draw.</div> : <LineChart series={[{ name: 'ride', color: 'var(--info)', values: pts.map((p) => p.ef ?? null), dots: true }, { name: '5-ride average', color: 'var(--info)', values: rollingMean(pts.map((p) => p.ef), 5), width: 2 }]}
             xLabels={labels} xTick={tick} yTitle="watts per beat" height={each} yMin={Math.min(...pts.map((p) => p.ef ?? 99)) * 0.95}
-            readout={(i) => `${short(pts[i].date)} · ${pts[i].name} · efficiency ${pts[i].ef?.toFixed(2) ?? '–'}`} onPick={(i) => { const id = idOf(i); if (id) go(`rides/${id}`); }} pickLabel={(i) => (idOf(i) ? 'open the ride' : null)} />
+            readout={(i) => `${short(pts[i].date)} · ${pts[i].name} · watts per heartbeat ${pts[i].ef?.toFixed(2) ?? '–'}`} onPick={(i) => { const id = idOf(i); if (id) go(`rides/${id}`); }} pickLabel={(i) => (idOf(i) ? 'open the ride' : null)} />}
           </div><div>
           <div class="small" style={wide ? 'margin-bottom:2px' : 'margin:6px 0 2px'}><b>Heart-rate drift</b> <span class="faint">(% rise for the same power in the second half; under 5% is a solid base)</span></div>
-          <LineChart series={[{ name: 'ride', color: 'var(--z5)', values: pts.map((p) => p.drift ?? null), dots: true }, { name: '5-ride average', color: 'var(--z5)', values: rollingMean(pts.map((p) => p.drift), 5), width: 2 }]}
+          {!pts.some((p) => p.drift != null) ? <div class="empty small">None of the steady rides in this range has a heart-rate drift reading to draw.</div> : <LineChart series={[{ name: 'ride', color: 'var(--z5)', values: pts.map((p) => p.drift ?? null), dots: true }, { name: '5-ride average', color: 'var(--z5)', values: rollingMean(pts.map((p) => p.drift), 5), width: 2 }]}
             xLabels={labels} xTick={tick} yTitle="drift %" height={each} refLines={[{ value: 5, label: '5%', color: 'var(--ink-3)' }]}
-            readout={(i) => `${short(pts[i].date)} · ${pts[i].name} · drift ${pts[i].drift?.toFixed(1) ?? '–'}%`} onPick={(i) => { const id = idOf(i); if (id) go(`rides/${id}`); }} pickLabel={(i) => (idOf(i) ? 'open the ride' : null)} />
+            readout={(i) => `${short(pts[i].date)} · ${pts[i].name} · drift ${pts[i].drift?.toFixed(1) ?? '–'}%`} onPick={(i) => { const id = idOf(i); if (id) go(`rides/${id}`); }} pickLabel={(i) => (idOf(i) ? 'open the ride' : null)} />}
         </div></div>);
       }}</Fill>
     </PCard>
@@ -1046,7 +1078,7 @@ function ConsistencyCard({ rides, from, to, readout, coach }: { rides: Ride[]; f
   const t = today();
   const end = addDays(weekStart(t), 6);
   const load = dailyLoad(rides);
-  const steps = [1, 40, 80, 130, 200];
+  const steps = fixedNumbers().load.shades;
   const level = (tss: number) => (tss <= 0 ? 0 : steps.filter((s) => tss >= s).length);
   const C = 12, G = 2;
   // A year of weeks where there is room; on a phone, the most recent weeks that fit.
@@ -1068,7 +1100,7 @@ function ConsistencyCard({ rides, from, to, readout, coach }: { rides: Ride[]; f
   const big = weeks.reduce((m, w) => (w.total > (m?.total ?? -1) ? w : m), weeks[0]);
   return (
     <PCard id="consistency" title="Consistency" coach={coach} readout={readout}
-      explain={`Every day of the last ${cols >= 52 ? 'year' : `${cols} weeks`}, darker for more training load. Gaps are rest days, or days nothing was recorded. Weeks in a row counts weeks with any training up to this one; it is not broken by rest days, so resting never costs you the streak. The boxes count the range shown. Tap a day to open its week on the Calendar.`}>
+      explain={`Every day of the last ${cols >= 52 ? 'year' : `${cols} weeks`}, darker for more ${midSentence(metricNames().load)}. Gaps are rest days, or days nothing was recorded. Weeks in a row counts weeks with any training up to this one; it is not broken by rest days, so resting never costs you the streak. The boxes count the range shown. Tap a day to open its week on the Calendar.`}>
       <div class="stat-boxes">
         <div class="sbox"><div class="l">Weeks in a row</div><div class="v">{streak}</div></div>
         <div class="sbox"><div class="l">Days trained</div><div class="v">{trained} <span class="faint" style="font-weight:500">of {daysIn}</span></div></div>
@@ -1077,7 +1109,7 @@ function ConsistencyCard({ rides, from, to, readout, coach }: { rides: Ride[]; f
       </div>
       <Rest>
           <div ref={box} style="position:relative;margin:auto 0" onMouseLeave={() => setHover(null)}>
-            <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} style="display:block;cursor:pointer" role="img" aria-label="Training load by day over the last year">
+            <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} style="display:block;cursor:pointer" role="img" aria-label={`${metricNames().load} by day over the last year`}>
               {months.map((m) => <text key={m.i} x={m.x} y={10} font-size="9" fill="var(--ink-3)" text-anchor={m.anchor}>{m.text}</text>)}
               {[1, 3, 5].map((r) => <text key={r} x={0} y={16 + r * (C + G) + 9} font-size="9" fill="var(--ink-3)">{dowLabel(r)}</text>)}
               {Array.from({ length: cols * 7 }, (_, k) => {
@@ -1095,11 +1127,11 @@ function ConsistencyCard({ rides, from, to, readout, coach }: { rides: Ride[]; f
             </svg>
             {hover && (
               <div class="panel small" style={`position:absolute;top:${Math.max(0, hover.y - 44)}px;left:${Math.max(0, Math.min(hover.x, W - 240))}px;padding:6px 10px;pointer-events:none;white-space:nowrap;z-index:2`}>
-                <b>{fmtDate(hover.date, { weekday: 'short', month: 'short', day: 'numeric' })}</b> · {hl ? `${Math.round(hl.tss)} TSS · ${hl.names.join(', ')}` : hover.date > t ? 'ahead' : 'rest'}
+                <b>{fmtDate(hover.date, { weekday: 'short', month: 'short', day: 'numeric' })}</b> · {hl ? `${metricNames().load} ${Math.round(hl.tss)} · ${hl.names.join(', ')}` : hover.date > t ? 'ahead' : 'rest'}
               </div>
             )}
           </div>
-          <div class="row faint small" style="gap:6px;margin-top:6px;align-items:center;flex-wrap:wrap">Less {[0, 1, 2, 3, 4, 5].map((l) => <span key={l} style={`display:inline-block;width:11px;height:11px;border-radius:2px;background:${l ? 'var(--accent)' : 'var(--soft)'};opacity:${l ? 0.2 + l * 0.16 : 1}`} />)} More <span style="margin-left:auto">{activeDays} active days so far this year</span></div>
+          <div class="row faint small" style="gap:6px;margin-top:6px;align-items:center;flex-wrap:wrap">Less {[0, 1, 2, 3, 4, 5].map((l) => <span key={l} style={`display:inline-block;width:11px;height:11px;border-radius:2px;background:${l ? 'var(--accent)' : 'var(--soft)'};opacity:${l ? 0.2 + l * 0.16 : 1}`} />)} More <span style="margin-left:auto">{plural(activeDays, 'active day')} so far this year</span></div>
       </Rest>
     </PCard>
   );
@@ -1161,13 +1193,13 @@ function WeightCard({ data, from, to, imperial, readout, coach, wide }: { data: 
   const kg = days.map((d) => d.w?.weightKg ?? null);
   const avg = rollingDays(dates, kg, 7);
   const ftp = ftpByDay(data.rides, from, to, data.profile!.ftp);
-  const wkg = dates.map((_, i) => (avg[i] ? Math.round((ftp[i].ftp / avg[i]!) * 100) / 100 : null));
+  const wkg = dates.map((_, i) => (avg[i] && ftp[i].ftp ? Math.round((ftp[i].ftp / avg[i]!) * 100) / 100 : null));
   const show = (v: number) => (imperial ? v * 2.20462 : v);
   const unit = imperial ? 'lb' : 'kg';
   const tick = (d: string, i: number) => (i === 0 || i === days.length - 1 || i % Math.ceil(days.length / 4) === 0) ? short(d) : null;
   return (
     <PCard id="weight" title="Weight and power to weight" coach={coach} readout={readout} big="weight"
-      explain="Body weight from your wellness data, and FTP divided by it. FTP is the value on record each day (it changes when you or Intervals.icu update it). Weight changes are never marked good or bad.">
+      explain="Body weight from your wellness data, and FTP divided by it. FTP is the value on record each day (it changes when a test, you or a service you have connected updates it). Weight changes are never marked good or bad.">
       <Fill initial={236}>{(h) => {
         const each = wide ? Math.max(90, h - 50) : Math.max(60, Math.round((h - 44) / 2));
         return (<div class={wide ? 'pmulti two' : undefined}><Opens target="weight" card="weight"><div>
@@ -1195,8 +1227,8 @@ function overlayAvailability(data: AppData, from: string, to: string): Record<Ov
   const pts = aerobicPoints(rides, isEndurance, data.profile?.lthr, hrNumbers(data.profile).ladders?.hr);
   return {
     fitness: true, fatigue: true, form: true,
-    load: new Set(rides.filter((r) => (r.tss ?? 0) > 0).map((r) => r.date)).size >= 3,
-    readiness: readinessSeries(data.wellness, fitnessFromRides(data.rides), data.rides, from, to).length >= 3,
+    load: new Set(rides.filter((r) => (rideLoad(r) ?? 0) > 0).map((r) => r.date)).size >= 3,
+    readiness: readinessSeries(data.wellness, fitnessFromRides(data.rides), loadsOf(data.rides), from, to).length >= 3,
     hrv: days((w) => w.hrv) >= 3, sleep: days((w) => w.sleepSeconds) >= 3, restinghr: days((w) => w.restingHr) >= 3, weight: days((w) => w.weightKg) >= 3,
     efficiency: pts.filter((p) => p.ef != null).length >= 3, drift: pts.filter((p) => p.drift != null).length >= 3,
   };
@@ -1208,11 +1240,12 @@ export function chartFacts(on: OverlayKey[], from: string, to: string, series: F
   const imperial = pounds(data.profile);
   const ridesOn = new Map<string, Ride[]>();
   for (const r of data.rides) { const l = ridesOn.get(r.date) ?? []; l.push(r); ridesOn.set(r.date, l); }
-  const after = (d: string) => DAY_KIND_PHRASE[dayKind(ridesOn.get(addDays(d, -1)) ?? [], lthr, hrNumbers(data.profile))];
+  const hr = dayNumbers(data.profile, data.rides);
+  const after = (d: string) => DAY_KIND_PHRASE[dayKind(ridesOn.get(addDays(d, -1)) ?? [], lthr, hr)];
   const lines: string[] = [];
   const inRange = series.filter((f) => f.date >= from && f.date <= to);
   const fst = inRange[0], lst = inRange[inRange.length - 1];
-  const fit = (label: string, get: (f: Fitness) => number) => { if (fst && lst) lines.push(`${label} (training load points): ${Math.round(get(fst))} on ${fst.date}, ${Math.round(get(lst))} today (${lst.date})`); };
+  const fit = (label: string, get: (f: Fitness) => number) => { if (fst && lst) lines.push(`${label} (${midSentence(metricNames().load)} points): ${Math.round(get(fst))} on ${fst.date}, ${Math.round(get(lst))} today (${lst.date})`); };
   if (on.includes('fitness')) fit('Fitness', (f) => f.ctl);
   if (on.includes('fatigue')) fit('Fatigue', (f) => f.atl);
   if (on.includes('form')) fit('Form', (f) => f.tsb);
@@ -1220,7 +1253,7 @@ export function chartFacts(on: OverlayKey[], from: string, to: string, series: F
   if (on.includes('load') && rides.length) {
     const load = dailyLoad(rides);
     const big = [...load.entries()].sort((a, b) => b[1].tss - a[1].tss)[0];
-    lines.push(`Daily load (TSS): ${Math.round(rides.reduce((a, r) => a + (r.tss ?? 0), 0))} over the range; biggest day ${Math.round(big[1].tss)} on ${big[0]} (${big[1].names.join(', ')})`);
+    lines.push(`Daily ${midSentence(metricNames().load)}: ${Math.round(rides.reduce((a, r) => a + (rideLoad(r) ?? 0), 0))} over the range; biggest day ${Math.round(big[1].tss)} on ${big[0]} (${big[1].names.join(', ')})`);
   }
   const wellness = data.wellness.filter((w) => w.date >= from && w.date <= to);
   const wl = (key: OverlayKey, label: string, unit: string, get: (w: AppData['wellness'][number]) => number | undefined, fmt: (v: number) => string) => {
@@ -1232,7 +1265,7 @@ export function chartFacts(on: OverlayKey[], from: string, to: string, series: F
     lines.push(`${label} (${unit}): 7-day average from ${fmt(avg[0] ?? pts[0].v)} to ${fmt(avg[avg.length - 1] ?? pts[pts.length - 1].v)}; lowest ${fmt(lo.v)} on ${lo.d} (${after(lo.d)}); highest ${fmt(hi.v)} on ${hi.d} (${after(hi.d)})`);
   };
   if (on.includes('readiness')) {
-    const rs = readinessSeries(data.wellness, series, data.rides, from, to);
+    const rs = readinessSeries(data.wellness, series, loadsOf(data.rides), from, to);
     if (rs.length) {
       const lo = rs.reduce((m, p) => (p.score < m.score ? p : m)), hi = rs.reduce((m, p) => (p.score > m.score ? p : m));
       const count = (b: string) => rs.filter((r) => r.band === b).length;
@@ -1251,12 +1284,12 @@ export function chartFacts(on: OverlayKey[], from: string, to: string, series: F
       const ps = pts.map((p) => ({ d: p.date, v: get(p) })).filter((p): p is { d: string; v: number } => p.v != null);
       if (!ps.length) return;
       const lo = ps.reduce((m, p) => (p.v < m.v ? p : m)), hi = ps.reduce((m, p) => (p.v > m.v ? p : m));
-      lines.push(`${label} (${unit}, steady rides of an hour or more): first ${ps[0].v.toFixed(2)} on ${ps[0].d}, last ${ps[ps.length - 1].v.toFixed(2)} on ${ps[ps.length - 1].d}; lowest ${lo.v.toFixed(2)} on ${lo.d}; highest ${hi.v.toFixed(2)} on ${hi.d}; ${ps.length} rides`);
+      lines.push(`${label} (${unit}, steady rides of an hour or more): first ${ps[0].v.toFixed(2)} on ${ps[0].d}, last ${ps[ps.length - 1].v.toFixed(2)} on ${ps[ps.length - 1].d}; lowest ${lo.v.toFixed(2)} on ${lo.d}; highest ${hi.v.toFixed(2)} on ${hi.d}; ${plural(ps.length, 'ride')}`);
     };
-    ae('efficiency', 'Efficiency factor', 'watts per heartbeat', (p) => p.ef);
+    ae('efficiency', 'Watts per heartbeat', 'watts per heartbeat', (p) => p.ef);
     ae('drift', 'Heart-rate drift', '%', (p) => p.drift);
   }
-  const sessions = [...rides].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 60).map((r) => `${r.date} · ${r.sport} · ${Math.round(r.seconds / 60)} · ${r.tss ?? '?'}`);
+  const sessions = [...rides].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 60).map((r) => `${r.date} · ${r.sport} · ${Math.round(r.seconds / 60)} · ${rideLoad(r) ?? '?'}`);
   return { profile: data.profile!, date: to, from, to, lines, sessions };
 }
 
@@ -1292,7 +1325,7 @@ function ChartCoach({ on, range, from, to, series, data, coachState }: { on: Ove
     } catch (e) { setError((e as Error).message); }
     finally { setBusy(false); }
   }
-  const names = OVERLAYS.filter((o) => on.includes(o.key)).map((o) => o.label.toLowerCase()).join(', ');
+  const names = OVERLAYS.filter((o) => on.includes(o.key)).map((o) => midSentence(o.label)).join(', ');
   return (
     <div class="card-ask">
       <div class="row" style="gap:8px">
@@ -1325,7 +1358,7 @@ function morningSpread(wellness: Wellness[], from: string, to: string) {
 
 /** HRV, resting heart rate and sleep the morning after each kind of day, against the rider's normal for the range. */
 function MorningAfterCard({ data, from, to, readout, coach }: { data: AppData; from: string; to: string; readout: string; coach: ProgressCoachState }) {
-  const rows = morningsAfter(data.rides, data.wellness, from, to, data.profile?.lthr ?? 0, hrNumbers(data.profile));
+  const rows = morningsAfter(data.rides, data.wellness, from, to, data.profile?.lthr ?? 0, dayNumbers(data.profile, data.rides));
   const spread = morningSpread(data.wellness, from, to);
   const any = data.wellness.some((w) => w.date >= from && w.date <= to);
   // Tinted only when the row's difference is beyond what day-to-day variation alone would give that many mornings
@@ -1336,7 +1369,7 @@ function MorningAfterCard({ data, from, to, readout, coach }: { data: AppData; f
     const r = Math.round(v * 10 ** digits) / 10 ** digits;
     const beyond = !thin && sd != null && Math.abs(v) > (2 * sd) / Math.sqrt(n);
     const cls = thin ? 'thin' : r !== 0 && beyond ? (better(r) ? 'better' : 'worse') : '';
-    return <td class={`r num mcell ${cls}`} title={thin ? `thin evidence: ${n} mornings` : beyond ? undefined : 'within your normal day-to-day variation'}>{r > 0 ? '+' : r < 0 ? '−' : '±'}{fmt(Math.abs(r))}</td>;
+    return <td class={`r num mcell ${cls}`} title={thin ? `thin evidence: ${plural(n, 'morning')}` : beyond ? undefined : 'within your normal day-to-day variation'}>{r > 0 ? '+' : r < 0 ? '−' : '±'}{fmt(Math.abs(r))}</td>;
   };
   return (
     <PCard id="morning" title="The morning after" coach={coach} readout={readout ? readout.split(':')[0] : undefined}
@@ -1361,7 +1394,7 @@ function MorningAfterCard({ data, from, to, readout, coach }: { data: AppData; f
   );
 }
 
-export interface TestEntry { key: string; date: string; kind: 'ramp' | '20min'; result?: TestResult; rideId?: string }
+export interface TestEntry { key: string; date: string; kind: 'ramp' | '20min' | 'stc' | 'lthr'; result?: TestResult; rideId?: string }
 
 /**
  * Every fitness test: rides matched to a test on the calendar or named like one,
@@ -1374,9 +1407,11 @@ export function useTests(data: AppData): TestEntry[] {
   useEffect(() => {
     let alive = true;
     (async () => {
-      const recs = await db.recordings.filter((r) => !!r.test && r.status !== 'discarded').toArray();
-      const byRide = new Map(recs.filter((r) => r.activityId).map((r) => [r.activityId!, r]));
+      const recs = await db.recordings.filter((r) => !!r.test && r.status !== 'discarded' && !r.simulated && !practiceTest(r.test)).toArray();
+      const byRide = new Map(recs.flatMap((r) => [r.activityId, r.localId].filter((x): x is string => !!x).map((x) => [x, r] as const)));
+      const allRecs = new Map((await db.recordings.toArray()).flatMap((r) => [r.activityId, r.localId].filter((x): x is string => !!x).map((x) => [x, r] as const)));
       const kept = new Map((await db.settings.where('key').startsWith(testResultKey('')).toArray()).map((s) => [s.key.slice(testResultKey('').length), s.value as TestResult]));
+      for (const s of await db.settings.where('key').startsWith(stcResultKey('')).toArray()) kept.set(s.key.slice(stcResultKey('').length), s.value as TestResult);
       const kindOf = (r: Ride): TestEntry['kind'] | undefined => {
         const p = data.planned.find((x) => x.activityId === r.id);
         const w = p ? findWorkout(data.mine, p.workoutId) : undefined;
@@ -1387,10 +1422,15 @@ export function useTests(data: AppData): TestEntry[] {
         const kind = kindOf(r);
         if (!kind) continue;
         let result = kept.get(r.id) ?? byRide.get(r.id)?.test;
-        if (!result) { const st = await cachedRecording(r.id); if (st) result = resultFromStreams(kind, st.watts, st.heartrate, data.profile?.weightKg, st.time); }
+        if (!result && kind !== 'stc') {
+          const st = await cachedRecording(r.id), rec = allRecs.get(r.id);
+          // 24 Dec 2026: only a ride that was the test, or has its shape, is read as one; another ride matched to it is not a test.
+          if (((kind === 'lthr' ? st?.heartrate : st?.watts)?.length || rec) && !readAsTest(kind, { name: r.name, testName: testNameFor(kind, r.name), rec, recIs: rec?.workoutId ? findWorkout(data.mine, rec.workoutId)?.test : undefined, watts: st?.watts, heartrate: st?.heartrate, time: st?.time, pauses: st?.pauses })) continue;
+          if (st) result = kind === 'lthr' ? lthrFromStreams(st) : resultFromStreams(kind, st.watts, st.heartrate, data.profile?.weightKg, st.time, kind === '20min' ? { ftp: r.ftpAtRide } : undefined);
+        }
         list.push({ key: r.id, date: r.date, kind, result, rideId: r.id });
       }
-      for (const rec of recs) if (!rec.activityId || !data.rides.some((x) => x.id === rec.activityId)) list.push({ key: rec.id, date: rec.date, kind: rec.test!.kind, result: rec.test });
+      for (const rec of testsWithoutRide(recs, new Set(data.ridesAll.map((x) => x.id)))) list.push({ key: rec.id, date: rec.date, kind: rec.test!.kind, result: rec.test });
       list.sort((a, b) => b.date.localeCompare(a.date));
       if (alive) setOut(list);
     })();
@@ -1407,7 +1447,7 @@ export function useTests(data: AppData): TestEntry[] {
  */
 function TestsCard({ data, tests, from, to, plan, series, readout, coach }: { data: AppData; tests: TestEntry[]; from: string; to: string; plan: ActivePlan | null; series: Fitness[]; readout: string; coach: ProgressCoachState }) {
   const profile = data.profile!;
-  const label = (k: TestEntry['kind']) => (k === 'ramp' ? 'Ramp test' : '20-minute test');
+  const label = (k: TestEntry['kind']) => (k === 'ramp' ? 'Ramp test' : k === 'stc' ? 'STC test' : k === 'lthr' ? 'Threshold heart-rate test' : '20-minute test');
   const vo2 = (r?: TestResult) => (r?.vo2maxMlKgMin != null ? `${r.vo2maxMlKgMin}` : r?.vo2maxLmin != null ? `${r.vo2maxLmin} L/min` : '—');
   const g = plan && plan.goalDate >= to ? plan.goal : undefined;
   const title = g && g.kind !== 'general' ? 'Tests and goal' : 'Tests';
@@ -1423,14 +1463,14 @@ function TestsCard({ data, tests, from, to, plan, series, readout, coach }: { da
   const need = ftpGoalOn ? dates.map((d, i) => (i < n - 1 ? null : Math.round(profile.ftp + (ftpGoalOn.targetWatts - profile.ftp) * Math.max(0, Math.min(1, (Date.parse(d) - Date.parse(to)) / Math.max(1, Date.parse(plan!.goalDate) - Date.parse(to))))))) : [];
   const fg = ftpGoalOn ? ftpGoal(ftp, to, profile.ftp, ftpGoalOn.targetWatts, plan!.goalDate) : undefined;
   const tick = (d: string, i: number) => (i === 0 || i === dates.length - 1 || i % Math.ceil(dates.length / 4) === 0) ? short(d) : null;
-  const vals = [...ftp.map((d) => d.ftp), ...[...onDay.values()].map((x) => x.result!.ftpEstimate!), ...(ftpGoalOn ? [ftpGoalOn.targetWatts] : [])];
-  const showChart = onDay.size > 0 || !!ftpGoalOn || new Set(ftp.map((d) => d.ftp)).size > 1;
+  const vals = [...ftp.map((d) => d.ftp).filter((v) => v > 0), ...[...onDay.values()].map((x) => x.result!.ftpEstimate!), ...(ftpGoalOn ? [ftpGoalOn.targetWatts] : [])];
+  const showChart = onDay.size > 0 || !!ftpGoalOn || new Set(ftp.map((d) => d.ftp).filter((v) => v > 0)).size > 1;
   const goalExtra = (() => {
     if (!g || !plan) return null;
     if (g.kind === 'event') {
       const days = Math.max(0, Math.round((Date.parse(g.date) - Date.parse(to)) / 864e5));
-      const proj = series.length ? projectFitness(series[series.length - 1], data.planned, data.mine, g.date) : [];
-      return { words: `${days} days to ${g.name || 'the event'} (${short(g.date)})`, chart: proj.length > 1 ? (h: number) => <LineChart series={[{ name: 'fitness, as planned', color: 'var(--info)', values: proj.map((p) => Math.round(p.ctl)), dash: '6 4', width: 2 }, { name: 'form, as planned', color: 'var(--ink-3)', values: proj.map((p) => Math.round(p.tsb)), dash: '3 3', width: 1.4 }]} xLabels={proj.map((p) => p.date)} xTick={(d, i) => (i === 0 || i === proj.length - 1) ? short(d) : null} yTitle="points" height={h} markers={[{ index: proj.length - 1, label: 'event', color: 'var(--today)' }]} /> : null };
+      const proj = series.length ? projectFitness(series[series.length - 1], data.planned, data.mine, g.date, profile) : [];
+      return { words: `${plural(days, 'day')} to ${g.name || 'the event'} (${short(g.date)})`, chart: proj.length > 1 ? (h: number) => <LineChart series={[{ name: 'fitness, as planned', color: 'var(--info)', values: proj.map((p) => Math.round(p.ctl)), dash: '6 4', width: 2 }, { name: 'form, as planned', color: 'var(--ink-3)', values: proj.map((p) => Math.round(p.tsb)), dash: '3 3', width: 1.4 }]} xLabels={proj.map((p) => p.date)} xTick={(d, i) => (i === 0 || i === proj.length - 1) ? short(d) : null} yTitle="points" height={h} markers={[{ index: proj.length - 1, label: 'event', color: 'var(--today)' }]} /> : null };
     }
     if (g.kind === 'endurance') {
       const weeks = weekStarts(from, to, (d) => weekStart(d)).map((w) => ({ w, h: data.rides.filter((r) => r.sport === 'ride' && r.date >= w && r.date <= addDays(w, 6)).reduce((a, r) => a + r.seconds, 0) / 3600 }));
@@ -1452,12 +1492,12 @@ function TestsCard({ data, tests, from, to, plan, series, readout, coach }: { da
   return (
     <PCard id="tests" title={title} coach={coach} big="ftp"
       readout={<>{readout}</>}
-      explain={<><p style="margin:0 0 8px">Your FTP on record over this range, with each test's FTP estimate as a dot, and every test you've ridden (with its breathing thresholds when you wore a breathing strap). Open one to update your FTP or zones from it.</p>{ftpGoalOn && <p style="margin:0">The goal: your target as a line, and from today a dashed line to the target on the goal date. That line is what is needed, not a forecast. "Ahead", "on track" or "behind" compares the rate it needs with your own rate over the last twelve weeks, and only shows once you have had at least two FTP values in the last sixteen weeks.</p>}</>}>
-      {fg && <p class="small" style="margin:0 0 4px"><b>{fg.needed} W</b> still needed in <b>{fg.daysLeft} days</b>{fg.neededPerWeek != null ? <> · needs <b>{fg.neededPerWeek} W</b> a week</> : null}{fg.ownPerWeek != null ? <> · your last 12 weeks <b>{sg(fg.ownPerWeek, 1)} W</b> a week</> : null}{fg.verdict && <> · <b class={fg.verdict === 'behind' ? '' : 'good-t'}>{fg.verdict}</b></>}</p>}
+      explain={<><p style="margin:0 0 8px">Your FTP on record over this range, with each test's FTP estimate as a dot, and every test you've ridden (with its breathing thresholds when you wore a breathing sensor). Open one to update your FTP or zones from it.</p>{ftpGoalOn && <p style="margin:0">The goal: your target as a line, and from today a dashed line to the target on the goal date. That line is what is needed, not a forecast. "Ahead", "on track" or "behind" compares the rate it needs with your own rate over the last twelve weeks, and only shows once you have had at least two FTP values in the last sixteen weeks.</p>}</>}>
+      {fg && <p class="small" style="margin:0 0 4px"><b>{fg.needed} W</b> still needed in <b>{plural(fg.daysLeft, 'day')}</b>{fg.neededPerWeek != null ? <> · needs <b>{fg.neededPerWeek} W</b> a week</> : null}{fg.ownPerWeek != null ? <> · your last 12 weeks <b>{sg(fg.ownPerWeek, 1)} W</b> a week</> : null}{fg.verdict && <> · <b class={fg.verdict === 'behind' ? '' : 'good-t'}>{fg.verdict}</b></>}</p>}
       {goalExtra && <p class="small" style="margin:0 0 4px">{goalExtra.words}</p>}
       {showChart && (
         <Fill initial={140} min={64}>{(h) => <LineChart series={[
-          { name: 'FTP on record', color: 'var(--accent)', values: [...ftp.map((d) => d.ftp), ...ahead.map(() => null)], width: 2, unit: 'W' },
+          { name: 'FTP on record', color: 'var(--accent)', values: [...ftp.map((d) => d.ftp || null), ...ahead.map(() => null)], width: 2, unit: 'W' },
           { name: 'Test estimate', color: 'var(--warn)', values: dates.map((d) => onDay.get(d)?.result?.ftpEstimate ?? null), dots: true, unit: 'W' },
           ...(ftpGoalOn ? [{ name: 'needed', color: 'var(--accent)', values: need, dash: '5 4', width: 1.6, unit: 'W' }] : []),
         ]} xLabels={dates} xTick={tick} yTitle="W" height={h}
@@ -1468,13 +1508,14 @@ function TestsCard({ data, tests, from, to, plan, series, readout, coach }: { da
           onPick={(i) => { const x = onDay.get(dates[i]); if (x?.rideId) go(`rides/${x.rideId}`); }} pickLabel={(i) => (onDay.get(dates[i])?.rideId ? 'open the test' : null)} />}</Fill>
       )}
       {goalExtra?.chart && <Fill initial={120} min={80}>{(h) => goalExtra.chart!(h)}</Fill>}
-      {!tests.length ? <p class="faint small" style="margin:6px 0 0">{hasPowerHistory(data.rides) ? 'No tests yet: ride the Ramp Test from the Library to see your FTP and VO2max estimates here.' : <>No tests yet. Without a power meter, the <a href="#/workout/lib-lthr-30?from=library">threshold heart-rate test</a> (thirty minutes, ridden anywhere) sets the heart rate your zones are built on.</>}</p> : (
+      {!tests.length ? <p class="faint small" style="margin:6px 0 0">{hasPowerHistory(data.rides) ? `No tests yet. The Ramp Test in the Library gives you an FTP and a VO2max figure. The STC test, taken within ${RAMP_FRESH_DAYS} days after a ramp test, then gives you a verified FTP, your STC and your recovery.` : <>No tests yet. Without a power meter, the <a href="#/workout/lib-lthr-30?from=library">threshold heart-rate test</a> (thirty minutes, ridden anywhere) finds the threshold heart rate your zones are built on.</>}</p> : (
         <ul class="tests-list">{tests.map((x) => {
           const when = fmtDate(x.date, x.date.slice(0, 4) === to.slice(0, 4) ? { month: 'short', day: 'numeric' } : { month: 'short', day: 'numeric', year: 'numeric' });
-          const chose = x.result?.ftpAction === 'updated' ? 'you updated your FTP' : x.result?.ftpAction === 'kept' ? 'you kept your FTP' : '';
+          const chose = x.kind === 'lthr' ? (x.result?.lthrAction === 'updated' ? 'you updated your threshold heart rate' : x.result?.lthrAction === 'kept' ? 'you kept your threshold heart rate' : '') : x.result?.ftpAction === 'updated' ? 'you updated your FTP' : x.result?.ftpAction === 'kept' ? 'you kept your FTP' : '';
           const b1 = x.result?.breath?.vt1, b2 = x.result?.breath?.vt2;
-          const breath = b1 || b2 ? `${b1 && b2 ? `breathing thresholds ${b1.watts} W and ${b2.watts} W` : b1 ? `first breathing threshold ${b1.watts} W` : `second breathing threshold ${b2!.watts} W`}${x.result!.breath!.estimated ? ' (estimated)' : ''}` : '';
-          const numbers = [x.result?.ftpEstimate != null ? <>FTP estimate <b>{x.result.ftpEstimate} W</b></> : null, x.kind === 'ramp' && vo2(x.result) !== '\u2014' ? <>VO2max estimate <b>{vo2(x.result)}</b>{x.result?.vo2maxMlKgMin != null ? ' ml/kg/min' : ''}</> : null].filter(Boolean);
+          const breath = b1 || b2 ? `${b1 && b2 ? `breathing thresholds ${b1.watts} W and ${b2.watts} W` : b1 ? `first breathing threshold ${b1.watts} W` : `second breathing threshold ${b2!.watts} W`}${x.result!.breath!.estimated ? ' (from imperfect data)' : ''}` : '';
+          const s = x.result?.stc;
+          const numbers = s?.ftp ? [<>Verified FTP <b>{s.ftp} W</b></>, <>STC <b>{Math.round(s.stc! / 1000)} kJ</b></>, s.back != null ? <><b>{Math.round(s.back * 100)}%</b> back after 3 minutes</> : null].filter(Boolean) : [x.result?.ftpEstimate != null ? <>FTP estimate <b>{x.result.ftpEstimate} W</b></> : null, x.kind === 'ramp' && vo2(x.result) !== '\u2014' ? <>VO2max estimate <b>{vo2(x.result)}</b>{x.result?.vo2maxMlKgMin != null ? ' ml/kg/min' : ''}</> : null, x.kind === 'lthr' && x.result?.lthrEstimate != null ? <>Threshold heart rate <b>{x.result.lthrEstimate} bpm</b></> : null].filter(Boolean);
           return (
             <li key={x.key}>
               {(() => {
@@ -1513,7 +1554,7 @@ function BodyCard({ data, from, to, readout, coach }: { data: AppData; from: str
         onPick={(i) => go(`calendar?v=list&w=${starts[i]}`)} pickLabel={() => 'open the week'} />}</Fill>
       <div class="bal">
         {bal.enough ? (<>
-          <div class="small" style="display:flex;justify-content:space-between;gap:8px;margin-bottom:4px"><b>Strength balance</b><span class={bal.balanced ? 'good-t' : ''}>{bal.balanced ? 'balanced' : `light on ${BODY_GROUP_LABEL[bal.smallest!]}`} · {bal.sessions} sessions{bal.unmatched ? `, ${bal.unmatched} not matched` : ''}</span></div>
+          <div class="small" style="display:flex;justify-content:space-between;gap:8px;margin-bottom:4px"><b>Strength balance</b><span class={bal.balanced ? 'good-t' : ''}>{bal.balanced ? 'balanced' : `light on ${BODY_GROUP_LABEL[bal.smallest!]}`} · {plural(bal.sessions, 'session')}{bal.unmatched ? `, ${bal.unmatched} not matched` : ''}</span></div>
           <div class="bal-bar" role="img" aria-label={BODY_GROUPS.map((g) => `${BODY_GROUP_LABEL[g]} ${bal.shares![g]}%`).join(', ')}>{BODY_GROUPS.map((g) => <span key={g} style={`width:${bal.shares![g]}%;background:${GROUP_COLOR[g]}`} />)}</div>
           <div class="bal-key faint small">{BODY_GROUPS.map((g) => <span key={g}><span class="sw-dot" style={`background:${GROUP_COLOR[g]}`} />{BODY_GROUP_LABEL[g]} {bal.shares![g]}%</span>)}</div>
         </>) : <p class="small muted" style="margin:0">Strength balance shows once {BALANCE_MIN_SESSIONS} strength sessions in this range match a Library or own session ({bal.sessions} so far{bal.unmatched ? `; ${bal.unmatched} more could not be matched` : ''}).</p>}
@@ -1539,12 +1580,12 @@ function BreathingCard({ data, curves, tests, from, to, readout, coach }: { data
   const vt2T = tDates.map((d) => tIn.find((x) => x.date === d)?.result?.breath?.vt2?.watts ?? null);
   const ridesV = tDates.map((d) => { const i = checks.indexOf(d); return i >= 0 ? ride1[i] : null; });
   const rates = bc.filter((c) => c.date >= from && c.date <= to).map((c) => ({ date: c.date, id: c.id, v: enduranceBreathRate(c.breathAtPower) })).filter((x): x is { date: string; id: string; v: number } => x.v != null);
-  const mark = (w?: number) => (w ? `${(zonePosition(w / profile.ftp, zones) * 100).toFixed(1)}%` : null);
+  const mark = (w?: number) => (w && profile.ftp > 0 ? `${(zonePosition(w / profile.ftp, zones) * 100).toFixed(1)}%` : null);
   const any1 = ridesV.some((v) => v != null) || vt1T.some((v) => v != null) || vt2T.some((v) => v != null);
   const points = Math.max(ridesV.filter((v) => v != null).length, vt1T.filter((v) => v != null).length, vt2T.filter((v) => v != null).length);
   return (
     <PCard id="breathing" title="Breathing" coach={coach} readout={readout} big="breath"
-      explain="Your two breathing thresholds from tests ridden with a breathing strap, and the first threshold as the app reads it from ordinary rides, marked on your power zones; how they move over time; and how fast you breathe at endurance power (55–75% of FTP) on each ride. Fewer breaths for the same power over time is a sign of aerobic fitness. Shown only when your rides include breathing data.">
+      explain="Your two breathing thresholds from tests ridden with a breathing sensor, and the first threshold as the app reads it from ordinary rides, marked on your power zones; how they move over time; and how fast you breathe at endurance power (55–75% of FTP) on each ride. Fewer breaths for the same power over time is a sign of aerobic fitness. Shown only when your rides include breathing data.">
       <div class="zbar" role="img" aria-label={`Breathing thresholds on your power zones${now.vt1 ? `: first ${now.vt1} W` : ''}${now.vt2 ? `, second ${now.vt2} W` : ''}`}>
         {ZONE_VAR.map((c, i) => <span key={i} style={`background:${c}`} />)}
         {mark(now.vt1 ?? hist.vt1?.watts) && <i style={`left:${mark(now.vt1 ?? hist.vt1?.watts)}`} title="first threshold" />}
@@ -1615,7 +1656,7 @@ function hrRecordValue(r: HrRecordRow, v: number, p: Profile): string {
     case 'distance': return miles(p) ? `${(v / 1609.344).toFixed(1)} mi` : `${(v / 1000).toFixed(1)} km`;
     case 'climb': return miles(p) ? `${Math.round(v * 3.28084).toLocaleString()} ft` : `${Math.round(v).toLocaleString()} m`;
     case 'weekHours': return hm(v);
-    case 'weekLoad': return `${Math.round(v)} TSS`;
+    case 'weekLoad': return `${Math.round(v)} ${midSentence(metricNames().load)}`;
     case 'hr20': return `${Math.round(v)} bpm`;
   }
 }

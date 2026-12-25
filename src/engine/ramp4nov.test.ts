@@ -171,10 +171,16 @@ describe('Estimate anyway is saved only by an action that uses it (review fix)',
     expect(withEstimateIfUsed(strict, est, { ...showing, lthrAction: 'updated' }).lthrEstimate).toBe(158);
     expect(withEstimateIfUsed(strict, undefined, { ...strict, ftpAction: 'kept' }).breath).toEqual(strict.breath);
   });
-  it('a heart rate frozen at one number for a minute counts as missing; a real half-minute hold does not', async () => {
+  it('a heart rate that holds one number is a reading; only seconds with no reading are missing (24 Dec 2026)', async () => {
     const { rampGaps } = await import('../player/tests');
     const ss = Array.from({ length: 300 }, (_, t) => ({ t, w: 200, hr: t >= 100 && t < 190 ? 140 : 120 + (t % 7) })) as never;
-    expect(rampGaps(ss, { from: 0, to: 300 })?.hr).toBe(90);
+    expect(rampGaps(ss, { from: 0, to: 300 })).toBeUndefined();
+    // Flat at 180 to the end, as a rider at their limit can be.
+    const limit = Array.from({ length: 300 }, (_, t) => ({ t, w: 200, hr: Math.min(180, 120 + t) })) as never;
+    expect(rampGaps(limit, { from: 0, to: 300 })).toBeUndefined();
+    // No reading, or a sensor reporting none: missing, whatever came before and after.
+    const lost = Array.from({ length: 300 }, (_, t) => ({ t, w: 200, hr: t >= 100 && t < 120 ? undefined : t >= 120 && t < 130 ? 0 : 150 })) as never;
+    expect(rampGaps(lost, { from: 0, to: 300 })?.hr).toBe(30);
     const hold = Array.from({ length: 300 }, (_, t) => ({ t, w: 200, hr: t >= 100 && t < 130 ? 140 : 120 + (t % 7) })) as never;
     expect(rampGaps(hold, { from: 0, to: 300 })).toBeUndefined();
     const live = Array.from({ length: 300 }, (_, t) => ({ t, w: 200, hr: 120 + (t % 7) })) as never;

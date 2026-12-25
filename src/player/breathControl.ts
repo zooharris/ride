@@ -166,7 +166,7 @@ const ago = (s: number) => (s < 60 ? `${Math.max(1, Math.round(s / 5) * 5)} s ag
 export function breathStatus(st: BreathCtl, step: BreathStep, inS: number, ve: number | undefined, offsetKnown: boolean): string {
   const t = st.target;
   if (step.seconds < BREATH_SHORT_S) return st.learned ? `Holding ${t} W, the watts that usually keep your breathing in zone ${step.zone}. Short efforts aren't steered by breathing.` : `Holding ${t} W for this short step. Short efforts aren't steered by breathing.`;
-  if (!offsetKnown) return `Holding ${t} W while Antogo reads your strap for today.`;
+  if (!offsetKnown) return `Holding ${t} W while Antogo reads your breathing sensor for today.`;
   if (st.asking) return 'At the limit for this step.';
   if (st.kept) return `Holding ${t} W for the rest of this step, as you chose.`;
   if (st.easedAtS != null && inS - st.easedAtS < 60) return `Eased to ${t} W: your heart rate was well above the zone.`;

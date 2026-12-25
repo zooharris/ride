@@ -1,5 +1,5 @@
 import type { Profile, RunStep, WalkSpec } from './types';
-import { HR_ZONES, footHrZones, footLthr, fractionAt, hrToPowerFraction, type Zone } from './zones';
+import { hrCeiling, HR_LEAST, HR_ZONES, footHrZones, footLthr, fractionAt, hrToPowerFraction, type Zone } from './zones';
 
 /**
  * Heart-rate bands on foot, for walks and runs. A band is written as zone
@@ -84,8 +84,11 @@ function legacyBand(hrLow: number, hrHigh: number, profile?: FootProfile): FootB
 
 /** A band as fractions of the foot threshold: what Intervals.icu and the Garmin take. The low end is 0 for no minimum. */
 export function bandFractions(b: FootBand, profile?: FootProfile): { low: number; high: number } {
-  const { zones } = ladderOf(profile);
-  return { low: hasNoFloor(b) ? 0 : fractionAt(b.zoneLow, zones), high: fractionAt(b.zoneHigh, zones) };
+  const { zones, lthr } = ladderOf(profile);
+  const low = hasNoFloor(b) ? 0 : fractionAt(b.zoneLow, zones), high = fractionAt(b.zoneHigh, zones);
+  // Never past the rider's max heart rate (24 Dec 2026), and no narrower than a heart-rate range ever is.
+  const max = profile && lthr ? hrCeiling(profile, lthr) / lthr : 0;
+  return max && high > max ? { low: low ? Math.min(low, max - HR_LEAST) : 0, high: max } : { low, high };
 }
 
 /** A band in whole beats per minute on the rider's foot table (first beat inside to last beat inside); undefined without a rider. */
@@ -93,7 +96,9 @@ export function bandBpm(b: FootBand, profile?: FootProfile): { low: number; high
   const { lthr } = ladderOf(profile);
   if (!lthr) return undefined;
   const f = bandFractions(b, profile);
-  return { low: Math.ceil(f.low * lthr - 1e-6), high: Math.floor(f.high * lthr - 1e-6) };
+  // By the zone table's rule (engine/zones, topOf): the beat a zone ends on is in it, and the next zone begins one above.
+  const last = (x: number) => Math.floor(x * lthr + 1e-6);
+  return { low: f.low > 0 ? last(f.low) + 1 : 0, high: last(f.high) };
 }
 
 /** "zone 2", "upper zone 2 into lower zone 3", "up to zone 1". */

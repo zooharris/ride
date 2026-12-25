@@ -1,8 +1,11 @@
+import { fixedNumbers } from './metrics';
 import type { Basis, Workout } from './types';
 import { workoutStats } from './workout';
 import { LIBRARY } from '../library/workouts';
 import { readyMadeSessions } from '../library/sessions';
 import type { Equipment } from './types';
+import { ADDED_FOR_STC } from '../library/batch3';
+import { NOT_PROPOSED } from '../library/batch4';
 
 /**
  * Library-only plans (Batch 6, Parts B and B2, 23 Oct 2026). The planner still
@@ -25,7 +28,7 @@ export function sizeOf(w: Workout): { minutes: number; tss: number } {
 /** How close two sessions must be to count as the same: rides 12%, others 15%, with floors in minutes and load. */
 export function tolerance(kind: Workout['kind'], minutes: number, tss: number, wide = false): { minutes: number; tss: number } {
   const share = wide ? 0.15 : kind === 'ride' ? 0.12 : 0.15;
-  return { minutes: Math.max(wide ? 15 : 10, minutes * share), tss: Math.max(8, tss * share) };
+  return { minutes: Math.max(wide ? 15 : 10, minutes * share), tss: Math.max(fixedNumbers().load.same, tss * share) };
 }
 
 /** "Mobility: after the long ride (12 min)" → "Mobility: after the long ride"; "Easy run 30 min" → "Easy run". */
@@ -86,7 +89,7 @@ export interface SnapOptions {
 /** The Library sessions that could carry a generated one. Indoor sessions take any ride; outdoor sessions take outdoor-shaped or core rides, never trainer-only ones. */
 function candidates(w: Workout, opts: SnapOptions): Workout[] {
   if (w.kind === 'ride') {
-    const pool = [...(opts.extra ?? []).filter((x) => x.kind === 'ride'), ...LIBRARY];
+    const pool = [...(opts.extra ?? []).filter((x) => x.kind === 'ride'), ...LIBRARY.filter((x) => !ADDED_FOR_STC.has(x.id) && !NOT_PROPOSED.has(x.id))];   // the same answer on every device, whatever it knows of the rider
     // Openers are a session of their own (short efforts the day before an event), not just a short
     // recovery ride: they are carried by a Library ride that is openers, whatever its length.
     const openers = (x: Workout) => x.name === 'Openers' || x.subtitle === 'Openers';

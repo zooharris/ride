@@ -95,7 +95,7 @@ export function suppliedBy(id: string, sources: Partial<Record<Metric, Supplied>
 
 export const METRIC_WORD: Record<Metric, string> = { watts: 'power', cadence: 'cadence', speedKmh: 'speed', bpm: 'heart rate', ve: 'ventilation', br: 'breathing rate', tv: 'breath size', ie: 'inhale to exhale' };
 
-export const KIND_WORD: Record<SensorKind, string> = { trainer: 'Smart trainer', power: 'Power meter', hr: 'Heart rate', csc: 'Speed or cadence sensor', breath: 'Breathing strap' };
+export const KIND_WORD: Record<SensorKind, string> = { trainer: 'Smart trainer', power: 'Power meter', hr: 'Heart rate', csc: 'Speed or cadence sensor', breath: 'Breathing sensor' };
 
 /**
  * A KICKR ROLLR has no power meter of its own: it borrows the bike's, once the

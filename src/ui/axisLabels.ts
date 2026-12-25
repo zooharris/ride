@@ -34,6 +34,13 @@ export function fitAxisLabels(ticks: ReadonlyArray<AxisTick>, room: AxisRoom): P
   return out.map(({ x, text, anchor, i }) => ({ x, text, anchor, i }));
 }
 
+/** Which weeks under a plan's weekly load bars are dated: the first, the last, and about six evenly between; never this week, which says "today". */
+export function planWeekLabels(texts: string[], at: { x0: number; colW: number; max: number }, todayIdx = -1): PlacedLabel[] {
+  const n = texts.length, every = Math.ceil(n / 6);
+  // Where the last week falls right after an evenly spaced one, the last is the one kept (23 Dec 2026: the two overlapped on a phone).
+  return fitAxisLabels(texts.map((text, i) => ({ x: at.x0 + i * at.colW + at.colW / 2, text: (i === 0 || i === n - 1 || i % every === 0) && i !== todayIdx ? text : '' })), { min: 0, max: at.max, charW: 5.5, keep: 'later' });
+}
+
 /**
  * The month names over a grid of weeks (a column a week, the oldest on the left): a month is named over the first
  * column that starts in it (or, for the first column, whatever month it starts in). When a month begins within three
@@ -48,3 +55,10 @@ export function weekGridMonths(start: string, cols: number, at: { x0: number; co
   }
   return fitAxisLabels(months.map((m) => ({ x: at.x0 + m.i * at.colW, text: name(m.date), anchor: 'start' as const })), { min: 0, max: at.max, charW: at.charW });
 }
+
+/**
+ * Where a time goes under a chart whose width is known only to the page, as a share of it from 0 to 1 (24 Dec 2026): from
+ * the edge for the first, centered on its tick, and held inside the other edge for one so near it that half of its words
+ * would hang out.
+ */
+export const timePlace = (share: number): string => (share <= 0 ? 'left:0' : share > 0.93 ? 'right:0' : `left:${share * 100}%;transform:translateX(-50%)`);

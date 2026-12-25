@@ -83,8 +83,13 @@ export const JUDGE_SCHEMA = {
   additionalProperties: false,
 } as const;
 
+/** Said only for a rider whose STC is measured (24 Dec 2026): each ride in section 9 then says its STC demand. */
+export const STC_RULES = `- Each ride in section 9 says its STC demand: how much of this rider's Supra-Threshold Capacity, their capacity for work above FTP, it uses at its hardest moment, as a word and a percentage. Recommend rides that meet the need and are not above 75% for this rider. A higher demand is not better, and a lower one is not worse: the need decides.
+- Never invent a workout, and never change or size the efforts of one: every ride is ridden as the Library has it. A session already on the calendar is never changed because of its STC demand, and one above 75% is never moved to another day.
+`;
+
 /** The judge's instructions. Short: the packet carries the facts. */
-export function judgeSystem(intro: string, medical: string): string {
+export function judgeSystem(intro: string, medical: string, stc = false): string {
   return `${intro}
 
 Judge from the evidence below what the rider needs today and over the next two weeks, and compare that with the calendar. Answer in the JSON form given.
@@ -96,7 +101,7 @@ Judge from the evidence below what the rider needs today and over the next two w
 - A workout you put in must be one of the Library refs in section 9, of a kind that day allows. The C and W refs belong only in the "session" and "workout" fields; the rider never sees them. In "note", "assessment" and every "why", call a session by its day and name ("Monday's Elden Street Spin"), never by ref.
 - Read form and fatigue against this rider's own history in the packet, not against a fixed scale.
 - "note" speaks to today's calendar and agrees with your stance and changes. "assessment" is your view of where the rider is.
-- Do not invent numbers. Use the rider's name only exactly as given, or none.
+${stc ? STC_RULES : ''}- Do not invent numbers. Use the rider's name only exactly as given, or none.
 ${medical}`;
 }
 
@@ -137,8 +142,8 @@ export function plainWords(text: string, names: Map<string, string>): string {
 
 // ---- holding the lines -------------------------------------------------------
 
-export interface CheckSession { ref: string; id: string; date: string; kind: SessionKind; name: string; minutes: number; done: boolean; handPlaced: boolean; workoutKey: string }
-export interface CheckWorkout { ref: string; id: string; kind: SessionKind; name: string; minutes: number; key: string }
+export interface CheckSession { ref: string; id: string; date: string; kind: SessionKind; name: string; minutes: number; done: boolean; handPlaced: boolean; workoutKey: string; /** Uses more of the rider's STC than the app proposes: never moved to another day. */ stays?: boolean; /** A ride for the trainer only (engine/workout forTrainerOnly). */ trainerOnly?: boolean }
+export interface CheckWorkout { ref: string; id: string; kind: SessionKind; name: string; minutes: number; key: string; trainerOnly?: boolean }
 
 export interface CheckContext {
   today: string;
@@ -187,6 +192,8 @@ export function kindAllowed(kind: SessionKind, date: string, ctx: Pick<CheckCont
   return undefined;
 }
 
+const outdoorDay = (date: string, ctx: CheckContext): boolean => !!ctx.availability?.outdoor?.[dowOf(date)];
+
 /** Minutes already on a date (undone sessions), leaving out the given entries. */
 function minutesOn(date: string, ctx: CheckContext, except: Set<string>): number {
   return ctx.sessions.filter((s) => s.date === date && !s.done && !except.has(s.id)).reduce((t, s) => t + s.minutes, 0);
@@ -234,6 +241,7 @@ export function checkChanges(changes: JudgedChange[], ctx: CheckContext): { ok: 
       if (!w) { fail('no such Library workout'); continue; }
       const no = kindAllowed(w.kind, c.date, ctx);
       if (no) { fail(no); continue; }
+      if (w.trainerOnly && outdoorDay(c.date, ctx)) { fail('a trainer-only ride on a day ridden outdoors'); continue; }
       const except = new Set(s ? [s.id] : []);
       if (!fits(c.date, w.minutes, ctx, except, w.kind)) { fail('does not fit the hours that day'); continue; }
       if (ctx.sessions.some((x) => x.date === c.date && !except.has(x.id) && x.workoutKey === w.key)) { fail('already on that day'); continue; }
@@ -253,9 +261,11 @@ export function checkChanges(changes: JudgedChange[], ctx: CheckContext): { ok: 
         break;
       case 'move': {
         const to = c.toDate;
+        if (s!.stays) { fail('uses more than 75% of the rider\'s STC: it stays on its day'); continue; }
         if (!inRange(to) || to === c.date) { fail('move to a date outside today to two weeks ahead'); continue; }
         const no = kindAllowed(s!.kind, to!, ctx);
         if (no) { fail(no); continue; }
+        if (s!.trainerOnly && outdoorDay(to!, ctx)) { fail('a trainer-only ride on a day ridden outdoors'); continue; }
         if (!fits(to!, s!.minutes, ctx, new Set([s!.id]), s!.kind)) { fail('does not fit the hours on the new day'); continue; }
         if (ctx.sessions.some((x) => x.date === to && x.id !== s!.id && x.workoutKey === s!.workoutKey)) { fail('already on the new day'); continue; }
         ok.push({ date: c.date, kind: s!.kind, action: 'move', plannedId: s!.id, toDate: to, before: s!.name, after: s!.name, why: c.why, ...(s!.handPlaced ? { handPlaced: true } : {}) });

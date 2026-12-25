@@ -88,7 +88,7 @@ describe('the day in words that cannot be misread', () => {
     expect(dayFacts(ctx({ plan: { name: 'P', goal: 'g', phase: 'Recovery', recoveryWeek: true, daysToGo: 30 } }))).toMatch(/this week Recovery \(recovery week\); 30 days to the end of the plan/);
   });
   it('questions get four weeks of load; the note does not', () => {
-    expect(questionSystem(ctx({ recentWeeks: [310, 355.4, 290, 120] }))).toMatch(/last 4 weeks, oldest first: 310 \/ 355 \/ 290 \/ 120 TSS/);
+    expect(questionSystem(ctx({ recentWeeks: [310, 355.4, 290, 120] }))).toMatch(/last 4 weeks, oldest first: 310 \/ 355 \/ 290 \/ 120\b/);
     expect(notePrompt(ctx({ recentWeeks: [310, 355, 290, 120] }))).not.toMatch(/Weekly training load/);
   });
 });

@@ -48,10 +48,10 @@ function garminStandIn(seen: string[]): Promise<Server> {
 }
 
 interface Running { app: ElectronApplication; page: Page; problems: string[]; outside: string[]; data: string; downloads: string }
-async function launch(opts: { data?: string; garmin?: string; kind?: 'new' | 'power'; update?: string; folder?: string } = {}): Promise<Running> {
+async function launch(opts: { data?: string; garmin?: string; kind?: 'new' | 'power'; update?: string; folder?: string; folderFrom?: string } = {}): Promise<Running> {
   const data = opts.data ?? scratch('data');
   const downloads = scratch('downloads');
-  const env = { ...process.env, ANTOGO_DATA: data, ANTOGO_DOWNLOADS: downloads, ANTOGO_TEST_STORE: '1', ...(opts.garmin ? { ANTOGO_GARMIN_BASE: opts.garmin } : {}), ...(opts.update ? { ANTOGO_UPDATE_LATEST: opts.update } : {}), ...(opts.folder ? { ANTOGO_FOLDER: opts.folder } : {}) } as Record<string, string>;
+  const env = { ...process.env, ANTOGO_DATA: data, ANTOGO_DOWNLOADS: downloads, ANTOGO_TEST_STORE: '1', ...(opts.garmin ? { ANTOGO_GARMIN_BASE: opts.garmin } : {}), ...(opts.update ? { ANTOGO_UPDATE_LATEST: opts.update } : {}), ...(opts.folder ? { ANTOGO_FOLDER: opts.folder } : {}), ...(opts.folderFrom ? { ANTOGO_FOLDER_FROM: opts.folderFrom } : {}) } as Record<string, string>;
   const flags = process.platform === 'linux' ? ['--no-sandbox', '--password-store=basic'] : [];
   const app = process.env.ANTOGO_APP
     ? await electron.launch({ executablePath: process.env.ANTOGO_APP, args: flags, env })
@@ -274,29 +274,82 @@ test('a folder in OneDrive is said to be for a Mac only before it is used, and w
   await setUpNew(r.page);
   await go(r.page, '#/settings/connections/folder');
   const ways = r.page.locator('.stepways');
-  await ways.getByRole('radio', { name: 'Through a folder' }).click();
+  await ways.getByRole('radio', { name: 'Antogo folder' }).click();
   // On a Mac all four are named, with what OneDrive and Google Drive mean for an iPhone or iPad.
   await expect(ways).toContainText('iCloud Drive, Dropbox, OneDrive or Google Drive');
   await expect(ways).toContainText('To keep an iPhone or iPad in step, use iCloud Drive or Dropbox.');
   // Chosen: said first, and nothing is taken up. "Not now" lets it go.
-  await ways.getByRole('button', { name: 'Choose the folder…' }).click();
-  const warn = ways.getByRole('alertdialog', { name: 'Before this folder is used' });
-  await expect(warn).toContainText('This folder is in OneDrive. An iPhone or iPad will not be able to join it');
+  await ways.getByRole('button', { name: 'Choose your Antogo folder…' }).click();
+  const warn = ways.getByRole('alertdialog', { name: 'Before the folder you chose is used' });
+  await expect(warn).toContainText('The folder you chose is in OneDrive. A folder in OneDrive cannot be chosen on an iPhone or iPad');
   expect(readdirSync(folder)).toEqual([]);
   await warn.getByRole('button', { name: 'Not now' }).click();
-  await expect(ways).toContainText('That folder was not used. Nothing was switched on.');
+  await expect(ways).toContainText('The folder you chose was not used. Nothing was switched on.');
   expect(readdirSync(folder)).toEqual([]);
   // Chosen again, and the rider goes on: checked, backed up first, and in step.
-  await ways.getByRole('button', { name: 'Choose the folder…' }).click();
+  await ways.getByRole('button', { name: 'Choose your Antogo folder…' }).click();
   await warn.getByRole('button', { name: 'Use this folder anyway' }).click();
-  await expect(ways).toContainText('In step through Antogo, in OneDrive.', { timeout: 30_000 });
-  const check = ways.getByRole('status', { name: 'The folder check' });
-  await expect(check).toContainText('The folder check, on this computer: Antogo, in OneDrive');
-  await expect(check).toContainText('An iPhone or iPad will not be able to join it');
+  await expect(ways).toContainText('Connected to your Antogo folder: Antogo, in OneDrive.', { timeout: 30_000 });
+  const check = ways.getByRole('status', { name: 'Folder check' });
+  await expect(check).toContainText('Folder check, on this computer: Antogo, in OneDrive');
+  await expect(check).toContainText('cannot be chosen on an iPhone or iPad');
   // The check alone, on another folder (the same one here), says so as information.
   await ways.getByRole('button', { name: 'Check another folder…' }).click();
   await expect(ways).toContainText('That was a check only.');
-  await expect(check).toContainText('An iPhone or iPad will not be able to join it');
+  await expect(check).toContainText('cannot be chosen on an iPhone or iPad');
+  expect(r.problems).toEqual([]);
+  await r.app.close();
+});
+
+test('a Mac in step that is offered a folder in OneDrive and says "Not now" stays in step through the folder it had', async () => {
+  test.skip(!!process.env.ANTOGO_APP, 'The built app only ever asks the rider for a folder, in the system\'s own window, so this runs against the app before it is packed.');
+  // Two folders where Dropbox and OneDrive keep theirs; which one the "choose a folder" window gives is set by the journey.
+  const home = scratch('home');
+  const dropbox = join(home, 'Library', 'CloudStorage', 'Dropbox', 'Antogo');
+  const onedrive = join(home, 'Library', 'CloudStorage', 'OneDrive-Personal', 'Antogo');
+  mkdirSync(dropbox, { recursive: true }); mkdirSync(onedrive, { recursive: true });
+  const pick = join(scratch('pick'), 'folder.txt');
+  writeFileSync(pick, dropbox);
+  const r = await launch({ folderFrom: pick });
+  await setUpNew(r.page);
+  await go(r.page, '#/settings/connections/folder');
+  const ways = r.page.locator('.stepways');
+  await ways.getByRole('radio', { name: 'Antogo folder' }).click();
+  await ways.getByRole('button', { name: 'Choose your Antogo folder…' }).click();
+  await expect(ways).toContainText('Connected to your Antogo folder: Antogo, in Dropbox.', { timeout: 30_000 });
+  const kept = () => JSON.parse(readFileSync(join(r.data, 'devices-folder'), 'utf8')).root;
+  expect(kept()).toBe(dropbox);
+  // A different folder, in OneDrive: said first; "Not now".
+  writeFileSync(pick, onedrive);
+  await ways.getByRole('button', { name: 'Choose a different folder…' }).click();
+  const warn = ways.getByRole('alertdialog', { name: 'Before the folder you chose is used' });
+  await expect(warn).toContainText('The folder you chose is in OneDrive.');
+  // While the rider decides, the Mac still holds the folder in use, and nothing reaches the new one.
+  expect(kept()).toBe(dropbox);
+  await r.page.waitForTimeout(5_000);   // longer than the round a few seconds after a change
+  expect(readdirSync(onedrive)).toEqual([]);
+  await warn.getByRole('button', { name: 'Not now' }).click();
+  await expect(ways).toContainText('The folder you chose was not used. This computer is still kept in step through your Antogo folder: Antogo, in Dropbox.');
+  await expect(ways).toContainText('Connected to your Antogo folder: Antogo, in Dropbox.');
+  await expect(ways).not.toContainText('no longer holds a folder');
+  expect(kept()).toBe(dropbox);
+  expect(existsSync(join(r.data, 'devices-folder-next'))).toBe(false);
+  // Still in step: a round writes to the folder it had, and nothing to OneDrive.
+  const before = readdirSync(dropbox).length;
+  await ways.getByRole('button', { name: 'Sync now' }).click();
+  await expect(ways).not.toContainText('no longer has access to your Antogo folder');
+  expect(readdirSync(dropbox).length).toBeGreaterThanOrEqual(before);
+  expect(readdirSync(dropbox).some((n) => /\.json$/.test(n))).toBe(true);
+  expect(readdirSync(onedrive)).toEqual([]);
+  // Opened again, it is still the same folder.
+  await r.page.reload();
+  await go(r.page, '#/settings/connections/folder');
+  await expect(r.page.locator('.stepways')).toContainText('Connected to your Antogo folder: Antogo, in Dropbox.', { timeout: 30_000 });
+  // And going on with the new folder takes it up.
+  await r.page.locator('.stepways').getByRole('button', { name: 'Choose a different folder…' }).click();
+  await r.page.locator('.stepways').getByRole('alertdialog', { name: 'Before the folder you chose is used' }).getByRole('button', { name: 'Use this folder anyway' }).click();
+  await expect(r.page.locator('.stepways')).toContainText('Connected to your Antogo folder: Antogo, in OneDrive.', { timeout: 30_000 });
+  expect(kept()).toBe(onedrive);
   expect(r.problems).toEqual([]);
   await r.app.close();
 });

@@ -5,6 +5,7 @@
  * their start, climbs and levels off against the heart-rate zones. A zone matches when the level part is in the
  * heart-rate zone of the same number.
  */
+import { plural } from '../../engine/plural';
 import type { ComponentChildren } from 'preact';
 import { useMemo, useState } from 'preact/hooks';
 import { useWidth } from '../useWidth';
@@ -146,7 +147,7 @@ export function ZoneEffort({ efforts, powerTops, hrTops, ftp, ridingSeconds, lab
             <div class="ze-tile-h"><b>Power zone {z.zone}</b><span class="num">{wattBand(z)}</span></div>
             {z.settles != null && <><div class="ze-big num">{Math.round(z.settles)} bpm</div><div class="ze-sm" style="margin-top:-2px">where your heart settles</div></>}
             <div style={`color:${tone(z)};font-weight:600;font-size:13.5px`}>{verdict(z)}</div>
-            <div class="ze-sm num">Heart zone {z.zone} is {hrBand(z)}{z.settles != null ? <> · {z.efforts.length} steady efforts{z.settleSeconds != null && z.settleSeconds >= 30 ? ` · settles in about ${mmss(z.settleSeconds)}` : ''}</> : null}</div>
+            <div class="ze-sm num">Heart zone {z.zone} is {hrBand(z)}{z.settles != null ? <> · {plural(z.efforts.length, 'steady effort')}{z.settleSeconds != null && z.settleSeconds >= 30 ? ` · settles in about ${mmss(z.settleSeconds)}` : ''}</> : null}</div>
             {z.watts != null && z.settles != null && <div class="ze-sm num">Your efforts here averaged {Math.round(z.watts)} W{placeWords(z) ? `, ${placeWords(z)}` : ''}.</div>}
           </div>)}
         </div>
@@ -196,8 +197,8 @@ function Panel({ z }: { z: Z }) {
   const col = HZC[Math.min(HZC.length - 1, z.zone - 1)];
   return (
     <div style="min-width:0">
-      <div style="font-weight:600;font-size:14px;margin-bottom:6px">Power zone {z.zone} <span class="ze-sm" style="font-weight:400">· {z.efforts.length} efforts</span></div>
-      <svg viewBox={`0 0 ${W} ${H}`} class="ze-panel" role="img" aria-label={`Power zone ${z.zone}: your average heart rate across ${z.efforts.length} steady efforts`}>
+      <div style="font-weight:600;font-size:14px;margin-bottom:6px">Power zone {z.zone} <span class="ze-sm" style="font-weight:400">· {plural(z.efforts.length, 'effort')}</span></div>
+      <svg viewBox={`0 0 ${W} ${H}`} class="ze-panel" role="img" aria-label={`Power zone ${z.zone}: your average heart rate across ${plural(z.efforts.length, 'steady effort')}`}>
         {y2 > y1 && <BandAcross left={0} right={W} y0={y1} y1={y2} color={col} first />}
         <text x={W - 6} y={Math.min(H - 6, Math.max(14, y1 + 14))} text-anchor="end" style={`font-size:11px;font-weight:650;fill:${col}`}>Heart zone {z.zone}</text>
         {some.map((e, i) => <polyline key={i} fill="none" stroke={HEART} stroke-width="1" opacity="0.3" points={e.trace!.map((h, k) => (h > 0 ? `${X((k + 0.5) * STEADY_TRACE.step).toFixed(1)},${Y(Math.max(lo, Math.min(hi, h))).toFixed(1)}` : '')).filter(Boolean).join(' ')} />)}

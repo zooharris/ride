@@ -663,7 +663,7 @@ function groupByWeek(rides: Ride[]): Array<{ start: string; rides: Ride[] }> {
 function doneOnly(rides: Ride[]): WeekSummary {
   const byKind = { ride: { done: 0, planned: 0 }, strength: { done: 0, planned: 0 }, walk: { done: 0, planned: 0 }, run: { done: 0, planned: 0 }, mobility: { done: 0, planned: 0 }, other: { done: 0, planned: 0 } };
   for (const r of rides) { byKind[r.sport ?? 'ride'].done += rideLoad(r) ?? 0; byKind[r.sport ?? 'ride'].planned += rideLoad(r) ?? 0; }
-  return { start: '', days: [], plannedTss: 0, doneTss: 0, plannedMinutes: 0, doneMinutes: 0, sessionsPlanned: 0, sessionsDone: 0, byKind };
+  return { start: '', days: [], plannedTss: 0, doneTss: 0, plannedMinutes: 0, doneMinutes: 0, ofPlanTss: 0, ofPlanMinutes: 0, sessionsPlanned: 0, sessionsDone: 0, byKind };
 }
 
 /** A small bar of an activity's time in each zone. */
@@ -693,7 +693,7 @@ function MatchByHand({ ride: r, data }: { ride: Ride; data: AppData }) {
     .map((p) => ({ p, w: findWorkout(data.mine, p.workoutId) }))
     .filter((x): x is { p: PlannedWorkout; w: NonNullable<typeof x.w> } => !!x.w)
     .sort((a, b) => (a.w.kind === r.sport ? 0 : 1) - (b.w.kind === r.sport ? 0 : 1) || dist(a.p) - dist(b.p));
-  if (!options.length) return null;
+  if (!options.length) return <p class="faint small" style="margin:4px 0 0">Not matched to a planned session, and none within a week either side is waiting to be done.</p>;
   const chosen = options.find((x) => x.p.id === pick);
   const go2 = async () => {
     if (!chosen) return;

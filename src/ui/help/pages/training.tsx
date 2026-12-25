@@ -63,7 +63,7 @@ export const TRAINING_PAGES: Article[] = [
           ['Read about a session', 'Select the session to open its own page. The page of a strength, mobility or walking session describes everything in it.'],
         ]} />
         <Sec>Why the session is there</Sec>
-        <p>A session that your plan put on the calendar gives its reason in one sentence, such as “Threshold work: this week asks for 40 minutes at FTP” or “An easy hour on foot: no bike today”. On the large card the reason stands above the workout’s own description. Under <b>Also today</b> it stands beneath each session.</p>
+        <p>A session that your plan put on the calendar gives its reason in one sentence, such as “Threshold work: this week asks for about 40 minutes at about your FTP, and this ride has 30 minutes” or “An easy hour on foot: no bike today”. On the large card the reason stands above the workout’s own description. Under <b>Also today</b> it stands beneath each session.</p>
         <Sec>If you did it without a device</Sec>
         <p>You can log any session on its own page, including a ride, when nothing recorded it. Enter the minutes and how hard it was, from 1 for easy to 10 for as hard as you could go. {APP_SHORT_NAME} works out the session’s load from those two answers, so that it counts toward your fitness and fatigue.</p>
       </>
@@ -410,7 +410,7 @@ export const TRAINING_PAGES: Article[] = [
           ['Fitness projection', 'A chart shows how your fitness should rise if you do every session. A dashed line marks the fitness your goal needs.'],
           [`Weekly ${load()}`, `Each week’s planned ${load()} is a bar, colored by its stage: base, build, peak or taper. The lower bars are recovery weeks. Today and your event are marked. Hold the pointer over a week, or tap it, to see its name and figure.`],
           ['Why it looks like this', 'The planner’s decisions are given in plain sentences.'],
-          ['Weeks', 'Every week is summed up in a sentence, such as “3½ hours easy, a 3-hour long ride with tempo late, two hard days, one strength session, mobility, one rest day”. Open a week to see its sessions and the reason for each one.'],
+          ['Weeks', 'Every week is summed up in a sentence, such as “3½ hours easy, a 3-hour long ride with tempo, two hard days, one strength session, mobility, one rest day”. Open a week to see its sessions and the reason for each one.'],
         ]} />
         <p>When you are satisfied, select <b>Put it on the calendar</b>. Sessions you added yourself stay where they are.</p>
       </>
@@ -625,7 +625,7 @@ export const TRAINING_PAGES: Article[] = [
           ['Remove from the calendar', 'The session is taken off after you confirm.'],
         ]} />
         <Sec>Drag a session with a mouse</Sec>
-        <p>In the month or the list, drag the session to another day. The day is outlined in green when it can take the session. Days that have passed cannot. Press Esc to stop without moving it. On a phone, use <b>⋯</b>.</p>
+        <p>In the month or the list, drag the session to another day. The day is outlined in green when it can take the session. Days that have passed cannot. Press Esc to stop without moving it. On a phone, use <b>⋯</b>. On a planned ride’s own page, <b>Ride today</b> and <b>Tomorrow</b> move it too. After a move, a message offers <b>Undo</b> for a few seconds.</p>
       </>
     ),
   }),

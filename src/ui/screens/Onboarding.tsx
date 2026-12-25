@@ -20,7 +20,7 @@ import { setupFolderWords, storagePlace } from '../storageWords';
 import { appKind, inApp, thisDevice } from '../../shell';
 import { APP_SHORT_NAME } from '../../appName';
 import { addDays, today } from '../../engine/load';
-import { afterSetup } from '../router';
+import { afterSetup, replaceRoute } from '../router';
 import { deviceRegion, distUnitsOf, legacyUnits, mastersFor, miles, pounds, unitsForRegion, weightUnitsOf, type DistUnits, type WeightUnits } from '../../engine/units';
 import { maxHrFromAge, standIns, targetsStart } from '../../engine/known';
 import { fmtDate } from '../derived';
@@ -221,7 +221,8 @@ export function Onboarding() {
     // Where the first screen's option said it would go next (Garmin's page, Apple Health's, the folder, files), else Today.
     let after: string | null = null;
     try { after = sessionStorage.getItem(AFTER_SETUP); sessionStorage.removeItem(AFTER_SETUP); } catch { /* none */ }
-    location.hash = after && /^#\/settings\/connections/.test(after) ? after.slice(1) : afterSetup(location.hash);
+    // In place of set-up in the visit's history, so that the first screen has no Back that leads to itself (24 Dec 2026).
+    replaceRoute(after && /^#\/settings\/connections/.test(after) ? after.slice(1) : afterSetup(location.hash));
     if (found) syncAll().then(notify).catch(() => { /* Today shows the sync state; a failed first pull is retried from the Sync button */ });
   }
 

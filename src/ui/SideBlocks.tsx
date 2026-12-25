@@ -160,7 +160,7 @@ function WeekBlock({ week, date }: { week: ReturnType<typeof weekSummary>; date:
     return { date: d.date, done, planned };
   });
   const max = Math.max(1, ...days.map((d) => d.done + d.planned));
-  const head = week.plannedTss > 0 ? `${week.doneTss} of ${week.plannedTss}` : `${week.doneTss} done`;
+  const head = week.plannedTss > 0 ? `${week.ofPlanTss} of ${week.plannedTss}` : `${week.doneTss} done`;
   return (
     <a class="side-card" href="#/calendar?v=list">
       <div class="side-cap">This week · {head}</div>

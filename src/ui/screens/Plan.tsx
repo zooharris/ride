@@ -12,13 +12,13 @@ import { allWorkouts, findWorkout, setCurrentEquipment, subscribe } from '../sto
 
 import { assess, LIMITER_LABEL, type Assessment, type PowerCurve } from '../../engine/assessment';
 import { changedSince, findingsOf, limiterChanged, pastTense, type Finding, type PlanFindings } from '../../engine/findings';
-import { applyPlan, buildPlan, cancelPlan, changeSig, defaultPlanName, ensureFindings, type Recommended, freshData, getActivePlan, getPlans, markChecked, overlapping, rejectChanges, renamePlan, replan, type ActivePlan } from '../planService';
+import { applyPlan, buildPlan, cancelPlan, changeSig, defaultPlanName, ensureFindings, type Recommended, freshData, getActivePlan, getPlans, markChecked, planIn, planScale, overlapping, rejectChanges, renamePlan, replan, type ActivePlan } from '../planService';
 import { changeKey, type Change, type Replan } from '../../engine/adapt';
 import type { Availability, Plan as GeneratedPlan } from '../../engine/planner';
-import { usualKm, type Goal } from '../../engine/goals';
+import { eventDateProblem, usualKm, type Goal } from '../../engine/goals';
 import { hoursText } from '../../engine/goals';
 import { addDays, today } from '../../engine/load';
-import { weeksWords } from '../../engine/planWords';
+import { tooMuchWords, weeksWords } from '../../engine/planWords';
 import { clock } from '../../engine/workout';
 import { getSetting, setSetting } from '../../data/db';
 import { fmtDate } from '../derived';
@@ -173,7 +173,7 @@ export function Plan({ data }: { data: AppData }) {
 
   return (
     <div>
-      <PageHead eyebrow={`Fitness today ${assessment.fitness.ctl.toFixed(0)}`} title="Plan my training" help="plan" />
+      <PageHead eyebrow={data.rides.length ? `Fitness today ${assessment.fitness.ctl.toFixed(0)}` : 'No training on record yet'} title="Plan my training" help="plan" />
 
       {plans.length > 0 && (
         <section style="margin-bottom:22px">
@@ -188,7 +188,7 @@ export function Plan({ data }: { data: AppData }) {
                   <div class="row between wrap" style="gap:8px">
                     <div>
                       <a class="plain-link" href={`#/plan/${p.id}`}><b>{p.name}</b></a> <span class="faint small">· {status}</span>
-                      <div class="muted small">{p.goal.kind === 'event' ? `${p.goal.name || 'Event'} on ${fmtDate(p.goal.date, { month: 'long', day: 'numeric' })} · ` : `${GOAL_LABEL[p.goal.kind]} · `}{fmtDate(p.start, { month: 'short', day: 'numeric' })} to {fmtDate(p.goalDate, { month: 'short', day: 'numeric', year: 'numeric' })}{p.requiredCtl ? ` · goal needs fitness ${p.requiredCtl}` : ''}</div>
+                      <div class="muted small">{p.goal.kind === 'event' ? `${p.goal.name || 'Event'} on ${fmtDate(p.goal.date, { month: 'long', day: 'numeric' })} · ` : `${GOAL_LABEL[p.goal.kind]} · `}{fmtDate(p.start, { month: 'short', day: 'numeric' })} to {fmtDate(p.goalDate, { month: 'short', day: 'numeric', year: 'numeric' })}{p.requiredCtl ? ` · goal needs fitness ${planIn(p).requiredCtl}` : ''}</div>
                     </div>
                     <div class="row wrap" style="gap:6px">
                       {isActive && status === 'current' && <button class="btn sm" onClick={recheck} disabled={busy}>{busy ? 'Checking…' : 'Check the plan'}</button>}
@@ -198,7 +198,7 @@ export function Plan({ data }: { data: AppData }) {
                       {status !== 'finished' && <button class="btn danger sm" onClick={() => cancel(p)} disabled={busy}>Cancel plan</button>}
                     </div>
                   </div>
-                  {p.weeks && p.weeks.length > 0 && <div style="margin-top:12px"><PlanTimeline weeks={p.weeks} goalDate={p.goalDate} event={p.goal.kind === 'event' ? (p.goal.name || 'Event') : undefined} /></div>}
+                  {p.weeks && p.weeks.length > 0 && <div style="margin-top:12px"><PlanTimeline weeks={p.weeks.map((w) => ({ ...w, tss: Math.round(w.tss * planScale(p)) }))} goalDate={p.goalDate} event={p.goal.kind === 'event' ? (p.goal.name || 'Event') : undefined} /></div>}
                   {isActive && check && coachChecking && <div class="small muted row" style="gap:8px;margin-top:12px"><span class="spinner" aria-hidden="true" />Checking your plan…</div>}
                   {isActive && check && !coachChecking && rec && (rec.changes.length > 0 ? <ReplanView check={check} rec={rec} onAccept={acceptChanges} onReject={rejectSuggested} busy={busy} rider={profile} /> : <div class="muted small" style="margin-top:12px">No changes recommended: the plan on the calendar still fits.</div>)}
                 </div>
@@ -223,7 +223,7 @@ export function Plan({ data }: { data: AppData }) {
         <div class="panel"><div class="form">
           <div class="field"><label>Plan name</label><input value={name} placeholder={defaultPlanName(goal)} onInput={(e) => { setName((e.target as HTMLInputElement).value); setNameTouched(true); }} /></div>
           <div class="field"><label>Starts on</label><input type="date" value={startDate} min={today()} onInput={(e) => setStartDate((e.target as HTMLInputElement).value || today())} /></div>
-          <GoalFields goal={goal} setGoal={setGoal} profile={profile} equipment={av.equipment} />
+          <GoalFields goal={goal} setGoal={setGoal} profile={profile} equipment={av.equipment} starts={startDate} />
         </div></div>
       </section>
 
@@ -242,7 +242,7 @@ export function Plan({ data }: { data: AppData }) {
       </section>
 
       <div class="row" style="margin-top:20px;gap:8px">
-        <button class="btn primary" style="flex:1" onClick={build} disabled={totalHours < 2 || (goal.kind === 'event' && !goal.date)}>Build the plan</button>
+        <button class="btn primary" style="flex:1" onClick={build} disabled={totalHours < 2 || (goal.kind === 'event' && (!goal.date || !!eventDateProblem(goal.date, today(), startDate)))}>Build the plan</button>
         <button class="btn quiet" onClick={resetForm}>Reset</button>
       </div>
 
@@ -359,6 +359,7 @@ function Projection({ now, series, required, taperStart, goalDate }: { now: numb
         readout={(i) => { const f = series[i]; return `${fmt(f.date)}, with that day’s sessions done · fitness ${Math.round(f.ctl)} · fatigue ${Math.round(f.atl)} · form ${f.tsb > 0 ? '+' : ''}${Math.round(f.tsb)}`; }}
       />
       <p class="faint small" style="margin-top:8px">Fitness is {Math.round(now)} today and is expected to be {Math.round(ti > 0 ? series[ti].ctl : last.ctl)}{ti > 0 ? ' when the taper starts' : ` by ${fmt(goalDate)}`}. Form is {last.tsb > 0 ? '+' : ''}{Math.round(last.tsb)} on {fmt(last.date)}. Tap or hover over the chart for any day.</p>
+      {tooMuchWords(series) && <p class="small" style="margin-top:8px">{tooMuchWords(series)}</p>}
     </div>
   );
 }
@@ -423,7 +424,7 @@ export function ReplanView({ check, rec, onAccept, onReject, busy, mine, rider }
   return (
     <div style="margin-top:12px">
       {(r.planned > 0 || r.lines.length > 0) && <>
-        <div class="small"><b>Last week:</b> {r.completed} of {r.planned} done{r.missed ? `, ${r.missed} missed` : ''}.</div>
+        <div class="small"><b>Last week:</b> {r.planned ? `${r.completed} of ${plural(r.planned, 'planned session')} done${r.missed ? `, ${r.missed} missed` : ''}` : 'nothing was planned'}.</div>
         {r.lines.map((l, i) => <div class="muted small" key={i} style="margin-top:3px">{l}</div>)}
         <div class="hr" />
       </>}
@@ -500,7 +501,7 @@ function DataSay({ assessment, covering, saved }: { assessment: Assessment; cove
         })}
       </div>
       <div style="margin-top:12px;padding-top:12px;border-top:1px solid var(--line)">
-        <p class="small" style="margin:0">What to work on first: <b>{LIMITER_LABEL[assessment.limiters[0]]}</b>{assessment.limiters[1] ? <span class="muted">, then {LIMITER_LABEL[assessment.limiters[1]]}</span> : null}.</p>
+        <p class="small" style="margin:0">{assessment.limiterFrom === 'none' ? 'What to work on first is not known yet, because your rides do not show what holds you back most.' : <>What to work on first: <b>{LIMITER_LABEL[assessment.limiters[0]]}</b>{assessment.limiters[1] ? <span class="muted">, then {LIMITER_LABEL[assessment.limiters[1]]}</span> : null}.{assessment.limiterFrom === 'bests' ? ' This rests on best efforts that were probably not all-out, so an all-out effort at that length may change it.' : ''}</>}</p>
         {wasFirst && <p class="small faint" style="margin:4px 0 0">When the plan was built, the first thing to work on was {LIMITER_LABEL[wasFirst]}. Check the plan to see whether it should change.</p>}
       </div>
       {then && (

@@ -5,13 +5,14 @@ import type { AppData } from './store';
 import { allWorkouts, alreadyText, findWorkout } from './store';
 import { runBandText } from '../engine/run';
 import { WorkoutProfile } from './Profile';
-import { clock } from '../engine/workout';
+import { clock, forTrainerOnly } from '../engine/workout';
+import { planSays, plansNow } from '../library/sendWhere';
 import { today } from '../engine/load';
 import { fmtDate, quickMoveDays, quickMoveLabel } from './derived';
 import { PURPOSE_LABEL, tagsOf } from '../library/tags';
 import type { PlannedWorkout, Workout } from '../engine/types';
 import { KIND_LABEL, KindDot } from './screens/Plan';
-import { movePlanned, removePlanned, replacePlanned } from './planService';
+import { movePlanned, removePlanned, replacePlanned, undoMove } from './planService';
 import { toast } from './Toast';
 import { applyFilters, FilterBar, SortLine, useFilters } from './LibraryFilters';
 import { useMine } from './favorites';
@@ -31,7 +32,7 @@ export async function moveSession(data: AppData, p: PlannedWorkout, date: string
   const wasSent = p.status === 'sent';
   await movePlanned(p, date);
   const kindWord = kind === 'ride' ? 'a ride' : kind === 'walk' ? 'a walk' : kind ? `a ${KIND_LABEL[kind].toLowerCase()} session` : 'a session';
-  toast({ ok: true, text: `Moved ${w?.name ?? 'the session'} to ${fmtDate(date)}.${clash ? ` That day already has ${kindWord}.` : ''}${wasSent ? ' It came off Intervals.icu and your devices; send it again when you are ready.' : ''}` });
+  toast({ ok: true, text: `Moved ${w?.name ?? 'the session'} to ${fmtDate(date)}.${clash ? ` That day already has ${kindWord}.` : ''}${wasSent ? ' It came off Intervals.icu and your devices; send it again when you are ready.' : ''}`, action: { label: 'Undo', run: () => undoMove(p) } });
 }
 
 /**
@@ -72,7 +73,7 @@ export function ChangeSheet({ data, planned, onClose, onDone, startWith }: {
     if (await removePlanned(planned.id, data.mine)) onDone?.('removed', planned);
   }
 
-  if (mode === 'replace') return <WorkoutPicker data={data} title={`Replace ${w?.name ?? 'this session'}`} onPick={replace} onClose={onClose} onBack={startWith === 'replace' ? undefined : () => setMode('menu')} startKind={w?.kind === 'other' ? 'ride' : w?.kind} replacing entry={planned} />;
+  if (mode === 'replace') return <WorkoutPicker data={data} title={`Replace ${w?.name ?? 'this session'}`} onPick={replace} onClose={onClose} onBack={startWith === 'replace' ? undefined : () => setMode('menu')} startKind={w?.kind === 'other' ? 'ride' : w?.kind} replacing={planned} />;
 
   return (
     <div class="modal-bg" onClick={onClose}>
@@ -104,15 +105,18 @@ export function ChangeSheet({ data, planned, onClose, onDone, startWith }: {
 }
 
 /** Choose a workout of any kind from the library and My Workouts. */
-export function WorkoutPicker({ data, title, onPick, onClose, onBack, startKind, replacing, entry }: { /** The session on the calendar it replaces. */ entry?: PlannedWorkout; data: AppData; title: string; onPick: (w: Workout) => void; onClose: () => void; onBack?: () => void; startKind?: 'ride' | 'strength' | 'mobility' | 'walk' | 'run'; /** In place of a session on the calendar: the list then proposes only what replaceList allows. */ replacing?: boolean }) {
+export function WorkoutPicker({ data, title, onPick, onClose, onBack, startKind, replacing }: { data: AppData; title: string; onPick: (w: Workout) => void; onClose: () => void; onBack?: () => void; startKind?: 'ride' | 'strength' | 'mobility' | 'walk' | 'run'; /** In place of a session on the calendar: the list then proposes only what replaceList allows. */ replacing?: PlannedWorkout }) {
   const [kind, setKind] = useState<'ride' | 'strength' | 'mobility' | 'walk' | 'run'>(startKind ?? 'ride');
   const kinds = ['ride', 'strength', 'mobility', 'walk', 'run'] as const;
   // The Library's filters, so a shorter ride is a length filter away (Batch 10 C). Kept while the sheet is open.
   const [f, setF] = useFilters();
   const mine = useMine(data.planned, (id) => findWorkout(data.mine, id), data);
   const all = allWorkouts(data.mine).filter((w) => w.kind === kind && w.source !== 'generated');
-  const offered = replacing ? replaceList(all, data.profile, !!f.query.trim() || f.show !== 'all', entry) : all;
-  const list = applyFilters(offered, f, kind, mine, data.profile);
+  const looking = !!f.query.trim() || f.show !== 'all';
+  const offered = replacing ? replaceList(all, data.profile, looking, replacing) : all;
+  const outdoorDay = !!replacing && planSays(replacing, plansNow()) === 'outdoor';
+  const roadOnly = outdoorDay && !looking && offered.some((w) => w.source !== 'mine' && forTrainerOnly(w));
+  const list = applyFilters(roadOnly ? offered.filter((w) => w.source === 'mine' || !forTrainerOnly(w)) : offered, f, kind, mine, data.profile);
   return (
     <div class="modal-bg" onClick={onClose}>
       <div class="modal" onClick={(e) => e.stopPropagation()} role="dialog" aria-label={title}>
@@ -127,6 +131,7 @@ export function WorkoutPicker({ data, title, onPick, onClose, onBack, startKind,
         <SortLine kind={kind} f={f} set={setF} count={list.length} noun={kind === 'ride' ? ['ride', 'rides'] : ['session', 'sessions']} />
         <p class="faint small" style="margin:0 0 10px">{list.length === 0 ? (f.show === 'favorites' ? 'No favorites of this kind yet. ' : f.show === 'recent' ? 'Nothing of this kind done in the last 90 days. ' : 'Nothing matches: widen the length or clear the search. ') : ''}Or <a href="#/build">make a new workout</a>.</p>
         {offered.length < all.length && <p class="faint small" style="margin:0 0 10px">Rides that would use more than {Math.round(PLAN_STC_MOST * 100)}% of your STC are left out. Search for one by name to see it.</p>}
+        {roadOnly && <p class="faint small" style="margin:0 0 10px">Rides for the trainer only are left out, because your plan has you outdoors on this day. Search for one by name to see it.</p>}
         <div class="stack">
           {list.map((w) => {
             const s = shown(w, data.profile);

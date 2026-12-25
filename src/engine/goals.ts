@@ -30,6 +30,14 @@ export interface Demand {
   why: string;
 }
 
+/** Why an event's date cannot be planned for, in words for the form; nothing when it can. `starts`: the plan's first day. */
+export function eventDateProblem(date: string, now: string, starts = now): string | undefined {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return undefined;
+  if (date < now) return 'That date has passed. Choose the date of an event still to come.';
+  if (date === now) return 'That date is today, which leaves nothing to plan. Choose a later date.';
+  return date <= starts ? 'The plan starts on or after this date. Start it earlier, or choose a later date.' : undefined;
+}
+
 /** The distance a plan uses for a kind of event when the rider gives none: the form fills it in, so it is seen. */
 export const usualKm = (t: EventType): number => (t === 'century' ? 161 : t === 'time-trial' ? 40 : 100);
 
@@ -61,7 +69,7 @@ export function demand(goal: Goal, profile: Profile, a: Assessment, recentLongRi
     const eventTss = Math.round(eventHours * IF * IF * 100);
     const requiredCtl = Math.round(Math.max(fixedNumbers().fitness.leastEvent, eventTss / e.ratio));
     const requiredLongest = Math.round(Math.min(eventHours * 0.75, 5) * 3600);
-    const why = `${goal.name || 'The event'} is about ${hoursText(eventHours)} at ${family() === 'effective' ? 'an Effective Intensity' : 'an intensity'} of ${IF.toFixed(2)}, which is ${family() === 'effective' ? 'an' : 'a'} ${midSentence(metricNames().load)} of roughly ${eventTss} in one day. With fitness around ${requiredCtl} that is a hard day you finish well; much below it, it is a long day of survival. It also calls for one training ride of about ${hoursText(requiredLongest / 3600)} before the taper.`;
+    const why = `${goal.name || 'The event'} is about ${hoursText(eventHours)} at ${family() === 'effective' ? 'an Effective Intensity' : 'an intensity'} of ${IF.toFixed(2)}, which is ${family() === 'effective' ? 'an' : 'a'} ${midSentence(metricNames().load)} of roughly ${eventTss} in one day. With fitness of about ${requiredCtl}, that is a hard day that you finish well. With much less, the last hours are a struggle to finish. It also calls for one training ride of about ${hoursText(requiredLongest / 3600)} before the taper.`;
     return { eventHours, eventIF: IF, eventTss, requiredCtl, requiredLongest, emphasis: e.emphasis, why };
   }
   const ctl = a.fitness.ctl, F = fixedNumbers().fitness;

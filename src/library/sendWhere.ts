@@ -1,5 +1,6 @@
 import type { Basis, PlannedWorkout, Ride, Workout } from '../engine/types';
 import { rideVersion, WHERE_NAME, type Where } from '../engine/ranges';
+import { forTrainerOnly } from '../engine/workout';
 import { tagsOf } from './tags';
 
 export type { Where };
@@ -18,7 +19,9 @@ export type { Where };
 export interface PlanDays { id: string; start: string; goalDate: string; availability: { outdoor: boolean[] } }
 
 /** Whether this ride has two versions, so the choice means anything. */
-export const hasTwoVersions = (w: Workout | undefined): boolean => !!w && w.kind === 'ride' && !w.trainerOnly;
+export const hasTwoVersions = (w: Workout | undefined): boolean => !!w && w.kind === 'ride' && !forTrainerOnly(w);
+/** The version a ride with only one goes in: the trainer's, for a ride that must not be ridden on a road (24 Dec 2026). */
+const onlyWhere = (w: Workout): Where | undefined => (w.kind === 'ride' && !w.trainerOnly && forTrainerOnly(w) ? 'trainer' : undefined);
 
 const weekday = (date: string) => new Date(date + 'T00:00:00').getDay();
 type Day = Pick<PlannedWorkout, 'date' | 'planId'>;
@@ -42,8 +45,12 @@ export const setRemembered = (r: Remembered | undefined): void => { remembered =
 export const rememberedNow = (): Remembered => remembered;
 export const setPlanDays = (p: PlanDays[]): void => { planDays = p.filter((x) => x.availability?.outdoor); };
 
+/** The plans' outdoor days, as last read. */
+export const plansNow = (): PlanDays[] => planDays;
+
 /** The version a send or a bike-computer file starts on. */
 export function defaultWhere(entry: Day | undefined, w: Pick<Workout, 'setting'> & Partial<Workout>, plans: PlanDays[]): Where {
+  if (forTrainerOnly(w)) return 'trainer';
   const says = planSays(entry, plans), chose = remembered[says ?? 'any'];
   if (chose || says) return chose ?? says!;
   return w.setting === 'indoor' || (w.kind === 'ride' && !!w.id && tagsOf(w as Workout).outdoor === 'indoor') ? 'trainer' : 'outdoor';
@@ -54,7 +61,8 @@ export const fileWhere = (): Where => remembered.file ?? 'trainer';
 export const remembering = (entry: Day | undefined, plans: PlanDays[], where: Where): Remembered => ({ ...remembered, [planSays(entry, plans) ?? 'any']: where });
 
 /** The version a day shows and is scored by. */
-export function whereFor(entry: (Day & Pick<PlannedWorkout, 'where'>) | undefined, w: Pick<Workout, 'setting'>, plans: PlanDays[] = planDays): Where {
+export function whereFor(entry: (Day & Pick<PlannedWorkout, 'where'>) | undefined, w: Pick<Workout, 'setting'> & Partial<Workout>, plans: PlanDays[] = planDays): Where {
+  if (forTrainerOnly(w)) return 'trainer';
   return entry?.where ?? planSays(entry, plans) ?? (w.setting === 'outdoor' ? 'outdoor' : 'trainer');
 }
 
@@ -88,9 +96,13 @@ export type SendBasis = Basis | 'breath';
 /** The targets a ride can take, given the rider's preference: theirs when the ride works that way, else the one it has. */
 export const basisFor = (w: Pick<Workout, 'bases'>, preferred: Basis): Basis => (w.bases.includes(preferred) ? preferred : w.bases[0]);
 
+/** What is said of a ride that must not be ridden on a road (24 Dec 2026): why, what its day and its devices make of that. `outdoorDay`: the plan has the rider outdoors on the day it is on. */
+export const trainerOnlyWords = (w: Pick<Workout, 'indoorWhy'>, outdoorDay = false): string =>
+  `${w.indoorWhy} ${outdoorDay ? 'Your plan has you outdoors on this day, so ride this one on the trainer, or replace it with another ride.' : 'It has no road version, so your devices are sent the trainer version.'}`;
+
 /** What the main Send button sends: the rider's default targets, and the plan's version for that day. */
 export function sendDefault(entry: Pick<PlannedWorkout, 'date' | 'planId'>, w: Workout, preferred: Basis, plans: PlanDays[], byBreath = false): SendChoice {
-  return { basis: byBreath ? 'breath' : basisFor(w, preferred), where: hasTwoVersions(w) ? defaultWhere(entry, w, plans) : undefined };
+  return { basis: byBreath ? 'breath' : basisFor(w, preferred), where: hasTwoVersions(w) ? defaultWhere(entry, w, plans) : onlyWhere(w) };
 }
 
 /**
@@ -98,7 +110,7 @@ export function sendDefault(entry: Pick<PlannedWorkout, 'date' | 'planId'>, w: W
  * to what its page would then have shown.
  */
 export function onGarmin(entry: PlannedWorkout, w: Workout, plans: PlanDays[]): SendChoice {
-  return { basis: entry.sentBreath ? 'breath' : entry.sentBasis ?? entry.basis, where: hasTwoVersions(w) ? (entry.sentWhere ?? whereFor(entry, w, plans)) : undefined };
+  return { basis: entry.sentBreath ? 'breath' : entry.sentBasis ?? entry.basis, where: hasTwoVersions(w) ? (entry.sentWhere ?? whereFor(entry, w, plans)) : onlyWhere(w) && (entry.sentWhere ?? onlyWhere(w)) };
 }
 
 /** "by power", "by heart rate, road version", "by power, trainer version": the words every send uses. */

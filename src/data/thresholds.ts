@@ -81,9 +81,10 @@ export async function ftpSeed(p: Profile, first = false): Promise<ThresholdHisto
   return seedFtp({ points, tests: await testsTaken(new Map(rides.map((r) => [r.id, r]))), now: ftp ? { value: ftp, setOn: p.ftpSetOn } : undefined, today: localDay(), at: FILLED_IN });
 }
 
-/** The FTP each activity's own file says the device had set, as periods (A5, E1). */
+/** The FTP each activity's own file says the device had set, as periods (A5, E1). A ride recorded by Antogo's own player is left out (24 Dec 2026): the figure in its file is Antogo's, and no device's. */
 export async function devicePeriods(ids?: Set<string>): Promise<Period[]> {
-  const rides = (await db.rides.toArray()).filter((r) => r.sport === 'ride' && (!ids || ids.has(r.id)));
+  const ours = new Set([...(await db.recordings.toArray()).flatMap((x) => [x.id, x.activityId ?? x.id]), ...(await db.activityEdits.toArray()).filter((e) => e.source === 'veloiq').map((e) => e.id)]);
+  const rides = (await db.rides.toArray()).filter((r) => r.sport === 'ride' && (!ids || ids.has(r.id)) && !ours.has(r.id) && !/^antogo/i.test(r.device ?? ''));
   const recs = new Map((await db.own.toArray()).map((x) => [x.id, x]));
   return periodsOf(rides.map((r) => ({ date: r.date, value: r.ftpDevice ?? recs.get(r.id)?.deviceFtp })));
 }

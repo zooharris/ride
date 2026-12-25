@@ -1,3 +1,4 @@
+import { bestsAllOut } from './cpFit';
 import type { Fitness, PlannedWorkout, Profile, Ride, Wellness } from './types';
 import { addDays, fitnessSeries, historyStart, reachesIntensity, ridingRatio } from './load';
 import { hasRidePower, loadsOf, metricNames, rideLoad, rideWattsPerBeat } from './metrics';
@@ -36,6 +37,8 @@ export interface Assessment {
   ftpStatus: Evidence<'fresh' | 'stale' | 'likely-higher' | 'likely-lower'>;   // whether the FTP in use looks right
   compliance: Evidence<number>;                      // share of planned sessions (every kind) completed, last 6 weeks
   limiters: Limiter[];                               // ordered, strongest first
+  /** What the first limiter rests on (24 Dec 2026): the rider's data; best efforts that were probably not all-out; or nothing yet, so that it is only where a plan starts. For what is said of it, never for what is planned. */
+  limiterFrom?: 'data' | 'bests' | 'none';
   summary: string[];                                 // sentences for the screen
 }
 
@@ -104,7 +107,7 @@ export function assess(inp: AssessmentInput): Assessment {
   const longOnes = steady.filter((r) => r.seconds >= 7200 && r.decoupling != null);
   const dec = longOnes.length ? longOnes.reduce((s, r) => s + (r.decoupling ?? 0), 0) / longOnes.length : 0;
   const decoupling = ev(round1(dec), longOnes.length, 3, longOnes.length
-    ? `Heart-rate drift on steady long rides averages ${round1(dec)}%${dec <= 5 ? ', a sign that your basic endurance is solid' : dec <= 8 ? ', so there is some basic endurance still to build' : ', so long, easy rides will help you most'}.`
+    ? `Heart-rate drift on steady long rides averages ${round1(dec)}%${dec <= 5 ? ', which means that your heart rate holds steady on them' : dec <= 8 ? ', so there is some basic endurance still to build' : ', so long, easy rides will help you most'}.`
     : 'There is no steady ride of two hours or more with heart rate and power yet, so how well you last on long rides is not known.');
 
   // Efficiency factor trend on steady endurance rides, first half of the window vs second.
@@ -188,10 +191,12 @@ export function assess(inp: AssessmentInput): Assessment {
     if (prof.p20m && prof.p20m < 1.02) limiters.push('threshold');
   }
   if (weeklyHours.confidence !== 'none' && hours < 5) limiters.push('base');
+  const seen = limiters[0];
+  const limiterFrom: Assessment['limiterFrom'] = !seen || (seen === 'base' && coveredDays < 28) ? 'none' : (seen === 'vo2max' || seen === 'anaerobic' || seen === 'threshold') && !bestsAllOut(curve, inp.profile.ftp) ? 'bests' : 'data';
   if (limiters.length === 0) limiters.push(decoupling.confidence === 'none' ? 'base' : 'threshold');
 
   const summary = [weeklyHours, longestRide, decoupling, efficiencyTrend, powerProfile, ftpStatus, afterStrength, afterLongRide, afterHardRide, compliance, rampRate].map((e) => e.note);
-  return { asOf: today, fitness, rampRate, weeklyHours, trainingHours, weeklyTss, longestRide, decoupling, efficiencyTrend, powerProfile, afterStrength, afterLongRide, afterHardRide, ftpStatus, compliance, limiters, summary };
+  return { asOf: today, fitness, rampRate, weeklyHours, trainingHours, weeklyTss, longestRide, decoupling, efficiencyTrend, powerProfile, afterStrength, afterLongRide, afterHardRide, ftpStatus, compliance, limiters, limiterFrom, summary };
 }
 
 export const LIMITER_LABEL: Record<Limiter, string> = {

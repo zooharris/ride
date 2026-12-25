@@ -19,7 +19,7 @@ import { GettingStarted } from './Help';
 import { findWorkout } from '../store';
 import { WorkoutProfile } from '../Profile';
 import { FAMILY_LABEL } from '../../library/workouts';
-import { type PlanDays } from '../../library/sendWhere';
+import { planSays, trainerOnlyWords, type PlanDays } from '../../library/sendWhere';
 import { SendButton } from '../SendButton';
 import { clock } from '../../engine/workout';
 import { today } from '../../engine/load';
@@ -49,6 +49,8 @@ import type { Change, Replan } from '../../engine/adapt';
 import type { DayNote } from '../../engine/types';
 import type { ReadinessDriver } from '../../engine/readiness';
 import { NOT_KNOWN } from '../../engine/known';
+import { READY_FORM } from '../../engine/readiness';
+import { reasonFor } from '../../engine/rideReason';
 import { toast } from '../Toast';
 import { Empty, PageHead } from '../PageHead';
 import { RideNotices } from '../RideNotices';
@@ -207,6 +209,8 @@ export function Today({ data }: { data: AppData }) {
   const event = active && eventOn([active], date);
   const events = active && active.goal.kind === 'event' ? [{ date: active.goalDate, label: 'event' }] : [];
 
+  // With nothing on record, fitness, fatigue and form have no figure: a nought would read as a measurement (24 Dec 2026).
+  const onRecord = data.rides.length ? series : [];
   const line = syncLine(syncState, new Date());
   // Batch 9 B: say plainly when the score does not rest on every input.
   const gap = missingText(ready, wellnessSetAside);
@@ -220,6 +224,7 @@ export function Today({ data }: { data: AppData }) {
       <PageHead help="today" eyebrow={fmtDate(date)} title={profile.name ? `Hello, ${profile.name.split(' ')[0]}` : 'Today'}>
         <div class="sync-stack">
           <button class="btn sm" onClick={sync} disabled={busy === 'sync' || syncState.running || connected === false}><Icon.sync size={15} />{busy === 'sync' || syncState.running ? 'Syncing…' : 'Sync'}</button>
+          {connected === false && <span class="sync-when">Nothing is connected to sync with</span>}
           {connected && <span class={`sync-when${line.failed ? ' failed' : ''}`}>{line.text}</span>}
         </div>
       </PageHead>
@@ -302,7 +307,7 @@ export function Today({ data }: { data: AppData }) {
           {!doneRide && <p class="muted small">{plan.status === 'completed' ? doneWords(plan) : `${durationWords(stats.seconds)} · ${figuresLine(stats)}`}</p>}
           {doneRide ? <DoneHero ride={doneRide} profile={profile} fallback={<WorkoutProfile blocks={workout.blocks} height={96} />} />
             : <div style="margin:14px 0 12px"><WorkoutProfile blocks={stats.w.blocks} height={96} hero targets={{ profile, basis: plan.basis, breath: workout.bases.includes('hr'), touch: true }} /></div>}
-          {plan.reason && <p style="font-size:14px;margin:0 0 4px">{plan.reason}</p>}
+          {reasonFor(plan, workout) && <p style="font-size:14px;margin:0 0 4px">{reasonFor(plan, workout)}</p>}
           <p class="muted" style="font-size:14px">{workout.purpose}</p>
           <div class="row wrap" style="margin-top:14px;gap:8px">
             {plan.status !== 'completed' && playerOffered() && <a class="btn primary" href={`#/play/planned/${plan.id}`}>Ride indoors on the trainer</a>}
@@ -314,6 +319,7 @@ export function Today({ data }: { data: AppData }) {
             {plan.status !== 'completed' && <button class="icon-btn" style="margin-left:auto" onClick={() => setChanging(plan)} title="Move, replace or remove" aria-label="Move, replace or remove"><Icon.more /></button>}
           </div>
           {workout.trainerOnly && plan.status !== 'completed' && !playerOffered() && <p class="faint small" style="margin:10px 0 0">{TRAINER_ONLY_ELSEWHERE}</p>}
+          {workout.indoorWhy && plan.status !== 'completed' && <p class="faint small" style="margin:10px 0 0"><b>Trainer only:</b> {trainerOnlyWords(workout, planSays(plan, planDays) === 'outdoor')}</p>}
           {showSteps && <div style="margin-top:14px"><StepsTable blocks={stats.w.blocks} basis={plan.basis} profile={profile} breath={workout.bases.includes('hr')} /></div>}
         </section>
       ) : rest.length === 0 && extras.length === 0 ? (
@@ -338,7 +344,7 @@ export function Today({ data }: { data: AppData }) {
                 {(() => { const r = p.status === 'completed' && p.activityId ? data.rides.find((x) => x.id === p.activityId) : undefined; return r ? <ActivityPicture ride={r} w={w} profile={profile} height={52} width={88} /> : <PlanPicture w={drawn(w!, profile, p)} />; })()}
                 <div class="t"><b>{w!.name}</b>{p.status === 'completed' ? <span title={fullNameTip('load')}>{doneWords(p, recOf(p))}{rideCount > 1 && rs ? ` · Ride ${rideNo(p)} of ${rideCount}` : ''}</span> : rs ? <span title={fullNameTip('load')}>{[clock(rs.seconds), loadFigure(rs)].filter(Boolean).join(' · ')} · {w!.subtitle ?? FAMILY_LABEL[w!.family]}{rideCount > 1 ? ` · Ride ${rideNo(p)} of ${rideCount}` : ''}</span> : <span>{KIND_LABEL[w!.kind]}{w!.minutes ? ` · ${w!.minutes} min` : ''}{w!.kind === 'run' ? ` · ${runBandText(w!, profile)}` : ''} · tap to see it or log it</span>}</div>
                 <StatusPill status={statusOf(p.status)} />
-                {p.reason && p.status !== 'completed' && <span class="small muted cal-why">{p.reason}</span>}
+                {p.reason && p.status !== 'completed' && <span class="small muted cal-why">{reasonFor(p, w)}</span>}
                 {(w!.kind === 'strength' || w!.kind === 'mobility') && w!.exercises && <PictureStrip exercises={w!.exercises} max={5} under />}
               </a>
               {p.status !== 'completed' && <button class="icon-btn" onClick={() => setChanging(p)} title="Move, replace or remove" aria-label={`Move, replace or remove ${w!.name}`}><Icon.more /></button>}
@@ -364,11 +370,11 @@ export function Today({ data }: { data: AppData }) {
             <a href="#/lab/chart/overlay?on=readiness,fatigue,load&r=6w" class="rd-dial-link" aria-label="Readiness over time"><ReadinessDial score={ready.known ? ready.score : undefined} band={ready.band} waiting={waiting} /></a>
             <p class="rd-advice">{waiting ? gap : <>{bandText}.{gap && <> <span class="faint">{gap}</span></>}</>}</p>
           </div>
-          <ReadinessRows data={data} date={date} series={series} drivers={ready.drivers} />
+          <ReadinessRows data={data} date={date} series={onRecord} drivers={ready.drivers} />
           {wellnessSetAside ? (
             <p class="small" style="margin-top:10px;color:var(--warn)">The day is also left out of your four-week normal.</p>
           ) : (
-            <p class="faint small" style="margin-top:10px">Each number is compared with your own normal range over the last four weeks; a morning at your normal is Ready. The score weighs HRV most, then sleep, heart rate overnight, breathing rate and form. Lines show the last two weeks; green is better than normal, red worse. Tap the dial for readiness over time.</p>
+            <p class="faint small" style="margin-top:10px">{ready.drivers.some((d) => d.normal != null) ? 'Each overnight reading is compared with your own normal range over the last four weeks, and a morning at your normal is Ready. ' : ready.known ? 'This score comes from your form alone, because there are no overnight readings to compare with your normal. ' : ''}{ready.known ? `Form is read on its own scale, where ${signed(READY_FORM())} or higher is Ready. ` : ''}The score weighs HRV most, then sleep, heart rate overnight, breathing rate and form. Lines show the last two weeks. Green is better than normal and red is worse. Tap the dial for readiness over time.</p>
           )}
           {data.wellnessAll.length === 0 && <p class="faint small" style="margin-top:10px">HRV, sleep and resting heart rate appear once {APP_SHORT_NAME} has a source of overnight readings: a watch, ring or service you connect in <a href="#/settings/connections">Settings, Connections</a>.</p>}
           <DayNoteEditor date={date} note={todayNote} hasWellness={data.wellnessAll.some((w) => w.date === date)} />
@@ -381,7 +387,7 @@ export function Today({ data }: { data: AppData }) {
           <RangePicker value={range} onChange={pickRange} />
         </div>
         <div class="panel">
-          <FitnessTiles series={series} />
+          <FitnessTiles series={onRecord} />
           <FitnessChart series={series} range={range} projection={projection} events={events} />
         </div>
         <How>Hover or touch the chart to read any day. Form is fitness minus fatigue. It runs below zero while fitness is being built (the blue band), returns toward zero in a recovery week, and should sit above zero on an event day. Dashed lines carry all three forward over what is on your calendar, every session done as planned; form is the mirror of fatigue because fitness moves slowly. Tap or hover over a band or a line for more.</How>
@@ -488,6 +494,8 @@ export function readinessAdvice(band: 'go' | 'ease' | 'easy' | 'rest', kinds: st
 }
 
 
+
+const signed = (n: number) => (n < 0 ? `−${-n}` : n > 0 ? `+${n}` : '0');
 
 /** Fitness, fatigue and form today, each with its change over the last seven days. */
 function FitnessTiles({ series }: { series: ReturnType<typeof fitnessFromRides> }) {

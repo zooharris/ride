@@ -3,7 +3,7 @@ import { fullNameTip } from '../glossary';
 import { RowLines } from '../RowLines';
 import { loadWords, oneLoadName } from '../activityNumbers';
 import { rideWatts, rideWattsWord } from '../../engine/metrics';
-import { useEffect, useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import { readQuery, replaceQuery, useUrlSync } from '../router';
 import { MonthGrid, monthOf, shiftMonth } from '../MonthGrid';
 import { STATUS_WORD, StatusMark, StatusPill, statusOf } from '../StatusMark';
@@ -27,6 +27,7 @@ import { PageHead } from '../PageHead';
 import { WeekBar } from '../Glance';
 import { weekSummary } from '../week';
 import { Icon } from '../icons';
+import { getSetting, setSetting } from '../../data/db';
 import { ActivityPicture } from '../Thumbs';
 import { WeekNote } from '../MonthGrid';
 
@@ -37,6 +38,9 @@ function shortName(name: string): string {
 }
 
 
+/** The view last chosen, so that coming back to the Calendar does not first draw the other one. */
+let lastView: 'list' | 'month' = 'month';
+
 export function Calendar({ data, params }: { data: AppData; params?: URLSearchParams }) {
   const profile = data.profile!;
   const focus = params?.get('d') ?? undefined;
@@ -46,7 +50,10 @@ export function Calendar({ data, params }: { data: AppData; params?: URLSearchPa
   const q0 = readQuery();
   const isDay = (x?: string | null) => !!x && /^\d{4}-\d{2}-\d{2}$/.test(x);
   const [start, setStart] = useState(weekStart(isDay(focus) ? focus! : isDay(q0.get('w')) ? q0.get('w')! : today()));
-  const [view, setView] = useState<'list' | 'month'>(focus || q0.get('v') === 'list' ? 'list' : 'month');
+  const [view, setView] = useState<'list' | 'month'>(focus || (q0.get('v') ?? lastView) === 'list' ? 'list' : 'month');
+  const picked = useRef(false);
+  // The view the rider last chose is the one the Calendar opens in, on this visit and the next (24 Dec 2026).
+  useEffect(() => { if (!focus && !q0.get('v')) void getSetting<'list' | 'month'>('calendarView', 'month').then((v) => { if (!picked.current) { lastView = v; setView(v); } }); }, []);
   const [month, setMonth] = useState(/^\d{4}-\d{2}$/.test(q0.get('m') ?? '') ? q0.get('m')! : monthOf(today()));
   useUrlSync({ v: view === 'list' ? 'list' : undefined, m: month !== monthOf(today()) ? month : undefined, w: start !== weekStart(today()) ? start : undefined }, ['d']);
   // ...and scroll to that day, outlined for a moment. After a short delay, so it lands after the
@@ -63,7 +70,7 @@ export function Calendar({ data, params }: { data: AppData; params?: URLSearchPa
     // Once per focused day: moving between weeks or views afterwards must not scroll or flash again.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [focus]);
-  const pickView = (v: 'list' | 'month') => setView(v);
+  const pickView = (v: 'list' | 'month') => { picked.current = true; lastView = v; setView(v); void setSetting('calendarView', v); };
   const [picking, setPicking] = useState<{ date: string; replace?: PlannedWorkout } | null>(null);
   const [changing, setChanging] = useState<PlannedWorkout | null>(null);
   // A month cell with more than one session to change: choose which first.
@@ -110,7 +117,7 @@ export function Calendar({ data, params }: { data: AppData; params?: URLSearchPa
       {view === 'month' && (
         <MonthGrid month={month} onPrev={() => setMonth(shiftMonth(month, -1))} onNext={() => setMonth(shiftMonth(month, 1))} onToday={() => setMonth(monthOf(today()))}
           cellClass={(d) => `${recoveryWeeks.has(weekStart(d)) ? 'recovery' : ''} ${dnd.dropClass(d)}`}
-          weekNote={(ws) => { const wk = weekSummary(ws, data.planned, data.rides, data.mine, profile); return wk.plannedTss || wk.doneTss ? <WeekNote done={wk.doneTss} planned={wk.plannedTss} tag={recoveryWeeks.has(ws) ? 'recovery' : undefined} /> : null; }}
+          weekNote={(ws) => { const wk = weekSummary(ws, data.planned, data.rides, data.mine, profile); return wk.plannedTss || wk.doneTss ? <WeekNote done={wk.plannedTss ? wk.ofPlanTss : wk.doneTss} planned={wk.plannedTss} tag={recoveryWeeks.has(ws) ? 'recovery' : undefined} /> : null; }}
           render={(d) => {
             const plans = plannedOn(data.planned, d, (id) => findWorkout(data.mine, id)?.kind ?? 'ride');
             const rides = data.rides.filter((r) => r.date === d && !plans.some((p) => p.activityId === r.id));
@@ -235,7 +242,7 @@ export function Calendar({ data, params }: { data: AppData; params?: URLSearchPa
         </div>
       )}
 
-      {picking && <WorkoutPicker data={data} replacing={!!picking.replace} entry={picking.replace} title={picking.replace ? `Replace ${findWorkout(data.mine, picking.replace.workoutId)?.name ?? 'this session'}` : fmtDate(picking.date)} onPick={(w) => add(picking.date, w)} onClose={() => setPicking(null)} />}
+      {picking && <WorkoutPicker data={data} replacing={picking.replace} title={picking.replace ? `Replace ${findWorkout(data.mine, picking.replace.workoutId)?.name ?? 'this session'}` : fmtDate(picking.date)} onPick={(w) => add(picking.date, w)} onClose={() => setPicking(null)} />}
       {dnd.ghost}
     </div>
   );

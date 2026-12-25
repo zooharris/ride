@@ -137,7 +137,7 @@ describe('the shopper: a week filled from the Library', () => {
       expect(s.reason.length).toBeGreaterThan(10);
       expect(s.reason).not.toMatch(/Library|nearest|fit|gap/i);
     }
-    expect(r.sessions.find((s) => s.workout.family === 'threshold')!.reason).toMatch(/^Threshold work: this week asks for 40 minutes at FTP\.$/);
+    expect(r.sessions.find((s) => s.workout.family === 'threshold')!.reason).toMatch(/^Threshold work: this week asks for about 40 minutes at about your FTP, and this ride has \d+ minutes\.$/);
   });
   it('a heart-rate rider is never given a power-only ride', () => {
     const r = shopWeek(needs({ minutes: { ...zeroMinutes(), easy: 200, vo2: 16, threshold: 30 } }), slots(HOURS, { outdoor: [0, 6] }), ctx({ basis: 'hr', library: shopLibrary('hr', EQ, []) }));

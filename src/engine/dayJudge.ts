@@ -27,6 +27,8 @@ export interface DaySession {
   handPlaced: boolean;
   /** A ride that uses more of the rider's STC than the app proposes (engine/stcRule): never moved to another day (24 Dec 2026). */
   stays?: boolean;
+  /** For the trainer only: never moved to a day ridden outdoors. */
+  trainerOnly?: boolean;
 }
 
 export interface DayOption { id: string; name: string; family: string; minutes: number; setting?: string }
@@ -54,6 +56,8 @@ export interface DayJudgeInput {
   /** Hours available on each day of the week (index 0 = Sunday), and which days allow a ride; without a plan, none. */
   hours?: number[];
   rideAllowed?: (date: string) => boolean;
+  /** Whether a day is ridden outdoors; without a plan, not known. */
+  outdoor?: (date: string) => boolean;
   /** Library rides that may go on today (the right setting for today). */
   rides: DayOption[];
 }
@@ -177,10 +181,11 @@ function changesFor(stance: Stance, input: DayJudgeInput, reasons: string[]): Re
   const pick = (family: string, near: number) => input.rides.filter((r) => r.family === family && r.minutes <= Math.min(cap, Math.max(near, 30) * 1.15) + 2).sort((a, b) => Math.abs(a.minutes - near) - Math.abs(b.minutes - near))[0];
   const easiest = () => input.rides.filter((r) => r.family === 'recovery' && !/openers/i.test(r.name) && r.minutes <= cap + 2).sort((a, b) => b.minutes - a.minutes)[0];
   /** The next free day this week for a ride: allowed, with the hours, and no undone ride already on it. */
-  const freeDay = (minutes: number): string | undefined => {
+  const freeDay = ({ minutes, trainerOnly }: DaySession): string | undefined => {
     const end = addDays(t, 7 - ((dowOf(t) + 6) % 7) - 1);   // the week's last day (Sunday)
     for (let d = addDays(t, 1); d <= end; d = addDays(d, 1)) {
       if (input.rideAllowed && !input.rideAllowed(d)) continue;
+      if (trainerOnly && input.outdoor?.(d)) continue;
       if (input.hours && input.hours[dowOf(d)] * 60 < minutes) continue;
       if (input.week.some((s) => s.date === d && s.kind === 'ride' && !s.done)) continue;
       return d;
@@ -196,7 +201,7 @@ function changesFor(stance: Stance, input: DayJudgeInput, reasons: string[]): Re
     return out;
   }
   // Easy or rest: a quality ride is kept for later this week if a day can hold it.
-  const later = quality && !ride!.stays ? freeDay(ride!.minutes) : undefined;
+  const later = quality && !ride!.stays ? freeDay(ride!) : undefined;
   if (stance === 'easy') {
     if (ride && ride.family !== 'recovery') {
       const spin = easiest();

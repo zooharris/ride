@@ -209,7 +209,7 @@ export function labExtra(li: LabInput): MeasureExtra & { defs: Extra[] } {
       }
       case 'intensity': return perRide((r) => ridePowerIntensity(r), 'max');
       case 'hrLoad': return perWeek((r) => (r.tssBasis === 'heart-rate' ? rideLoad(r) ?? 0 : 0));
-      case 'plannedLoad': { for (const [w, v] of li.plannedWeeks?.() ?? []) if (v > 0) out.set(w, Math.round(v)); return out; }
+      case 'plannedLoad': { for (const [w, v] of li.plannedWeeks?.() ?? []) if (v > 0 && w <= today) out.set(w, Math.round(v)); return out; }
       case 'eftp': return perRide((r) => r.eftp, 'max');
       case 'np': return perRide((r) => rideWatts(r), 'max');
       case 'avgPower': return perRide((r) => r.averagePower, 'max');

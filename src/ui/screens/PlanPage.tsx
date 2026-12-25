@@ -10,6 +10,9 @@ import { onScale } from '../../engine/metrics';
 import { changeKeys, diffPlan, type Change, type Replan } from '../../engine/adapt';
 import { weekSummary, type Availability, type AwayRange, type Plan as GeneratedPlan, type PlannedSession } from '../../engine/planner';
 import { contribution } from '../../engine/contribution';
+import { reasonFor } from '../../engine/rideReason';
+import { tooMuchWords } from '../../engine/planWords';
+import { eventDateProblem } from '../../engine/goals';
 import type { Goal } from '../../engine/goals';
 import type { PlannedWorkout, Profile, Workout } from '../../engine/types';
 import { addDays, today } from '../../engine/load';
@@ -139,6 +142,7 @@ export function PlanPage({ data, id, editing }: { data: AppData; id: string; edi
         <div class="panel">
           <FitnessChart series={series} projection={projection} events={plan.goal.kind === 'event' ? [{ date: plan.goalDate, label: 'event' }] : []} />
           <How>The solid lines are your fitness and fatigue to today, each day’s {midSentence(metricNames().load)} averaged over about six weeks and over one. The dashed lines carry them forward over what is on your calendar, with every session done as written. Form is fitness minus fatigue. Hover or touch the chart to read any day.</How>
+          {tooMuchWords(projection) && <p class="small" style="margin-top:6px">{tooMuchWords(projection)}</p>}
           <p class="faint small" style="margin-top:6px">
             {now != null && expected != null ? `Fitness today ${Math.round(now)}; the plan expected about ${Math.round(expected)} by now. ` : now != null ? `Fitness today ${Math.round(now)}. ` : ''}
             {projection.length ? `If you do every session on your calendar, it is expected to be about ${Math.round((atTaper ?? projection[projection.length - 1]).ctl)} ${atTaper ? 'when the taper starts' : 'at the end of the plan'}, ${fmtDate((atTaper ?? projection[projection.length - 1]).date, { month: 'short', day: 'numeric' })}.` : ''}
@@ -168,7 +172,7 @@ export function PlanPage({ data, id, editing }: { data: AppData; id: string; edi
                       <a class={`cal-item ${p.status}`} key={p.id} href={sessionHref(p, wk.id, 'calendar', p.date, data.rides)}>
                         <StatusMark status={statusOf(p.status)} />
                         <KindDot kind={wk.kind} big />
-                        <div class="t"><b>{wk.name}</b><span>{fmtDate(p.date, { weekday: 'short', month: 'short', day: 'numeric' })} · {KIND_LABEL[wk.kind]}{p.reason ? ` · ${p.reason}` : wk.purpose ? ` · ${wk.purpose}` : ''}</span></div>
+                        <div class="t"><b>{wk.name}</b><span>{fmtDate(p.date, { weekday: 'short', month: 'short', day: 'numeric' })} · {KIND_LABEL[wk.kind]}{p.reason ? ` · ${reasonFor(p, wk)}` : wk.purpose ? ` · ${wk.purpose}` : ''}</span></div>
                         <StatusPill status={statusOf(p.status)} />
                       </a>
                     );
@@ -240,6 +244,8 @@ function EditPlan({ data, plan }: { data: AppData; plan: ActivePlan }) {
     return { built, changes };
   }
 
+  const badDate = goal.kind === 'event' && (!goal.date || !!eventDateProblem(goal.date, today(), upcoming ? startDate : undefined));
+
   async function makePreview() {
     setBusy(true, 'preview');
     try {
@@ -295,7 +301,7 @@ function EditPlan({ data, plan }: { data: AppData; plan: ActivePlan }) {
         <h2 style="margin-bottom:12px">Goal and dates</h2>
         <div class="panel"><div class="form">
           {upcoming && <div class="field"><label>Starts on</label><input type="date" value={startDate} min={today()} onInput={(e) => setStartDate((e.target as HTMLInputElement).value || startDate)} /></div>}
-          <GoalFields goal={goal} setGoal={setGoal} profile={profile} equipment={av.equipment} fixedKind was={plan.goal.kind} endDate={endDate} setEndDate={setEndDate} />
+          <GoalFields goal={goal} setGoal={setGoal} profile={profile} equipment={av.equipment} fixedKind was={plan.goal.kind} starts={upcoming ? startDate : today()} endDate={endDate} setEndDate={setEndDate} />
         </div></div>
       </section>
 
@@ -311,8 +317,8 @@ function EditPlan({ data, plan }: { data: AppData; plan: ActivePlan }) {
       </section>
 
       <div class="row" style="margin-top:20px;gap:8px">
-        {!preview && <button class="btn primary" style="flex:1" onClick={saveNow} disabled={!!busy || av.hours.reduce((s, h) => s + (h || 0), 0) < 2}>{busy === 'save' ? 'Saving…' : 'Save'}</button>}
-        <button class="btn" style="flex:1" onClick={makePreview} disabled={!!busy || av.hours.reduce((s, h) => s + (h || 0), 0) < 2}>{busy === 'preview' ? 'Working…' : 'Preview changes'}</button>
+        {!preview && <button class="btn primary" style="flex:1" onClick={saveNow} disabled={!!busy || badDate || av.hours.reduce((s, h) => s + (h || 0), 0) < 2}>{busy === 'save' ? 'Saving…' : 'Save'}</button>}
+        <button class="btn" style="flex:1" onClick={makePreview} disabled={!!busy || badDate || av.hours.reduce((s, h) => s + (h || 0), 0) < 2}>{busy === 'preview' ? 'Working…' : 'Preview changes'}</button>
         <a class="btn quiet" href={`#/plan/${plan.id}`}>Cancel</a>
       </div>
 

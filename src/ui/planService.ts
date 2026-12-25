@@ -15,9 +15,10 @@ import type { SessionType } from '../engine/generate';
 import { addDays, rideIntensity, today } from '../engine/load';
 import { generatePlan, type Availability, type AwayRange, type Plan, type Phase as PlanPhase, type PlannedSession, type QualityScores } from '../engine/planner';
 import { contribution } from '../engine/contribution';
+import { chosenReason, easyReason, isPlansOwn, longHow } from '../engine/rideReason';
 import { weeklyLoad } from '../engine/progress';
 import type { SessionKind, Basis, Equipment, Fitness, PlannedWorkout, Profile, StrengthDose, StrengthQuality, Workout } from '../engine/types';
-import { pickStrength, strengthReason } from '../engine/shop';
+import { hoursWords, pickStrength, strengthReason } from '../engine/shop';
 import { newId } from '../engine/workout';
 import { retargetWorkout } from '../engine/sessions';
 import { sameWithin, snap } from '../engine/snap';
@@ -31,7 +32,7 @@ import { riderStc } from '../data/thresholds';
 import type { AppData } from './store';
 import { alreadyOnDay, findWorkout, getCurrentEquipment, loadAppData, notify, readyMade } from './store';
 import { sameSessionName } from '../engine/units';
-import { projectFitness } from './week';
+import { isExtra, projectFitness } from './week';
 import { ask } from './ask';
 
 /** The plan in force: what was asked for, and the fitness line it expected. */
@@ -628,7 +629,7 @@ export async function sendPlanned(c: IntervalsCredentials, p: PlannedWorkout, w:
   const asked = choice?.basis ?? base.basis;
   const sent: SendChoice = {
     basis: asked === 'breath' ? (breathOk ? 'breath' : basisFor(w, preferred)) : w.bases.includes(asked) ? asked : basisFor(w, asked),
-    where: two ? (choice?.where ?? base.where ?? defaultWhere(p, w, plans)) : undefined,
+    where: two ? (choice?.where ?? base.where ?? defaultWhere(p, w, plans)) : sendDefault(p, w, preferred, plans).where,
   };
   if (p.icuEventId) { try { await deleteEvent(c, p.icuEventId); } catch { /* already gone: harmless */ } }
   const byBreath = sent.basis === 'breath';
@@ -638,7 +639,7 @@ export async function sendPlanned(c: IntervalsCredentials, p: PlannedWorkout, w:
   const id = await sendWorkout(c, shaped, p.date, targets, profile ?? full, sent.where);
   // The one record kept: how it went. The entry's own setting follows it, so a ride from the Garmin is judged by its targets.
   await db.planned.update(p.id, { status: 'sent', icuEventId: id, sentOn: today(), basis: targets, sentBasis: targets, sentBreath: byBreath || undefined, where: sent.where, sentWhere: sent.where });
-  return { id, version: two ? (sent.where === 'outdoor' ? 'road' : 'trainer') : undefined, sent };
+  return { id, version: sent.where ? (sent.where === 'outdoor' ? 'road' : 'trainer') : undefined, sent };
 }
 
 /**
@@ -709,7 +710,9 @@ export async function replacePlanned(p: PlannedWorkout, w: Workout, basis: Basis
   if (p.icuEventId && c) { try { await deleteEvent(c, p.icuEventId); } catch { /* harmless */ } }
   let workoutId = w.id;
   if (w.source === 'library' && w.kind !== 'ride') { workoutId = `gen-${newId()}`; await db.workouts.put({ ...w, id: workoutId, source: 'generated', libraryId: w.libraryId ?? w.id }); }
-  await db.planned.put({ ...p, workoutId, basis: w.bases.includes(basis) ? basis : w.bases[0], status: 'planned', icuEventId: undefined, activityId: undefined, userEdited: p.planId ? true : p.userEdited, replacedAt: new Date().toISOString() });
+  await db.planned.put({ ...p, workoutId, basis: w.bases.includes(basis) ? basis : w.bases[0], status: 'planned', icuEventId: undefined, activityId: undefined, userEdited: p.planId ? true : p.userEdited, replacedAt: new Date().toISOString(),
+    // What a coach said of the session before is not about this one. A plan's own sentence is told apart as it is shown (engine/rideReason).
+    ...(p.reason && !isPlansOwn(p.reason) ? { reason: chosenReason(w.kind) } : {}) });
   await pruneOrphanWorkouts();
   notify();
   return 'replaced';
@@ -767,6 +770,16 @@ export async function movePlanned(p: PlannedWorkout, date: string): Promise<void
   if (p.icuEventId && c) { try { await deleteEvent(c, p.icuEventId); } catch { /* harmless */ } }
   const status = p.status === 'sent' || (p.status === 'missed' && date >= today()) ? 'planned' : p.status;
   await db.planned.put({ ...p, date, status, icuEventId: undefined, userEdited: p.planId ? true : p.userEdited, movedFrom: p.movedFrom ?? p.date, movedAt: new Date().toISOString() });
+  notify();
+}
+
+/** A move taken back: the session as it was before it, waiting to be sent again if it had been sent. */
+export async function undoMove(before: PlannedWorkout): Promise<void> {
+  const now = await db.planned.get(before.id);
+  if (!now) return;
+  const c = await credentials();
+  if (now.icuEventId && now.icuEventId !== before.icuEventId && c) { try { await deleteEvent(c, now.icuEventId); } catch { /* harmless */ } }
+  await db.planned.put({ ...before, status: before.status === 'sent' ? 'planned' : before.status, icuEventId: undefined, movedAt: new Date().toISOString() });
   notify();
 }
 
@@ -828,7 +841,10 @@ export async function replan(data: AppData): Promise<Replan | null> {
   const k = planScale(active);
   const fitnessNow = k === 1 ? fitNow : fitnessOn(fitnessFromRides(data.rides), today())?.ctl ?? 0;
   const fitnessPlanned = fitPlanned == null ? undefined : k === 1 ? fitPlanned : fitnessNow - (fitNow - fitPlanned) * k;
-  const shownReview = k === 1 ? review : reviewLastWeek(mine, workouts, data.rides);
+  // What the rider reads as last week is the week Activities, the Calendar and Insights call last week: the calendar's (24
+  // Dec 2026). What makes the re-check show later changes stays the seven days up to today, which hold this week's misses too.
+  const thisWeek = weekStart(today()), from = addDays(thisWeek, -7), inPlan = data.planned.some((p) => p.planId && p.date >= from && p.date < thisWeek);
+  const shownReview = reviewLastWeek(mine.filter((p) => !isExtra(p, inPlan)), workouts, data.rides, thisWeek, from);
   const summary = withNumbers(scale.numbers ?? 1, () => summarize(shownReview, changes, plan, fitnessNow, fitnessPlanned, active.projection, calendarLongest));
   const last = fitnessOn(fitnessFromRides(data.rides), today());
   const line = last ? projectFitness(last, data.planned, data.mine, active.goalDate, data.profile) : [], taper = layout.find((w) => w.phase === 'taper')?.start;
@@ -1092,8 +1108,8 @@ export async function moveSessionsToLibrary(opts: { dryRun?: boolean } = {}): Pr
 function rideReason(w: Workout, longest: boolean): string | undefined {
   const m = Math.round(workoutStats(w.blocks).seconds / 60);
   switch (w.family) {
-    case 'endurance': return longest && m >= 90 ? 'The long ride: steady zone 2, fuel from the first half hour.' : 'Easy riding: zone 2, the quiet work that makes everything else possible.';
-    case 'recovery': return /openers/i.test(`${w.name} ${w.subtitle ?? ''}`) ? 'Openers: short efforts that wake the legs without adding fatigue.' : 'An easy spin: blood through the legs, nothing more.';
+    case 'endurance': return longest && m >= 90 ? `The long ride: ${hoursWords(m)}. ${longHow(w)}` : easyReason(w);
+    case 'recovery': return /openers/i.test(`${w.name} ${w.subtitle ?? ''}`) ? 'Openers: short efforts that wake the legs without adding fatigue.' : easyReason(w);
     case 'tempo': return 'Tempo: brisk but sustainable, the pace of a strong group ride.';
     case 'sweetspot': return 'Sweet spot: just under FTP, the most fitness per minute.';
     case 'threshold': return 'Threshold work: efforts at FTP, which raise it directly.';

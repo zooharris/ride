@@ -187,7 +187,7 @@ describe('planner', () => {
   it('gives an honest verdict and a plain-words plan', () => {
     const plan = generatePlan(req());
     expect(['on-track', 'close', 'short']).toContain(plan.verdict);
-    expect(plan.advice).toMatch(/fitness should reach/);
+    expect(plan.advice).toMatch(/fitness is expected to reach/);
     expect(plan.decisions.length).toBeGreaterThanOrEqual(3);
     const thin = generatePlan(req({ availability: { hours: [1.5, 0, 1, 0, 1, 0, 1.5], outdoor: [], noBike: [], equipment: [], pins: [] } }));
     expect(thin.verdict).toBe('short');

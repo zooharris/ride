@@ -2,6 +2,8 @@ import { metricNames, midSentence } from './metrics';
 import { contribution } from './contribution';
 import type { Plan, PlannedSession, PlanWeek } from './planner';
 import type { Goal } from './goals';
+import { formZone } from './formZones';
+import type { Fitness } from './types';
 
 /**
  * What the plan page says about a plan (24 Dec 2026). Every sentence here is worked out from the plan as it was built:
@@ -19,7 +21,7 @@ const loading = (w: Pick<PlanWeek, 'phase'>) => w.phase === 'base' || w.phase ==
 export function fitnessWords(o: { now: number; required: number; projected: number; from: string; by: string; tapers: boolean; max: number; raised: boolean }): string {
   const now = Math.round(o.now), weeks = (Date.parse(o.by) - Date.parse(o.from)) / (7 * 864e5), rate = weeks >= 1 ? (o.projected - now) / weeks : 0;
   const pace = rate >= 0.05 ? `, which is about ${points(rate)} a week on average` : '';
-  const line = `Your fitness is ${now} today${o.required ? `, and the goal needs about ${o.required}` : ''}. If you do every session, the plan is expected to take it to about ${o.projected}${whenWords(o.tapers)}, ${day(o.by)}${pace}.`;
+  const line = `Your fitness is ${now} today${o.now ? '' : ', because no training is on record yet'}${o.required ? `, and the goal needs about ${o.required}` : ''}. If you do every session, the plan is expected to take it to about ${o.projected}${whenWords(o.tapers)}, ${day(o.by)}${pace}.`;
   if (!(o.required > o.projected)) return line;
   const limit = ` The plan aims for a climb of no more than ${points(o.max)} in a training week${o.raised ? ', a little above the usual limit because your record shows that you recover well' : ''}.`;
   return `${line}${limit}${weeks >= 1 ? ` Reaching ${o.required} by then would take about ${points((o.required - now) / weeks)} a week on average.` : ''}`;
@@ -64,6 +66,14 @@ export function phaseNote(w: PlanWeek, weeks: PlanWeek[]): string {
 }
 /** Whether a plan's first week began after some of its days had gone. */
 const partWeek = (w: PlanWeek) => { const first = w.sessions[0]?.date; return !!first && first > w.start; };
+
+/** What the form line shows when it runs into its lowest range: on how many days, and when (24 Dec 2026). The chart drew it and nothing said so. */
+export function tooMuchWords(line: Fitness[]): string | undefined {
+  const days = line.filter((f) => formZone(f.tsb).id === 'much');
+  if (!days.length) return undefined;
+  const zone = formZone(days[0].tsb).name, first = days[0].date, last = days[days.length - 1].date;
+  return `${days.length === 1 ? `On ${day(first)}` : `On ${days.length} days between ${day(first)} and ${day(last)}`}, form falls into the ${zone} range. The training ${days.length === 1 ? 'then' : 'on those days'} is heavy for the fitness you have on record. If you feel tired, choose an easier day or a day of rest.`;
+}
 
 /** What the bars of the weekly loads show, from the weeks themselves. */
 export function weeksWords(weeks: Array<Pick<PlanWeek, 'start' | 'phase' | 'tss'>>): string {

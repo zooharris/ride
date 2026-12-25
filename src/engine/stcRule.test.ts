@@ -4,6 +4,7 @@ import { demandWord, stcDemand } from './stc';
 import { rideVersion, type Where } from './ranges';
 import { generatePlan, stayPut, type Plan, type PlannedSession, type PlanRequest } from './planner';
 import { doesJob } from './shop';
+import { forTrainerOnly } from './workout';
 import { snap } from './snap';
 import { availabilityOf, EQUIPMENT_SETS, GOAL_KINDS, riderAssessment, type GoalKey } from './sweep';
 import { addDays } from './load';
@@ -154,6 +155,12 @@ describe('a re-check never moves a ride above the limit (24 Dec 2026)', () => {
   });
   it('where the week already has that ride, the day takes the one displaced; no ride is in the week twice', () => {
     expect(put([on(1, other), on(3, hard), on(5, easy)])).toEqual([[day(1), hard], [day(3), other], [day(5), easy]]);
+  });
+  it('a ride for the trainer only is never what a day outdoors is given in its place', () => {
+    const indoor = LIBRARY.find((w) => w.kind === 'ride' && forTrainerOnly(w) && w.family === 'recovery')!, out = { ...av, outdoor: Array(7).fill(true) as boolean[] };
+    const xs = [on(1, indoor.id), on(3, hard)], where = (a: typeof av) => stayPut(xs, [{ date: day(1), id: hard }], small, a, LIBRARY).map((s) => [s.date, id(s)]);
+    expect(where(av)).toEqual([[day(1), hard], [day(3), indoor.id]]);
+    expect(where(out)).toEqual([[day(1), hard]]);
   });
   it('a ride within the limit may still move, and one the rider moved is on its own day already', () => {
     const within = [on(1, easy), on(3, other)]; expect(stayPut(within, [{ date: day(1), id: other }], small, av, LIBRARY)).toEqual(within);

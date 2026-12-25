@@ -64,7 +64,7 @@ describe('which FTP scores a ride (Part B)', () => {
     expect(usedWords({ value: 240, why: { kind: 'you' } }, 'W', t)).toBe('240 W · set by you for this ride');
     expect(usedWords({ value: 166, why: { kind: 'history', entry: { from: '2025-09-12', value: 166, source: 'settings', at: '' } } }, 'bpm', t)).toBe("166 bpm · Antogo's history (set in Settings, Sep 12, 2025)");
     expect(sourceWords({ source: 'test', note: 'Ramp Test' })).toBe('Ramp Test in Antogo');
-    expect(['settings', 'service', 'activities', 'device', 'typed'].map((s) => sourceWords({ source: s as never }))).toEqual(['set in Settings', 'from Intervals.icu', 'filled in from your activities', 'from your device', 'typed by you']);
+    expect(['settings', 'service', 'activities', 'device', 'typed'].map((s) => sourceWords({ source: s as never }))).toEqual(['set in Settings', 'from Intervals.icu', 'filled in from your activities', 'from your device', 'entered by you']);
   });
 });
 
@@ -146,7 +146,7 @@ describe("the device's figures, as suggestions (A5)", () => {
     const [first, second] = suggestions(h, dev, '2026-12-24');
     const one = usePeriod(h, first);
     // What the history had carries on where the device's next figure begins, and is not said to have been typed.
-    expect(sorted(one).map((e) => [e.from, e.value, sourceWords(e)])).toEqual([['2025-10-20', 228, 'typed by you'], ['2026-02-21', 242, 'from your device'], ['2026-09-01', 228, 'as before the stretch that took your device’s figure'], ['2026-12-24', 255, 'typed by you']]);
+    expect(sorted(one).map((e) => [e.from, e.value, sourceWords(e)])).toEqual([['2025-10-20', 228, 'entered by you'], ['2026-02-21', 242, 'from your device'], ['2026-09-01', 228, 'as before the stretch that took your device’s figure'], ['2026-12-24', 255, 'entered by you']]);
     expect(sorted(usePeriod(one, second)).map((e) => [e.from, e.value])).toEqual([['2025-10-20', 228], ['2026-02-21', 242], ['2026-09-01', 255]]);
   });
   it('a stretch from before the history began: the device’s later figures come with it, so no other ride changes', () => {

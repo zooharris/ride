@@ -181,22 +181,24 @@ export async function restoreBackupFile(file: Blob, mode: RestoreMode = 'device'
   return out;
 }
 
-export async function downloadBackup(opts: { keys?: boolean } = {}): Promise<void> {
+/** The file's name once it has been handed over; nothing when the rider closed the share sheet without saving it. */
+export async function downloadBackup(opts: { keys?: boolean } = {}): Promise<string | undefined> {
   const blob = await makeBackupArchive(opts);
   const file = new File([blob], backupFileName(), { type: 'application/zip' });
   // On iOS the share sheet is the way into iCloud Drive; elsewhere a download.
   const nav = navigator as Navigator & { canShare?: (d: ShareData) => boolean };
   // The iPhone and iPad app: the system's share and save sheet, through the app's own side (Files, iCloud Drive, AirDrop).
   if (appSharesFiles()) {
-    if (await appShareFiles([{ name: file.name, mime: file.type, data: new Uint8Array(await blob.arrayBuffer()) }])) await db.settings.put({ key: 'lastBackup', value: new Date().toISOString() });
-    return;
+    if (!await appShareFiles([{ name: file.name, mime: file.type, data: new Uint8Array(await blob.arrayBuffer()) }])) return;
+    await db.settings.put({ key: 'lastBackup', value: new Date().toISOString() });
+    return file.name;
   }
   // The installed app on a Mac saves a file as a computer does.
   if (!inApp() && nav.canShare && nav.canShare({ files: [file] })) {
     try {
       await navigator.share({ files: [file], title: `${APP_NAME} backup` });
       await db.settings.put({ key: 'lastBackup', value: new Date().toISOString() });
-      return;
+      return file.name;
     } catch (e) {
       if ((e as Error).name === 'AbortError') return;
     }
@@ -208,6 +210,7 @@ export async function downloadBackup(opts: { keys?: boolean } = {}): Promise<voi
   a.click();
   URL.revokeObjectURL(url);
   await db.settings.put({ key: 'lastBackup', value: new Date().toISOString() });
+  return file.name;
 }
 
 /**

@@ -1,6 +1,6 @@
 import { ensureHistories } from '../../data/thresholds';
 import { plural } from '../../engine/plural';
-import { useState } from 'preact/hooks';
+import { useEffect, useState } from 'preact/hooks';
 import type { ComponentChildren } from 'preact';
 import { Glyph, Promise_, Tile, type CxIcon } from '../connect/parts';
 import { DEFAULT_PROFILE, getSetting, saveProfile, setSetting } from '../../data/db';
@@ -16,7 +16,7 @@ import { backupSummaryOf, enterAgainWords, fetchAutoBackup, restoreBackup, resto
 import { INTERVALS_STANDING } from '../intervalsWords';
 import { keyWords, NOTE_HOLDS } from '../dataWords';
 import { DEVICE_CHOICE, DEVICES_ASK } from '../../data/devicesync';
-import { backupMade } from '../../data/restoreWords';
+import { backupMade, restoreDone } from '../../data/restoreWords';
 import { deviceWords } from '../../data/deviceWords';
 import { setupFolderWords, storagePlace } from '../storageWords';
 import { appKind, inApp, thisDevice } from '../../shell';
@@ -28,6 +28,8 @@ import { numberChecks } from '../../engine/numberChecks';
 import { maxHrFromAge, standIns, targetsStart } from '../../engine/known';
 import { fmtDate } from '../derived';
 import { ask } from '../ask';
+import { toastAfterReload } from '../Toast';
+import { dropSetup, keepSetup, keptSetup } from '../setupKept';
 
 /**
  * First run. Nothing is required but the rider's own answers (25 Nov 2026): the first screen leads straight to setup,
@@ -58,7 +60,7 @@ function Opt({ icon, name, what, open, onToggle, last, children }: { icon: CxIco
 
 /** How a number in the setup was arrived at. */
 type Source = 'service' | 'typed' | 'unknown' | 'estimate';
-interface Box { value?: number; source: Source; estimate?: { value: number; from: string } }
+export interface Box { value?: number; source: Source; estimate?: { value: number; from: string } }
 
 /** What the rider's recent history in Intervals.icu shows, for suggestions. */
 export interface HistoryHints {
@@ -119,24 +121,28 @@ export function setupProfile(base: Profile, boxes: Record<UnsureNumber, Box>, ho
 const BLANK: Box = { source: 'unknown' };
 const EMPTY = (): Record<UnsureNumber, Box> => ({ ftp: { ...BLANK }, lthr: { ...BLANK }, maxHr: { ...BLANK }, weightKg: { ...BLANK } });
 /** A box the rider has not answered yet: no number typed and "I don't know" not pressed. */
-type Answered = Record<UnsureNumber, boolean>;
+export type Answered = Record<UnsureNumber, boolean>;
 
 export function Onboarding() {
-  const [step, setStep] = useState<'welcome' | 'connect' | 'note' | 'review'>('welcome');
+  // What was answered before the page was loaded again (25 Dec 2026): it used to come back empty, at the first screen.
+  const [was] = useState(keptSetup);
+  const [step, setStep] = useState<'welcome' | 'connect' | 'note' | 'review'>(was?.step ?? 'welcome');
   const [creds, setCreds] = useState<IntervalsCredentials>({ athleteId: '', apiKey: '' });
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [working, setWorking] = useState<string | null>(null);
-  const [found, setFound] = useState<AthleteNumbers | null>(null);
-  const [hints, setHints] = useState<HistoryHints | null>(null);
+  const [found, setFound] = useState<AthleteNumbers | null>(was?.found ?? null);
+  const [hints, setHints] = useState<HistoryHints | null>(was?.hints ?? null);
   const [backup, setBackup] = useState<{ text: string; exportedAt: string } | null>(null);
   // The starting guess for units comes from the device's region; the rider chooses distance and weight separately.
-  const [p, setP] = useState<Profile>(() => { const u = unitsForRegion(deviceRegion()); return { ...DEFAULT_PROFILE, ...u, units: legacyUnits(u.distUnits, u.weightUnits) }; });
-  const [boxes, setBoxes] = useState<Record<UnsureNumber, Box>>(EMPTY);
-  const [answered, setAnswered] = useState<Answered>({ ftp: false, lthr: false, maxHr: false, weightKg: false });
-  const [hours, setHours] = useState<number | undefined>(undefined);
-  const [hasPower, setHasPower] = useState<boolean | undefined>(undefined);
-  const [hasHr, setHasHr] = useState<boolean | undefined>(undefined);
+  const [p, setP] = useState<Profile>(() => { if (was) return was.p; const u = unitsForRegion(deviceRegion()); return { ...DEFAULT_PROFILE, ...u, units: legacyUnits(u.distUnits, u.weightUnits) }; });
+  const [boxes, setBoxes] = useState<Record<UnsureNumber, Box>>(was?.boxes ?? EMPTY);
+  const [answered, setAnswered] = useState<Answered>(was?.answered ?? { ftp: false, lthr: false, maxHr: false, weightKg: false });
+  const [hours, setHours] = useState<number | undefined>(was?.hours);
+  const [hasPower, setHasPower] = useState<boolean | undefined>(was?.hasPower);
+  const [hasHr, setHasHr] = useState<boolean | undefined>(was?.hasHr);
+  // With another device's saved copy found, the question about it comes first: connecting asks it again.
+  useEffect(() => { keepSetup(step === 'note' ? null : { step: step === 'review' ? 'review' : 'welcome', p, boxes, answered, hours, hasPower, hasHr, found, hints }); }, [step, p, boxes, answered, hours, hasPower, hasHr, found, hints]);
   const setUnits = (d: DistUnits, w: WeightUnits) => setP({ ...p, distUnits: d, weightUnits: w, units: legacyUnits(d, w) });
   const upd = <K extends keyof Profile>(k: K, v: Profile[K]) => setP({ ...p, [k]: v });
   // The first screen's options (11 Dec 2026, board 9): one open at a time; "then" goes to setup, and on to its page after.
@@ -182,12 +188,14 @@ export function Onboarding() {
       const sum = await backupSummaryOf(f);
       if (!sum.ok) { setErr(sum.words); input.value = ''; return; }
       setWorking(null);
-      if (!await ask(`${backupMade(sum.exportedAt)}\n\nIt holds ${sum.words}.\n\nRestore it? Everything in it is brought onto ${thisDevice()} as it was then, and ${APP_SHORT_NAME} opens with it.\n\nYour other devices are not changed. If ${APP_SHORT_NAME} finds its saved copy from them, it asks what to do, and if you keep this device in step, the newer version of each thing is kept.`)) { input.value = ''; return; }
+      if (!await ask(`${backupMade(sum.exportedAt)}\n\nIt holds ${sum.words}.\n\nRestore it? Everything in it is brought onto ${thisDevice()} as it was then, and ${APP_SHORT_NAME} opens with it.\n\nYour other devices are not changed. If ${APP_SHORT_NAME} finds its saved copy from them, it asks what to do, and if you keep this device in step, the newer version of each thing is kept.`, { ok: 'Restore' })) { input.value = ''; return; }
       setWorking('Restoring. With a long history this can take a minute or two. Keep this page open.');
-      const again = enterAgainWords(await restoreBackupFile(f, 'device'));
+      const back = await restoreBackupFile(f, 'device'), again = enterAgainWords(back);
       if (again) { setWorking(null); await ask(again, { ok: 'Continue', cancel: 'Close' }); }
       // If a saved copy from the rider's other devices turns up, the choice is asked at once.
       if (!(await getSetting<string | null>(DEVICE_CHOICE, null))) await setSetting(DEVICES_ASK, true);
+      dropSetup();
+      toastAfterReload({ ok: true, text: restoreDone(back) });
       notify();
       location.hash = '/today';
       location.reload();
@@ -197,7 +205,7 @@ export function Onboarding() {
   async function joinDevices() {
     if (!backup) return;
     setBusy(true);
-    try { await restoreBackup(backup.text, 'device'); await setSetting(DEVICE_CHOICE, 'sync'); notify(); location.hash = '/today'; location.reload(); }
+    try { await restoreBackup(backup.text, 'device'); await setSetting(DEVICE_CHOICE, 'sync'); dropSetup(); notify(); location.hash = '/today'; location.reload(); }
     catch (x) { setErr((x as Error).message); setBusy(false); }
   }
   /** This device keeps its own data: it never reads or writes the saved copy. */
@@ -224,7 +232,8 @@ export function Onboarding() {
     // What the rider corrected on this screen, or said they do not know, is their answer: the same figures are not offered again.
     if (found) await settleNumbers(found, numberDiffs(prof, found).map((d) => d.key));
     // The app's start-up ran before there was a rider: what it sets up for one (the threshold histories) is set up now.
-    if (!found) await ensureHistories();
+    if (!found) await ensureHistories(true);
+    dropSetup();
     notify();
     // Where the first screen's option said it would go next (Garmin's page, Apple Health's, the folder, files), else Today.
     let after: string | null = null;

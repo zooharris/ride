@@ -102,6 +102,11 @@ test('build a strength workout: chips, details, a repeat, the list at a spot; sa
   // It is on today's calendar: do it, and correct the record.
   await page.getByRole('link', { name: /Journey legs/ }).first().click();
   await expect(page).toHaveURL(/#\/workout\//);
+  // Nothing is rated for the rider: Mark done says what is missing until they have said how hard it was.
+  await expect(page.locator('.chips .chip.on')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Mark done' }).first().click();
+  await expect(page.getByText('Choose how hard it was, from 1 to 10, then press Mark done.')).toBeVisible();
+  await page.locator('.chips').getByRole('button', { name: '6', exact: true }).click();
   await page.getByRole('button', { name: 'Mark done' }).first().click();
   await page.getByRole('button', { name: /^Edit$|Add what you did/ }).first().click();
   await expect(page.locator('.done-edit')).toHaveCount(3);

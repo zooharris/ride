@@ -23,7 +23,7 @@ import { fitAxisLabels } from '../axisLabels';
 import { dayNumbers } from '../screens/Progress';
 import { ChartShell, Kv, Legend, Pill, Scope, type Rule, type Series } from './Scope';
 import { SOURCE_CHANGED, SOURCE_MARK, sourceChangedWords } from '../../engine/sourceMarks';
-import { C, HZC, KIND_C, KIND_NAME, ZC, type Kind } from './look';
+import { C, ZC, KIND_C, KIND_NAME, type Kind } from './look';
 import { KIND_MINUTES, KIND_SHARE, dayKindName, sessionKind } from '../../engine/labMore';
 import { BIN_N, BIN_W, RUN_SMOOTH, hrAtPower, sumBins, sumPh } from '../../engine/rideDetail';
 import { ZoneCheck } from './ZoneCheck';
@@ -73,7 +73,7 @@ function ZonesPage({ L }: { L: LabData }) {
   const ladder = basis === 'power' ? ridePowerZones(L.profile) : basis === 'hr' ? rideHrZones(L.profile)
     : [{ n: 1, name: 'Below the first threshold', low: 0.3, high: bNow.v1 / ftp0 }, { n: 2, name: 'Between the two', low: bNow.v1 / ftp0, high: bNow.v2 / ftp0 }, { n: 3, name: 'Above the second', low: bNow.v2 / ftp0, high: Infinity }];
   const nz = Math.min(7, ladder.length);
-  const zc = basis === 'breath' ? [C.end, C.thr, C.sprint] : nz > 5 ? ZC : HZC;
+  const zc = basis === 'breath' ? [C.end, C.thr, C.sprint] : ZC;
   const zname = (z: number) => (basis === 'breath' ? ladder[z].name : `Zone ${z + 1} · ${ZONE_NAMES[z]}`);
   const [at, setAt] = useState<number | null>(null);
   // The week the measured weeks end at, kept by its date; none chosen means the newest week. It was kept as a place in
@@ -256,7 +256,7 @@ function ZonesPage({ L }: { L: LabData }) {
 
         <div class="lc-deep lc-vs">
           <div class="lc-zhead">
-            <h3 class="lc-sub">4 · What made up this time <em>{chosenLabel}</em></h3>
+            <h3 class="lc-sub">{hasPower ? 4 : 3} · What made up this time <em>{chosenLabel}</em></h3>
             <div class="seg lc-seg zn-zones" role="radiogroup" aria-label="Zone">{Array.from({ length: nz }, (_, z) => <button key={z} role="radio" aria-checked={zs === z} class={zs === z ? 'on' : ''} onClick={() => setZsel(z)}><i class="sc-key" style={`background:${zc[z]}`} />{basis === 'breath' ? ladder[z].name : `Zone ${z + 1}`}</button>)}</div>
           </div>
           <div class="zn-cards">

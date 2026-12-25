@@ -72,7 +72,7 @@ async function standing(p: Profile, day: string): Promise<BeforeTest> {
  */
 export async function takeFromTest(r: TestResult, t: Take, testDay?: string): Promise<{ ok: boolean; text: string; result: TestResult } | undefined> {
   const practice = practiceTest(r);
-  if (practice && !await ask(practiceAsk(FOLLOWS[t.what]))) return undefined;
+  if (practice && !await ask(practiceAsk(FOLLOWS[t.what]), { ok: 'Use them' })) return undefined;
   const day = testDay ?? today(), was = await riderProfile();
   const before = r.before ?? (was ? await standing(was, day) : undefined);
   const test = { name: testNameOf(r), day: testDay };

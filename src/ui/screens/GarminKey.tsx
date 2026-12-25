@@ -66,7 +66,7 @@ export function GarminKey() {
     else window.prompt(`Copy the ${what.toLowerCase()}:`, text);
   };
   const forget = async () => {
-    if (!await ask('Disconnect Garmin on this device?\n\nThe key is removed from this app; everything already fetched stays. Garmin will not show it again: unless you have it somewhere else, you would have to make a new one in Garmin Connect.')) return;
+    if (!await ask('Disconnect Garmin on this device?\n\nThe key is removed from this app; everything already fetched stays. Garmin will not show it again: unless you have it somewhere else, you would have to make a new one in Garmin Connect.', { ok: 'Disconnect' })) return;
     if (app) { await appKey.forget(); await setGarminOn(false); await garminKeyChanged(); }
     await db.settings.delete(GARMIN_KEY_SETTING);
     setSaved(null); setShown(false); setSteps([]);

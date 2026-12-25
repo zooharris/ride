@@ -73,7 +73,7 @@ export function PedalMap({ cps, ftp, zoneOf, onRead }: { cps: Array<Array<[numbe
         {Array.from({ length: Math.floor(pHi / 100) + 1 }, (_, i) => i * 100).map((v) => <text key={v} class="sc-num" x={padL - 6} y={Y(v) + 3.5} text-anchor="end">{v}{v === 0 ? ' W' : ''}</text>)}
         {at != null && (() => { const r = Math.floor(at / CAD_N), c = at % CAD_N - c0; return <rect x={padL + c * cw} y={top + ph - (r + 1) * rh} width={cw} height={rh} fill="none" stroke={C.white} stroke-width="1.5" />; })()}
       </svg>
-      <div class="sc-legend"><span>Seldom</span><span style={`display:inline-block;width:120px;height:10px;border-radius:5px;background:linear-gradient(90deg, ${RAMP.join(',')})`} /><span>Often</span><span>· {hm(total / 3600)} of pedalling</span></div>
+      <div class="sc-legend"><span>Seldom</span><span style={`display:inline-block;width:120px;height:10px;border-radius:5px;background:linear-gradient(90deg, ${RAMP.join(',')})`} /><span>Often</span><span>· {hm(total / 3600)} of pedaling</span></div>
     </div>
   );
 }

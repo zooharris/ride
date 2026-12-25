@@ -22,12 +22,12 @@ const L = (v: number) => Math.round(v);
 
 /**
  * A step's breathing target in words for the Garmin's step text. Written without "%" or units Intervals.icu would
- * read as a target or a length ("litres a minute", "percent"), so the line's own target stays the only one.
+ * read as a target or a length ("liters a minute", "percent"), so the line's own target stays the only one.
  */
 export function breathStepText(step: WorkoutStep, p: Profile): string | undefined {
   const b = stepBreath(step, p);
   if (!b) return undefined;
-  return b.ceiling ? `breathing under ${L(b.hi)} litres a minute` : `breathing ${L(b.lo)} to ${L(b.hi)} litres a minute`;
+  return b.ceiling ? `breathing under ${L(b.hi)} liters a minute` : `breathing ${L(b.lo)} to ${L(b.hi)} liters a minute`;
 }
 
 /** The ride with each step's breathing target added to its text, for a rider with zones on a ride that works by breathing. */

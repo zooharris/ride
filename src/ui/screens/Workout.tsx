@@ -30,8 +30,8 @@ import { paceHint, timeWords } from '../../engine/run';
 import { bandBpm, bandKeyOf, bandZoneWords, capFirst, hasNoFloor, recoveryBand, stepBand, walkBand, walkZoneWords } from '../../engine/foot';
 import { KIND_LABEL, KindDot } from './Plan';
 import { AddToDate } from './Library';
-import { getPlans, removePlanned, sendPlanned } from '../planService';
-import { ChangeSheet, moveSession } from '../ChangeSheet';
+import { getPlans, sendPlanned } from '../planService';
+import { ChangeSheet, moveSession, removeSession } from '../ChangeSheet';
 import { reasonFor } from '../../engine/rideReason';
 import { toast } from '../Toast';
 import { Empty } from '../PageHead';
@@ -102,7 +102,7 @@ export function WorkoutScreen({ data, id, params }: { data: AppData; id: string;
   const changeButtons = plannedEntry && plannedEntry.status !== 'completed' && <><button class="btn sm" style="margin-left:6px" onClick={() => setChange('menu')}>Move</button><button class="btn sm" style="margin-left:6px" onClick={() => setChange('replace')}>Replace</button></>;
   const canDownload = workoutExportable(w).ok;
   const downloadSheet = downloading && <DownloadWorkout w={w} entry={plannedEntry} profile={profile} plans={plans} onClose={() => setDownloading(false)} />;
-  if (w.kind !== 'ride') return <><SessionScreen w={w} backHref={backHref} planned={plannedEntry} recording={recording} history={doneHistory(data.planned, data.edits)} units={units} milesOn={milesOn} basis={data.profile?.basis ?? 'power'} maxHr={data.profile?.maxHr ?? 0} lthr={data.profile?.lthr ?? 0} hr={data.profile ?? undefined} thresholdPace={data.profile?.thresholdPaceSec} changeButtons={changeButtons} changeSheet={changeSheet} onRemove={plannedEntry ? async () => { if (await removePlanned(plannedEntry.id, data.mine)) goBack(backHref); } : undefined} onDownload={canDownload ? () => setDownloading(true) : undefined} />{downloadSheet}</>;
+  if (w.kind !== 'ride') return <><SessionScreen w={w} backHref={backHref} planned={plannedEntry} recording={recording} history={doneHistory(data.planned, data.edits)} units={units} milesOn={milesOn} basis={data.profile?.basis ?? 'power'} maxHr={data.profile?.maxHr ?? 0} lthr={data.profile?.lthr ?? 0} hr={data.profile ?? undefined} thresholdPace={data.profile?.thresholdPaceSec} changeButtons={changeButtons} changeSheet={changeSheet} onRemove={plannedEntry ? async () => { if (await removeSession(data, plannedEntry)) goBack(backHref); } : undefined} onDownload={canDownload ? () => setDownloading(true) : undefined} />{downloadSheet}</>;
   // The version its day is ridden in, until the rider looks at the other (Build 2). The Ramp Test is as the player lays it out
   // for this rider: one length, load and intensity in both (24 Dec 2026).
   const where: Where = look ?? whereFor(plannedEntry, w, plans);
@@ -155,7 +155,7 @@ export function WorkoutScreen({ data, id, params }: { data: AppData; id: string;
       </div>
       {w.trainerOnly && <p class="faint small" style="margin-top:-8px;margin-bottom:14px">Ridden on the trainer in {APP_SHORT_NAME}, not sent to your devices: {trainerOnlyWhy(w)}{outdoorDay ? ' Your plan has you outdoors on this day, and this ride needs the trainer.' : ''}{playerOffered() ? '' : ` ${TRAINER_ONLY_ELSEWHERE}`}</p>}
       {plannedEntry && (<>
-        <p class="faint small" style="margin-top:-8px;margin-bottom:14px">Planned for {fmtDate(plannedEntry.date)}{plannedEntry.note ? ` · ${plannedEntry.note}` : ''}.{plannedEntry.status !== 'completed' && !w.trainerOnly && <span style="display:block;margin:8px 0"><SendButton w={w} entry={plannedEntry} profile={profile} plans={plans} /></span>}<span style="display:block;margin:8px 0 0 -6px">{changeButtons}{plannedEntry.status !== 'completed' && canDownload && <button class="btn sm" style="margin-left:6px" onClick={() => setDownloading(true)}>Download workout file</button>} <button class="btn sm quiet" onClick={async () => { if (await removePlanned(plannedEntry.id, data.mine)) goBack(backHref); }}>Remove from the calendar</button></span></p>
+        <p class="faint small" style="margin-top:-8px;margin-bottom:14px">Planned for {fmtDate(plannedEntry.date)}{plannedEntry.note ? ` · ${plannedEntry.note}` : ''}.{plannedEntry.status !== 'completed' && !w.trainerOnly && <span style="display:block;margin:8px 0"><SendButton w={w} entry={plannedEntry} profile={profile} plans={plans} /></span>}<span style="display:block;margin:8px 0 0 -6px">{changeButtons}{plannedEntry.status !== 'completed' && canDownload && <button class="btn sm" style="margin-left:6px" onClick={() => setDownloading(true)}>Download workout file</button>} <button class="btn sm quiet" onClick={async () => { if (await removeSession(data, plannedEntry)) goBack(backHref); }}>Remove from the calendar</button></span></p>
         {plannedEntry.status === 'sent' && !w.trainerOnly && <div style="margin:-8px 0 14px"><AfterSend entry={plannedEntry} /></div>}
         {reasonFor(plannedEntry, w) && <p style="margin:-6px 0 14px;font-size:15px"><b>Why it’s on your plan:</b> {reasonFor(plannedEntry, w)}</p>}
       </>)}

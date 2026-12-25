@@ -72,7 +72,7 @@ function fullScreen() {
 }
 
 async function askEnd() {
-  if (!await ask('End the ride?\n\nYou\'ll see your summary next, where you save it.')) return;
+  if (!await ask('End the ride?\n\nYou\'ll see your summary next, where you save it.', { ok: 'End the ride', cancel: 'Keep riding' })) return;
   await endRide();
 }
 
@@ -1267,7 +1267,7 @@ export function RideDone({ rec, workout, planned, timeline, profile, recovered, 
         </section>
   );
   const discard = async () => {
-    if (!await ask('Discard this ride?\n\nIt won\'t be saved anywhere.')) return;
+    if (!await ask('Discard this ride?\n\nIt won\'t be saved anywhere.', { ok: 'Discard', cancel: 'Keep the ride' })) return;
     // Saved meanwhile by the app itself (it saves a waiting ride when it comes back to the front): it is in the record now.
     const now = await getRecording(rec.id);
     if (now?.localId || now?.activityId) { setState('saved'); setSaid('Your ride was saved while this page was open. To remove it, open it in Activities and delete it there.'); return; }
@@ -1395,7 +1395,7 @@ export function RideDone({ rec, workout, planned, timeline, profile, recovered, 
           {headBlock}
           {figCard}
           {rideChart}
-          <div class={`rcpad-two rcpad-detail${test || !cueLines.length ? ' one' : ''}`}>
+          <div class={`rcpad-two rcpad-detail${test || !cueLines.length ? ' one' : ''}${test ? ' fits' : ''}`}>
             {test ? <div class="rd-card rc-eff"><TestResults result={test} profile={profile} onChange={changeTest} /></div> : <>
               <div class="rd-card rc-eff">{efforts}{finding}</div>
               {cueLines.length > 0 && <div class="rd-card rc-cues">

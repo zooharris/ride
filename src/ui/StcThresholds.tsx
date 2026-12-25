@@ -90,7 +90,7 @@ export function ZonesFromAndHold({ profile, z, onChanged }: { profile: Profile; 
   const pick = async (which: 'v' | 'r') => {
     if (which === 'v' ? onV : onR) return;
     const w = which === 'v' ? z.verified.ftp : z.ramp!;
-    if (!await ask(`Set your zones from your ${which === 'v' ? 'verified' : 'ramp-test'} FTP, ${w} W?\n\nIt becomes your FTP: your power zones, every ride’s targets, and the load of rides from today on follow it.${zonesFollowFtp(profile) ? '' : ' Your zones are set in watts, so the zones themselves stay as they are.'}`)) return;
+    if (!await ask(`Set your zones from your ${which === 'v' ? 'verified' : 'ramp-test'} FTP, ${w} W?\n\nIt becomes your FTP: your power zones, every ride’s targets, and the load of rides from today on follow it.${zonesFollowFtp(profile) ? '' : ' Your zones are set in watts, so the zones themselves stay as they are.'}`, { ok: 'Set zones' })) return;
     setBusy(true);
     toast(await (which === 'v' ? takeVerified(z.verified) : takeRampFtp(w)));
     onChanged();
@@ -173,7 +173,7 @@ export function StcHistoryPanel({ history, onChanged }: { history: StcHistory; o
   const list = stcNewest(history);
   if (!list.length) return null;
   const remove = async (e: StcEntry) => {
-    if (!await ask(`Remove the STC of ${kj(e.value)} kJ from ${short(e.from)}?\n\n${list.length === 1 ? 'You then have no STC until you take the test again, and rides no longer show Peak STC use.' : 'The one before it is then used.'} Your FTP stays as it is.`)) return;
+    if (!await ask(`Remove the STC of ${kj(e.value)} kJ from ${short(e.from)}?\n\n${list.length === 1 ? 'You then have no STC until you take the test again, and rides no longer show Peak STC use.' : 'The one before it is then used.'} Your FTP stays as it is.`, { ok: 'Remove' })) return;
     await removeStc(e.from);
     toast({ ok: true, text: 'Removed.' });
     onChanged();

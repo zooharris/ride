@@ -2,7 +2,7 @@ import { shownLoad } from '../../player/shown';
 import { RowLines } from '../RowLines';
 import { fullNameTip } from '../glossary';
 import { metricNames, midSentence } from '../../engine/metrics';
-import { useEffect, useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import { How } from '../lab/Scope';
 import type { AppData } from '../store';
 import { findWorkout, sessionHref, setCurrentEquipment } from '../store';
@@ -25,14 +25,14 @@ import { FitnessChart } from '../FitnessChart';
 import { projectFitness } from '../week';
 import { StatusMark, StatusPill, statusOf } from '../StatusMark';
 import { Empty, PageHead } from '../PageHead';
-import { go } from '../router';
+import { go, leaveFreely } from '../router';
 import { toast } from '../Toast';
 import { KIND_LABEL, KindDot, ReplanView, sayCanceled } from './Plan';
 import { useRecommended } from '../useRecommended';
 import { acceptRecommended } from '../judgeService';
 import { AwayFields, GOAL_KIND_LABEL, GoalFields, WeekFields } from '../PlanForm';
 import { NameSheet } from '../NameSheet';
-import { ask } from '../ask';
+import { ask, useUnsaved } from '../ask';
 
 const statusOfPlan = (p: ActivePlan) => { const t = today(); return p.goalDate < t ? 'finished' : p.start > t ? 'upcoming' : 'current'; };
 const goalLine = (p: ActivePlan) => p.goal.kind === 'event' ? `${p.goal.name || 'Event'} on ${fmtDate(p.goal.date, { month: 'long', day: 'numeric' })}` : GOAL_KIND_LABEL[p.goal.kind];
@@ -84,7 +84,7 @@ export function PlanPage({ data, id, editing }: { data: AppData; id: string; edi
   }
   async function cancel() {
     const pending = sessions.filter((x) => x.date >= today() && x.status !== 'completed').length;
-    if (!await ask(`Cancel “${plan!.name}”? ${pending} planned session${pending === 1 ? '' : 's'} from today onward will be removed from the calendar${sessions.some((x) => x.icuEventId && x.status !== 'completed') ? ', from Intervals.icu and from your devices' : ''}. Sessions already done, and anything you added by hand, are kept.`)) return;
+    if (!await ask(`Cancel “${plan!.name}”? ${pending} planned session${pending === 1 ? '' : 's'} from today onward will be removed from the calendar${sessions.some((x) => x.icuEventId && x.status !== 'completed') ? ', from Intervals.icu and from your devices' : ''}. Sessions already done, and anything you added by hand, are kept.`, { ok: 'Cancel the plan', cancel: 'Keep the plan' })) return;
     setBusy(true);
     try { sayCanceled(plan!.name, await cancelPlan(data, plan!.id)); go('plan'); } finally { setBusy(false); }
   }
@@ -245,6 +245,10 @@ function EditPlan({ data, plan }: { data: AppData; plan: ActivePlan }) {
   const [busy, setBusyDoing] = useState<false | 'save' | 'preview'>(false);
   const setBusy = (b: boolean, what: 'save' | 'preview' = 'save') => setBusyDoing(b ? what : false);
 
+  const shown = JSON.stringify([goal, av, masters, away, endDate, startDate]);
+  const opened = useRef(shown);
+  useUnsaved(shown !== opened.current);
+
   // Any edit makes an earlier preview stale.
   useEffect(() => { setPreview(null); }, [goal, av, masters, away, endDate, startDate]);
 
@@ -282,6 +286,7 @@ function EditPlan({ data, plan }: { data: AppData; plan: ActivePlan }) {
     setCurrentEquipment(av.equipment);   // the Library builds sessions for this equipment
     const sent = garminCount(accepted);
     toast({ ok: true, text: `${accepted.length ? `Plan saved; ${accepted.length} change${accepted.length === 1 ? '' : 's'} made on the calendar.` : 'Plan settings saved; the calendar is unchanged.'}${sent ? ` ${sent} changed session${sent === 1 ? ' was' : 's were'} already sent: send the week again from the calendar.` : ''}${stay.length ? ` ${stayWords(stay)}` : ''}` });
+    leaveFreely();
     go(`plan/${plan.id}`);
   }
 

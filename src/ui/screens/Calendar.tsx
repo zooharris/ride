@@ -10,6 +10,7 @@ import { MonthGrid, monthOf, shiftMonth } from '../MonthGrid';
 import { STATUS_WORD, StatusMark, StatusPill, statusOf } from '../StatusMark';
 import { KIND_COLOR } from './Plan';
 import { ZONE_VAR } from '../Profile';
+import { MonthName } from '../monthName';
 import type { AppData } from '../store';
 import { alreadyText, findWorkout, scheduleWorkout, sessionHref } from '../store';
 import { WorkoutProfile } from '../Profile';
@@ -124,7 +125,7 @@ export function Calendar({ data, params }: { data: AppData; params?: URLSearchPa
             const event = eventOn(planDays, d);
             return (
               <>
-                {event && <a class="month-item" href={`#/plan/${event.id}`} title={`${eventName(event)} · the event of your plan`} style="--c:var(--today)"><span class="mi-top"><span class="mi-name"><b>{eventName(event)}</b></span></span><span>Event</span></a>}
+                {event && <a class="month-item" href={`#/plan/${event.id}`} title={`${eventName(event)} · the event of your plan`} style="--c:var(--today)"><span class="mi-top"><span class="mi-name"><b><MonthName name={eventName(event)} /></b></span></span><span>Event</span></a>}
                 {rides.length === 0 && restBefore(planDays, data.planned, d) && <span class="faint small">Rest</span>}
                 {changeable.length > 0 && <button class="month-more" title="Move, replace or remove" aria-label={`Move, replace or remove ${fmtDate(d)}'s session${changeable.length > 1 ? 's' : ''}`} onClick={() => (changeable.length === 1 ? setChanging(changeable[0]) : setChoosing(d))}><Icon.more size={14} /></button>}
                 {plans.map((p) => {
@@ -138,7 +139,7 @@ export function Calendar({ data, params }: { data: AppData; params?: URLSearchPa
                     : null;
                   return (
                     <a class={`month-item ${p.status} k-${w.kind}${pic ? ' has-pic' : ''}${movable(p) ? ' movable' : ''}${dnd.dragging === p.id ? ' drag-src' : ''}`} key={p.id} {...(movable(p) ? dnd.source(p.id, d, w.name) : {})} href={sessionHref(p, w.id, 'calendar', d, data.rides)} title={`${w.name} · ${STATUS_WORD[statusOf(p.status)]}${p.plannedFor ? ` · planned for ${shortDay(p.plannedFor)}` : ''}`} style={`--c:${colour}`}>
-                      <span class="mi-top"><StatusMark status={statusOf(p.status)} size={11} />{w.kind !== 'ride' && <KindDot kind={w.kind} />}<span class="mi-name">{shortName(w.name)}</span></span>
+                      <span class="mi-top"><StatusMark status={statusOf(p.status)} size={11} />{w.kind !== 'ride' && <KindDot kind={w.kind} />}<span class="mi-name"><MonthName name={shortName(w.name)} /></span></span>
                       {pic && <span class="mi-pic">{pic}</span>}
                     </a>
                   );
@@ -254,7 +255,7 @@ export function MonthDone({ r, data, title }: { r: Ride; data: AppData; title: s
   const kind = r.sport === 'other' ? 'ride' : r.sport;
   return (
     <a class={`month-item completed k-${r.sport} has-pic`} href={`#/rides/${r.id}`} title={title} style={`--c:${KIND_COLOR[kind]}`}>
-      <span class="mi-top"><StatusMark status="done" size={11} />{kind !== 'ride' && <KindDot kind={kind} />}<span class="mi-name">{shortName(w?.name ?? r.name)}</span></span>
+      <span class="mi-top"><StatusMark status="done" size={11} />{kind !== 'ride' && <KindDot kind={kind} />}<span class="mi-name"><MonthName name={shortName(w?.name ?? r.name)} /></span></span>
       <span class="mi-pic"><ActivityPicture ride={r} w={w} profile={data.profile!} height={56} /></span>
     </a>
   );

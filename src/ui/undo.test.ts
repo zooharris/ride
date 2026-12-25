@@ -2,7 +2,8 @@ import 'fake-indexeddb/auto';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { db } from '../data/db';
 import { LIBRARY } from '../library/workouts';
-import { movePlanned, putBack, replacePlanned, undoable } from './planService';
+import { movePlanned, pruneOrphanWorkouts, putBack, removePlanned, replacePlanned, undoable, undoRemoval } from './planService';
+import { localDoc, mergeRemote } from '../data/devicesync';
 import type { PlannedWorkout } from '../engine/types';
 
 /** Undo after a move or a replacement (fault 53, 24 Dec 2026): the session is exactly as it was, or Undo is not offered. */
@@ -52,5 +53,35 @@ describe('Undo on the calendar', () => {
     await db.planned.update('s1', { status: 'completed' });
     expect(await putBack(before, 'moved')).toBe(false);
     expect((await db.planned.get('s1'))?.date).toBe('2099-01-02');
+  });
+  it('a removal is taken back with the workout the plan had made, and stays back when another device heard of the deletion', async () => {
+    const w = { ...b, id: 'gen-1', source: 'generated' as const };
+    await db.workouts.put(w);
+    await db.planned.put(entry({ workoutId: 'gen-1' }));
+    const before = (await db.planned.get('s1'))!;
+    expect(await removePlanned('s1', [w])).toBe(true);
+    await new Promise((d) => setTimeout(d, 20));
+    expect(await db.planned.get('s1')).toBeUndefined();
+    const heard = await localDoc();
+    expect(heard.tombstones.map((t) => t.id)).toContain('planned:s1');
+    await pruneOrphanWorkouts();
+    expect(await undoRemoval(before, w)).toBe(true);
+    const back = (await db.planned.get('s1')) as PlannedWorkout & { restoredAt?: string };
+    expect(bare({ ...back, restoredAt: undefined } as PlannedWorkout)).toEqual(bare(before));
+    expect(await db.workouts.get('gen-1')).toBeTruthy();
+    await mergeRemote(heard);
+    expect(await db.planned.get('s1')).toBeTruthy();
+    expect(await db.workouts.get('gen-1')).toBeTruthy();
+    expect(await undoRemoval(before, w)).toBe(false);
+  });
+  it('a removal of a session that had been sent is taken back, and it waits to be sent again; a done one is done again', async () => {
+    for (const [o, status] of [[{ status: 'sent', icuEventId: 5 }, 'planned'], [{ status: 'completed', activityId: 'r1' }, 'completed']] as const) {
+      const before = entry(o as never);
+      await db.planned.put(before); await removePlanned('s1', []); await new Promise((d) => setTimeout(d, 20));
+      expect(await undoRemoval(before)).toBe(true);
+      const back = (await db.planned.get('s1'))!;
+      expect([back.status, back.icuEventId, back.activityId]).toEqual([status, undefined, (o as never as { activityId?: string }).activityId]);
+      await db.planned.clear();
+    }
   });
 });

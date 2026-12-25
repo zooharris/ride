@@ -259,7 +259,7 @@ export function sourceWords(e: Pick<ThresholdEntry, 'source' | 'note'>, app = 'A
     case 'device': return 'from your device';
     case 'after': return 'as before the stretch that took your device’s figure';
     case 'start': return 'your setting when this list began';
-    default: return 'typed by you';
+    default: return 'entered by you';
   }
 }
 
@@ -271,7 +271,7 @@ export function usedWords(u: Used, unit: 'W' | 'bpm', today: string, app = 'Anto
     case 'you': return `${v} · set by you for this ${what}`;
     case 'device': return `${v} · your device's setting that day`;
     case 'device-before': return `${v} · your device's setting that day (older than ${app}'s history)`;
-    case 'history': { const e = u.why.entry; const how = fromPractice(e) ? FROM_PRACTICE : e.source === 'stc' ? 'verified by your STC test' : e.source === 'test' ? (e.note ?? 'a test') : e.source === 'typed' ? 'typed by you' : sourceWords(e, app); return `${v} · ${app}'s history (${how}, ${dayWords(e.from, today)})`; }
+    case 'history': { const e = u.why.entry; const how = fromPractice(e) ? FROM_PRACTICE : e.source === 'stc' ? 'verified by your STC test' : e.source === 'test' ? (e.note ?? 'a test') : sourceWords(e, app); return `${v} · ${app}'s history (${how}, ${dayWords(e.from, today)})`; }
     case 'first': return `${v} · ${app}'s history: its first entry (${dayWords(u.why.entry.from, today)}), as this ${what} is older`;
     default: return `${v} · your setting now`;
   }

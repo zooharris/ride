@@ -55,7 +55,7 @@ export function IntervalsPage() {
     } finally { setBusy(false); }
   }
   async function disconnect() {
-    if (!await ask('Disconnect Intervals.icu?\n\nThe athlete ID and API key are removed from this device and syncing stops until you connect again. Your activities, calendar and plans stay as they are here.')) return;
+    if (!await ask('Disconnect Intervals.icu?\n\nThe athlete ID and API key are removed from this device and syncing stops until you connect again. Your activities, calendar and plans stay as they are here.', { ok: 'Disconnect' })) return;
     await setSetting('intervals', null);
     setConnected(false);
     await db.sync.clear();

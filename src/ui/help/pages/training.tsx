@@ -644,7 +644,7 @@ export const TRAINING_PAGES: Article[] = [
           ['Remove from the calendar', 'The session is taken off after you confirm.'],
         ]} />
         <Sec>Drag a session with a mouse</Sec>
-        <p>In the month or the list, drag the session to another day. The day is outlined in green when it can take the session. Days that have passed cannot. Press Esc to stop without moving it. On a phone, use <b>⋯</b>. On a planned ride’s own page, <b>Ride today</b> and <b>Tomorrow</b> move it too. After you move or replace a session, a message offers <b>Undo</b> for a few seconds.</p>
+        <p>In the month or the list, drag the session to another day. The day is outlined in green when it can take the session. Days that have passed cannot. Press Esc to stop without moving it. On a phone, use <b>⋯</b>. On a planned ride’s own page, <b>Ride today</b> and <b>Tomorrow</b> move it too. After you move, replace or remove a session, a message offers <b>Undo</b> for a few seconds.</p>
       </>
     ),
   }),

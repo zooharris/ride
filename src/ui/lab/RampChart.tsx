@@ -13,7 +13,7 @@ import { rampSeries, valueAt, whenBreathing, whenReached, type RampSeries } from
 import { ladderTops, rideHrZones, ridePowerZones } from '../../engine/zones';
 import { cachedRecording, recordingOf } from '../../sync/ownService';
 import { useWidth } from '../useWidth';
-import { HZC, ZC } from './look';
+import { ZC } from './look';
 import type { LabData } from './useLab';
 import { BAND_BAR } from './ZoneBands';
 import { longDay, short, shortIn } from './util';
@@ -70,7 +70,7 @@ export function RampChart({ L, onNone }: { L: LabData; onNone?: () => void }) {
   const marks = [m1, m2].filter((m): m is Mark => !!m);
   const valOf = (m?: Mark) => (m ? (basis === 'power' ? m.watts : m.hr) : undefined);
   const ladder = basis === 'power' ? ridePowerZones(L.profile) : rideHrZones(L.profile), thr = basis === 'power' ? ftp : lthr;
-  const now = ladderTops(ladder, thr), colors = basis === 'power' ? ZC : HZC;
+  const now = ladderTops(ladder, thr), colors = ZC;
   const fromTest = thr > 0 ? suggestTops(now, valOf(m1), valOf(m2)) : undefined;
   const fromRides = thr > 0 ? suggestTops(now, basis === 'power' ? rides.w1 : rides.h1, basis === 'power' ? rides.w2 : rides.h2) : undefined;
   const bars: Array<{ name: string; sub: string; tops?: number[]; why?: string }> = [

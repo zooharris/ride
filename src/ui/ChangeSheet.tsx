@@ -8,11 +8,12 @@ import { WorkoutProfile } from './Profile';
 import { clock, forTrainerOnly } from '../engine/workout';
 import { planSays, plansNow } from '../library/sendWhere';
 import { today } from '../engine/load';
+import { db } from '../data/db';
 import { fmtDate, quickMoveDays, quickMoveLabel } from './derived';
 import { PURPOSE_LABEL, tagsOf } from '../library/tags';
 import type { PlannedWorkout, Workout } from '../engine/types';
 import { KIND_LABEL, KindDot } from './screens/Plan';
-import { movePlanned, pruneOrphanWorkouts, putBack, removePlanned, replacePlanned, undoable } from './planService';
+import { movePlanned, pruneOrphanWorkouts, putBack, removePlanned, replacePlanned, undoable, undoRemoval } from './planService';
 import { toast } from './Toast';
 import { applyFilters, FilterBar, SortLine, useFilters } from './LibraryFilters';
 import { useMine } from './favorites';
@@ -39,6 +40,15 @@ export async function moveSession(data: AppData, p: PlannedWorkout, date: string
 const undoAction = (before: PlannedWorkout, changed: 'moved' | 'replaced') => undoable(before, changed)
   ? { label: 'Undo', run: async () => { toast(await putBack(before, changed) ? { ok: true, text: before.icuEventId || before.status === 'sent' ? 'Undone. Send it again when you are ready.' : 'Undone.' } : { ok: false, text: 'Not undone: this session has changed since.' }); } }
   : undefined;
+
+/** Take a session off the calendar, once the rider has said yes, and say so with Undo. Returns false when they said no. */
+export async function removeSession(data: AppData, p: PlannedWorkout): Promise<boolean> {
+  const w = findWorkout(data.mine, p.workoutId), name = w?.name ?? 'the session';
+  const before = (await db.planned.get(p.id)) ?? p;
+  if (!await removePlanned(p.id, data.mine)) return false;
+  toast({ ok: true, text: `Removed ${name} from ${fmtDate(p.date)}.`, action: { label: 'Undo', run: async () => { toast(await undoRemoval(before, w) ? { ok: true, text: before.icuEventId && before.status !== 'completed' ? 'Undone. Send it again when you are ready.' : 'Undone.' } : { ok: false, text: 'Not undone: this session has changed since.' }); } } });
+  return true;
+}
 
 /** Replace a session with another workout and say so. Returns false when that workout is already on that day. */
 export async function replaceSession(data: AppData, p: PlannedWorkout, nw: Workout, basis: 'power' | 'hr'): Promise<boolean> {
@@ -86,7 +96,7 @@ export function ChangeSheet({ data, planned, onClose, onDone, startWith }: {
   }
   async function remove() {
     onClose();
-    if (await removePlanned(planned.id, data.mine)) onDone?.('removed', planned);
+    if (await removeSession(data, planned)) onDone?.('removed', planned);
   }
 
   if (mode === 'replace') return <WorkoutPicker data={data} title={`Replace ${w?.name ?? 'this session'}`} onPick={replace} onClose={onClose} onBack={startWith === 'replace' ? undefined : () => setMode('menu')} startKind={w?.kind === 'other' ? 'ride' : w?.kind} replacing={planned} />;

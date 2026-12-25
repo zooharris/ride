@@ -12,14 +12,14 @@ import type { AppData } from '../store';
 import { notify, useSyncState } from '../store';
 import { db, getSetting, loadProfile, saveProfile, setSetting, riderProfile } from '../../data/db';
 import { ThresholdHistoryPanel } from '../ThresholdHistory';
-import { readQuery } from '../router';
+import { leaveFreely, readQuery } from '../router';
 import { MetricsSetting } from '../Metrics';
 import { ThresholdSummary } from '../ThresholdStatus';
 import { startChangeOver } from '../../sync/syncService';
 import { askToKeep, keepSafeState, type KeepSafe } from '../../data/keepSafe';
 import { importBatches, mergeFileCopies, undoImport, watchImport, type ImportBatch } from '../../import/importer';
 import { backupSummaryOf, downloadBackup, enterAgainWords, keptWords, restoreBackupFile, type RestoreMode } from '../../data/backup';
-import { ADDED_WORDS, backupMade } from '../../data/restoreWords';
+import { ADDED_WORDS, backupDone, backupMade, restoreDone } from '../../data/restoreWords';
 import { deviceStanding, deviceVia, type DeviceVia } from '../../data/devicesync';
 import { folderState, type FolderState } from '../../data/folderSync';
 import type { Basis, Profile } from '../../engine/types';
@@ -28,10 +28,10 @@ import { numbersToPush, pushAthleteNumbers, type IntervalsCredentials } from '..
 import { APP_NAME, APP_SHORT_NAME, COPYRIGHT } from '../../appName';
 import { applyUpdate, buildTime, checkForUpdate, updateReady } from '../update';
 import { appKind, appUpdate, inApp, MAC_DOWNLOAD, thisDevice } from '../../shell';
-import { COPIES_WORDS, internetWords, MATCHED } from '../dataWords';
+import { COPIES_WORDS, DAYS_NOTE, internetWords, MATCHED } from '../dataWords';
 import { MacUpdateLine } from '../UpdateBanner';
 import { ZONE_VAR } from '../Profile';
-import { toast } from '../Toast';
+import { toast, toastAfterReload } from '../Toast';
 import { PageHead } from '../PageHead';
 import { Icon } from '../icons';
 import { getHemisphere, getSeasonChoice, getThemeChoice, setHemisphere, setSeasonChoice, setThemeChoice, type Hemisphere, type SeasonChoice, type ThemeChoice } from '../theme';
@@ -56,7 +56,7 @@ import { numberChecks } from '../../engine/numberChecks';
 import { estimateOf, forget, isUnknown, powerOnceKnown, knownFtp, knownLthr, knownMaxHr, knownWeight, markMine, settleUnsure } from '../../engine/known';
 import type { UnsureNumber } from '../../engine/types';
 import { distUnitsOf, legacyUnits, miles, pounds, setPackUnit, weightUnitsOf } from '../../engine/units';
-import { ask } from '../ask';
+import { ask, useUnsaved } from '../ask';
 
 
 
@@ -147,8 +147,9 @@ export function Settings({ data }: { data: AppData }) {
     taken.current = now;
   }, [data.profile]);
   const dirty = bare(p) !== bare(data.profile);
+  useUnsaved(dirty);
   async function discard() {
-    if (!await ask('Discard the changes on this page?')) return;
+    if (!await ask('Discard the changes on this page?', { ok: 'Discard', cancel: 'Keep editing' })) return;
     setP(data.profile!); base.current = data.profile!; cleared.current.clear(); setMsg(null);
   }
   // The checks every box for a number has, here and at set-up (engine/numberChecks).
@@ -212,7 +213,7 @@ export function Settings({ data }: { data: AppData }) {
         : mode === 'add'
           ? `${head}Restore from it?\n\n${thisDevice().replace(/^t/, 'T')} is in step with your other devices, so nothing newer is replaced. The backup is combined with what you have now: where both hold the same thing, the newer version is kept, and what you have deleted since stays deleted. ${ADDED_WORDS}\n\nTo go back to exactly how things were in this backup instead, cancel and use "Put everything back as it was".`
           : `${head}Restore it?\n\nThe profile, settings, calendar, workouts, plans and day notes on ${thisDevice()} are replaced with the backup's, as they were then. A threshold or zone table the backup does not have stays as it is now. ${ADDED_WORDS}\n\nYour other devices are not changed.${standing === 'separate' ? '' : ` If ${thisDevice()} is later kept in step with them, the newer version of each thing is kept.`}`;
-      if (!await ask(words)) { input.value = ''; return; }
+      if (!await ask(words, { ok: mode === 'everywhere' ? 'Put everything back' : 'Restore' })) { input.value = ''; return; }
       const r = await restoreBackupFile(f, mode);
       if (mode === 'device' && !(await getSetting<string | null>('deviceChoice', null))) await setSetting('devicesAsk', true);
       notify();
@@ -220,12 +221,18 @@ export function Settings({ data }: { data: AppData }) {
       if (kept) await ask(kept, { ok: 'Continue', cancel: 'Close' });
       const again = enterAgainWords(r);
       if (again) await ask(again, { ok: 'Continue', cancel: 'Close' });
-      setMsg({ ok: true, text: mode === 'add' ? 'The backup has been combined with what you have. Reloading.' : `Restored ${plural(r.workouts, 'workout')} and ${plural(r.planned, 'planned session')}. Reloading.` });
-      // The restored record opens on Today, as it always has.
-      setTimeout(() => { location.hash = '/today'; location.reload(); }, 800);
+      // The restored record opens on Today, as it always has, and says there that the restore is finished.
+      toastAfterReload({ ok: true, text: restoreDone(r, mode === 'add') });
+      setTimeout(() => { leaveFreely(); location.hash = '/today'; location.reload(); }, 800);
     } catch (err) {
       setMsg({ ok: false, text: (err as Error).message });
     }
+  }
+
+  async function backUp(opts?: { keys?: boolean }) {
+    try { const file = await downloadBackup(opts); if (file) setMsg({ ok: true, text: backupDone(file) }); }
+    catch (e) { setMsg({ ok: false, text: `The backup was not made: ${(e as Error).message}` }); }
+    setLastBackup(await getSetting<string | null>('lastBackup', null));
   }
 
   return (
@@ -273,7 +280,7 @@ export function Settings({ data }: { data: AppData }) {
         </div>
         <div class="field" style="margin-top:14px"><label>Days you can ride</label>
           <div class="chips">{dayOrder().map((i) => <button key={i} class={`chip${p.rideDays.includes(i) ? ' on' : ''}`} onClick={() => upd('rideDays', p.rideDays.includes(i) ? p.rideDays.filter((x) => x !== i) : [...p.rideDays, i].sort())}>{DAY_SHORT[i]}</button>)}</div>
-          {!p.rideDays.length && <p class="faint small" style="margin:4px 0 0">None chosen here. A plan does not use these: it asks for your days when you make it.</p>}</div>
+          <p class="faint small" style="margin:4px 0 0">{DAYS_NOTE}</p></div>
       </section>
 
       <MetricsSetting />
@@ -360,8 +367,8 @@ export function Settings({ data }: { data: AppData }) {
       <Fold title="Backup and restore" startOpen={readQuery().get('open') === 'backup' || readQuery().get('open') === 'devices'} summary={lastBackup ? `Last file backup ${new Date(lastBackup).toLocaleDateString()}` : 'A file copy of everything'}>
         <p class="muted small" style="margin:4px 0 8px">A file copy of everything, for moving {APP_SHORT_NAME} to another device or keeping it safe: plans, calendar, workouts, settings, favorites, what the app has learned about you (such as the watts that hold each heart-rate zone), notes and efforts, ride recordings still on this device, and your whole history with each activity's original file. It is a .zip you can open to see them. Unlike what is kept in step between your devices, the file includes your API keys in plain text, so keep it where you keep passwords. <b>Back up without keys</b> leaves them out: after restoring that file on another device, you enter them again there. {lastBackup ? `Last file backup ${new Date(lastBackup).toLocaleDateString()}.` : ''}</p>
         <div class="row wrap">
-          <button class="btn" onClick={() => downloadBackup().then(() => getSetting<string | null>('lastBackup', null).then(setLastBackup))}>Back up everything</button>
-          <button class="btn" onClick={() => downloadBackup({ keys: false }).then(() => getSetting<string | null>('lastBackup', null).then(setLastBackup))}>Back up without keys</button>
+          <button class="btn" onClick={() => backUp()}>Back up everything</button>
+          <button class="btn" onClick={() => backUp({ keys: false })}>Back up without keys</button>
           <label class="btn" style="position:relative;overflow:hidden">Restore from a backup<input type="file" aria-label="Restore from a backup" accept="application/zip,.zip,application/json,.json" style="position:absolute;inset:0;opacity:0;cursor:pointer" onChange={(e) => restore(e)} /></label>
         </div>
         <p class="muted small" style="margin:8px 0 0">{(via === 'folder' ? !!folder.joined : connected && standing === 'sync')
@@ -599,7 +606,7 @@ function ImportsList() {
   if (!list.length) return null;
   const words = (b: ImportBatch) => [b.rides.length ? `${b.rides.length} ${b.rides.length === 1 ? 'activity' : 'activities'}` : '', b.wellness.length ? `${b.wellness.length} ${b.wellness.length === 1 ? 'day' : 'days'} of wellness` : ''].filter(Boolean).join(' and ');
   const undo = async (b: ImportBatch) => {
-    if (!await ask(`Undo this?\n\nIt takes out the ${words(b)} that were added from ${b.label} on ${new Date(b.at).toLocaleDateString()}. Everything that was here before stays. This can't be reversed, though you can bring the files in again.`)) return;
+    if (!await ask(`Undo this?\n\nIt takes out the ${words(b)} that were added from ${b.label} on ${new Date(b.at).toLocaleDateString()}. Everything that was here before stays. This can't be reversed, though you can bring the files in again.`, { ok: 'Take them out' })) return;
     setBusy(true);
     try { await undoImport(b.id); notify(); } finally { setBusy(false); load(); }
   };

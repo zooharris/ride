@@ -541,6 +541,8 @@ a.eyebrow:hover, button.eyebrow:hover { color: var(--accent); }
 .btn:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .btn, .seg button, .chip { white-space: nowrap; }
 @media (max-width: 599px) { .ph-actions { width: 100%; } }
+/* Where the bar at the top is shown, its "?" is the page's (PageHead, BarHelp). */
+@media (max-width: 699px) { .ph-actions > .ph-help, .ph-actions.only-help { display: none; } }
 .icon-btn { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: var(--radius-s); border: 0; background: transparent; color: var(--ink-2); cursor: pointer; flex: 0 0 auto; }
 .icon-btn:hover { background: var(--bg-3); color: var(--ink); }
 .icon-btn.sm { width: 28px; height: 28px; }
@@ -2948,9 +2950,9 @@ body::before { content: ''; position: fixed; top: 0; left: 0; right: 0; height: 
 .pp.pad .pp-stepsline { justify-content: flex-end; flex: none; }
 .pp.pad .pp-all { display: inline; }
 .pp.pad .pp-few { display: none; }
-.pp-padsteps { flex: 1 1 0; min-height: 120px; display: flex; flex-direction: column; gap: 2px; padding-top: 8px; border-top: 1px solid var(--line); }
+.pp-padsteps { flex: 0 1 auto; min-height: 120px; display: flex; flex-direction: column; gap: 2px; padding-top: 8px; border-top: 1px solid var(--line); }
 .pp-padsteps .caption { flex: none; font-size: 10.5px; padding: 0 8px; }
-.pp-padlist { flex: 1 1 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: grid; grid-template-columns: 1fr 1fr; grid-auto-flow: column; grid-template-rows: repeat(var(--rows, 6), minmax(min-content, 1fr)); column-gap: 24px; align-items: center; font-size: 13.5px; }
+.pp-padlist { flex: 0 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: grid; grid-template-columns: 1fr 1fr; grid-auto-flow: column; grid-template-rows: repeat(var(--rows, 6), minmax(min-content, 44px)); column-gap: 24px; align-items: center; font-size: 13.5px; }
 .pp-padlist > div { display: flex; align-items: center; gap: 8px; min-width: 0; min-height: 28px; padding: 0 8px; max-height: 44px; }
 .pp-padlist i { flex: none; width: 9px; height: 9px; border-radius: 2px; }
 .pp-padlist b { min-width: 0; font-weight: 600; line-height: 1.15; }
@@ -3191,6 +3193,8 @@ body::before { content: ''; position: fixed; top: 0; left: 0; right: 0; height: 
 .rcpad-two { flex: none; display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 12px; align-items: stretch; }
 .rcpad-detail { flex: 1 1 0; min-height: 0; grid-template-rows: minmax(0, 1fr); }
 .rcpad-detail.one { grid-template-columns: minmax(0, 1fr); }
+/* A test's result is as tall as its words, and how it felt and Save follow it (25 Dec 2026: the card was stretched to the foot, a third of the screen blank). */
+.rcpad-detail.fits { flex: 0 1 auto; grid-template-rows: minmax(0, auto); }
 .rcpad .rc-eff, .rcpad .rc-cues { min-height: 0; }
 .rcpad .rc-eff .pl-h2, .rcpad .rc-cues .pl-h2, .rcpad .rc-feel .pl-h2 { font-size: 16px; }
 .rcpad .rd-table { font-size: 14px; }
@@ -3461,7 +3465,7 @@ body::before { content: ''; position: fixed; top: 0; left: 0; right: 0; height: 
 
 /* Names are shown whole (24 Dec 2026): a name too long for its line takes a second one, in lists and in the month. */
 .cal-item .t b, .ride-row-t b, .ride-row-t span { white-space: normal; overflow-wrap: anywhere; }
-.month-item .mi-name { white-space: normal; overflow-wrap: break-word; hyphens: auto; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 5; line-clamp: 5; }
+.month-item .mi-name { white-space: normal; overflow-wrap: break-word; hyphens: manual; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 5; line-clamp: 5; }
 .side-name { white-space: normal; }
 .month-item .mi-top { align-items: flex-start; }
 .month-item .mi-top > :first-child { flex: 0 0 auto; }
@@ -3471,6 +3475,16 @@ body::before { content: ''; position: fixed; top: 0; left: 0; right: 0; height: 
   .month-item .mi-top .mi-name { flex: 1 0 100%; font-size: 9px; letter-spacing: -0.02em; }
   .month-item.has-pic { border-left-width: 0; }
 }
+/* A name goes under its marks where its longest word does not fit beside them, never broken in the middle (25 Dec 2026: "Threshol / d" on an upright iPad). */
+@media (min-width: 600px) {
+  .month-item .mi-top { flex-wrap: wrap; row-gap: 2px; }
+  .month-item .mi-top .mi-name { flex: 1 1 min-content; }
+}
+/* Where a word too wide for its day divides (monthName.tsx): the narrower ones only where the days are narrower still. */
+.month-item .mi-name span { white-space: normal; overflow: visible; }
+.mi-name .mn-in { display: block; }
+.mi-name .shy { font-style: normal; }
+@media (min-width: 800px) { .mi-name .shy.narrow { display: none; } }
 /* A week of a plan just built: its pictures go under its words where the two do not fit side by side. */
 @media (max-width: 599px) {
   .plan-week { flex-wrap: wrap; gap: 8px; }

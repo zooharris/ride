@@ -2,9 +2,9 @@ import { oneLoadName } from './activityNumbers';
 import { holdsBoth, metricNames } from '../engine/metrics';
 import { rideLoad } from '../engine/metrics';
 import { useState } from 'preact/hooks';
-import type { PlannedWorkout, Ride, Workout } from '../engine/types';
+import type { PlannedWorkout, Profile, Ride, Workout } from '../engine/types';
 import { clock } from '../engine/workout';
-import { loggedTss } from '../engine/sessions';
+import { logLoad } from './handLog';
 import { buildDoneRecord, recordText } from '../engine/record';
 import { db } from '../data/db';
 import { notify } from './store';
@@ -22,7 +22,7 @@ import { ask } from './ask';
  * where the record lives. Done by hand: the record of what was done, editable,
  * with an undo.
  */
-export function SessionLog({ planned, workout, defaultMinutes, recording, units, history, miles = units === 'imperial' }: { planned: PlannedWorkout; workout: Workout; defaultMinutes: number; recording?: Ride; units: 'imperial' | 'metric'; /** Distance in miles (12 Nov 2026: separate from the weight setting `units`). */ miles?: boolean; history: PlannedWorkout[] }) {
+export function SessionLog({ planned, workout, defaultMinutes, recording, units, history, rider, miles = units === 'imperial' }: { planned: PlannedWorkout; workout: Workout; defaultMinutes: number; recording?: Ride; units: 'imperial' | 'metric'; /** Distance in miles (12 Nov 2026: separate from the weight setting `units`). */ miles?: boolean; history: PlannedWorkout[]; rider?: Profile | null }) {
   const [rpe, setRpe] = useState<number>(workout.kind === 'strength' ? 7 : workout.kind === 'walk' || workout.kind === 'run' ? 4 : 3);
   const [distance, setDistance] = useState('');   // runs: optional, in miles or km
   const [minutes, setMinutes] = useState(defaultMinutes);
@@ -32,7 +32,9 @@ export function SessionLog({ planned, workout, defaultMinutes, recording, units,
   async function done() {
     setBusy(true);
     const seconds = minutes * 60;
-    const tss = loggedTss(workout, seconds, rpe);
+    const tss = logLoad(workout, planned, seconds, rpe, rider).tss;
+    const dist = workout.kind === 'run' ? Number(distance) : 0;
+    const distanceM = dist > 0 ? Math.round(dist * (miles ? 1609.344 : 1000)) : undefined;
     const rec = buildDoneRecord(workout, minutes);
     let note = 'Marked done.';
     let manual: string | undefined;
@@ -40,15 +42,14 @@ export function SessionLog({ planned, workout, defaultMinutes, recording, units,
       const c = await credentials();
       if (c) {
         const type = workout.kind === 'walk' ? 'Walk' : workout.kind === 'run' ? 'Run' : workout.kind === 'strength' ? 'WeightTraining' : workout.kind === 'mobility' ? 'Yoga' : 'Ride';
-        const dist = workout.kind === 'run' ? Number(distance) : 0;
         const description = rec ? recordText(workout.name, rec, rpe, units) : workout.purpose;
-        manual = await createManualActivity(c, { date: planned.date, name: workout.name, type, seconds, tss, rpe, description, distanceM: dist > 0 ? Math.round(dist * (miles ? 1609.344 : 1000)) : undefined }) || undefined;
+        manual = await createManualActivity(c, { date: planned.date, name: workout.name, type, seconds, tss, rpe, description, distanceM }) || undefined;
         if (manual) note = 'Marked done and recorded on Intervals.icu.';
       }
     } catch (e) {
       note = `Marked done here; Intervals.icu did not take the record (${(e as Error).message}).`;
     }
-    await db.planned.update(planned.id, { status: 'completed', rpe, loggedSeconds: seconds, done: rec, manualActivityId: manual });
+    await db.planned.update(planned.id, { status: 'completed', rpe, loggedSeconds: seconds, loggedDistanceM: distanceM, done: rec, manualActivityId: manual });
     notify();
     setMsg(note);
     setBusy(false);

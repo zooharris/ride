@@ -1,3 +1,4 @@
+import { recordingOfSession } from '../handLog';
 import { figuresLine, shown } from '../../player/shown';
 import { plural } from '../../engine/plural';
 import { useRampStep } from '../useRampStep';
@@ -88,7 +89,7 @@ export function WorkoutScreen({ data, id, params }: { data: AppData; id: string;
   const from = params.get('from') ?? 'library';
   // Where Back goes when nothing is behind this page (a fresh tab); otherwise Back returns to the page before, as it was left.
   const backHref = from === 'today' ? '#/today' : from === 'calendar' ? (params.get('date') ? `#/calendar?d=${params.get('date')}` : '#/calendar') : from === 'rides' ? (params.get('ride') ? `#/rides/${params.get('ride')}` : '#/rides') : '#/library';
-  const recording = plannedEntry?.status === 'completed' && plannedEntry.activityId ? data.rides.find((r) => r.id === plannedEntry.activityId) : undefined;
+  const recording = plannedEntry?.status === 'completed' ? recordingOfSession(plannedEntry, data.rides) : undefined;
   // Weights in strength and walk records follow the weight setting; distances and paces the distance setting.
   const units = weightSystem(profile);
   const milesOn = miles(profile);
@@ -168,14 +169,14 @@ export function WorkoutScreen({ data, id, params }: { data: AppData; id: string;
       {plannedEntry && plannedEntry.status === 'completed' && (
         <section class="section">
           <h2>Done</h2>
-          <div style="margin-top:8px"><SessionLog planned={plannedEntry} workout={w} defaultMinutes={Math.round(s.seconds / 60)} recording={recording} units={units} miles={milesOn} history={doneHistory(data.planned, data.edits)} /></div>
+          <div style="margin-top:8px"><SessionLog planned={plannedEntry} workout={w} rider={profile} defaultMinutes={Math.round(s.seconds / 60)} recording={recording} units={units} miles={milesOn} history={doneHistory(data.planned, data.edits)} /></div>
         </section>
       )}
       {plannedEntry && plannedEntry.status !== 'completed' && (
         <section class="section">
           <h2>Rode it without a device?</h2>
           <p class="faint small" style="margin:4px 0 8px">A ride in the ride player, or a recording brought in from your device, completes this session by itself. Use this only when nothing recorded it.</p>
-          <SessionLog planned={plannedEntry} workout={w} defaultMinutes={Math.round(s.seconds / 60)} units={units} miles={milesOn} history={doneHistory(data.planned, data.edits)} />
+          <SessionLog planned={plannedEntry} workout={w} rider={profile} defaultMinutes={Math.round(s.seconds / 60)} units={units} miles={milesOn} history={doneHistory(data.planned, data.edits)} />
         </section>
       )}
 

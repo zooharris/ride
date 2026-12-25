@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'preact/hooks';
+import { isLogId, withLogs } from './handLog';
 import { asPlacedThen } from '../data/uppervilleMove';
 import { db, getSetting, loadProfile, setSetting } from '../data/db';
 import { walkBand } from '../engine/foot';
@@ -63,7 +64,7 @@ let rechecked = false;
 
 /** Everything the screens read, as it is in storage now. Also used by the automatic pull to give the coach the same picture. */
 export async function loadAppData(): Promise<AppData> {
-  const [profile, stored, ridesAll, wellnessAll, mine, dayNotes, edits] = await Promise.all([
+  const [profile, stored, recorded, wellnessAll, mine, dayNotes, edits] = await Promise.all([
     loadProfile(),
     db.planned.toArray(),
     db.rides.orderBy('date').reverse().toArray(),
@@ -72,7 +73,7 @@ export async function loadAppData(): Promise<AppData> {
     db.dayNotes.toArray(),
     db.activityEdits.toArray(),
   ]);
-  const planned = asPlacedThen(stored);
+  const onCalendar = asPlacedThen(stored);
   // The family of metrics that leads, before anything is worked out from the data (Build 1, Stage 1).
   await refreshMetrics();
   // Which version each day shows (library/sendWhere): the plans' outdoor days, and what the rider chose last when sending.
@@ -80,6 +81,8 @@ export async function loadAppData(): Promise<AppData> {
   setRemembered(await getSetting<Remembered>(REMEMBERED, {}));
   setFirstDay(profile?.weekStartsOn === 0 ? 0 : 1);
   setPackUnit(weightUnitsOf(profile));
+  // Sessions logged by hand stand among the activities, so every page counts them (25 Dec 2026).
+  const { planned, rides: ridesAll } = withLogs(onCalendar, recorded, (id) => findWorkout(mine, id), profile);
   // The rider's own walk rates: worked out again from their recorded walks, kept (and synced) only when they change.
   // Planned loads reach the coach, so a rider with a coach who has not shared Apple Health has their rates without its walks (coach/gate).
   const heldBack = !!(await getSetting<string>('coachKey', '')).trim() && ridesAll.some((r) => r.health || r.healthFill) && !(await (await import('../coach/gate')).coachSharesHealth());
@@ -195,7 +198,7 @@ export async function saveDayNote(date: string, note: { text?: string; badWellne
  * this device has not synced yet falls back to the session page.
  */
 export function sessionHref(p: { status: string; activityId?: string }, workoutId: string, from: string, date: string, rides: Array<{ id: string }>): string {
-  if (p.status === 'completed' && p.activityId && rides.some((r) => r.id === p.activityId)) return `#/rides/${p.activityId}`;
+  if (p.status === 'completed' && p.activityId && !isLogId(p.activityId) && rides.some((r) => r.id === p.activityId)) return `#/rides/${p.activityId}`;
   return `#/workout/${workoutId}?from=${from}&date=${date}`;
 }
 

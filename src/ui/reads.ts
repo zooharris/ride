@@ -52,7 +52,7 @@ function sessionMap(input: ReadsInput): Map<string, PlannedWorkout> {
 /** Reads that are missing or out of date for these activities. */
 export function readsToDo(rides: Ride[], have: Map<string, ActivityRead>, sessionOf: (id: string) => string | undefined, profile: Profile, from: string): Ride[] {
   // A ride still waiting for its Effective figures is read once it has them, so it is read only once.
-  return rides.filter((r) => r.date >= from && !r.notTraining && !needsEffective(r)).filter((r) => {
+  return rides.filter((r) => r.date >= from && !r.notTraining && !r.log && !needsEffective(r)).filter((r) => {
     const h = have.get(r.id);
     if (!h) return true;
     if (h.v !== READ_VERSION) return true;

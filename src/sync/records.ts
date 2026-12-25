@@ -71,6 +71,7 @@ export async function undoHandLog(p: PlannedWorkout): Promise<{ deletedRemote: b
     status: p.date < today() ? 'missed' : p.icuEventId ? 'sent' : 'planned',
     activityId: undefined,
     loggedSeconds: undefined,
+    loggedDistanceM: undefined,
     manualActivityId: undefined,
     rpe: undefined,
     done: undefined,

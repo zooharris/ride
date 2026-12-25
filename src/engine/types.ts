@@ -334,6 +334,8 @@ export interface PlannedWorkout {
   /** For sessions logged in the app (strength, mobility, walks): how it felt, 1..10. */
   rpe?: number;
   loggedSeconds?: number;
+  /** The distance the rider typed for a run logged by hand, in meters. */
+  loggedDistanceM?: number;
   /** The manual activity the app created in Intervals.icu when the session was logged by hand; the only activity an undo may delete. */
   manualActivityId?: string;
   /** Recordings the rider said were not this session ("Not this session"); never matched to it again. */
@@ -485,7 +487,9 @@ export interface Ride {
   /** Left out of training load by the rider: what `effectiveLoad` would have been, beside `uncountedTss`. */
   uncountedEffective?: number;
   /** How `tss` was arrived at: 'power', 'heart-rate', Intervals.icu's own load, or a duration estimate (no power, no heart rate). 'waiting': power or heart rate was recorded, but neither the FTP nor the threshold heart rate it would be scored against is known yet, so there is no `tss`. */
-  tssBasis?: 'power' | 'heart-rate' | 'intervals' | 'estimate' | 'effort' | 'waiting';
+  tssBasis?: 'power' | 'heart-rate' | 'intervals' | 'estimate' | 'effort' | 'log' | 'waiting';
+  /** Made from a session the rider logged by hand, not from a recording (ui/handLog): counted as training, never a record and never evidence for a threshold. Never stored. */
+  log?: boolean;
   /** Not training: a "ride" at car speed, a recording too short to mean anything, or a practice ride on a simulated trainer (engine/practice). Counts 0 and is hidden from lists. */
   notTraining?: 'drive' | 'trivial' | 'practice';
   averageCadence?: number;

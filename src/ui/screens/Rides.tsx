@@ -30,7 +30,8 @@ import { keepableRecording, keepVeloiqInstead, undoWindowOpen } from '../../play
 import { ActivityWhatYouDid, PlannedList, WhatYouDid } from '../DoneRecord';
 import { StepsTable } from '../StepsTable';
 import { toast } from '../Toast';
-import { go, goBack, readQuery, useUrlSync } from '../router';
+import { isLogId, plannedOfLog } from '../handLog';
+import { go, goBack, readQuery, replaceRoute, useUrlSync } from '../router';
 import { DownloadActivity } from '../DownloadSheet';
 import { fetchActivityFile, fetchStreams, nameLaps, sessionLapNames, sportOf } from '../../sync/intervals';
 import { breathingOf } from '../../engine/breathFreeze';
@@ -77,6 +78,10 @@ import { ask } from '../ask';
 
 export function Rides({ data, id }: { data: AppData; id?: string }) {
   const profile = data.profile!;
+  // An entry made from a session logged by hand has no recording: its page is the session's own.
+  const logged = id && isLogId(id) ? data.planned.find((p) => p.id === plannedOfLog(id)) : undefined;
+  useEffect(() => { if (logged) replaceRoute(`workout/${logged.workoutId}?from=rides&date=${logged.date}`); }, [logged?.id]);
+  if (logged) return <Skeleton />;
   if (id) {
     const r = data.ridesAll.find((x) => x.id === id);
     if (!r) return <Empty title="That activity is not synced." action={<a class="btn sm" href="#/rides">All activities</a>}>It may have been deleted on another device, or it has not reached this one yet.</Empty>;
@@ -146,14 +151,14 @@ function RideList({ data, mph }: { data: AppData; mph: (ms?: number) => string }
                 {rides.map((r) => {
                   const p = data.planned.find((x) => x.activityId === r.id);
                   const w = p ? findWorkout(data.mine, p.workoutId) : undefined;
-                  const c = w && w.kind === 'ride' ? scoreRide(versionFor(w, riddenWhere(r, p)), r) : undefined;
+                  const c = w && w.kind === 'ride' && !r.log ? scoreRide(versionFor(w, riddenWhere(r, p)), r) : undefined;
                   const zones = r.powerZoneSeconds?.length ? r.powerZoneSeconds : r.hrZoneSeconds;
                   return (
                     <a class="cal-item act" key={r.id} href={`#/rides/${r.id}`} style={c ? `--edge:${verdictColor(c.verdict)}` : ''}>
                       <ActivityPicture ride={r} w={w} profile={profile} height={56} width={96} />
                       <div class="t">
                         <b>{shownName(r.name, w)}{r.sport !== 'ride' ? <span class="faint" style="font-weight:400"> · {KIND_LABEL[r.sport]}</span> : null}</b>
-                        <RowLines groups={[[fmtDate(r.date, { weekday: 'short', month: 'short', day: 'numeric' }), arrivedEmpty(r) ? 'detail missing' : clock(r.seconds)], [r.distanceM ? distance(r.distanceM, profile) : '', r.sport === 'ride' ? mph(r.averageSpeedMs) : '']].map((g) => g.filter(Boolean).map((s) => s!.replace(/ /g, '\u00a0')).join(' · '))} />
+                        <RowLines groups={[[fmtDate(r.date, { weekday: 'short', month: 'short', day: 'numeric' }), arrivedEmpty(r) ? 'detail missing' : clock(r.seconds)], [r.log ? 'logged by hand' : '', r.distanceM ? distance(r.distanceM, profile) : '', r.sport === 'ride' ? mph(r.averageSpeedMs) : '']].map((g) => g.filter(Boolean).map((s) => s!.replace(/ /g, '\u00a0')).join(' · '))} />
                       </div>
                       {zones && zones.some((z) => z > 0) && <ZoneStrip seconds={zones} power={!!r.powerZoneSeconds?.length} />}
                       <div class="act-load">
@@ -642,6 +647,7 @@ function loadTitle(r: Ride): string {
     case 'power': return `${holdsBoth(r) ? metricNames().load : oneLoadName()}, from power.`;
     case 'heart-rate': return 'Load from heart rate (no power recorded).';
     case 'intervals': return 'Load as Intervals.icu scored it.';
+    case 'log': return 'From what you logged by hand: no device recorded this session.';
     case 'effort': return 'Load from your effort rating.';
     case 'waiting': return `${loadWaits({ power: hasRidePower(r) })}.`;
     case 'estimate': return 'Worked out from the time alone: no power and no heart rate were recorded.';

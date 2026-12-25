@@ -1,3 +1,4 @@
+import { recordingOfSession } from '../handLog';
 import { drawn, loadFigure, shown } from '../../player/shown';
 import { fullNameTip } from '../glossary';
 import { RowLines } from '../RowLines';
@@ -130,7 +131,7 @@ export function Calendar({ data, params }: { data: AppData; params?: URLSearchPa
                   const w = findWorkout(data.mine, p.workoutId);
                   if (!w) return null;
                   const colour = w.kind === 'ride' ? ZONE_VAR[shown(w, profile, p).load == null ? 0 : workoutStats(drawn(w, profile, p).blocks).dominantZone - 1] : KIND_COLOR[w.kind];
-                  const rec = p.status === 'completed' && p.activityId ? data.rides.find((r) => r.id === p.activityId) : undefined;
+                  const rec = p.status === 'completed' ? recordingOfSession(p, data.rides) : undefined;
                   // The picture: the route or effort shape of a done ride or walk, else a planned ride's diagram; other kinds show only their icon beside the name.
                   const pic = rec ? <ActivityPicture ride={rec} w={w} profile={profile} height={56} />
                     : w.kind === 'ride' ? <span class="mi-diag"><WorkoutProfile blocks={drawn(w, profile, p).blocks} height={30} ratio={6} /></span>
@@ -177,7 +178,7 @@ export function Calendar({ data, params }: { data: AppData; params?: URLSearchPa
                         const w = findWorkout(data.mine, p.workoutId);
                         if (!w) return null;
                         const s = shown(w, profile, p);
-                        const rec = p.status === 'completed' && p.activityId ? data.rides.find((r) => r.id === p.activityId) : undefined;
+                        const rec = p.status === 'completed' ? recordingOfSession(p, data.rides) : undefined;
                         // A done row shows what was recorded; a scheduled one what is planned.
                         const recorded = rec ? [`${clock(rec.seconds)} · ${loadWords(rec)}`, rideWatts(rec) ? `${rideWatts(rec)} W ${rideWattsWord(rec)}` : rec.averageHr ? `${rec.averageHr} bpm` : ''] : p.status === 'completed' ? ['logged by hand'] : [];
                         const plannedLine = w.kind === 'ride' ? [w.subtitle, [clock(s.seconds), loadFigure(s)].filter(Boolean).join(' · ')] : [`${KIND_LABEL[w.kind]}${w.minutes ? ` · ${w.minutes} min` : ''}`, w.estimatedTss ? `${oneLoadName()} ≈ ${w.estimatedTss}` : ''];

@@ -131,6 +131,7 @@ test('the ride player: before the ride, in every step, and in what comes next', 
     else expect(r.list, r.step).toMatch(/Now · (\d+–\d+ W|up to \d+ W|All out)/);
     if (i === 8) await looksRight(s, info, 'A sprint');
     next = r.next;
+    await page.waitForTimeout(1200);                      // a step left within its first second has nothing to list afterwards
     await skipStep(page);
   }
   expect(sprints).toBe(2);
@@ -143,7 +144,7 @@ test('the ride player: before the ride, in every step, and in what comes next', 
   await expect(efforts.first()).toBeVisible();
   const rows = (await efforts.allInnerTexts()).map((t) => t.replace(/\s+/g, ' '));
   const mine = rows.filter((t) => /^Sprint, all out/.test(t));
-  expect(mine.length).toBeGreaterThan(0);                 // one skipped within its first second has nothing to list
+  expect(mine.length).toBeGreaterThan(0);
   for (const t of mine) expect(t).not.toMatch(/\d%/);
   expect(rows.some((t) => /^Sweet spot.*\d%/.test(t))).toBe(true);
 });

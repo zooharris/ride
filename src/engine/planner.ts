@@ -17,6 +17,7 @@ import { readyMadeSessions } from '../library/sessions';
 import { knownFtp, knownLthr, numbersToFind } from './known';
 import type { Stc } from './stc';
 import { ADDED_FOR_STC, SHORT_DAYS } from '../library/batch3';
+import { NOT_PROPOSED } from '../library/batch4';
 
 /**
  * The planner: an assessment of the rider and a model of the goal go in; a
@@ -452,7 +453,8 @@ function projectFrom(a: Assessment, from: string, to: string, loads: Array<{ dat
  * The Library the plan shops from, for the rider's basis and equipment, with their own workouts alongside. The rides of
  * batch 3 are kept apart: the shopper turns to them only when the ride it would have chosen asks too much of the rider's
  * STC, so every other choice is made from the rides it always was. The eight of them for short days are
- * choices for every rider in a plan built since 24 Dec 2026 (metrics shortDayRides), on the days they are for (shop, 7).
+ * choices for every rider in a plan built since 24 Dec 2026 (metrics shortDayRides), on the days they are for (shop, 7). The rides of
+ * batch 4 are left out until PROPOSE_BATCH4 is on.
  */
 export function shopLibrary(basis: Basis, equipment: Equipment[], own: Workout[]): ShopLibrary {
   const eq = equipment.length ? equipment : (['bodyweight'] as Equipment[]);
@@ -460,7 +462,7 @@ export function shopLibrary(basis: Basis, equipment: Equipment[], own: Workout[]
   const openers = (w: Workout) => w.name === 'Openers' || w.subtitle === 'Openers';
   return {
     // Openers are power-only wherever they come from (one-minute efforts cannot be held by heart rate), so the basis does not restrict them.
-    rides: [...own.filter((w) => w.kind === 'ride'), ...LIBRARY].filter((w) => (w.bases.includes(basis) || openers(w)) && !ADDED_FOR_STC.has(w.id)),
+    rides: [...own.filter((w) => w.kind === 'ride'), ...LIBRARY].filter((w) => (w.bases.includes(basis) || openers(w)) && !ADDED_FOR_STC.has(w.id) && !NOT_PROPOSED.has(w.id)),
     insteadRides: LIBRARY.filter((w) => ADDED_FOR_STC.has(w.id) && w.bases.includes(basis)),
     ...(shortDayRides() ? { shortRides: LIBRARY.filter((w) => SHORT_DAYS.has(w.id) && w.bases.includes(basis)) } : {}),
     strength: ready.filter((w) => w.kind === 'strength' && w.strength),

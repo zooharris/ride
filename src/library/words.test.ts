@@ -45,7 +45,7 @@ describe('the Library’s rides are in plain English', () => {
   const found = (list: string[]) => list.flatMap((t) => AVOID.filter((re) => re.test(t)).map((re) => `${re.source}: ${t}`));
 
   it('no name, description, reason, label or cue uses a word a new rider could not follow', () => {
-    expect(rides).toHaveLength(289);
+    expect(rides).toHaveLength(350);
     expect(rides.flatMap((w) => found(texts(w)).map((x) => `${w.id} ${x}`))).toEqual([]);
     expect(found(LESSONS)).toEqual([]);
   });
@@ -84,7 +84,7 @@ describe('the Library’s rides are in plain English', () => {
       gentle++;
       for (const t of texts(w)) expect(t.replace(/No single effort is very hard/, ''), w.id).not.toMatch(/very hard|as hard as you can|only a word or two|far above/i);
     }
-    expect(gentle).toBe(11);
+    expect(gentle).toBe(17);
   });
   it('a rider is told to go all out only on a ride with a sprint in it, and every cue is short enough', () => {
     for (const w of rides) {

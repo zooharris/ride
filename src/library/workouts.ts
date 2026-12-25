@@ -7,6 +7,7 @@ import { withTags } from './tags';
 import { BATCH1 } from './batch1';
 import { BATCH2 } from './batch2';
 import { BATCH3 } from './batch3';
+import { BATCH4 } from './batch4';
 import { withAutoCues } from './autoCues';
 import { GUIDE_RIDES } from './guide';
 import { withCueKinds } from './cueKinds';
@@ -229,11 +230,11 @@ export const CORE: Workout[] = [
 /** A ride's cues, and those of the road version it carries, if it has one. */
 const spoken = (w: Workout, how: (w: Workout) => Workout): Workout => ({ ...how(w), ...(w.road ? { road: how({ ...w, blocks: w.road }).blocks } : {}) });
 
-/** The whole library: core sessions, trail-shaped outdoor rides, indoor short forms (every step given a cue), the two batches of 9–10 Nov, the twelve families, and the rides of 24 Dec 2026 for riders with a small STC. */
+/** The whole library: core sessions, trail-shaped outdoor rides, indoor short forms (every step given a cue), the two batches of 9–10 Nov, the twelve families, the rides of 24 Dec 2026 for riders with a small STC, and batch 4 of the same day, which the app does not propose yet. */
 export const LIBRARY: Workout[] = [...[...[...CORE, ...OUTDOOR, ...INDOOR].map((w) => {
   const place = RIDE_NAMES[w.id];
   return spoken(withTags(place ? { ...w, name: place, subtitle: w.name } : w), withAutoCues);
-}), ...BATCH1, ...BATCH2].map((w) => spoken(w, withCueKinds)), ...GUIDE_RIDES, ...BATCH3.map((w) => spoken(w, withCueKinds))];
+}), ...BATCH1, ...BATCH2].map((w) => spoken(w, withCueKinds)), ...GUIDE_RIDES, ...BATCH3.map((w) => spoken(w, withCueKinds)), ...BATCH4.map((w) => spoken(w, withCueKinds))];
 
 export function libraryById(id: string): Workout | undefined {
   return LIBRARY.find((w) => w.id === id);

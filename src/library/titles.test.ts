@@ -11,7 +11,7 @@ import { LIBRARY } from './workouts';
  * lists, in the trainer's version and the road's. A number no rule below can read fails too, so a new kind of title
  * needs a new rule and is never passed by.
  */
-const WORDS: Record<string, number> = { two: 2, three: 3, four: 4, five: 5, six: 6, eight: 8 };
+const WORDS: Record<string, number> = { two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8 };
 const FRACTIONS: Record<string, number> = { '¼': 0.25, '½': 0.5, '¾': 0.75 };
 const num = (s: string): number => WORDS[s] ?? Number(s);
 const mmss = (s: string): number => { const [m, x] = s.split(':').map(Number); return m * 60 + (x || 0); };
@@ -39,7 +39,7 @@ export function untrueTitle(w: Workout, where: Where): string[] {
   let text = (w.subtitle ?? '').toLowerCase().replace(/×/g, 'x');
   const rule = (re: RegExp, holds: (m: string[]) => boolean) => { text = text.replace(re, (...m) => { if (!holds(m as string[])) wrong.push(`"${m[0].trim()}"`); return ' '; }); };
   const secs = (n: string, unit?: string) => num(n) * (unit?.startsWith('s') ? 1 : 60);
-  const N = '(\\d+|two|three|four|five|six|eight)';
+  const N = '(\\d+|two|three|four|five|six|seven|eight)';
   const some = (n: number, of: number) => count(runs, of) === n || count(lengths, of) === n;
 
   // "66 minutes" of a race simulation, "2 hours", "3¼ hours", "2:30", "Tempo Hour": the whole ride, to the minute, or how far in the hard part begins ("after 2 hours").
@@ -48,12 +48,38 @@ export function untrueTitle(w: Workout, where: Where): string[] {
   rule(/\btempo hour\b/g, () => Math.abs(total - 3600) <= 300);
   // "VO2max 5 efforts, 3:30 to 2:30": how many, and the first and the last.
   rule(/(\d+) efforts, (\d+:\d\d) to (\d+:\d\d)/g, (m) => runs.length === Number(m[1]) && runs[0] === mmss(m[2]) && runs[runs.length - 1] === mmss(m[3]));
+  // The rides of batch 4 (24 Dec 2026), whose titles say their numbers in more ways.
+  const sprints = steps.filter((s) => s.allOut).map((s) => s.seconds), named = (re: RegExp) => steps.filter((s) => re.test(s.label ?? '')).map((s) => s.seconds);
+  rule(/((?:\d+, )+\d+) and (\d+) seconds/g, (m) => sprints.join() === [...m[1].split(', '), m[2]].join());
+  rule(/((?:\d+, ){2,}\d+) and (\d+) min/g, (m) => runs.join() === [...m[1].split(', '), m[2]].map((x) => Number(x) * 60).join());
+  rule(/threshold (\d+) min, tempo (\d+) min, in turns/g, (m) => runs.every((x) => x % ((Number(m[1]) + Number(m[2])) * 60) === 0) && inOrder(lengths, [Number(m[1]) * 60, Number(m[2]) * 60]));
+  rule(/(\d+) pulls/g, (m) => count(lengths, 60) === Number(m[1]));
+  rule(/ladder, (\d+) to (\d+) seconds/g, (m) => { const one = named(/leg only/i); return Math.min(...one) === Number(m[1]) && Math.max(...one) === Number(m[2]); });
+  rule(/then (\d+) min at tempo/g, (m) => runs[runs.length - 1] === Number(m[1]) * 60);
+  rule(/cyclocross, (\d+) x (\d+) minutes/g, (m) => sets.length === Number(m[1]) && sets.every((x) => x.seconds === Number(m[2]) * 60));
+  rule(/in (\d+)-minute parts/g, (m) => lengths.every((x) => x === Number(m[1]) * 60));
+  rule(/learning to stand, (\d+) and (\d+) minutes/g, (m) => [...new Set(named(/^standing/i))].join() === [m[1], m[2]].map((x) => Number(x) * 60).join());
+  rule(/(\d+)-second efforts/g, (m) => lengths.length > 0 && lengths.every((x) => x === Number(m[1])));
+  rule(/the same (\d+) minutes, early and late/g, (m) => runs.join() === [Number(m[1]) * 60, Number(m[1]) * 60].join());
+  rule(/a new gear every (\d+) minutes/g, (m) => lengths.every((x) => x === Number(m[1]) * 60));
+  // How far apart the efforts begin, to the nearest five minutes.
+  rule(/every (\d+) min$/g, (m) => { const at: number[] = []; let t = 0; for (const x of steps) { if (asks(x)) at.push(t); t += x.seconds; } return at.slice(1).every((x, i) => Math.round((x - at[i]) / 300) * 5 === Number(m[1])); });
+  rule(new RegExp(`${N} minutes easy`, 'g'), (m) => steps.filter((x, i) => i > 0 && asks(steps[i - 1]) && !asks(x)).every((x) => x.seconds === num(m[1]) * 60));
+  rule(new RegExp(`^${N} hours`, 'g'), (m) => total === num(m[1]) * 3600);
+  rule(new RegExp(`in ${N} parts`, 'g'), (m) => shown.blocks.length - 2 === num(m[1]));
+  rule(new RegExp(`${N} sprints after each`, 'g'), (m) => sprints.length === num(m[1]) * sets.length || sets.every((x) => x.steps.filter((y) => y.allOut).length === num(m[1])));
+  rule(new RegExp(`${N} (?:sprint starts|sprints near the end)`, 'g'), (m) => sprints.length === num(m[1]));
+  rule(new RegExp(`${N} short hills`, 'g'), (m) => named(/short hill/i).length === num(m[1]));
+  rule(new RegExp(`${N} steepening climbs`, 'g'), (m) => runs.length === num(m[1]));
+  rule(new RegExp(`${N} hand positions`, 'g'), (m) => new Set(steps.filter(asks).map((x) => x.label)).size === num(m[1]));
+  rule(new RegExp(`${N} pushes in each`, 'g'), (m) => (where === 'outdoor' && /On the road, each is one steady effort/.test(w.purpose)) || sets.every((x) => x.steps.filter((y) => /^push/i.test(y.label ?? '')).length === num(m[1])));
+  rule(new RegExp(`${N} efforts by feel`, 'g'), (m) => new Set(steps.map((x) => x.label).filter((x) => !/warm|cool|recover/i.test(x ?? ''))).size === num(m[1]));
   rule(/(\d+:\d\d) down to (\d+:\d\d)/g, (m) => runs[0] === mmss(m[1]) && runs[runs.length - 1] === mmss(m[2]) && runs.every((x, i) => !i || x < runs[i - 1]));
   rule(/(\d+:\d\d), (\d+:\d\d) and (\d+:\d\d)/g, (m) => runs.join() === m.slice(1, 4).map(mmss).join());
   rule(/(\d+), (\d+) and (\d+) min(utes)?/g, (m) => runs.join() === m.slice(1, 4).map((x) => Number(x) * 60).join());
   rule(/(\d+) and (\d+) minutes/g, (m) => runs.join() === m.slice(1, 3).map((x) => Number(x) * 60).join());
   rule(/simulation, (\d+) minutes/g, (m) => Math.round(total / 60) === Number(m[1]));
-  rule(/, (\d+) minutes$/g, (m) => runs.reduce((a, b) => a + b, 0) === Number(m[1]) * 60);
+  rule(/, (\d+) minutes$/g, (m) => total === Number(m[1]) * 60 || (runs.length > 0 && runs.reduce((a, b) => a + b, 0) === Number(m[1]) * 60));
   // "VO2max pyramid 1-2-3-4-3-2-1": the efforts, in minutes, in order.
   rule(/\d+(?:-\d+){2,}/g, (m) => inOrder(runs, m[0].split('-').map((x) => Number(x) * 60)));
   // "30/15s", "15/15": so many seconds on and so many off, in every set.
@@ -120,6 +146,7 @@ describe('the numbers in a ride’s title are true of its steps', () => {
     const wrong: Array<[string, string]> = [
       ['lib-ss-3x15', 'Sweet Spot 3 x 20'], ['lib-ss-3x15', 'Sweet Spot 4 x 15'], ['trail-long-150', 'Long 3:00'], ['lib-z2-60', 'Foundation 75'], ['b2-vo2-3015', 'VO2max 30/15s, 3 × 12'],
       ['b2-tabata', 'Tabata, 4 sets of 8 × 20/10'], ['b2-vo2-pyramid', 'VO2max pyramid 1-2-3-3-2-1'], ['c-sprint-8x6', 'Sprints 8 × 8 seconds'], ['b2-torque-5x5', 'Low cadence 5 × 5 at 60 rpm'],
+      ['d-late-sprints-180', 'Three hours, 9 sprints near the end'], ['d-hourly-vo2-210', '3½ hours, a hard hill every 40 min'], ['d-sprint-30', 'Sprints 30: 6, 8, 10, 12 and 20 seconds'], ['d-z2-four-parts-150', 'Endurance 2:30 in five parts'],
       ['b2-attack-hold', 'Attack and hold, five times'], ['in-z2-surges-75', 'Endurance 75 with five one-minute lifts'],
       ['g-back-bay-1', 'Rolling endurance with six short sprints'], ['lib-tempo-3x15', 'Tempo 18, 15 and 10 minutes'], ['c-thr-2x9', 'Threshold 2 × 9 with nine kicks'],
     ];

@@ -8,10 +8,11 @@ import { buildPacket } from '../coach/packet';
 import { judgeSystem, STC_RULES } from '../coach/judge';
 import { addDays, today } from '../engine/load';
 import { fastShare, withStc } from '../engine/stc';
-import { PLAN_STC_MOST, shownShare } from '../engine/stcRule';
+import { isProposed, PLAN_STC_MOST, shownShare } from '../engine/stcRule';
 import { availabilityOf } from '../engine/sweep';
 import type { Profile, Workout } from '../engine/types';
 import { ADDED_FOR_STC, SHORT_DAYS } from '../library/batch3';
+import { NOT_PROPOSED } from '../library/batch4';
 import { LIBRARY, libraryById } from '../library/workouts';
 import { allWorkouts, loadAppData } from './store';
 import { applyPlan, buildPlan, getActivePlan, ownScale, rebuildScale, replan } from './planService';
@@ -107,7 +108,10 @@ describe('the Ramp Test’s figures (24 Dec 2026)', () => {
 
 describe('the Replace list', () => {
   const lib = LIBRARY.filter((w) => w.kind === 'ride'), own: Workout = { ...libraryById('trail-vo2-4x4')!, id: 'own', source: 'mine' };
-  it('is the whole Library without a measured STC', () => { expect(replaceList([own, ...lib], P, false)).toEqual([own, ...lib]); });
+  it('is the whole Library without a measured STC, but for the rides not proposed yet, which a rider who looks for one finds', () => {
+    expect(replaceList([own, ...lib], P, false)).toEqual([own, ...lib.filter((w) => !NOT_PROPOSED.has(w.id))]);
+    expect(replaceList([own, ...lib], P, true)).toEqual([own, ...lib]);
+  });
   it('leaves out Library rides above the limit once it is measured, unless the rider is looking for one; never their own', async () => {
     await measure();
     const list = replaceList([own, ...lib], P, false);
@@ -127,7 +131,7 @@ describe('the Replace list', () => {
     for (const x of lib) for (const day of ['trainer', 'outdoor'] as const) {
       const at = demandOn(x, p200, day), other = demandOn(x, p200, day === 'trainer' ? 'outdoor' : 'trainer');
       expect(at?.on === '', x.name).toBe(at ? at.d.word === other!.d.word : false);
-      if (at) expect(proposes(x, p200, day), x.name).toBe(Math.round(at.d.peak * 100) / 100 <= PLAN_STC_MOST);
+      if (at) expect(proposes(x, p200, day), x.name).toBe(isProposed(x) && Math.round(at.d.peak * 100) / 100 <= PLAN_STC_MOST);
     }
   });
   it('another ride suggested for the road, or by heart rate, keeps to the same rule', async () => {

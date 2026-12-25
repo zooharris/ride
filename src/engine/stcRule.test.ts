@@ -10,6 +10,7 @@ import { availabilityOf, EQUIPMENT_SETS, GOAL_KINDS, riderAssessment, type GoalK
 import { addDays } from './load';
 import { onScale, scaleNow, setFamily, type MetricFamily } from './metrics';
 import { ADDED_FOR_STC, SHORT_DAYS } from '../library/batch3';
+import { NOT_PROPOSED } from '../library/batch4';
 import { riderOf } from '../library/coverage';
 import { LIBRARY, libraryById } from '../library/workouts';
 import type { Goal } from './goals';
@@ -85,7 +86,7 @@ describe('a rider without a measured STC, or with one big enough for every ride'
     let n = 0;
     for (const c of some) {
       const p = build(c);
-      expect(all(p).some((s) => ADDED_FOR_STC.has(id(s)) && !SHORT_DAYS.has(id(s)))).toBe(false);
+      expect(all(p).some((s) => (ADDED_FOR_STC.has(id(s)) && !SHORT_DAYS.has(id(s))) || NOT_PROPOSED.has(id(s)))).toBe(false);
       if (n++ % 3 === 0) expect(said(build(c, { stc: { joules: 1e9, fast: 0.4 } }))).toBe(said(p));
     }
   }, 180_000);
@@ -102,7 +103,7 @@ describe('a rider with a small STC', () => {
       const a = build(c), b = build(c, { stc: small.stc });
       expect(b.weeks.map((w) => [w.start, w.phase, w.targetTss])).toEqual(a.weeks.map((w) => [w.start, w.phase, w.targetTss]));
       expect(b.weeks.every((w) => !w.overStc)).toBe(true);
-      for (const s of all(b)) if (s.kind === 'ride') expect(share(s.workout, small, rideIn(c, s)), s.workout.name).toBeLessThanOrEqual(PLAN_STC_MOST);
+      for (const s of all(b)) if (s.kind === 'ride') { expect(share(s.workout, small, rideIn(c, s)), s.workout.name).toBeLessThanOrEqual(PLAN_STC_MOST); expect(NOT_PROPOSED.has(id(s)), s.workout.name).toBe(false); }
       b.weeks.forEach((w, i) => { weeks++; was += a.weeks[i].tss; is += w.tss; expect(w.tss).toBe(w.sessions.reduce((t, s) => t + s.tss, 0));
         if (w.sessions.filter((s) => s.type in HARD).length < a.weeks[i].sessions.filter((s) => s.type in HARD).length) fewer++; });
       for (const s of all(a)) if (s.kind === 'ride' && share(s.workout, small, rideIn(c, s)) > PLAN_STC_MOST) { swaps++; if (all(b).find((x) => x.date === s.date && x.kind === 'ride')?.type === s.type) same++; }

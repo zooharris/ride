@@ -35,11 +35,79 @@ function lengths(text: string): number[] {
 }
 const KIND_WORDS: Array<[RegExp, System[]]> = [[/^of sweet spot/, ['sweetspot']], [/^of tempo/, ['tempo']], [/^at threshold/, ['threshold']], [/^at VO2max/, ['vo2']], [/^well over threshold/, ['anaerobic', 'sprint']]];
 
+/**
+ * What makes true a "next" line written by hand for one of the rides of batch 4: a test of the hard riding that follows it
+ * at once (`run`) and of every step after it. A line that comes before easy riding (a gentle slope, a hill later on) is
+ * not one of these: it is not of the kind "next".
+ */
+type Truth = (run: WorkoutStep[], after: WorkoutStep[]) => boolean;
+const is = (sys: System, seconds?: number): Truth => (run) => bandOf(run[0]) === sys && (seconds == null || run.reduce((a, s) => a + s.seconds, 0) === seconds);
+/** The efforts that follow, each a run of hard steps with no easy one inside it, to the end of the ride. */
+const efforts = (after: WorkoutStep[]): WorkoutStep[][] => after.reduce<WorkoutStep[][]>((out, s, i) => (hard(s) ? (i && hard(after[i - 1]) ? out[out.length - 1].push(s) : out.push([s]), out) : out), []);
+const all = (after: WorkoutStep[], n: number, ok: (e: WorkoutStep[]) => boolean): boolean => { const e = efforts(after); return e.length === n && e.every(ok); };
+const sprintOf = (seconds: number, only = true): Truth => (run, after) => !!run[0].allOut && run[0].seconds === seconds && (!only || efforts(after).length === 1);
+const steepens = (run: WorkoutStep[]) => run.length > 1 && run.every((s, i) => !i || middleOf(s) > middleOf(run[i - 1]));
+const BY_HAND: Array<[RegExp, Truth]> = [
+  [/^Next: four hard efforts of three minutes, on tired legs/, (_, after) => all(after, 4, (e) => e.length === 1 && e[0].seconds === 180 && bandOf(e[0]) === 'vo2')],
+  [/^Next: ten minutes at threshold\. A clear step easier/, is('threshold', 600)],
+  [/^Ten minutes at threshold next/, (run) => bandOf(run[0]) === 'threshold' && run[0].seconds === 600],
+  [/^Threshold again in thirty seconds/, (run) => bandOf(run[0]) === 'threshold'],
+  [/^Easy for a minute\. A long, gentle slope comes first/, (run) => bandOf(run[0]) === 'tempo' && run[0].seconds >= 600],
+  [/^The steep hill is close/, is('vo2')],
+  [/^Easy for a minute\. This one starts with the steep part/, (run) => middleOf(run[0]) > middleOf(run[1])],
+  [/^Easy for a minute\. The first climb starts gently/, steepens],
+  [/^The steepest part is next/, (run) => bandOf(run[0]) === 'vo2' && run.length === 1],
+  [/^Next: eight minutes, a step harder/, is('threshold', 480)],
+  [/^Next: five minutes, harder again/, is('vo2', 300)],
+  [/^Sprint in thirty seconds, straight from here/, (run) => !!run[0].allOut],
+  [/^One more sprint, this time from easy riding/, (run) => !!run[0].allOut],
+  [/^Easy for a minute\. The first set starts under threshold/, (run) => middleOf(run[0]) < 0.95 && middleOf(run[1]) > 1],
+  [/^The same effort next, in a light gear/, (run) => bandOf(run[0]) === 'vo2' && run[0].cadence! >= 95],
+  [/^Easy for a minute\. The race starts fast/, is('anaerobic')],
+  [/^The race speeds up again/, (run) => middleOf(run[0]) > 1.2],
+  [/^The finish: one sprint of ten seconds/, sprintOf(10)],
+  [/^Easy for a minute\. Then go to the target at once/, is('anaerobic')],
+  [/^Second part next\. Same pattern/, (run) => middleOf(run[0]) > 1.2 && run[0].seconds === 20],
+  [/^The last twelve minutes start soon/, (_, after) => after.findIndex((s) => /^cool/i.test(s.label ?? '')) === 27 && after.slice(0, 27).reduce((a, s) => a + s.seconds, 0) === 720],
+  [/^Back to tempo in thirty seconds/, (run) => bandOf(run[0]) === 'tempo'],
+  [/^Easy for a minute\. The race starts at a steady pace/, (run) => bandOf(run[0]) === 'tempo' && run[0].seconds >= 600],
+  [/^The hill starts in thirty seconds/, (run) => run[0].label === 'The hill'],
+  [/^The hill again\. This time it decides the race/, (run, after) => run[0].label === 'The hill' && after.filter((s) => s.label === 'The hill').length === 1],
+  [/^The finish: a sprint of twelve seconds/, sprintOf(12)],
+  [/^The climb starts in thirty seconds/, (run) => run[0].label === 'The climb' && steepens(run)],
+  [/^Easy for a minute\. Then thirty-six minutes (against the clock|without a rest)/, (run) => run.reduce((a, s) => a + s.seconds, 0) === 36 * 60],
+  [/^Easy for a minute\. Then you join the group/, (run) => run[0].label === 'At the front'],
+  [/^Eight more turns, just like the first eight/, (run) => run.filter((s) => s.label === 'At the front').length === 8],
+  [/^Shift up one gear, then stand/, (run) => run[0].label === 'Standing'],
+  [/^Easy for a minute\. The first hill comes soon/, (run) => run[0].label === 'Short hill'],
+  [/^The next hill is in sight/, (run) => run[0].label === 'Short hill'],
+  [/^Easy for a minute\. Then the first ramp, in a big gear/, (run) => bandOf(run[0]) === 'threshold' && run[0].cadence === 60],
+  [/^Easy for a minute\. The first of the two efforts is next/, (_, after) => efforts(after).length === 2],
+  [/^The second effort is close/, (_, after) => efforts(after).length === 1],
+  [/^Eight sprints next/, (_, after) => all(after, 8, (e) => !!e[0].allOut)],
+  [/^Three short, hard efforts next/, (_, after) => { const e = efforts(after).slice(0, 3); return e.length === 3 && e.every((x) => x.length === 1 && x[0].seconds === 30 && bandOf(x[0]) === 'anaerobic') && after.slice(0, 6).every((s, i) => hard(s) === (i % 2 === 0)); }],
+  [/^The hill is next\. Five minutes, over threshold/, is('vo2', 300)],
+  [/^The climbs are next\. Start the first at threshold/, (run, after) => bandOf(run[0]) === 'threshold' && efforts(after).length > 1],
+  [/^A sprint in thirty seconds, from a rolling start/, (run) => !!run[0].allOut && run[0].seconds <= 10],
+  [/^A sprint next: eight seconds/, sprintOf(8, false)],
+  [/^Sprint starts next/, (_, after) => all(after, 6, (e) => !!e[0].allOut)],
+  [/^The next two are standing/, (_, after) => all(after, 4, (e) => !!e[0].allOut)],
+  [/^The last two start seated/, (_, after) => all(after, 2, (e) => !!e[0].allOut)],
+  [/^A longer sprint in twenty seconds/, (run, after) => !!run[0].allOut && efforts(after).every((e, i, es) => !i || e[0].seconds > es[i - 1][0].seconds)],
+  [/^Easy for a minute\. Sprints come next, the shortest first/, (run, after) => !!run[0].allOut && efforts(after).every((e) => e[0].seconds >= run[0].seconds)],
+  [/^Next: twelve minutes at tempo/, is('tempo', 720)],
+  [/^Next: three minutes at threshold, just to feel it/, is('threshold', 180)],
+  [/^Easy for a minute\. Sprints come first/, (run, after) => !!run[0].allOut && efforts(after).some((e) => !e[0].allOut)],
+  [/^Next: threshold again, then a step down at a time/, (run) => bandOf(run[0]) === 'threshold' && run.length === 3 && run.every((s, i) => !i || middleOf(s) < middleOf(run[i - 1]))],
+];
+
 /** What is untrue in a "Next" line about the steps that follow it, or undefined. */
 function wrong(text: string, after: WorkoutStep[]): string | undefined {
   const n = after.findIndex((s) => !hard(s)), run = after.slice(0, n < 0 ? after.length : n), total = run.reduce((a, s) => a + s.seconds, 0);
   if (!run.length) return 'no hard riding follows';
   const ls = lengths(text), first = run[0];
+  const hand = BY_HAND.find(([re]) => re.test(text));
+  if (hand) return hand[1](run, after) ? undefined : 'what follows is not so';
   const kind = (at: string, s: WorkoutStep) => { const k = KIND_WORDS.find(([re]) => re.test(at)); return !k || k[1].includes(bandOf(s)!); };
   const rounds = text.match(/^Next: (\d+) rounds of/);
   if (rounds) {
@@ -103,7 +171,7 @@ describe('"Next" is true of the effort that follows', () => {
         if (!text || !(c?.kind === 'next' || /^Next\b/.test(text))) continue;
         seen++;
         // Drills with nothing hard in them say what comes next too: that the drill does.
-        const after = tl[i + 1]?.step, drill = ([[/^The next set starts at 100 rpm/, 'Cadence 100'], [/^Spin-ups next/, 'Spin-up'], [/^Another spell of counted breathing/, 'Breathing to a count']] as const).find(([re]) => re.test(text));
+        const after = tl[i + 1]?.step, drill = ([[/^The next set starts at 100 rpm/, 'Cadence 100'], [/^Spin-ups next/, 'Spin-up'], [/^Another spell of counted breathing/, 'Breathing to a count'], [/^The count again next/, 'Breathing to a count'], [/^Standing again next/, 'Standing'], [/^Zone 2 next/, 'Zone 2']] as const).find(([re]) => re.test(text));
         if (drill) { if (after?.label !== drill[1]) bad.add(`${w.name} (${w.id}), ${v}: "${text}" but ${after?.label} follows`); continue; }
         const no = wrong(text, tl.slice(i + 1).map((x) => x.step));
         if (no) bad.add(`${w.name} (${w.id}), ${v}: "${text}" ${no}`);
@@ -180,6 +248,18 @@ describe('every written cue is shown', () => {
       const where = new Map(tl.flatMap((st) => (st.step.cues ?? []).map((c) => [c, st.name] as const)));
       for (const [c, n] of heard) if (!n) bad.add(`${w.name} (${w.id}), ${v}, ${where.get(c as never)}: "${(c as { text: string }).text}"`);
     });
+    expect([...bad]).toEqual([]);
+  }, 60_000);
+  it('every sprint says "Sprint!" as it begins, or how to start it, and nothing covers that', () => {
+    const bad = new Set<string>();
+    let seen = 0;
+    each((w, v, tl) => tl.forEach((st) => {
+      if (!st.step.allOut) return;
+      seen++;
+      const first = said(st)[0];
+      if (!/sprint|^(seated|standing|start seated|the last one)\b.*!|all[- ]out|as hard as you can/i.test(first)) bad.add(`${w.name} (${w.id}), ${v}, round ${st.rep}: "${first}"`);
+    }));
+    expect(seen).toBeGreaterThan(200);
     expect([...bad]).toEqual([]);
   }, 60_000);
   it('two cues for one moment of a step: the one for a particular round takes the other’s place there', () => {

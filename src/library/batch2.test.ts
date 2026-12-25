@@ -76,7 +76,7 @@ describe('the Library grows up, Part C, batch 2 (10 Nov 2026)', () => {
     const RIDERS = [[258, 14300, 0.6], [200, 7000, 0.45], [300, 25000, 0.75]];
     const groups = new Map<string, Array<(typeof LIBRARY)[number]>>();
     for (const w of LIBRARY) { const s = w.tags?.series; if (s) groups.set(s.id, [...(groups.get(s.id) ?? []), w]); }
-    expect([...groups.keys()].filter((k) => !k.startsWith('g-')).sort()).toEqual(['durability', 'durability-vo2', 'endurance-cadence', 'over-under', 'recovery', 'sweetspot-hr', 'threshold-long', 'threshold-short', 'vo2-hr']);
+    expect([...groups.keys()].filter((k) => !k.startsWith('g-')).sort()).toEqual(['d-breathing', 'd-float', 'd-gran-fondo', 'd-return', 'd-slow-over-unders', 'd-smooth', 'd-steepening', 'durability', 'durability-vo2', 'endurance-cadence', 'over-under', 'recovery', 'sweetspot-hr', 'threshold-long', 'threshold-short', 'vo2-hr']);
     for (const [id, all] of groups) {
       const levels = all.sort((a, b) => a.tags!.series!.rung - b.tags!.series!.rung);
       expect(levels.map((w) => w.tags!.series!.rung), id).toEqual(levels.map((_, i) => i + 1));

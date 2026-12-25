@@ -21,6 +21,12 @@
   .seg:not(.wrap, .zn-zones, .stc-from > .seg, .ex-dates > .seg) > button:first-child { border-radius: 7px 0 0 7px; }
   .seg:not(.wrap, .zn-zones, .stc-from > .seg, .ex-dates > .seg) > button:last-child { border-radius: 0 7px 7px 0; }
   .seg:not(.wrap, .zn-zones, .stc-from > .seg, .ex-dates > .seg) > button:only-child { border-radius: 7px; }
+  /* The chosen one's outline runs straight and is cut by the round corner, as it is where the frame does the cutting: drawn as four
+     lines of the background, which the corner cuts, and not as a shadow, which would follow the curve. */
+  .seg:not(.wrap, .zn-zones, .stc-from > .seg, .ex-dates > .seg) > button.on:is(:first-child, :last-child) {
+    --e: linear-gradient(color-mix(in srgb, var(--accent) 45%, transparent) 0 0); box-shadow: none;
+    background: var(--e) 0 0 / 100% 1px no-repeat, var(--e) 0 100% / 100% 1px no-repeat, var(--e) 0 50% / 1px calc(100% - 2px) no-repeat, var(--e) 100% 50% / 1px calc(100% - 2px) no-repeat, color-mix(in srgb, var(--accent) 13%, var(--bg-2));
+  }
   /* Send and its arrow, side by side. */
   .split > .btn::before { width: 100%; }
   /* Ten numbers in a row, and the small chips of a week, close together: each reaches as far as it can without covering its neighbor. */

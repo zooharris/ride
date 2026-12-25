@@ -62,7 +62,7 @@ export class SimRider {
   /** A ramp test: legs that give out. */
   limitForRamp(): void { this.setLimit({ ftp: this.p.ftp, joules: RAMP_LEGS_J * this.p.ftp, fast: USUAL_FAST }); }
   /** The effort a test measures begins or ends. */
-  setEffort(on: boolean): void { this.effort = on ? this.p.ftp * 1.05 : undefined; }
+  setEffort(on: boolean): void { this.effort = on ? this.p.ftp * 1.09 : undefined; }
   setLimit(l: { ftp: number; joules: number; fast: number } | undefined): void { this.limit = l && { ftp: l.ftp, joules: l.joules, run: new StcRun(l.ftp, l), spent: false }; }
 
   tick(dtS = 1): { watts: number; cadence: number; speedKmh: number; bpm: number; ve: number; br: number; tv: number; ie: number } {

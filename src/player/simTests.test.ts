@@ -31,7 +31,7 @@ describe('the made-up rider rides a test as a person would', () => {
       expect(found.ftpEstimate! / ftp).toBeLessThan(1.35);
     });
     it(`FTP ${ftp}: both 20-minute tests give their own effort, not the trainer's`, () => {
-      for (const id of ['lib-20min', 'trail-20min-test']) { const { found } = ride(id, ftp); expect(found.trainerHeld).toBeUndefined(); expect(found.testWatts! / ftp).toBeCloseTo(1.05, 1); }
+      for (const id of ['lib-20min', 'trail-20min-test']) { const { found } = ride(id, ftp); expect(found.trainerHeld).toBeUndefined(); expect(found.testWatts! / ftp).toBeCloseTo(1.09, 1); }
     });
   }
 });

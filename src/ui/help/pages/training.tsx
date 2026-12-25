@@ -883,6 +883,7 @@ export const TRAINING_PAGES: Article[] = [
     body: () => (
       <>
         <p class="h-lead">The 20-Minute FTP Test measures the average power you can hold for twenty minutes. Unlike the ramp test, it can be sent to your devices, so you can ride it outdoors as well as on the trainer.</p>
+        <p>On a trainer, the trainer holds your power in the warm-up and the easy riding, and lets go for the twenty minutes, so that the test measures you. Ride the highest power you can hold evenly for the whole twenty minutes, using your gears. The Library has a second test, for a road, with the same twenty minutes in a longer ride.</p>
         <Table head={['What it suggests', 'How it is worked out']} rows={[
           ['Your FTP', 'The figure is 95% of your average power over the twenty minutes, because a rider can hold a little more than their FTP for that long.'],
           ['Your threshold heart rate', 'The figure is your average heart rate over the last fifteen minutes, once your heart rate has settled.'],

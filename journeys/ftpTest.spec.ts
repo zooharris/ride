@@ -67,7 +67,15 @@ test('the player and the page before it on the smallest iPhone', async ({ page }
   const clash = () => page.evaluate(() => { const r = [...document.querySelectorAll('.pp .pl-figures .caption')].map((e) => { const g = document.createRange(); g.selectNodeContents(e); return g.getBoundingClientRect(); }); return r.some((a, i) => r.some((b, j) => i < j && a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1)); });
   expect(await clash()).toBe(false);
   await info.attach('before', { body: await page.screenshot(process.env.T1 ? { path: `/tmp/t1-${Math.random()}.png` } : {}), contentType: 'image/png' });
+  // Nothing passes the edge of the page before the ride, before and after a trainer is connected, or on the player's short messages.
+  const past = () => page.evaluate(() => [...document.querySelectorAll('.player *')].filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.right > innerWidth + 1 && !e.closest('svg, .pl-pick, .rp-pages'); }).map((e) => `${e.className} ${Math.round(e.getBoundingClientRect().right)}`).slice(0, 5));
+  const cut = () => page.evaluate(() => [...document.querySelectorAll('.pp .pl-blocked, .pp .pp-runs, .pp .pl-start')].filter((e) => e.scrollHeight > e.clientHeight + 2).map((e) => e.className));
+  expect(await past()).toEqual([]);
+  expect(await cut()).toEqual([]);
   await connect(page);
+  await expect(page.getByRole('button', { name: 'Start ride' })).toBeVisible();
+  expect(await past()).toEqual([]);
+  expect(await cut()).toEqual([]);
   await page.getByRole('button', { name: 'Start ride' }).click();
   await page.clock.runFor(64_000);
   await info.attach('ride', { body: await page.screenshot(process.env.T1 ? { path: `/tmp/t1-${Math.random()}.png` } : {}), contentType: 'image/png' });
@@ -81,4 +89,8 @@ test('the player and the page before it on the smallest iPhone', async ({ page }
   expect(axis!.y + axis!.height).toBeLessThanOrEqual(card!.y + card!.height + 1);
   expect(card!.y + card!.height).toBeLessThanOrEqual(list!.y + 1);
   await expect(page.locator('.rp-step.next')).toContainText(/Next · \d+–\d+ W/);
+  await page.goto('about:blank');
+  await page.goto('./#/play/workout/none');
+  await expect(page.locator('.pl-empty')).toBeVisible();
+  expect(await past()).toEqual([]);
 });

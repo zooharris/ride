@@ -3475,3 +3475,13 @@ body::before { content: ''; position: fixed; top: 0; left: 0; right: 0; height: 
   .rphone .rp-workout > .rb-list { flex: none; height: 150px; }
 }
 @media (orientation: portrait) and (max-width: 374px) { .pp .pl-figures { grid-template-columns: repeat(2, auto); gap: 6px 12px; } }
+/* The page before the ride and the player's short messages, on the same phones: nothing passes the edge, and what does not fit is scrolled to. */
+@media (orientation: portrait) and (max-width: 374px) {
+  .pp:not(.pad) > .pp-right, .pp:not(.pad) .pl-blocked, .pp:not(.pad) > .pp-devices { flex: none; }
+  .pp:not(.pad) .pl-blocked { overflow: visible; flex-wrap: wrap; }
+  .pp:not(.pad) .pp-tune { flex-wrap: wrap; }
+  .pl-head:not(:has(.rd-pause)) { height: auto; min-height: 56px; flex-wrap: wrap; gap: 4px 10px; padding-left: 12px; padding-right: 12px; }
+  .pl-head > .pl-head-name, .pl-head > .pl-head-sep { display: none; }
+  .pl-empty { padding: 16px 12px; }
+  .pl-empty > * { min-width: 0; max-width: 100%; }
+}

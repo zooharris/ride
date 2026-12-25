@@ -3,7 +3,7 @@ import WatchKit
 #endif
 
 /// The wrist taps (brief of 10 Dec), one table so each can be tuned after a ride.
-enum Tap: CaseIterable { case stepChange, turnAhead, turnNow, carBehind, offRoute, paused, resumed }
+enum Tap: CaseIterable { case stepChange, turnAhead, turnNow, carBehind, offRoute, paused, resumed, phonePage }
 
 #if os(watchOS)
 enum Haptics {
@@ -21,6 +21,8 @@ enum Haptics {
         // Paused and resumed: one tap each.
         .paused: [(.stop, 0)],
         .resumed: [(.start, 0)],
+        // The phone has turned its page, asked for on the Remote: one light tap.
+        .phonePage: [(.click, 0)],
     ]
 
     static func play(_ t: Tap) {

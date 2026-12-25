@@ -50,7 +50,10 @@ extension Color {
 private struct ScaleKey: EnvironmentKey { static let defaultValue: CGFloat = 0.52 }
 extension EnvironmentValues {
     var k: CGFloat { get { self[ScaleKey.self] } set { self[ScaleKey.self] = newValue } }
+    /// The whole screen's size in points, for what keeps clear of the watch's clock (ClockCorner).
+    var screen: CGSize { get { self[ScreenKey.self] } set { self[ScreenKey.self] = newValue } }
 }
+private struct ScreenKey: EnvironmentKey { static let defaultValue = CGSize(width: 198, height: 242) }
 
 enum Weight { case medium, semibold, bold }
 
@@ -82,42 +85,44 @@ struct Board<Content: View>: View {
                     .foregroundColor(ink)
                 ScreenEdge(color: edge, k: k)
             }
-            .environment(\.k, k)
+            .environment(\.k, k).environment(\.screen, g.size)
         }
         .ignoresSafeArea()
     }
 }
 
 /// Keeps a line at the top of a screen clear of the watch's own clock at the top right (brief of 10 Dec, late night):
-/// the line takes the width left of the clock's corner (MapLogic.clockShare), at its left or centred in that width.
+/// the line takes the width left of the clock (ClockCorner.keepClear), at its left or centred in that width.
 struct ClearOfClock: ViewModifier {
     @Environment(\.k) var k
+    @Environment(\.screen) var screen
     var center = false
     func body(content: Content) -> some View {
         content.frame(maxWidth: .infinity, alignment: center ? .center : .leading)
-            .padding(.trailing, max(0, 396 * k * MapLogic.clockShare - 30 * k))
+            .padding(.trailing, max(0, ClockCorner.keepClear(screen) - 30 * k))
     }
 }
 extension View {
     func clearOfClock(center: Bool = false) -> some View { modifier(ClearOfClock(center: center)) }
 }
 
-/// The colored edge round a screen (the zone, the look). It stops short of the watch's own clock at the top right
-/// (11 Dec), so the clock's digits never sit on it.
+/// The colored edge round a screen (the zone, the look). It follows the screen's rounded corners and, where the watch's
+/// own clock would touch it, ends in a round tip on each side of the digits (25 Dec; ClockCorner has the measures).
 struct ScreenEdge: View {
     var color: Color
     var k: CGFloat
     var body: some View {
-        GeometryReader { g in
-            let clock = MapLogic.clockBox(size: g.size, topInset: 0).insetBy(dx: -4 * k, dy: 0)
-            RoundedRectangle(cornerRadius: 98 * k, style: .continuous).strokeBorder(color, lineWidth: 5 * k)
-                .mask(
-                    ZStack(alignment: .topLeading) {
-                        Rectangle()
-                        Rectangle().frame(width: clock.width, height: clock.height).offset(x: clock.minX).blendMode(.destinationOut)
-                    }.compositingGroup()
-                )
-        }
+        EdgeLine(k: k).stroke(color, style: StrokeStyle(lineWidth: 5 * k, lineCap: .round, lineJoin: .round))
+    }
+}
+struct EdgeLine: Shape {
+    var k: CGFloat
+    func path(in r: CGRect) -> Path {
+        let e = ClockCorner.edge(r.size, radius: 98 * k, width: 5 * k)
+        var p = Path()
+        p.addLines(e.points)
+        if e.closed { p.closeSubpath() }
+        return p
     }
 }
 

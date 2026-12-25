@@ -27,7 +27,7 @@ check(MapLogic.abbreviate("Leesburg Pike") == "Leesburg Pike", "unchanged")
 // At most four names, never overlapping each other or what is on the screen, left out when there is no room.
 let bounds = CGRect(x: 0, y: 0, width: 200, height: 240)
 let pill = CGRect(x: 40, y: 10, width: 120, height: 30), foot = CGRect(x: 30, y: 205, width: 140, height: 24)
-let pointer = CGRect(x: 80, y: 140, width: 40, height: 40), clock = MapLogic.clockBox(size: bounds.size, topInset: 20)
+let pointer = CGRect(x: 80, y: 140, width: 40, height: 40), clock = ClockCorner.clock(bounds.size)
 let obstacles = [pill, foot, pointer, clock]
 var cands: [MapLogic.LabelCandidate] = []
 for i in 0..<9 {
@@ -57,9 +57,36 @@ let six = MapLogic.placeLabels(many, obstacles: [], bounds: CGRect(x: 0, y: 0, w
 check(six.count == 6 && six.allSatisfy { $0.small }, "variant a stops at six, small names stay small")
 check(MapLogic.placeLabels(many, obstacles: [], bounds: CGRect(x: 0, y: 0, width: 200, height: 240), max: 8).count == 8, "variant b stops at eight")
 
-// The clock's corner.
-let c = MapLogic.clockBox(size: CGSize(width: 205, height: 251), topInset: 31)
-check(c.maxX == 205 && c.minY == 0 && c.height >= 31 && c.width >= 60, "the clock's corner at the top right (\(c))")
+// The watch's own clock, and the colored edge that makes room for it (25 Dec), on every watch size.
+let watches: [(mm: Int, size: CGSize, whole: Bool)] = [
+    (40, CGSize(width: 162, height: 197), false), (41, CGSize(width: 176, height: 215), false), (42, CGSize(width: 187, height: 223), false),
+    (44, CGSize(width: 184, height: 224), false), (45, CGSize(width: 198, height: 242), false), (46, CGSize(width: 208, height: 248), true),
+    (49, CGSize(width: 211, height: 257), true),
+]
+func space(_ p: CGPoint, _ r: CGRect) -> CGFloat {
+    let dx: CGFloat = max(r.minX - p.x, 0, p.x - r.maxX), dy: CGFloat = max(r.minY - p.y, 0, p.y - r.maxY)
+    return hypot(dx, dy)
+}
+for w in watches {
+    let k = min(w.size.width / 396, w.size.height / 484), line = 5 * k, c = ClockCorner.clock(w.size)
+    check(c.maxX < w.size.width - 9 && c.minX > w.size.width * 0.6 && c.minY >= 9 && c.maxY < w.size.height * 0.15, "\(w.mm) mm: the clock inside the top right corner (\(c))")
+    check(c.height > 10 && c.height < 13 && c.width > 40 && c.width < 48, "\(w.mm) mm: the clock's size (\(c))")
+    check(ClockCorner.keepClear(w.size) > w.size.width - c.minX && ClockCorner.keepClear(w.size) < w.size.width * 0.37, "\(w.mm) mm: a line beside the clock keeps clear of it")
+    let e = ClockCorner.edge(w.size, radius: 98 * k, width: line)
+    check(e.closed == w.whole, "\(w.mm) mm: the edge \(w.whole ? "runs on unbroken" : "stops at the clock")")
+    // The color never comes nearer the digits than the least space; where it stops, both round tips keep the full space.
+    let nearest = e.points.map { space($0, c) - line / 2 }.min() ?? 0
+    check(nearest >= (e.closed ? ClockCorner.clear : ClockCorner.air) - 0.01, "\(w.mm) mm: the edge clear of the digits (\(nearest))")
+    if let a = e.points.first, let b = e.points.last, !e.closed {
+        let gap = hypot(a.x - b.x, a.y - b.y) - line
+        check(gap > 5 && gap < w.size.width * 0.16, "\(w.mm) mm: a gap in the corner only (\(gap))")
+        check(b.y < c.minY && b.x > c.midX && a.x > c.maxX && a.y < c.maxY + 4, "\(w.mm) mm: it ends above the last digit and begins again beside it")
+    }
+    for p in e.points { if p.x < line / 2 - 0.01 || p.y < line / 2 - 0.01 || p.x > w.size.width - line / 2 + 0.01 || p.y > w.size.height - line / 2 + 0.01 { check(false, "\(w.mm) mm: the edge inside the screen"); break } }
+    for i in 1..<e.points.count { if hypot(e.points[i].x - e.points[i - 1].x, e.points[i].y - e.points[i - 1].y) > 1 { check(false, "\(w.mm) mm: the edge has no other break"); break } }
+}
+let unknown = ClockCorner.clock(CGSize(width: 200, height: 244))
+check(unknown.maxX < 200 && unknown.minX > 120, "a size not measured takes the nearest watch's clock, to scale")
 
 // Zoom by itself.
 let size = CGSize(width: 205, height: 251), riderY: CGFloat = 165

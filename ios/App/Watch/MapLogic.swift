@@ -120,21 +120,6 @@ enum MapLogic {
         return .far
     }
 
-    // MARK: The watch's own clock
-
-    /// The share of the screen's width the clock's corner takes (generous on the smallest watch).
-    static let clockShare: CGFloat = 0.34
-
-    /// The corner at the top right where the watch draws its clock, on every watch size: nothing of Cockpit's may sit
-    /// there. From the watch's top safe area and the width the clock takes (measured from the simulator's pictures).
-    static func clockBox(size: CGSize, topInset: CGFloat) -> CGRect {
-        // Measured in the simulator's pictures (11 Dec): the clock's foot is at about 12% of the height on the 40 mm
-        // watch and 14% on the 49 mm; 15% leaves room on both.
-        let h = Swift.max(topInset, size.height * 0.15)
-        let w = size.width * clockShare
-        return CGRect(x: size.width - w, y: 0, width: w, height: h)
-    }
-
     // MARK: A scale for the rider's zoom
 
     /// A bar of a round length, about a third of the screen's width, and its words ("1/4 mi", "500 ft", "200 m").
@@ -145,6 +130,90 @@ enum MapLogic {
             : [(20, "20 m"), (50, "50 m"), (100, "100 m"), (200, "200 m"), (500, "500 m"), (1000, "1 km")]
         let pick = steps.last(where: { $0.0 <= want }) ?? steps[0]
         return (CGFloat(pick.0 / mpp), pick.1)
+    }
+}
+
+// MARK: - The watch's own clock, and the colored edge that makes room for it (25 Dec)
+
+/*
+ The watch draws its own clock at the top right of every screen, always white. Nothing of Cockpit's may sit under it,
+ and the colored edge round a screen must not run through its digits. Until 25 Dec one generous corner, sized for the
+ smallest watch, was cut out of the edge on every watch as a plain rectangle; now the clock's real extent on each watch
+ is used, and the edge follows the screen's rounded corner and ends in round tips just short of the digits.
+ */
+enum ClockCorner {
+    /// The clock at its widest on one watch, in points: its left side and right side measured from the screen's right
+    /// edge, its top and foot from the screen's top. Measured in the simulator's pictures of 25 Dec at 10:10 to 10:24;
+    /// the left side has 3.5 points more for each narrow 1 in the time pictured, for a time such as 20:08.
+    struct Seen { var screen: CGSize; var left: CGFloat; var right: CGFloat; var top: CGFloat; var foot: CGFloat }
+    static let seen: [Seen] = [
+        Seen(screen: CGSize(width: 162, height: 197), left: 55, right: 10.5, top: 10, foot: 21),  // 40 mm
+        Seen(screen: CGSize(width: 176, height: 215), left: 56.5, right: 12.5, top: 15, foot: 26),  // 41 mm
+        Seen(screen: CGSize(width: 187, height: 223), left: 58, right: 14, top: 17, foot: 28),  // 42 mm
+        Seen(screen: CGSize(width: 184, height: 224), left: 57, right: 11.5, top: 13.5, foot: 25),  // 44 mm
+        Seen(screen: CGSize(width: 198, height: 242), left: 60, right: 13.5, top: 17.5, foot: 29),  // 45 mm
+        Seen(screen: CGSize(width: 208, height: 248), left: 60.5, right: 16, top: 20, foot: 31.5),  // 46 mm
+        Seen(screen: CGSize(width: 211, height: 257), left: 62.5, right: 17.5, top: 22.5, foot: 34),  // 49 mm
+    ]
+
+    /// Where the watch draws its clock, at its widest, on a screen of this size. The one place that says so.
+    static func clock(_ size: CGSize) -> CGRect {
+        func off(_ s: Seen) -> CGFloat { abs(s.screen.width - size.width) + abs(s.screen.height - size.height) }
+        var s = seen[0]
+        for one in seen where off(one) < off(s) { s = one }
+        let f: CGFloat = size.width / s.screen.width
+        return CGRect(x: size.width - s.left * f, y: s.top * f, width: (s.left - s.right) * f, height: (s.foot - s.top) * f)
+    }
+
+    /// The room a line beside the clock leaves at the screen's right: the clock and a little air.
+    static func keepClear(_ size: CGSize) -> CGFloat { size.width - clock(size).minX + 3 }
+
+    /// With at least this much black between the line and the digits, the line runs on past the clock, unbroken.
+    static let clear: CGFloat = 2
+    /// Where the line does stop, how far short of the digits it ends: enough to be read as a gap, not as a flaw.
+    static let air: CGFloat = 3.5
+
+    /// The middle of the edge's line, clockwise from the left end of the top right corner, as closely spaced points:
+    /// the screen's own rounded corners (Apple's continuous corner, the curve RoundedRectangle draws).
+    static func outline(_ size: CGSize, radius r: CGFloat, inset i: CGFloat) -> [CGPoint] {
+        let curves: [[(CGFloat, CGFloat)]] = [
+            [(1.52866471, 0), (1.08849323, 0), (0.86840689, 0), (0.63149379, 0.07491139)],
+            [(0.63149379, 0.07491139), (0.37282383, 0.16905956), (0.16905956, 0.37282383), (0.07491139, 0.63149379)],
+            [(0.07491139, 0.63149379), (0, 0.86840689), (0, 1.08849323), (0, 1.52866471)],
+        ]
+        var q: [(CGFloat, CGFloat)] = []
+        for c in curves {
+            for n in 0...24 where n > 0 || q.isEmpty {
+                let t = CGFloat(n) / 24, u = 1 - t
+                let share: [CGFloat] = [u * u * u, 3 * u * u * t, 3 * u * t * t, t * t * t]
+                var x: CGFloat = 0, y: CGFloat = 0
+                for j in 0...3 { x += share[j] * c[j].0; y += share[j] * c[j].1 }
+                q.append((x, y))
+            }
+        }
+        let x0 = i, y0 = i, x1 = size.width - i, y1 = size.height - i, back = Array(q.reversed())
+        var turns: [CGPoint] = q.map { CGPoint(x: x1 - $0.0 * r, y: y0 + $0.1 * r) }
+        turns += back.map { CGPoint(x: x1 - $0.0 * r, y: y1 - $0.1 * r) }
+        turns += q.map { CGPoint(x: x0 + $0.0 * r, y: y1 - $0.1 * r) }
+        turns += back.map { CGPoint(x: x0 + $0.0 * r, y: y0 + $0.1 * r) }
+        var out: [CGPoint] = []
+        for n in turns.indices {
+            let a = turns[n], b = turns[(n + 1) % turns.count], m = max(1, Int(hypot(b.x - a.x, b.y - a.y) * 2))
+            for t in 0..<m { let f = CGFloat(t) / CGFloat(m); out.append(CGPoint(x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f)) }
+        }
+        return out
+    }
+
+    /// The edge as drawn: the middle of its line, from just past the clock round to just before it; closed, all the way
+    /// round, where the clock already sits clear inside the corner. `width` is the line's width.
+    static func edge(_ size: CGSize, radius: CGFloat, width: CGFloat) -> (points: [CGPoint], closed: Bool) {
+        let all = outline(size, radius: radius - width / 2, inset: width / 2), c = clock(size)
+        func near(_ p: CGPoint, _ space: CGFloat) -> Bool {
+            let dx: CGFloat = max(c.minX - p.x, 0, p.x - c.maxX), dy: CGFloat = max(c.minY - p.y, 0, p.y - c.maxY)
+            return hypot(dx, dy) < space + width / 2
+        }
+        guard all.contains(where: { near($0, clear) }), let first = all.firstIndex(where: { near($0, air) }), let last = all.lastIndex(where: { near($0, air) }) else { return (all, true) }
+        return (Array(all[(last + 1)...]) + Array(all[..<first]), false)
     }
 }
 

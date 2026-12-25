@@ -89,7 +89,7 @@ describe('the watch map\'s rules (MapLogic.swift)', () => {
     expect(rp).not.toMatch(/RadialGradient/);
     expect(rp).toMatch(/blocks: \[lay\.pillBlock, lay\.footPill, lay\.dotsBlock\]/);
     const pages = swift('Watch/Pages.swift');
-    expect(pages).toMatch(/1 - MapLogic\.clockShare/);
+    expect(pages).toMatch(/ClockCorner\.keepClear\(screen\)/);
     // Our own time of day is gone from the top line: the watch's clock shows it.
     const top = pages.slice(pages.indexOf('struct TopLine'), pages.indexOf('struct RidePager'));
     expect(top).not.toMatch(/timeOfDay/);
@@ -113,6 +113,19 @@ describe('the roads, packed for the trip to the watch', () => {
   });
 });
 
+describe('the Remote\'s row for the phone\'s page (25 Dec)', () => {
+  it('says whose page it is and which way in words, never as arrows that read as a swipe', () => {
+    const pages = swift('Watch/Pages.swift');
+    const remote = pages.slice(pages.indexOf('struct RemoteView'), pages.indexOf('struct Tile'));
+    expect(remote).toMatch(/PAGE ON YOUR IPHONE[\s\S]*"PREVIOUS"[\s\S]*phonePage\(-1\)[\s\S]*"NEXT"[\s\S]*phonePage\(1\)/);
+    expect(remote).not.toMatch(/[‹›]/);
+  });
+  it('is felt on the wrist only when the phone answers that it can turn the page', () => {
+    expect(swift('Watch/Model.swift')).toMatch(/guard r\.reached, r\.ok, r\.awake else \{ return \}\s*Task \{ @MainActor in self\?\.tap\(\.phonePage\) \}/);
+    expect(swift('Watch/Haptics.swift')).toMatch(/\.phonePage: \[\(\.click, 0\)\]/);
+  });
+});
+
 describe('the corrections of 11 Dec', () => {
   const rp = swift('Watch/RidePages.swift');
   it('names the road the rider is on beside the pointer, and sets a name beside a road the route runs along', () => {
@@ -122,7 +135,9 @@ describe('the corrections of 11 Dec', () => {
   });
   it('stops the screen edge short of the clock; on the map the banner lies under the clock instead (11 Dec, afternoon)', () => {
     const style = swift('Watch/Style.swift');
-    expect(style).toMatch(/struct ScreenEdge[\s\S]*clockBox[\s\S]*destinationOut/);
+    expect(style).toMatch(/struct ScreenEdge[\s\S]*lineCap: \.round[\s\S]*ClockCorner\.edge/);
+    // No box cut out of the edge (25 Dec).
+    expect(style).not.toMatch(/destinationOut/);
     expect(style).not.toMatch(/RoundedRectangle\(cornerRadius: 98 \* k, style: \.continuous\)\.strokeBorder\(edge/);
     expect(rp).not.toMatch(/RadialGradient\(/);
     expect(rp).not.toMatch(/RoundedRectangle\(cornerRadius: 16 \* k\)\.fill\(Color\.black\)\s*\.frame\(width: g\.size\.width \* 0\.255/);

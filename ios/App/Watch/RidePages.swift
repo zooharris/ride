@@ -232,7 +232,7 @@ struct FieldChooserView: View {
                     .overlay(alignment: .top) { Capsule().fill(Ink.orange).frame(width: 8 * k, height: 36 * k).offset(y: 74 * k * CGFloat(i) / CGFloat(max(1, list.count - 1))) }
                     .padding(.top, 120 * k).padding(.trailing, 9 * k)
             }
-            .environment(\.k, k)
+            .environment(\.k, k).environment(\.screen, g.size)
         }
         .ignoresSafeArea()
         // One field for each click of the crown, felt on the wrist, however fast it is turned; the list stops at its
@@ -461,7 +461,7 @@ struct MapPage: View {
             let k = min(g.size.width / 396, g.size.height / 484)
             let old = m.screensAsleep
             let pal = old ? MapPalette.of(m.mapLook).asleep() : MapPalette.of(m.mapLook)
-            let clock = MapLogic.clockBox(size: g.size, topInset: g.safeAreaInsets.top)
+            let clock = ClockCorner.clock(g.size)
             let riderZoom = m.zoom.chosen != nil || m.zoom.crownZooms(m.now) || m.pictureScale
             let says = BannerSays.of(m)
             let bh = MapBanner.height(size: g.size, twoLines: says.twoLines)
@@ -486,7 +486,7 @@ struct MapPage: View {
                 MapBannerView(says: says, look: m.mapLook, height: bh)
                 MapGestureButton()
             }
-            .environment(\.k, k)
+            .environment(\.k, k).environment(\.screen, g.size)
         }
         .ignoresSafeArea()
         .contentShape(Rectangle())

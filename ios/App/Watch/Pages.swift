@@ -235,6 +235,7 @@ struct ReadyView: View {
     private struct Inner: View {
         @EnvironmentObject var m: RideModel
         @Environment(\.k) var k
+        @Environment(\.screen) var screen
         var body: some View {
             let card = m.currentCard
             let link = m.readyLink
@@ -248,10 +249,10 @@ struct ReadyView: View {
                 LogoImage(name: "Logo").frame(height: 26 * k)
                 LogoImage(name: "Mark").frame(height: 26 * k)
             }
-            .frame(width: 396 * k * (1 - MapLogic.clockShare) - 30 * k - 10 * k, height: 26 * k, alignment: .leading)
+            .frame(width: max(0, screen.width - ClockCorner.keepClear(screen) - 30 * k), height: 26 * k, alignment: .leading)
             .frame(maxWidth: .infinity, alignment: .leading)
             // On the watch's clock's line (11 Dec, evening): the header's middle at the clock's middle, on both sizes.
-            .padding(.top, max(0, MapBanner.clockMid(height: m.screenSize.height) - 28 * k - 13 * k))
+            .padding(.top, max(0, ClockCorner.clock(screen).midY - 28 * k - 13 * k))
             CardPanel(card: card).frame(height: 246 * k)
             if let n = m.note {
                 Text(n).font(barlow(16, .medium, k)).foregroundColor(Ink.amber).multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.7)
@@ -388,6 +389,7 @@ struct PickList: View {
                 }
                 .padding(.horizontal, 22 * k).padding(.top, 24 * k).padding(.bottom, 30 * k)
             }
+            .environment(\.k, k).environment(\.screen, g.size)
         }
         .background(Color.black)
         .ignoresSafeArea()
@@ -751,6 +753,7 @@ struct RemoteView: View {
     private struct Inner: View {
         @EnvironmentObject var m: RideModel
         @Environment(\.k) var k
+        @Environment(\.screen) var screen
         var body: some View {
             let paused = m.state == "paused"
             // Press and hold the top line: the button check.
@@ -759,6 +762,8 @@ struct RemoteView: View {
                 Text(Words.clock(m.rideTime)).font(barlow(22, .semibold, k)).foregroundColor(Ink.soft)
             }
             .clearOfClock()
+            // On the clock's line, so the tiles begin below the clock on every watch (25 Dec: it sat on LAP's tile).
+            .padding(.top, max(0, ClockCorner.clock(screen).midY - 28 * k - 13 * k))
             .contentShape(Rectangle())
             .onLongPressGesture(minimumDuration: 1.2) { RideModel.shared.check.openCheck() }
             let cols = [GridItem(.flexible(), spacing: 10 * k), GridItem(.flexible(), spacing: 10 * k)]
@@ -770,10 +775,14 @@ struct RemoteView: View {
                 HoldTile(title: "END", sub: paused ? "hold to end" : "pause first", enabled: paused) { m.end() }
             }
             Spacer(minLength: 0)
+            // The phone's page, in words (25 Dec): the row's two arrows with PHONE PAGE between them were read as a hint
+            // to swipe the watch's own pages sideways. The caption says whose page, the buttons which way.
+            Caption(text: "PAGE ON YOUR IPHONE", color: Ink.soft)
             HStack(spacing: 10 * k) {
-                Pill(title: "‹", fill: Ink.button, ink: .white, height: 58, size: 30) { m.phonePage(-1) }.frame(width: 84 * k)
-                Text("PHONE PAGE").font(barlow(21, .semibold, k)).foregroundColor(Ink.soft).frame(maxWidth: .infinity)
-                Pill(title: "›", fill: Ink.button, ink: .white, height: 58, size: 30) { m.phonePage(1) }.frame(width: 84 * k)
+                Pill(title: "PREVIOUS", fill: Ink.button, ink: .white, height: 58, size: 26) { m.phonePage(-1) }
+                    .accessibilityLabel("Previous page on your iPhone")
+                Pill(title: "NEXT", fill: Ink.button, ink: .white, height: 58, size: 26) { m.phonePage(1) }
+                    .accessibilityLabel("Next page on your iPhone")
             }
         }
     }
@@ -841,6 +850,7 @@ struct MusicView: View {
     private struct Inner: View {
         @EnvironmentObject var m: RideModel
         @Environment(\.k) var k
+        @Environment(\.screen) var screen
         var body: some View {
             let mu = m.music
             HStack(alignment: .center, spacing: 10 * k) {
@@ -848,6 +858,7 @@ struct MusicView: View {
                 Caption(text: "MUSIC", color: Ink.soft)
             }
             .clearOfClock()
+            .padding(.top, max(0, ClockCorner.clock(screen).midY - 28 * k - 13 * k))
             ZStack {
                 RoundedRectangle(cornerRadius: 20 * k).fill(Color(hex: 0x14213a))
                 Image(systemName: "music.note").font(.system(size: 44 * k, weight: .semibold)).foregroundColor(Ink.orange)

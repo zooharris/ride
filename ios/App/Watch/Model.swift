@@ -592,7 +592,15 @@ final class RideModel: ObservableObject {
     }
 
     func lap() { if state == "recording" { link.command("lap", queueIfAway: true) { _ in } } }
-    func phonePage(_ by: Int) { if riding { link.command(by > 0 ? "next" : "prev", queueIfAway: false) { _ in } } }
+    /// The phone's page, from the Remote. Felt on the wrist once the phone answers that it has it and its screens are
+    /// awake to turn (25 Dec); with no answer nothing is felt.
+    func phonePage(_ by: Int) {
+        guard riding else { return }
+        link.command(by > 0 ? "next" : "prev", queueIfAway: false) { [weak self] r in
+            guard r.reached, r.ok, r.awake else { return }
+            Task { @MainActor in self?.tap(.phonePage) }
+        }
+    }
     func lights() { link.command("lights", queueIfAway: false) { _ in } }
     /// The music page's buttons: play or pause, next, previous, volume down and up. The phone does them at once.
     func musicButton(_ what: String) { link.command("music:\(what)", queueIfAway: false) { _ in } }

@@ -65,11 +65,12 @@ export function PrintView({ data, planId, params }: { data: AppData; planId?: st
       <div class="p-meta"><b>{profile.name}</b> · FTP {knownFtp(profile) ? `${profile.ftp} W` : 'not known yet'} · threshold HR {knownLthr(profile) ? `${profile.lthr} bpm` : 'not known yet'}{commitments ? <><br />Standing: {commitments}</> : null}<br />{plural(Math.round(totalHours), 'hour')} · {metricNames().load} planned: {totalTss}</div>
     </div>
   );
+  const runs = sessions.some((p) => workoutOf(p)?.kind === 'run');
   const Legend = () => (
     <div class="p-legend">
-      <span><i class="sw k-ride" />Ride</span><span><i class="sw k-strength" />Strength</span><span><i class="sw k-walk" />Walk</span><span><i class="sw k-mobility" />Mobility</span><span class="p-ph">Recovery week</span>
+      <span><i class="sw k-ride" />Ride</span><span><i class="sw k-strength" />Strength</span><span><i class="sw k-walk" />Walk</span>{runs && <span><i class="sw k-run" />Run</span>}<span><i class="sw k-mobility" />Mobility</span><span class="p-ph">Recovery week</span>
       <span class="p-done">✓ done · ✗ missed</span>
-      <span style="margin-left:auto">Rides are named for their turnaround from home; the full steps are on your device.</span>
+      <span style="margin-left:auto">The steps of each session are on its page in {APP_NAME}.</span>
     </div>
   );
   const Footer = ({ page }: { page: number }) => (

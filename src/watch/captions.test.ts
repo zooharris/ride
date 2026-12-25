@@ -44,8 +44,8 @@ describe('the watch captions', () => {
     expect(readFileSync(new URL('../../ios/App/Watch/Style.swift', import.meta.url), 'utf8')).toMatch(/struct Caption[\s\S]*?\.minimumScaleFactor\(0\.7\)/);
   });
   it('every step of every Library ride fits the watch\'s workout page: its caption beside the clock, and the Next line', () => {
-    // Pages.swift, WorkoutPage: over 20 characters the caption keeps out of the clock's third of the screen, and may shrink to 0.7; Next to 0.6.
-    const beside = BOARD * (1 - 0.34) - 30, nextRoom = BOARD - 2 * 10 - 2 * 18 - font.getAdvanceWidth('NEXT', 24) - 2 * 10;
+    // Pages.swift, WorkoutPage: over 20 characters the caption keeps out of the clock's room (34.6% of the width on the 40 mm watch, the most), and may shrink to 0.7; Next to 0.6.
+    const beside = BOARD * (1 - 0.346) - 30, nextRoom = BOARD - 2 * 10 - 2 * 18 - font.getAdvanceWidth('NEXT', 24) - 2 * 10;
     const over = new Set<string>();
     for (const w of LIBRARY) {
       const steps = roadSteps(w, { ftp: 264, lthr: 164, maxHr: 182 } as never);

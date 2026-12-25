@@ -8,7 +8,7 @@ import { formZone } from './formZones';
 import type { Goal } from './goals';
 import { improved } from './improved';
 import type { PowerCurve } from '../data/db';
-import { addDays, fillingIn } from './load';
+import { addDays, FILLING_DAYS } from './load';
 import { CURVE_SECONDS, weekStreak, weeklyZones } from './progress';
 import { ftpGoal, zoneMix } from './progressMore';
 import { earlyReadiness, MIN_TRAINING, type Readiness } from './readiness';
@@ -254,8 +254,9 @@ export function fitter(f: InsightFacts): Answer {
   const week = usualWeeklyMove(f.series, t), move = Math.max(fixedNumbers().fitness.change, week * SPAN_WEEKS), d = now.ctl - then.ctl;
   const ridesIn = f.rides.filter((r) => r.date > mid).length;
   // Six weeks ago the record had hardly begun: the figure was still rising from nothing, which a steady rider's does too.
-  const begins = f.series[0].date, filling = fillingIn(addDays(mid, -SPAN), begins);
-  if (filling && d > move) pieces.push({
+  // What it would have risen by for a rider whose weeks were all like the last ones is taken off first.
+  const begins = f.series[0].date, missing = (to: string) => Math.exp(-daysApart(begins, to) / FILLING_DAYS), filling = d > move && d - now.ctl * (missing(mid) - missing(t)) <= move;
+  if (filling) pieces.push({
     id: 'fitness', points: 'level', support: 'thin', indirect: true, title: 'Your fitness figure is still filling in.',
     text: `It was ${r0(then.ctl)} on ${day(mid)} and is ${r0(now.ctl)} today. Your record begins on ${day(begins)}, and the figure starts from nothing there, so for the first months it rises for anyone who rides steadily. It says more once the six weeks compared lie further from that day.`,
     figure: { value: `${r0(now.ctl)}`, label: `was ${r0(then.ctl)}` }, see: { chart: 'fitness', label: 'fitness, fatigue and form' }, spark: 'fitness',
@@ -342,7 +343,7 @@ export function fitter(f: InsightFacts): Answer {
   const why = v.strength === 'likely' && !power && v.lean !== 'level' ? `${v.why.replace(/\.$/, '')}. You ride without a power meter, so Antogo judges from heart rate, which heat, hills and tiredness blur.` : v.why;
   return {
     id: 'fitter', ask: QUESTIONS.fitter, strength: v.strength, answer, why, supporting, contra,
-    card: { value: `${r0(now.ctl)}`, label: filling && d > move ? 'fitness · still filling in' : `fitness · ${Math.abs(d) < fixedNumbers().fitness.change ? 'level' : `${d > 0 ? 'up' : 'down'} ${r0(Math.abs(d))}`} in six weeks` }, spark: 'fitness',
+    card: { value: `${r0(now.ctl)}`, label: filling ? 'fitness · still filling in' : `fitness · ${Math.abs(d) < fixedNumbers().fitness.change ? 'level' : `${d > 0 ? 'up' : 'down'} ${r0(Math.abs(d))}`} in six weeks` }, spark: 'fitness',
     act: v.lean === 'no' ? { title: 'Put the regular weeks back.', text: 'Fitness follows steady weeks more than any single hard ride.', href: '#/calendar', label: 'Open the calendar' } : v.lean === 'yes' ? { title: 'Keep the weeks steady.', text: v.strength === 'clear' ? 'What you have been doing is working.' : 'A few more weeks will show whether this holds.' } : undefined,
     related: ['enough', f.plan ? 'plan' : 'mix', 'profile'],
   };

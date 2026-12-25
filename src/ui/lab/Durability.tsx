@@ -5,7 +5,7 @@
  */
 import { useMemo, useState } from 'preact/hooks';
 import { IMPROVED, lateLine, periodBefore } from '../../engine/improved';
-import { PERIOD_LABEL } from '../../engine/lab';
+import { PERIOD_SPAN } from '../../engine/lab';
 import { DURABILITY_MIN_RIDES, HARD_LATE, LATE_LENGTHS, durability, type LateLength } from '../../engine/progressMore';
 import { useWidth } from '../useWidth';
 import { ChartShell, Kv, Legend } from './Scope';
@@ -19,8 +19,8 @@ const HARD_WORDS = `Hard means at least ${HARD_LATE[1200] * 100}% of your FTP th
 /** Nine-tenths of fresh power held late: the general mark of a rider who fades very little. */
 export const HOLDS = 90;
 const toneOf = (v: number) => (v >= HOLDS ? C.good : v >= HOLDS - 10 ? C.gold : C.watch);
-const periodWords = (L: LabData) => (L.period === 'custom' ? 'these dates' : L.period === 'plan' ? 'this plan' : L.period === 'all' ? 'all your history' : `these ${PERIOD_LABEL[L.period]}`);
-const beforeWords = (L: LabData) => (L.period === 'custom' || L.period === 'plan' || L.period === 'all' ? 'the same length of time before' : `the ${PERIOD_LABEL[L.period]} before`);
+const periodWords = (L: LabData) => (L.period === 'custom' ? 'these dates' : L.period === 'plan' ? 'this plan' : L.period === 'all' ? 'all your history' : `these ${PERIOD_SPAN[L.period]}`);
+const beforeWords = (L: LabData) => (L.period === 'custom' || L.period === 'plan' || L.period === 'all' ? 'the same length of time before' : `the ${PERIOD_SPAN[L.period]} before`);
 const count = (n: number) => ['None', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten', 'Eleven', 'Twelve'][n] ?? `${n}`;
 
 /** A dial from nothing to all of it, with the mark at nine-tenths. */

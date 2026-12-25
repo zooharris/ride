@@ -2,7 +2,7 @@ import { leadingWatts, family } from '../../engine/metrics';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { addDays } from '../../engine/load';
 import { inRange } from '../../engine/measures';
-import { PERIOD_LABEL, periodBefore, readings } from '../../engine/lab';
+import { PERIOD_SPAN, periodBefore, readings } from '../../engine/lab';
 import { CURVE_SECONDS } from '../../engine/progress';
 import { BIN_W, EFFORT } from '../../engine/rideDetail';
 import type { Ride } from '../../engine/types';
@@ -25,9 +25,9 @@ import { readQuery } from '../router';
 import { ChartShell, Kv, Legend, Scope, type Series } from './Scope';
 import type { LabChart } from './types';
 import type { LabData } from './useLab';
-import { Mini, dayN, dayTicks, hm, longDay, mean, median, plural, sg, short } from './util';
+import { Mini, dayN, dayTicks, hm, longDay, mean, median, plural, sg, short, shortIn } from './util';
 
-const periodWords = (L: LabData) => (L.period === 'custom' ? 'these dates' : L.period === 'plan' ? 'this plan' : L.period === 'all' ? 'all your history' : `these ${PERIOD_LABEL[L.period]}`);
+const periodWords = (L: LabData) => (L.period === 'custom' ? 'these dates' : L.period === 'plan' ? 'this plan' : L.period === 'all' ? 'all your history' : `these ${PERIOD_SPAN[L.period]}`);
 
 // ---------- heart rate in full ----------
 
@@ -443,7 +443,7 @@ export function RepeatsPanel({ L }: { L: LabData }) {
   const pa = at != null ? ra?.find((p) => p.t === at) : undefined, pb = at != null ? rb?.find((p) => p.t === at) : undefined;
   const dW = a?.averagePower && b?.averagePower ? b.averagePower - a.averagePower : undefined, dH = a?.averageHr && b?.averageHr ? b.averageHr - a.averageHr : undefined;
   const loading = ra === undefined || rb === undefined, missing = ra === null || rb === null;
-  const span = (l: Ride[]) => (l.length ? `${short(l[0].date)} to ${short(l[l.length - 1].date)}` : '');
+  const span = (l: Ride[]) => (l.length ? `${shortIn(l[0].date, L.t)} to ${shortIn(l[l.length - 1].date, L.t)}` : '');
   const wpb = (r: Ride) => (effortOf(r) && r.averageHr ? effortOf(r) / r.averageHr : undefined);
   const lay = (id: string) => { if (idsOr.includes(id)) return; const next = [idsOr[1], id].sort((x, y) => (rides.find((r) => r.id === x)?.date ?? '').localeCompare(rides.find((r) => r.id === y)?.date ?? '')) as [string, string]; setIds(next); };
   const change = attempts.length >= 2 ? improvementWords(improvement(attempts[0], attempts[attempts.length - 1])) : '';

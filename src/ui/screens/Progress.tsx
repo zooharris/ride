@@ -564,7 +564,7 @@ export function pageFacts({ data, from, to, range, series, curves, tests, plan, 
   const big = weeks.reduce((m, w) => (w.total > (m?.total ?? -1) ? w : m), weeks[0]);
   readouts.load = [
     `this week ${week.plannedTss > 0 ? week.ofPlanTss : week.doneTss}${week.plannedTss > 0 ? ` of ${week.plannedTss} planned` : ''}`,
-    pd.share != null ? `done vs planned ${pd.share}%` : '',
+    pd.share != null ? `${pd.share}% of the load planned in this period done` : '',
     rp != null ? `ramp ${sg(rp)} a week over the last six weeks` : '',
     big ? `biggest week ${Math.round(big.total)} (week of ${short(big.start)})` : '',
   ].filter(Boolean).join(' · ');

@@ -7,7 +7,7 @@
  */
 import { useEffect, useMemo, useState } from 'preact/hooks';
 import { addDays } from '../../engine/load';
-import { PERIOD_LABEL } from '../../engine/lab';
+import { PERIOD_LABEL, PERIOD_SPAN } from '../../engine/lab';
 import { FAST_RIDE_M, GROUP_NAME, TOP_SPEED_SECONDS, boardRow, lineHistory, recordLines, type BoardRow, type RecordGroup, type RecordLine, type RecordUnit } from '../../engine/recordBoard';
 import { weekStart } from '../derived';
 import { useWidth } from '../useWidth';
@@ -40,7 +40,7 @@ const words = (v: number, unit: RecordUnit, imperial: boolean) => recordValue(v,
 /** A date said shortly, with its year when that is not this year. */
 const when = (d: string, t: string) => (d.slice(0, 4) === t.slice(0, 4) ? short(d) : `${short(d)}, '${d.slice(2, 4)}`);
 const inPeriod = (L: LabData) => (L.period === 'custom' ? 'These dates' : L.period === 'plan' ? 'This plan' : L.period === 'all' ? 'All time' : `Last ${PERIOD_LABEL[L.period].replace('months', 'mo').replace('weeks', 'wk').replace('year', 'yr')}`);
-const periodWords = (L: LabData) => (L.period === 'custom' ? 'these dates' : L.period === 'plan' ? 'this plan' : L.period === 'all' ? 'all your history' : `these ${PERIOD_LABEL[L.period]}`);
+const periodWords = (L: LabData) => (L.period === 'custom' ? 'these dates' : L.period === 'plan' ? 'this plan' : L.period === 'all' ? 'all your history' : `these ${PERIOD_SPAN[L.period]}`);
 const title = (l: RecordLine) => (l.group === 'power' ? `Best ${l.label.replace(' min', ' minutes').replace(' s', ' seconds')} of power` : l.group === 'heart' && l.key !== 'hmax' ? `Highest heart rate held for ${l.label.replace(' min', l.label === '1 min' ? ' minute' : ' minutes')}` : `${l.label}${l.sub ? `, ${l.sub}` : ''}`);
 const crumb = (l: RecordLine) => (l.group === 'power' ? `Best ${l.label}` : l.group === 'heart' && l.key !== 'hmax' ? `Held for ${l.label}` : `${l.label}${l.sub ? `, ${l.sub.split(',')[0]}` : ''}`);
 

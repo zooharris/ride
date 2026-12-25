@@ -165,7 +165,7 @@ export function CorrectActivity({ ride: r, data, planned, workout, onDifferent, 
         {isRide && hadPower && <Item cls="fix-ftp" title="FTP used for this ride" state={used.ftp ? `${used.ftp.value} W` : NOT_KNOWN}>{thresholdBody('ftp')}</Item>}
         {hadHr && <Item cls="fix-lthr" title="Threshold heart rate used for this activity" state={used.lthr ? `${used.lthr.value} bpm` : NOT_KNOWN}>{thresholdBody('lthr')}</Item>}
         {(hadPower || hadHr) && (
-          <Item cls="fix-leave" title="Leave out the power, or the heart rate" state={[edit?.noPower ? 'power left out' : '', edit?.noHr ? 'heart rate left out' : ''].filter(Boolean).join(', ') || 'both are used'}>
+          <Item cls="fix-leave" title={isRide && hadPower && hadHr ? 'Leave out the power, or the heart rate' : isRide && hadPower ? 'Leave out the power' : 'Leave out the heart rate'} state={[edit?.noPower ? 'power left out' : '', edit?.noHr ? 'heart rate left out' : ''].filter(Boolean).join(', ') || (isRide && hadPower && hadHr ? 'both are used' : 'it is used')}>
             {isRide && hadPower && (
               <label class="row" style="gap:10px;align-items:flex-start;cursor:pointer">
                 <input type="checkbox" style="width:18px;height:18px;margin-top:2px;accent-color:var(--accent)" checked={!!edit?.noPower} disabled={busy} onChange={(e) => { const v = (e.target as HTMLInputElement).checked; void run(() => setFix(r, { noPower: v || undefined }), v ? `Power left out. The ride is scored from ${hadHr && !edit?.noHr ? 'heart rate' : 'its time alone'}.` : 'Power counted again.', () => setFix(r, { noPower: v ? undefined : true })); }} />

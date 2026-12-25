@@ -21,6 +21,7 @@ import { distance, fmtDate, shortDay, weekStart } from '../derived';
 import { scoreRide } from '../../engine/compliance';
 import type { Ride } from '../../engine/types';
 import { riddenWhere, versionFor } from '../../library/sendWhere';
+import { zeroSeconds } from '../../engine/progress';
 import { useEffect, useMemo, useState } from 'preact/hooks';
 import { db, getSetting, setSetting, STREAMS_VERSION, type StreamSet } from '../../data/db';
 import { credentials, plannedSeconds, shownName, unmatchRecording } from '../../sync/syncService';
@@ -315,6 +316,11 @@ function RideDetail({ ride: r, data }: { ride: Ride; data: AppData }) {
   const breathStop = shown?.frozenAt != null ? { at: shown.frozenAt, garmin: !data.edits.find((e) => e.id === r.id)?.breathSensor } : undefined;
   const hasRoute = routePoints(samples).length > 1;
   const [hover, setHover] = useState<number | null>(null);
+  // The seconds at zero the distribution has no bar for (24 Dec 2026).
+  const coasted = useMemo(() => (streams?.watts?.length ? zeroSeconds(streams.time, streams.watts, streams.pauses) : 0), [streams]);
+  // The charts' threshold lines are the ones this activity is scored with (24 Dec 2026): the rider's figures of today stood on
+  // every ride, whatever the FTP was then, and stayed when the rider corrected the one for this ride.
+  const chartProfile = useMemo(() => (r.sport === 'ride' ? { ...profile, ftp: rideFtp(r, profile), lthr: recLthr ?? r.lthrAtRide ?? profile.lthr } : { ...profile, ...(r.lthrAtRide ? { footLthr: r.lthrAtRide } : {}) }), [profile, r, recLthr]);
   // The chart opened large (22 Nov 2026, brief Part C): laps and steps, the planned target, zones as of the ride.
   const largeExtras = useMemo<LargeExtras | undefined>(() => {
     if (!shown) return undefined;
@@ -331,7 +337,7 @@ function RideDetail({ ride: r, data }: { ride: Ride; data: AppData }) {
     const lapAnalysis = aligned && aligned.aligned === 'laps' ? aligned : undefined;
     return {
       id: r.id,
-      raw: { time: shown.time, watts: shown.watts, heartrate: shown.heartrate, distance: shown.distance, altitude: shown.altitude, ve: shown.ve, pauses: shown.pauses },
+      raw: { time: shown.time, watts: shown.watts, heartrate: shown.heartrate, distance: shown.distance, altitude: shown.altitude, ve: shown.ve, cadence: shown.cadence, pauses: shown.pauses },
       page: { power: rideWatts(r), avgWatts: r.averagePower, avgHr: r.averageHr, wattsPerBeat: rideWattsPerBeat(r), drift: testKind ? undefined : r.decoupling },
       laps: lapMarks({ laps: laps ?? undefined, analysis: lapAnalysis, names: lapNames?.matched ? lapNames.names : undefined }),
       target,
@@ -468,7 +474,7 @@ function RideDetail({ ride: r, data }: { ride: Ride; data: AppData }) {
             <How>{hasRoute ? 'The white marker on the map follows the charts; moving along the route, or tapping it, moves the charts. Green dot: start. Red: finish. ' : ''}{targets ? 'Shaded steps are what was planned; the lines are what you rode.' : r.sport === 'ride' ? 'Rides done from a plan show the planned steps under the lines, in their zone colors.' : ''} Each lane is one measure over the ride, on its own scale. Run a pointer or finger along a lane to read every measure at that moment. The mark at the top right of a lane opens it large, where other measures can be overlaid.</How>
             <div class={`rec-layout${hasRoute ? ' with-map' : ''}`}>
               {hasRoute && <div class="rec-map"><RouteMap samples={samples} hover={hover} onHover={setHover} height="100%" /></div>}
-              <div class="rec-charts"><ActivityCharts name={r.name} samples={samples} targets={targets} profile={profile} hover={hover} onHover={setHover} kind={r.sport} indoor={isIndoor(r)} hasMap={hasRoute} breathStop={breathStop} extras={largeExtras} /></div>
+              <div class="rec-charts"><ActivityCharts name={r.name} samples={samples} targets={targets} profile={chartProfile} hover={hover} onHover={setHover} kind={r.sport} indoor={isIndoor(r)} hasMap={hasRoute} breathStop={breathStop} extras={largeExtras} /></div>
             </div>
           </section>
         </>
@@ -526,7 +532,7 @@ function RideDetail({ ride: r, data }: { ride: Ride; data: AppData }) {
       {isRide && streams?.watts?.length ? (
         <section class="section">
           <h2>Power distribution</h2>
-          <How>Minutes spent in each 25-watt band{rideFtp(r, profile) ? ', colored by zone' : ''}. A steady endurance ride is one tall hump; intervals show two.</How>
+          <How>Minutes spent in each 25-watt band{rideFtp(r, profile) ? ', colored by zone' : ''}. A steady endurance ride is one tall hump; intervals show two.{coasted >= 60 ? ` The ${clock(coasted)} at zero watts, when you were not pedaling, are left out.` : ''}</How>
           <div class="panel"><PowerDistribution streams={streams} ftp={rideFtp(r, profile)} powerZones={ridePowerZones(profile)} /></div>
         </section>
       ) : null}
@@ -600,7 +606,7 @@ function verdictColor(v: string): string {
   return { nailed: 'var(--good)', done: 'var(--z2)', partial: 'var(--warn)', overcooked: 'var(--z5)', missed: 'var(--bad)' }[v] ?? 'var(--ink-3)';
 }
 function verdictLabel(v: string): string {
-  return { nailed: 'Nailed it', done: 'Close to plan', partial: 'Partial', overcooked: 'Over-cooked', missed: 'Missed' }[v] ?? v;
+  return { nailed: 'As planned', done: 'Close to plan', partial: 'Partial', overcooked: 'Harder than planned', missed: 'Missed' }[v] ?? v;
 }
 
 /**

@@ -44,6 +44,8 @@ export interface BackupHistory {
    * An older copy of Antogo does not read this and restores as it always has.
    */
   own?: OwnRecord[];
+  /** Each time files were brought in, so that it can still be undone after a restore (24 Dec 2026). */
+  imports?: import('../import/importer').ImportBatch[];
 }
 
 /** Bytes as base64 text, in pieces so a large file never overflows the call stack. */
@@ -91,6 +93,7 @@ export async function makeBackup(opts: { files?: boolean } = {}): Promise<Backup
     readings: await db.readings.toArray(),
     health: { rides: allRides.filter((r) => r.health), files: allFiles.filter((f) => f.health || healthIds.has(f.id)).map(meta) },
     own: await db.own.toArray(),
+    imports: await db.imports.toArray(),
   };
   return { ...doc, settings: [...doc.settings, ...extra.filter((x) => !have.has(x.key))], recordings, history };
 }
@@ -323,6 +326,8 @@ export async function restoreBackup(text: string, mode: RestoreMode = 'device'):
     await db.rides.bulkPut(h.rides.filter((r) => !haveR.has(r.id)));
     // The record goes with its activity: only for one that came from this backup.
     if (Array.isArray(h.own)) await db.own.bulkPut(h.own.filter((o) => !haveR.has(o.id)));
+    // A run of bringing files in is put back only where all its activities came from this backup: undone here, it takes out nothing that was here before.
+    if (Array.isArray(h.imports)) { const known = new Set((await db.imports.toCollection().primaryKeys()) as string[]); await db.imports.bulkPut(h.imports.filter((b) => b?.id && !known.has(b.id) && Array.isArray(b.rides) && Array.isArray(b.wellness) && !b.rides.some((id) => haveR.has(id)))); }
     // Readings by source where the backup has them (11 Dec 2026); an older backup's days, as readings whose source was not recorded.
     if (Array.isArray(h.readings)) await mergeReadings(h.readings);
     else await takeReadings(UNRECORDED, (h.wellness ?? []).filter((w) => w && typeof w.date === 'string'), { fill: true, echo: true });

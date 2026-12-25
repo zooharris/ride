@@ -16,7 +16,7 @@ import { stcNow } from '../stcService';
 import { loadUnknownOn } from '../week';
 import { formZone, formEdges, FORM_ZONES } from '../../engine/formZones';
 import { hasPowerHistory } from '../../engine/hrRecords';
-import { periodBefore, PERIOD_LABEL } from '../../engine/lab';
+import { periodBefore, PERIOD_SPAN } from '../../engine/lab';
 import { rampWise, weeklyGain } from '../../engine/labMore';
 import { knownFtp, NOT_KNOWN } from '../../engine/known';
 import { findWorkout } from '../store';
@@ -30,7 +30,7 @@ import type { LabChart } from './types';
 import type { LabData } from './useLab';
 import { Mini, dayN, dayTicks, leftOutWords, longDay, plural, sample, sg, short, shortIn } from './util';
 
-const periodWords = (L: LabData) => (L.period === 'custom' ? 'these dates' : L.period === 'plan' ? 'this plan' : L.period === 'all' ? 'all your history' : `these ${PERIOD_LABEL[L.period]}`);
+const periodWords = (L: LabData) => (L.period === 'custom' ? 'these dates' : L.period === 'plan' ? 'this plan' : L.period === 'all' ? 'all your history' : `these ${PERIOD_SPAN[L.period]}`);
 const formColor = (tsb: number) => FORM_C[FORM_ZONES.indexOf(formZone(tsb))];
 
 // ---------- fitness, fatigue and form: three lanes on one span of days ----------

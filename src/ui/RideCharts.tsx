@@ -106,7 +106,7 @@ export function PowerDistribution({ streams, ftp, powerZones = POWER_ZONES }: { 
       yTitle="minutes"
       height={150}
       markers={ftp ? [{ at: ftp / 25, label: `FTP ${ftp}`, color: 'var(--ink-2)' }] : []}
-      readout={(i) => `${shown[i].from}–${shown[i].from + 25} W · ${clock(shown[i].seconds)} · ${Math.round((shown[i].seconds / total) * 100)}% of the ride`}
+      readout={(i) => `${shown[i].from}–${shown[i].from + 25} W · ${clock(shown[i].seconds)} · ${Math.round((shown[i].seconds / total) * 100)}% of your pedaling`}
     />
   );
 }

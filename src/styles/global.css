@@ -1868,6 +1868,7 @@ body {
 .mcell.thin, .mcell:not(.better):not(.worse) { color: var(--ink-3); font-weight: 500; }
 
 .stat-boxes { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin-bottom: 10px; }
+@media (max-width: 480px) { .stat-boxes { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .sbox { background: var(--sub); border: 1px solid var(--line); border-radius: 6px; padding: 5px 8px; min-width: 0; }
 .sbox .l { font-size: 10.5px; color: var(--ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sbox .v { font-size: 16px; font-weight: 650; font-variant-numeric: tabular-nums; white-space: nowrap; }

@@ -15,7 +15,7 @@ import { useWidth } from '../useWidth';
 import { HZC, ZC } from './look';
 import type { LabData } from './useLab';
 import { BAND_BAR } from './ZoneBands';
-import { longDay, short } from './util';
+import { longDay, short, shortIn } from './util';
 
 interface Mark { which: 'vt1' | 'vt2'; t: number; watts?: number; hr?: number; ve?: number; read: boolean }
 
@@ -75,7 +75,7 @@ export function RampChart({ L, onNone }: { L: LabData; onNone?: () => void }) {
   const bars: Array<{ name: string; sub: string; tops?: number[]; why?: string }> = [
     { name: 'From this test', sub: 'what its thresholds suggest', tops: fromTest?.tops, why: marks.length ? 'Set to these thresholds, one zone would not rise above the one below it, so no zones are suggested from this test.' : 'This test placed no threshold, so it suggests no zones.' },
     { name: 'As set now', sub: 'in Settings', tops: thr > 0 ? now : undefined, why: basis === 'power' ? 'No FTP is set.' : 'No threshold heart rate is set.' },
-    { name: 'From your rides', sub: fromRides ? `${short(L.from)} to ${short(L.to)}` : 'not drawn yet', tops: fromRides?.tops, why: 'Your rides with the breathing sensor in this period do not yet place your thresholds. When they do, this bar is drawn.' },
+    { name: 'From your rides', sub: fromRides ? `${shortIn(L.from, L.t)} to ${shortIn(L.to, L.t)}` : 'not drawn yet', tops: fromRides?.tops, why: 'Your rides with the breathing sensor in this period do not yet place your thresholds. When they do, this bar is drawn.' },
   ];
   // Layout
   const narrow = W < 640, lab = narrow ? 0 : 150, padR = narrow ? 40 : 56, padL = lab + (narrow ? 38 : 0);

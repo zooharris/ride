@@ -13,7 +13,7 @@ import { ChartShell, Kv, Legend, Scope, type Series } from './Scope';
 import { C } from './look';
 import type { LabChart } from './types';
 import type { LabData } from './useLab';
-import { dayN, dayTicks, longDay, Mini, short } from './util';
+import { dayN, dayTicks, longDay, Mini, short, shortIn } from './util';
 
 type From = 'verified' | 'rides' | 'test' | 'other';
 interface Point { d: string; w: number; from: From; words: string; stc?: StcEntry }
@@ -51,7 +51,7 @@ function FtpPage({ L }: { L: LabData }) {
   const last = tests.slice(-4).reverse();
   return (
     <ChartShell
-      context={<>FTP · {short(L.from)} to {short(L.to)}</>}
+      context={<>FTP · {shortIn(L.from, L.t)} to {shortIn(L.to, L.t)}</>}
       lead={v ? <>Your FTP was verified at <b>{v.ftp} W</b> ({v.ftpLo} to {v.ftpHi}) by your STC test of {short(v.tested)}. Your STC was <b>{kj(v.value)} kJ</b> ({kj(v.lo)} to {kj(v.hi)}): {holdExample(v.ftp, v.value)}.</> : <>Every FTP you have had, and where it came from.</>}
       readout={pick ? <>
         <div class="lc-when">{longDay(pick.d)} · {pick.words}</div>

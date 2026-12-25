@@ -1,5 +1,5 @@
 import { APP_SHORT_NAME, BIKE_COMPUTER_NAME } from '../../../appName';
-import { family, fixedNumbers, metricNames, midSentence } from '../../../engine/metrics';
+import { family, fixedNumbers, metricNames, midSentence, steadinessSays } from '../../../engine/metrics';
 import type { Article } from '../articles';
 import { Flow } from '../Flow';
 import { Facts, Note, Sec, Step, Steps, Table } from '../parts';
@@ -55,15 +55,15 @@ export const AFTER_PAGES: Article[] = [
     ),
   }),
   page('activities', LIST, {
-    id: 'activities-verdicts', title: 'How a ride compared with your plan', summary: 'Nailed it, Close to plan, Partial and Over-cooked each have an exact meaning.', related: ['activities-recording', 'changing'],
+    id: 'activities-verdicts', title: 'How a ride compared with your plan', summary: 'As planned, Close to plan, Partial and Harder than planned each have an exact meaning.', related: ['activities-recording', 'changing'],
     body: () => (
       <>
         <p class="h-lead">When a ride is matched to a session in your plan, {APP_SHORT_NAME} compares its length and its load with what the session asked for. The result is a word and a color, in the list and at the top of the activity’s page.</p>
         <Table head={['The word', 'What it means']} rows={[
-          ['Nailed it (green)', 'The time and the load were both within 10% of the plan.'],
+          ['As planned (green)', 'The time and the load were both within 10% of the plan.'],
           ['Close to plan (blue)', 'You rode at least three quarters of the time and 70% of the load.'],
           ['Partial (amber)', 'The ride was shorter than that, or its load was lower.'],
-          ['Over-cooked (orange)', 'The ride was about as long as planned, but its load was more than 30% above the plan. You rode harder than the session intended.'],
+          ['Harder than planned (orange)', 'The ride was about as long as planned, but its load was more than 30% above the plan. You rode harder than the session intended.'],
           ['Missed (red)', 'The day passed and the session was not done. There is no activity to open, so this word appears on the session itself.'],
           ['Done', 'You completed a strength, mobility or walking session from the plan, or a fitness test. These are not judged against a target.'],
         ]} />
@@ -105,7 +105,7 @@ export const AFTER_PAGES: Article[] = [
       <>
         <p class="h-lead">These figures appear when your device, or the platform an activity came through, provides what they need.</p>
         <Table head={['Number', 'What it tells you']} rows={[
-          ['Steadiness', `Steadiness is ${midSentence(metricNames().power)} divided by average power. A figure of 1.00 means perfectly even power, and ${fixedNumbers().intensity.even.toFixed(2)} or less is a steady ride.`],
+          ['Steadiness', `Steadiness is ${midSentence(metricNames().power)} divided by average power. ${steadinessSays()}.`],
           ['Work done', 'Work is the energy you put through the pedals, in kilojoules, a unit of energy.'],
           ['Work above FTP', 'Part of your work was done at a power above your FTP. This figure, also in kilojoules, shows what those hard efforts added up to.'],
           ['Peak STC use', 'The figure is the largest share of your Supra-Threshold Capacity (STC) in use at any moment. STC is the work you can do above your FTP before you have to ease off. The figure appears once an STC test has measured yours.'],

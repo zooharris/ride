@@ -46,6 +46,13 @@ export function bestCurve(curves: number[][]): number[] {
   return curves[0].map((_, i) => Math.max(...curves.map((c) => c[i] ?? 0)));
 }
 
+/** Seconds ridden with a reading of zero watts, stops left out: what powerHistogram has no band for. */
+export function zeroSeconds(time: number[], watts: Array<number | null | undefined>, stops?: Array<[number, number]>): number {
+  let s = 0;
+  for (let i = 0; i < time.length; i++) if (watts[i] === 0 && !stops?.some(([a, b]) => time[i] > a && time[i] < b)) s += i + 1 < time.length ? Math.min(5, Math.max(0, time[i + 1] - time[i])) : 1;
+  return s;
+}
+
 /** Seconds spent in each power band of `bin` watts (time-weighted by the gap to the next sample, capped at 5 s). */
 export function powerHistogram(time: number[], watts: number[], bin = 25): Array<{ from: number; seconds: number }> {
   const n = Math.min(time.length, watts.length);

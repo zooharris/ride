@@ -16,6 +16,7 @@ import { lastDone, weightText } from '../engine/record';
 import { today } from '../engine/load';
 import { packUnit, sameSessionName, setPackUnit, weightUnitsOf } from '../engine/units';
 import { refreshMetrics } from '../data/metrics';
+import { refreshThresholds } from '../data/thresholds';
 import { REMEMBERED, setPlanDays, setRemembered, type PlanDays, type Remembered } from '../library/sendWhere';
 import { learnWalkRates, setWalkRates, WALK_RATES_KEY, type WalkRates } from '../engine/walkRates';
 
@@ -23,9 +24,24 @@ import { learnWalkRates, setWalkRates, WALK_RATES_KEY, type WalkRates } from '..
 const listeners = new Set<() => void>();
 /** Hear of any change to the data; returns the way to stop hearing. */
 export function subscribe(fn: () => void): () => void { listeners.add(fn); return () => { listeners.delete(fn); }; }
-export function notify(): void { listeners.forEach((l) => l()); stepSoon(credentials); }
+export function notify(): void { listeners.forEach((l) => l()); tellTabs(); stepSoon(credentials); }
 // Changes merged in from another device re-read the screens without scheduling a push of their own.
 onDeviceSync(() => listeners.forEach((l) => l()));
+
+/**
+ * The app open in two tabs (24 Dec 2026): a change made in one was in storage for both, but the other went on showing the
+ * load, or the FTP, from before. Each now tells the others, which read their screens again, at once or when they are next
+ * looked at. Nothing but "something changed" is said.
+ */
+const tabs = typeof window !== 'undefined' && typeof document !== 'undefined' && typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('antogo-changed') : undefined;
+let told = 0;
+function tellTabs(): void { if (!tabs || told) return; told = window.setTimeout(() => { told = 0; tabs.postMessage(1); }, 400); }
+if (tabs) {
+  let due = false;
+  const read = () => { if (!due || document.hidden) return; due = false; inBackground(async () => { await refreshThresholds(); listeners.forEach((l) => l()); }); };
+  tabs.onmessage = () => { due = true; read(); };
+  document.addEventListener('visibilitychange', read);
+}
 
 export interface AppData {
   profile: Profile | null;

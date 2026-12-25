@@ -54,6 +54,7 @@ const SETUP_PAGES: Article[] = [
         </Steps>
         <Sec>Check your numbers</Sec>
         <p>On a new installation, the next screen shows the numbers that Intervals.icu holds: your FTP, threshold heart rate, maximum heart rate and weight. Correct any that are out of date. For a number you do not know, press <b>I don’t know</b>. The same screen asks for your name, what you ride with, your hours a week, and whether you want miles or kilometers. Then press <b>Start and pull my rides</b>.</p>
+        <p>If {APP_SHORT_NAME} is already set up, it asks you before it uses a number from Intervals.icu in place of yours.</p>
         <p>What you ride with decides whether the targets sent to your devices begin as power or as heart rate. You can change that, and every number, in Settings.</p>
       </>
     ),
@@ -574,7 +575,7 @@ const SETTINGS_PAGES: Article[] = [
           ['Save to Apple Health', 'The sessions you ride in the player are saved there. This is off until you turn it on.'],
         ]} />
         <Sec>The Intervals.icu page</Sec>
-        <p>It holds your athlete ID and API key. <b>Run connection checks</b> tries each thing {APP_SHORT_NAME} does with Intervals.icu and reports what passed. Your FTP, heart rates and zone tables stay the same in both places: Save sends a change there, and the next sync brings a change here. <b>Disconnect Intervals.icu</b> asks first, and then removes the ID and the key from this device. Everything already brought in stays.</p>
+        <p>It holds your athlete ID and API key. <b>Run connection checks</b> tries each thing {APP_SHORT_NAME} does with Intervals.icu and reports what passed. When you save your FTP, heart rates or zones in Settings, {APP_SHORT_NAME} sends them there. When Intervals.icu holds different ones, {APP_SHORT_NAME} asks which to use, and changes nothing until you answer. <b>Disconnect Intervals.icu</b> asks first, and then removes the ID and the key from this device. Everything already brought in stays.</p>
       </>
     ),
   }),

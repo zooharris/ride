@@ -9,6 +9,7 @@ import { notify } from '../store';
 import { StackedLogo } from '../Brand';
 import { NumberBox } from '../NumberBox';
 import { COPYRIGHT, TAGLINE } from '../../appName';
+import { declineNumbers, numberDiffs } from '../../sync/serviceNumbers';
 import { applyAthleteNumbers, fetchRides, testConnection, type AthleteNumbers, type IntervalsCredentials } from '../../sync/intervals';
 import { syncAll } from '../../sync/syncService';
 import { backupSummaryOf, fetchAutoBackup, restoreBackup, restoreBackupFile } from '../../data/backup';
@@ -215,6 +216,8 @@ export function Onboarding() {
     const prof = setupProfile(p, boxes, hours, hasPower, hasHr, historyPower);
     // Masters recovery from the birth year: on from 40, off when younger or not given.
     await saveProfile({ ...prof, masters: mastersFor(prof.birthYear, today()) });
+    // What the rider corrected on this screen, or said they do not know, is their answer: the same figures are not offered again.
+    if (found) await declineNumbers(found, numberDiffs(prof, found).map((d) => d.key));
     // The app's start-up ran before there was a rider: what it sets up for one (the threshold histories) is set up now.
     if (!found) await ensureHistories();
     notify();
@@ -284,7 +287,7 @@ export function Onboarding() {
                   : <p>Apple Health is turned on in the {APP_SHORT_NAME} app on your iPhone or iPad. Its readings then reach {thisDevice()} through your Antogo folder: see “I have {APP_SHORT_NAME} on another device”.</p>}
               </Opt>
               <Opt icon="link" name="Intervals.icu" what="Whatever your devices send there" open={opt === 'intervals'} onToggle={() => toggle('intervals')}>
-                <p>If you use Intervals.icu, connect it now: {APP_SHORT_NAME} takes your FTP, heart rates and weight from it, receives the rides and readings your devices send there, and finds its saved copy from your other devices if there is one.</p>
+                <p>If you use Intervals.icu, connect it now: {APP_SHORT_NAME} takes your FTP, heart rates, zones and weight from it, receives the rides and readings your devices send there, and finds its saved copy from your other devices if there is one.</p>
                 <div><button class="btn sm" onClick={() => { setErr(null); setStep('connect'); }} disabled={busy}>Connect Intervals.icu</button></div>
               </Opt>
               <Opt icon="file" name="Files" what="Add ride files by hand" open={opt === 'files'} onToggle={() => toggle('files')}>
@@ -331,7 +334,7 @@ export function Onboarding() {
       ) : step === 'connect' ? (
         <div class="panel ob-card">
           <h2>Connect Intervals.icu</h2>
-          <p class="muted small" style="margin:6px 0 14px">Intervals.icu is one of the platforms {APP_SHORT_NAME} can connect to, if you choose. It is a free service, {INTERVALS_STANDING}: workouts go out through it to the bike computers and watches you connect there, and your recordings, sleep and HRV come back through it. If it already has your FTP and heart rates, the app uses them. On intervals.icu, open <b>Settings</b> and scroll to <b>Developer</b>: your athlete ID is there, and a button makes the API key.</p>
+          <p class="muted small" style="margin:6px 0 14px">Intervals.icu is one of the platforms {APP_SHORT_NAME} can connect to, if you choose. It is a free service, {INTERVALS_STANDING}: workouts go out through it to the bike computers and watches you connect there, and your recordings, sleep and HRV come back through it. If it has your FTP, heart rates, zones and weight, pressing Connect takes them from it, and the next screen shows the FTP, heart rates and weight for you to check or change. On intervals.icu, open <b>Settings</b> and scroll to <b>Developer</b>: your athlete ID is there, and a button makes the API key.</p>
           <details class="ob-help">
             <summary>New to Intervals.icu? How to set it up</summary>
             <ol class="small muted">

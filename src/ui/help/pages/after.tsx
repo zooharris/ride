@@ -967,7 +967,7 @@ export const AFTER_PAGES: Article[] = [
           ['You take the result of a test', 'The new entry starts on the day of the test.'],
           ['You change your FTP in Settings', 'The new entry starts that day.'],
           ['You accept a higher FTP that your rides have shown', 'The new entry starts that day, and says that your rides raised it.'],
-          ['Your FTP changes in Intervals.icu, if you use it', 'The new entry starts on the day the change arrives here.'],
+          ['You accept an FTP that has changed in Intervals.icu, if you use it', 'The new entry starts on the day you accept it.'],
           ['You type it yourself', 'You choose the day the entry starts.'],
         ]} />
         <p>If you had activities before this list existed, it was filled in once from the FTP kept with them. Look through it and correct it.</p>

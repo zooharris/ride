@@ -17,7 +17,6 @@ import { today } from '../engine/load';
 import { packUnit, sameSessionName, setPackUnit, weightUnitsOf } from '../engine/units';
 import { refreshMetrics } from '../data/metrics';
 import { REMEMBERED, setPlanDays, setRemembered, type PlanDays, type Remembered } from '../library/sendWhere';
-import { coachSharesHealth } from '../coach/gate';
 import { learnWalkRates, setWalkRates, WALK_RATES_KEY, type WalkRates } from '../engine/walkRates';
 
 /** A tiny change bus: screens re-read from IndexedDB after any write. */
@@ -83,7 +82,7 @@ export async function loadAppData(): Promise<AppData> {
   setPackUnit(weightUnitsOf(profile));
   // The rider's own walk rates: worked out again from their recorded walks, kept (and synced) only when they change.
   // Planned loads reach the coach, so a rider with a coach who has not shared Apple Health has their rates without its walks (coach/gate).
-  const heldBack = !!(await getSetting<string>('coachKey', '')).trim() && !(await coachSharesHealth());
+  const heldBack = !!(await getSetting<string>('coachKey', '')).trim() && ridesAll.some((r) => r.health || r.healthFill) && !(await (await import('../coach/gate')).coachSharesHealth());
   const walks = planned.filter((p) => p.status === 'completed' && p.activityId).flatMap((p) => {
     const w = mine.find((x) => x.id === p.workoutId);
     const r = ridesAll.find((x) => x.id === p.activityId);

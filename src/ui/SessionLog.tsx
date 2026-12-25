@@ -15,6 +15,9 @@ import { WhatYouDid } from './DoneRecord';
 import { toast } from './Toast';
 import { ask } from './ask';
 
+/** What pressing Mark done says while the effort has not been rated: an effort is recorded only when the rider gave it. */
+export const EFFORT_MISSING = 'Choose how hard it was, from 1 to 10, then press Mark done.';
+
 /**
  * A session on its planning page. Not done: log it by hand (one tap for done,
  * an effort score, and a manual activity in Intervals.icu so it counts like
@@ -23,13 +26,15 @@ import { ask } from './ask';
  * with an undo.
  */
 export function SessionLog({ planned, workout, defaultMinutes, recording, units, history, miles = units === 'imperial' }: { planned: PlannedWorkout; workout: Workout; defaultMinutes: number; recording?: Ride; units: 'imperial' | 'metric'; /** Distance in miles (12 Nov 2026: separate from the weight setting `units`). */ miles?: boolean; history: PlannedWorkout[] }) {
-  const [rpe, setRpe] = useState<number>(workout.kind === 'strength' ? 7 : workout.kind === 'walk' || workout.kind === 'run' ? 4 : 3);
+  const [rpe, setRpe] = useState<number | undefined>(undefined);   // the rider's own answer, never filled in for them (25 Dec 2026)
   const [distance, setDistance] = useState('');   // runs: optional, in miles or km
   const [minutes, setMinutes] = useState(defaultMinutes);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
 
   async function done() {
+    if (!rpe) { setMsg(EFFORT_MISSING); return; }
+    setMsg(null);
     setBusy(true);
     const seconds = minutes * 60;
     const tss = loggedTss(workout, seconds, rpe);
@@ -92,7 +97,7 @@ export function SessionLog({ planned, workout, defaultMinutes, recording, units,
         <div class="field"><label>Minutes</label><input type="number" value={minutes} onInput={(e) => setMinutes(Number((e.target as HTMLInputElement).value) || defaultMinutes)} style="width:80px" /></div>
         {workout.kind === 'run' && <div class="field"><label>Distance ({miles ? 'miles' : 'km'}, optional)</label><input type="number" min="0" step="0.1" inputMode="decimal" value={distance} onInput={(e) => setDistance((e.target as HTMLInputElement).value)} style="width:90px" /></div>}
         <div class="field"><label>How hard was it? 1 easy, 10 all-out</label>
-          <div class="chips">{[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => <button key={n} class={`chip${rpe === n ? ' on' : ''}`} onClick={() => setRpe(n)}>{n}</button>)}</div></div>
+          <div class="chips">{[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => <button key={n} class={`chip${rpe === n ? ' on' : ''}`} onClick={() => { setRpe(n); setMsg(null); }}>{n}</button>)}</div></div>
       </div>
       <button class="btn primary" style="margin-top:12px" onClick={done} disabled={busy}>{busy ? 'Saving…' : 'Mark done'}</button>
       {msg && <p class="muted small" style="margin-top:8px">{msg}</p>}

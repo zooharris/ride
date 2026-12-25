@@ -9,7 +9,8 @@ import { Notices } from './screens/Notices';
 import { db } from '../data/db';
 import { arrival, canGoBack, useRoute } from './router';
 import { loadAppData, notify, useAppData } from './store';
-import { useEffect, useRef } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
+import type { ComponentType } from 'preact';
 import { startChangeOver } from '../sync/syncService';
 import { loadRampStep } from './useRampStep';
 import { askToKeep } from '../data/keepSafe';
@@ -70,9 +71,17 @@ const TABS = [
   { path: 'help', label: 'Help', icon: <Icon.help />, railOnly: true },
 ];
 
+/** The sample of drawn exercise figures (24 Dec 2026): read only when its own address is opened. */
+function FigureSample() {
+  const [Page, setPage] = useState<ComponentType | null>(null);
+  useEffect(() => { void import('./figures/FiguresPage').then((m) => setPage(() => m.FiguresPage)); }, []);
+  return Page ? <Page /> : <Loading />;
+}
+
 export function App() {
   const route = useRoute();
   const data = useAppData();
+  if (route.path === 'dev/figures') return <FigureSample />;
   // Merge with the rider's other devices on launch and whenever the app comes back to the front (at most once a minute),
   // then bring this device's history level with theirs.
   // The rider's record lives on this device, so the browser is asked to keep it for good (22 Nov 2026).

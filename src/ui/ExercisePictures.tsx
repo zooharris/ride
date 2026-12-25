@@ -1,6 +1,11 @@
 import { useEffect, useState } from 'preact/hooks';
 import type { Exercise } from '../engine/types';
 import { picturesFor } from '../art/pictures';
+import { FIGURES_ON } from '../art/figures/on';
+import { Figure, moveFor, MovingFigure } from './figures/Figure';
+
+/** The figure drawn for an exercise, once the switch is on; nothing while it is off. */
+export const drawn = (name: string, exerciseId?: string) => (FIGURES_ON ? moveFor(name, exerciseId) : undefined);
 
 /**
  * An exercise's start and finish pictures on light tiles, with "start" and
@@ -11,6 +16,22 @@ import { picturesFor } from '../art/pictures';
 export function ExercisePictures({ name, exerciseId, cue }: { name: string; exerciseId?: string; cue?: string }) {
   const p = picturesFor(name, exerciseId);
   const [open, setOpen] = useState(false);
+  const m = drawn(name, exerciseId);
+  if (m) {
+    const still = (at: number, alt: string) => <button type="button" class="ex-tile ex-tile-btn" onClick={() => setOpen(true)} aria-label={`${alt}: see the movement`}><Figure move={m} at={at} /></button>;
+    return (
+      <div class="ex-pics">
+        {m.finish !== undefined ? (
+          <>
+            <figure>{still(m.start, `${name}, start`)}<figcaption>start</figcaption></figure>
+            <span class="ex-arrow" aria-hidden="true">→</span>
+            <figure>{still(m.finish, `${name}, finish`)}<figcaption>finish</figcaption></figure>
+          </>
+        ) : still(m.start, name)}
+        {open && <PictureSheet name={name} exerciseId={exerciseId} cue={cue} onClose={() => setOpen(false)} />}
+      </div>
+    );
+  }
   if (!p.a) return null;
   const tile = (src: string, alt: string) => (
     <button type="button" class="ex-tile ex-tile-btn" onClick={() => setOpen(true)} aria-label={`${alt}: see it larger`}>
@@ -33,7 +54,7 @@ export function ExercisePictures({ name, exerciseId, cue }: { name: string; exer
 
 /** The pictures as large as the sheet allows, with the cue under them. Escape or a tap outside closes it. */
 export function PictureSheet({ name, exerciseId, cue, onClose }: { name: string; exerciseId?: string; cue?: string; onClose: () => void }) {
-  const p = picturesFor(name, exerciseId);
+  const p = picturesFor(name, exerciseId), m = drawn(name, exerciseId);
   useEffect(() => {
     const key = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
     window.addEventListener('keydown', key);
@@ -43,10 +64,10 @@ export function PictureSheet({ name, exerciseId, cue, onClose }: { name: string;
     <div class="modal-bg" onClick={(e) => { e.stopPropagation(); onClose(); }}>
       <div class="modal" onClick={(e) => e.stopPropagation()} style="max-width:560px" role="dialog" aria-label={name}>
         <div class="row between" style="margin-bottom:12px;gap:12px"><h2>{name}</h2><button class="btn sm quiet" onClick={onClose}>Close</button></div>
-        <div class={p.b ? 'ex-big two' : 'ex-big'}>
+        {m ? <MovingFigure name={name} move={m} /> : <div class={p.b ? 'ex-big two' : 'ex-big'}>
           {p.a && <figure><div class="ex-tile"><img src={p.a} alt={p.b ? `${name}, start` : name} width={384} height={384} /></div>{p.b && <figcaption>start</figcaption>}</figure>}
           {p.b && <figure><div class="ex-tile"><img src={p.b} alt={`${name}, finish`} width={384} height={384} /></div><figcaption>finish</figcaption></figure>}
-        </div>
+        </div>}
         {cue && <p class="small" style="margin-top:12px;line-height:1.45">{cue}</p>}
       </div>
     </div>
@@ -61,23 +82,24 @@ export function PictureSheet({ name, exerciseId, cue, onClose }: { name: string;
  * calendar-style row, lined up with the row's text.
  */
 export function PictureStrip({ exercises, max, fill = false, under = false }: { exercises: Pick<Exercise, 'name'>[]; max: number; fill?: boolean; under?: boolean }) {
-  const pics = exercises.map((e) => ({ name: e.name, src: picturesFor(e.name).a })).filter((p): p is { name: string; src: string } => !!p.src);
+  const pics = exercises.map((e) => ({ name: e.name, src: picturesFor(e.name).a, m: drawn(e.name) })).filter((p) => p.src || p.m);
   if (!pics.length) return null;
   const more = pics.length - max;
   return (
     <div class={`ex-strip${fill ? ' fill' : ''}${under ? ' under' : ''}`}>
-      {pics.slice(0, max).map((p, i) => <span class="ex-tile" key={i} title={p.name}><img src={p.src} alt={p.name} width={80} height={80} loading="lazy" decoding="async" /></span>)}
+      {pics.slice(0, max).map((p, i) => <span class="ex-tile" key={i} title={p.name}>{p.m ? <Figure move={p.m} label={p.name} /> : <img src={p.src} alt={p.name} width={80} height={80} loading="lazy" decoding="async" />}</span>)}
       {more > 0 && <span class="ex-tile ex-more" title={pics.slice(max).map((p) => p.name).join(', ')} aria-label={`and ${more} more`}>+{more}</span>}
     </div>
   );
 }
 
 /** How many of these exercises have a picture. */
-export const picturedCount = (exercises: Pick<Exercise, 'name'>[]): number => exercises.filter((e) => picturesFor(e.name).a).length;
+export const picturedCount = (exercises: Pick<Exercise, 'name'>[]): number => exercises.filter((e) => picturesFor(e.name).a || drawn(e.name)).length;
 
 /** A small start-pose tile for a list row (builder, done record); nothing when the exercise has no picture. */
 export function ExThumb({ name, exerciseId, size }: { name: string; exerciseId?: string; size: 36 | 44 }) {
-  const a = picturesFor(name, exerciseId).a;
+  const a = picturesFor(name, exerciseId).a, m = drawn(name, exerciseId);
+  if (m) return <span class="ex-tile ex-thumb" style={`width:${size}px;height:${size}px`}><Figure move={m} /></span>;
   if (!a) return null;
   return <span class="ex-tile ex-thumb" style={`width:${size}px;height:${size}px`}><img src={a} alt="" width={size} height={size} loading="lazy" decoding="async" /></span>;
 }

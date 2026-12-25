@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import type { Equipment, Exercise } from '../engine/types';
 import { picturesFor } from '../art/pictures';
 import { EXERCISES } from '../library/strength';
-import { ExThumb } from './ExercisePictures';
+import { drawn, ExThumb } from './ExercisePictures';
+import { MovingFigure } from './figures/Figure';
 
 /**
  * Adding exercises and stretches to a session (13 Nov 2026): chips that add with a
@@ -21,9 +22,9 @@ export const ExpandIcon = () => (
 );
 
 /** What the button that opens an exercise's details says it shows. */
-export const seeTitle = (name: string, exerciseId?: string): string => (picturesFor(name, exerciseId).a ? 'See its pictures and how to do it' : 'See how to do it');
+export const seeTitle = (name: string, exerciseId?: string): string => (picturesFor(name, exerciseId).a || drawn(name, exerciseId) ? 'See its pictures and how to do it' : 'See how to do it');
 /** What that button holds: the exercise's picture, or the expand icon until there is one. */
-export const ThumbOrMore = ({ name, exerciseId }: { name: string; exerciseId?: string }) => (picturesFor(name, exerciseId).a
+export const ThumbOrMore = ({ name, exerciseId }: { name: string; exerciseId?: string }) => (picturesFor(name, exerciseId).a || drawn(name, exerciseId)
   ? <ExThumb name={name} exerciseId={exerciseId} size={44} />
   : <span class="ex-chip-mark" style="width:44px;height:44px;align-items:center;justify-content:center"><ExpandIcon /></span>);
 
@@ -56,7 +57,7 @@ export function equipmentText(eq: Equipment[] | undefined, also: Equipment[] = [
  * main button adds it ("Add again" when it is already in the session).
  */
 export function ExerciseSheet({ ex, count = 0, addLabel, onAdd, onClose }: { ex: Exercise; count?: number; addLabel?: string; onAdd?: () => void; onClose: () => void }) {
-  const p = picturesFor(ex.name);
+  const p = picturesFor(ex.name), m = drawn(ex.name);
   const closeRef = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     const key = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); onClose(); } };
@@ -70,7 +71,7 @@ export function ExerciseSheet({ ex, count = 0, addLabel, onAdd, onClose }: { ex:
     <div class="modal-bg" onClick={(e) => { e.stopPropagation(); onClose(); }}>
       <div class="modal ex-sheet" onClick={(e) => e.stopPropagation()} style="max-width:560px" role="dialog" aria-modal="true" aria-label={ex.name}>
         <div class="row between" style="margin-bottom:12px;gap:12px;align-items:flex-start"><h2 style="margin:0">{ex.name}</h2><button ref={closeRef} class="btn sm quiet" onClick={onClose}>Close</button></div>
-        {p.a && (
+        {m ? <MovingFigure name={ex.name} move={m} /> : p.a && (
           <div class={p.b ? 'ex-big two' : 'ex-big'}>
             <figure><div class="ex-tile"><img src={p.a} alt={p.b ? `${ex.name}, start` : ex.name} width={384} height={384} /></div>{p.b && <figcaption>start</figcaption>}</figure>
             {p.b && <figure><div class="ex-tile"><img src={p.b} alt={`${ex.name}, finish`} width={384} height={384} /></div><figcaption>finish</figcaption></figure>}

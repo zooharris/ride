@@ -18,11 +18,12 @@ const STAND: Pose = {
 // ── Bodyweight squat ─────────────────────────────────────────────────────────────────────────────
 const squatFeet = { lR: { a: [-0.05, A, 0.16] as V, k: [1, 0, 0.28] as V, f: [0, -14] as [number, number] }, lL: { a: [-0.05, A, -0.16] as V, k: [1, 0, -0.28] as V, f: [0, 14] as [number, number] } };
 const squatA = but(STAND, { ...squatFeet, hip: [0, 0.905, 0], aR: { h: [0.1, 0.8, 0.23] }, aL: { h: [0.1, 0.8, -0.23] } });
-const squatB = but(squatA, { hip: [-0.26, 0.5, 0], pel: [36, 0, 0], chest: [40, 0, 0], head: [-26, 0], aR: { h: [0.63, 0.9, 0.17], e: [0, -1, 0.4] }, aL: { h: [0.63, 0.9, -0.17], e: [0, -1, -0.4] } });
+const squatB = but(squatA, { hip: [-0.26, 0.5, 0], pel: [36, 0, 0], chest: [40, 0, 0], head: [-26, 0], aR: { h: [0.655, 0.93, 0.17], e: [0, -1, 0.4] }, aL: { h: [0.655, 0.93, -0.17], e: [0, -1, -0.4] } });
 
 // ── Dumbbell Romanian deadlift ───────────────────────────────────────────────────────────────────
-const rdlA = but(STAND, { aR: { h: [0.13, 0.8, 0.19], e: [-1, 0, 0.5] }, aL: { h: [0.13, 0.8, -0.19], e: [-1, 0, -0.5] } });
-const rdlB = but(rdlA, { hip: [-0.25, 0.84, 0], pel: [72, 0, 0], chest: [74, 0, 0], head: [-14, 0], aR: { h: [0.12, 0.4, 0.19] }, aL: { h: [0.12, 0.4, -0.19] } });
+// The arms hang: they swing from the shoulder just enough to keep the dumbbells over the feet.
+const rdlA: Pose = { ...STAND, aR: { swing: [11.5, 0.572, 0.19], e: [-1, 0, 0.5] }, aL: { swing: [11.5, 0.572, -0.19], e: [-1, 0, -0.5] } };
+const rdlB = but(rdlA, { hip: [-0.23, 0.85, 0], pel: [72, 0, 0], chest: [74, 0, 0], head: [-14, 0], aR: { swing: [-12.5, 0.565, 0.19] }, aL: { swing: [-12.5, 0.565, -0.19] } });
 
 // ── Push-up and planks: the body turns as one piece about the toes ───────────────────────────────
 const TOES = { x: -0.86, y: 0.145 };
@@ -56,7 +57,7 @@ const hang: Pose = {
   aR: { h: [0, BAR, 0.27], e: [0.15, -0.2, 1] }, aL: { h: [0, BAR, -0.27], e: [0.15, -0.2, -1] },
   lR: { a: [-0.2, 0.33, 0.08], k: [1, 0, 0.1], f: [48, 0] }, lL: { a: [-0.2, 0.33, -0.08], k: [1, 0, -0.1], f: [48, 0] },
 };
-const hangTop = but(hang, { hip: [-0.06, 1.665, 0], pel: [-6, 0, 0], chest: [-14, 0, 0], head: [2, 0], aR: { e: [-0.1, -1, 0.55] }, aL: { e: [-0.1, -1, -0.55] }, lR: { a: [-0.2, 0.89, 0.08] }, lL: { a: [-0.2, 0.89, -0.08] } });
+const hangTop = but(hang, { hip: [-0.07, 1.735, 0], pel: [-6, 0, 0], chest: [-12, 0, 0], head: [2, 0], aR: { e: [-0.1, -1, 0.55] }, aL: { e: [-0.1, -1, -0.55] }, lR: { a: [-0.2, 0.96, 0.08] }, lL: { a: [-0.2, 0.96, -0.08] } });
 
 // ── One-arm dumbbell row ─────────────────────────────────────────────────────────────────────────
 const rowA: Pose = {
@@ -82,19 +83,19 @@ const splitA: Pose = {
   aR: { h: [-0.03, 0.735, 0.25], e: [-1, 0, 0.3] }, aL: { h: [-0.03, 0.735, -0.25], e: [-1, 0, -0.3] },
   lR: { a: [0.12, A, 0.1], k: [1, 0, 0.06], f: [0, -4] }, lL: { a: [-0.74, 0.515, -0.1], k: [0.6, -1, 0], f: [150, 0] },
 };
-const splitB = but(splitA, { hip: [-0.235, 0.52, 0], pel: [12, 0, 0], chest: [15, 0, 0], head: [-8, 0], aR: { h: [-0.1, 0.4, 0.25] }, aL: { h: [-0.1, 0.4, -0.25] } });
+const splitB = but(splitA, { hip: [-0.235, 0.5, 0], pel: [12, 0, 0], chest: [15, 0, 0], head: [-8, 0], aR: { h: [-0.1, 0.38, 0.25] }, aL: { h: [-0.1, 0.38, -0.25] } });
 
 // ── Band Pallof press ────────────────────────────────────────────────────────────────────────────
 const pallofA = but(STAND, {
   hip: [0, 0.893, 0], lR: { a: [-0.05, A, 0.18], k: [1, 0, 0.15] }, lL: { a: [-0.05, A, -0.18], k: [1, 0, -0.15] },
   aR: { h: [0.2, 1.2, 0.02], e: [-0.3, -0.7, 1] }, aL: { h: [0.2, 1.2, -0.02], e: [-0.3, -0.7, -1] },
 });
-const pallofB = but(pallofA, { aR: { h: [0.63, 1.22, 0.02], e: [-0.1, -1, 0.7] }, aL: { h: [0.63, 1.22, -0.02], e: [-0.1, -1, -0.7] } });
+const pallofB = but(pallofA, { aR: { h: [0.6, 1.22, 0.02], e: [-0.1, -1, 0.7] }, aL: { h: [0.6, 1.22, -0.02], e: [-0.1, -1, -0.7] } });
 
 // ── Cable woodchop ───────────────────────────────────────────────────────────────────────────────
 const chopA: Pose = {
   hip: [0, 0.86, -0.03], pel: [0, 26, 0], chest: [-2, 52, -6], head: [-6, 6],
-  aR: { h: [0.3, 1.66, -0.42], e: [0.2, -1, 0.3] }, aL: { h: [0.28, 1.68, -0.47], e: [-0.6, -0.8, -0.4] },
+  aR: { h: [0.32, 1.63, -0.38], e: [0.2, -1, 0.3] }, aL: { h: [0.3, 1.65, -0.43], e: [-0.6, -0.8, -0.4] },
   lR: { a: [-0.05, 0.1, 0.3], k: [1, 0, 0.1], f: [14, 14] }, lL: { a: [-0.05, A, -0.3], k: [1, 0, -0.25], f: [0, 14] },
 };
 const chopMid: Pose = but(chopA, { hip: [0, 0.85, 0], pel: [6, 0, 0], chest: [10, 0, 0], head: [0, 0], aR: { h: [0.55, 1.18, 0.02], e: [0, -1, 0.4] }, aL: { h: [0.55, 1.18, -0.05], e: [0, -1, -0.4] }, lR: { a: [-0.05, 0.085, 0.3], f: [4, 2] }, lL: { a: [-0.05, 0.085, -0.3], f: [4, 4] } });
@@ -107,7 +108,7 @@ const press = (out: number): Pose => {
   const x = SEAT[0] + out * railX + 0.03, y = SEAT[1] + out * railY - 0.03, foot: [number, number] = [-(90 + 40), 0];
   return {
     ...STAND, hip: SEAT, pel: [-56, 0, 0], chest: [-54, 0, 0], head: [16, 0],
-    aR: { h: [0.02, 0.36, 0.28], e: [-1, -0.4, 0.5] }, aL: { h: [0.02, 0.36, -0.28], e: [-1, -0.4, -0.5] },
+    aR: { h: [-0.02, 0.27, 0.3], e: [-1, -0.4, 0.5] }, aL: { h: [-0.02, 0.27, -0.3], e: [-1, -0.4, -0.5] },
     lR: { a: [x, y, 0.13], k: [-0.6, 0.8, 0.12], f: foot }, lL: { a: [x, y, -0.13], k: [-0.6, 0.8, -0.12], f: foot },
     x: { plate: [x + railX * 0.105 - railY * 0.05, y + railY * 0.105 + railX * 0.05, 0] },
   };
@@ -116,7 +117,7 @@ const press = (out: number): Pose => {
 // ── Lat pulldown ─────────────────────────────────────────────────────────────────────────────────
 const pullA: Pose = {
   hip: [0, 0.56, 0], pel: [-4, 0, 0], chest: [2, 0, 0], head: [-12, 0],
-  aR: { h: [0.13, 1.64, 0.29], e: [0.1, -0.4, 1] }, aL: { h: [0.13, 1.64, -0.29], e: [0.1, -0.4, -1] },
+  aR: { h: [0.13, 1.66, 0.29], e: [0.1, -0.4, 1] }, aL: { h: [0.13, 1.66, -0.29], e: [0.1, -0.4, -1] },
   lR: { a: [0.36, A, 0.13], k: [1, 0.6, 0.1], f: [0, -6] }, lL: { a: [0.36, A, -0.13], k: [1, 0.6, -0.1], f: [0, 6] },
 };
 const pullB = but(pullA, { pel: [-10, 0, 0], chest: [-16, 0, 0], head: [4, 0], aR: { h: [0.1, 1.05, 0.29], e: [-0.45, -1, 0.35] }, aL: { h: [0.1, 1.05, -0.29], e: [-0.45, -1, -0.35] } });
@@ -146,7 +147,7 @@ export const MOVES: Move[] = [
     gear: [{ k: 'dumbbell', at: 'R', axis: [0, 0, 1] }, { k: 'dumbbell', at: 'L', axis: [0, 0, 1] }],
     marks: [{ k: 'arrow', a: [-0.3, 0.98, 0], b: [-0.56, 0.98, 0], from: 0.18, to: 0.6 }],
     watch: 'The hips move back while the back stays flat, and the dumbbells stay close to the legs.',
-    says: 'Standing with a dumbbell in each hand, the figure pushes the hips back with a flat back and slightly bent knees while the dumbbells slide down close to the legs to mid-shin, then drives the hips forward to stand.',
+    says: 'Standing with a dumbbell in each hand, the figure pushes the hips back with a flat back and slightly bent knees while the dumbbells slide down close to the legs to below the knees, then drives the hips forward to stand.',
   },
   {
     id: 'pushup', who: 'long', camera: [16, 10], start: 0, finish: 2.8, keys: rep(pushA, pushB, { go: 1.7, hold: 0.4, back: 1.1 }), gear: [mat(-0.1, 1.0)],
@@ -183,7 +184,7 @@ export const MOVES: Move[] = [
   {
     id: 'kb-swing', who: 'short', camera: [24, 8], start: 0, finish: 0.95,
     keys: [{ at: 0, pose: swingBack }, { at: 0.42, pose: swingSnap, through: true }, { at: 0.95, pose: swingTop }, { at: 1.42, pose: swingSnap, through: true }, { at: 1.95, pose: swingBack }],
-    gear: [{ k: 'kettlebell', at: 'hands', hang: 'arms' }],
+    gear: [{ k: 'kettlebell', at: 'hands', hang: 'arms' }], bias: { lR: 0.16 },
     marks: [{ k: 'arrow', a: [-0.42, 0.98, 0], b: [-0.16, 1.0, 0], from: 0.02, to: 0.34 }],
     watch: 'The hips snap forward and throw the bell; the arms only guide it.',
     says: 'From a hinge with the kettlebell between the thighs and a flat back, the figure snaps the hips forward to stand tall and the bell floats to chest height, then swings back between the legs.',
@@ -216,7 +217,7 @@ export const MOVES: Move[] = [
       { k: 'box', at: [-0.33, 0.42, 0], half: [0.045, 0.42, 0.2], turn: [-55, 0, 0], color: 'pad', z: -0.7 }, { k: 'box', at: [0.0, 0.2, 0], half: [0.17, 0.035, 0.2], turn: [-14, 0, 0], color: 'pad', z: -0.71 },
       { k: 'rod', a: [0.1, 0.05, -0.27], b: [1.15, 0.93, -0.27], r: 0.022, color: 'steel', z: -0.8 }, { k: 'rod', a: [0.1, 0.05, 0.27], b: [1.15, 0.93, 0.27], r: 0.022, color: 'steel', z: -0.6 },
       { k: 'rod', a: [1.1, 0.0, -0.27], b: [1.1, 0.9, -0.27], r: 0.022, color: 'steel', z: -0.82 }, { k: 'rod', a: [1.1, 0, 0.27], b: [1.1, 0.9, 0.27], r: 0.022, color: 'steel', z: -0.61 }, { k: 'rod', a: [-0.4, 0.02, 0.2], b: [1.1, 0.02, 0.2], r: 0.022, color: 'steel', z: -0.81 },
-      { k: 'box', at: 'x.plate', half: [0.02, 0.24, 0.25], turn: [-40, 0, 0], color: 'iron', z: -0.5 }, { k: 'disc', at: 'x.plate', axis: [0, 0, 1], r: 0.0001, half: 0.0001, color: 'iron', z: -9 },
+      { k: 'box', at: 'x.plate', half: [0.02, 0.24, 0.25], turn: [-40, 0, 0], color: 'iron', z: -0.5 }, { k: 'rod', a: [-0.1, 0.27, 0.3], b: [0.06, 0.27, 0.3], r: 0.016, color: 'iron', z: -0.1 }, { k: 'rod', a: [-0.02, 0.27, 0.3], b: [-0.02, 0.03, 0.2], r: 0.016, color: 'steel', z: -0.2 },
     ],
     marks: [{ k: 'ring', at: 'kneeR', r: 0.1, from: 0.45, to: 0.62 }],
     watch: 'The knees bend to about a right angle, and the lower back stays on the pad.',

@@ -1,4 +1,4 @@
-import { add, along, basis, cross, dot, len, mix, mul, pose, sub, unit, SIZE, type Basis, type Body, type Foot, type Limb, type Turn, type V } from './body';
+import { add, along, basis, cross, dot, mix, mul, pose, sub, unit, SIZE, type Body, type Foot, type Limb, type Turn, type V } from './body';
 import { lengthOf, poseAt, type Key } from './time';
 
 /**
@@ -90,24 +90,29 @@ export function tube(p: P2[], cut = false): string {
   return `M${n(L[0].x)} ${n(L[0].y)}${side(L)}${cut ? `L${n(back[0].x)} ${n(back[0].y)}` : `A${n(e.r)} ${n(e.r)} 0 0 0 ${n(back[0].x)} ${n(back[0].y)}`}${side(back)}A${n(p[0].r)} ${n(p[0].r)} 0 0 0 ${n(L[0].x)} ${n(L[0].y)}Z`;
 }
 /** The outline round a set of points. */
-export function hull(p: P2[]): string {
+export function hull(p: P2[], soft = false): string {
   const s = [...p].sort((a, b) => a.x - b.x || a.y - b.y);
   const turn = (o: P2, a: P2, b: P2) => (a.x - o.x) * (b.y - o.y) - (a.y - o.y) * (b.x - o.x);
   const half = (q: P2[]): P2[] => { const h: P2[] = []; for (const x of q) { while (h.length > 1 && turn(h[h.length - 2], h[h.length - 1], x) <= 0) h.pop(); h.push(x); } h.pop(); return h; };
   const h = [...half(s), ...half([...s].reverse())].reverse();
   for (const q of h) seen(q.x, q.y);
+  if (soft) {
+    // Rounded: the line runs from the middle of one edge to the middle of the next, turning at the corner between.
+    const half2 = (a: P2, b: P2) => `${n((a.x + b.x) / 2)} ${n((a.y + b.y) / 2)}`;
+    return `M${half2(h[h.length - 1], h[0])}${h.map((q, i) => `Q${n(q.x)} ${n(q.y)} ${half2(q, h[(i + 1) % h.length])}`).join('')}Z`;
+  }
   return `M${h.map((q) => `${n(q.x)} ${n(q.y)}`).join('L')}Z`;
 }
 const ringOf = (c: Cam, o: V, a: V, b: V, k = 18): P2[] => Array.from({ length: k }, (_, i) => { const t = (i / k) * 2 * Math.PI; return at2(c, add(o, add(mul(a, Math.cos(t)), mul(b, Math.sin(t))))); });
-const roundHull = (p: P2[]): string => hull(p.flatMap((q) => Array.from({ length: 12 }, (_, i) => ({ x: q.x + q.r * Math.cos((i * Math.PI) / 6), y: q.y + q.r * Math.sin((i * Math.PI) / 6), r: 0 }))));
+const roundHull = (p: P2[]): string => hull(p.flatMap((q) => Array.from({ length: 12 }, (_, i) => ({ x: q.x + q.r * 1.02 * Math.cos((i * Math.PI) / 6), y: q.y + q.r * 1.02 * Math.sin((i * Math.PI) / 6), r: 0 }))), true);
 
-const LINE = 1.7;
+const LINE = 1.15;
 /** Shapes joined into one, with a line round the whole. */
 const joined = (d: string, fill: Color, w = LINE): Shape[] => [{ d, fill: 'ink', stroke: 'ink', w: 2 * w }, { d, fill }];
 
 // Each length of limb: how far along, how far toward the front (or, below the knee, the calf at the back), and how thick.
 type Flesh = Array<[t: number, front: number, r: number]>;
-const THIGH: Flesh = [[0, -0.004, 0.088], [0.22, 0.004, 0.086], [0.5, 0.01, 0.075], [0.78, 0.007, 0.06], [1, 0.002, 0.051]];
+const THIGH: Flesh = [[0, -0.004, 0.082], [0.22, 0.004, 0.084], [0.5, 0.01, 0.075], [0.78, 0.007, 0.06], [1, 0.002, 0.051]];
 const SHIN: Flesh = [[0, 0.002, 0.05], [0.14, -0.006, 0.05], [0.32, -0.015, 0.053], [0.58, -0.01, 0.043], [0.84, -0.002, 0.032], [1, 0, 0.032]];
 const UPPER: Flesh = [[0, 0, 0.056], [0.22, 0.002, 0.052], [0.52, 0.004, 0.044], [0.84, 0, 0.037], [1, 0, 0.035]];
 const FORE: Flesh = [[0, 0, 0.035], [0.24, 0.003, 0.039], [0.6, 0.001, 0.032], [1, 0, 0.025]];
@@ -146,8 +151,15 @@ function armShapes(c: Cam, l: Limb, hand: V, open: boolean, far: boolean, k: num
 
 // Slices through the trunk: how far up the spine, half its breadth, half its depth, and how far forward.
 type Slice = [s: number, a: number, b: number, front: number];
-const HIPS: Slice[] = [[-0.055, 0.115, 0.075, -0.012], [0, 0.158, 0.112, -0.014], [0.06, 0.156, 0.107, -0.01], [0.115, 0.14, 0.092, 0], [0.135, 0.137, 0.088, 0.002]];
+const HIPS: Slice[] = [[-0.055, 0.12, 0.075, -0.012], [0, 0.17, 0.112, -0.014], [0.06, 0.16, 0.107, -0.01], [0.115, 0.14, 0.092, 0], [0.135, 0.137, 0.088, 0.002]];
 const RIBS: Slice[] = [[0.115, 0.139, 0.09, 0.002], [0.18, 0.132, 0.086, 0.006], [0.26, 0.146, 0.094, 0.008], [0.34, 0.163, 0.106, 0.01], [0.41, 0.171, 0.106, 0.008], [0.46, 0.163, 0.09, 0], [0.505, 0.1, 0.064, -0.004]];
+/** The same slices with one more between each pair, on a curve, so that the outline has no corners. */
+const finer = (l: Slice[]): Slice[] => l.flatMap((s, i) => {
+  if (!i) return [s];
+  const a = l[Math.max(0, i - 2)], b = l[i - 1], d = l[Math.min(l.length - 1, i + 1)];
+  return [s.map((x, j) => (9 * (b[j] + x) - a[j] - d[j]) / 16) as Slice, s];
+});
+const HIPS2 = finer(HIPS), RIBS2 = finer(RIBS);
 function slices(c: Cam, b: Body, list: Slice[], k: number, breath: number, shrink = 0): string {
   const rings = list.map(([s, a, dp, front]) => {
     const i = s <= 0 ? 0 : Math.round((s / SIZE.spine) * (b.spine.length - 1)), sp = b.spine[Math.min(i, b.spine.length - 1)];
@@ -166,13 +178,14 @@ function headShapes(c: Cam, b: Body, long: boolean): Shape[] {
   const tail = (): Shape[] => {
     // The ponytail hangs: it leaves the back of the head and falls.
     const root = q(-0.1, 0.045, 0), down: V = [0, -1, 0], back = mul(f, -1);
-    const m = add(root, add(mul(back, 0.055), mul(down, 0.03))), e = add(root, add(mul(back, 0.05), mul(down, 0.17)));
+    const lay = (v: V): V => [v[0] - Math.max(0, 0.045 - v[1]) * 0.9, Math.max(0.045, v[1]), v[2]];
+    const m = lay(add(root, add(mul(back, 0.055), mul(down, 0.03)))), e = lay(add(root, add(mul(back, 0.05), mul(down, 0.17))));
     return joined(tube([at2(c, root, 0.026), at2(c, m, 0.043), at2(c, mix(m, e, 0.55), 0.038), at2(c, e, 0.012)]), 'hair');
   };
   const skull = joined(hair, 'hair'), skin = joined(face, 'skin');
   const fringe: Shape = { d: roundHull([at2(c, q(0.045, 0.075, 0), 0.034), at2(c, q(0.02, 0.07, 0.045), 0.034), at2(c, q(0.02, 0.07, -0.045), 0.034), at2(c, q(-0.045, 0.06, 0), 0.05)]), fill: 'hair' };
-  const ears = ([1, -1] as const).filter((s) => s * dot(r, c.d) > 0.25).flatMap((s) => [...joined(tube([at2(c, q(-0.012, -0.006, s * 0.078), 0.02), at2(c, q(-0.008, -0.026, s * 0.076), 0.014)]), 'skin', 1.2)]);
-  const eyes = ([1, -1] as const).filter((s) => dot(unit(add(mul(f, 0.9), mul(r, s * 0.45))), c.d) > 0.22).map((s): Shape => ({ d: tube([at2(c, q(0.098, 0.008, s * 0.034), 0.0085), at2(c, q(0.099, -0.006, s * 0.034), 0.0085)]), fill: 'ink' }));
+  const ears = ([1, -1] as const).filter((s) => s * dot(r, c.d) > 0.25).flatMap((s) => [...joined(tube([at2(c, q(-0.014, -0.01, s * 0.08), 0.017), at2(c, q(-0.01, -0.03, s * 0.076), 0.011)]), 'skin', 0.8)]);
+  const eyes = ([1, -1] as const).filter((s) => dot(unit(add(mul(f, 0.9), mul(r, s * 0.45))), c.d) > 0.22).map((s): Shape => ({ d: tube([at2(c, q(0.088, 0.012, s * 0.038), 0.0085), at2(c, q(0.089, -0.004, s * 0.038), 0.0085)]), fill: 'ink' }));
   if (facing < -0.15) out.push(...skin, ...skull, ...(long ? tail() : []));
   else out.push(...(long ? tail() : []), ...skull, ...skin, fringe, ...eyes, ...ears);
   return out;
@@ -221,8 +234,8 @@ function gearParts(c: Cam, b: Body, g: Gear, armZ: { R: number; L: number }): Pa
     }
     case 'kettlebell': {
       const p = where(b, g.at), dir: V = g.hang === 'down' ? [0, -1, 0] : unit(sub(p, mix(b.armR.top, b.armL.top, 0.5)));
-      const o = along(p, dir, 0.135), r = b.chestB.r, side = (s: number, k: number): V => add(along(p, dir, k), mul(r, s));
-      const ring = [side(-0.055, 0.075), side(-0.062, 0.03), side(-0.035, 0), side(0.035, 0), side(0.062, 0.03), side(0.055, 0.075)].map((v) => at2(c, v));
+      const o = along(p, dir, 0.15), r = b.chestB.r, side = (s: number, k: number): V => add(along(p, dir, k), mul(r, s));
+      const ring = [side(-0.055, 0.09), side(-0.062, 0.03), side(-0.035, 0), side(0.035, 0), side(0.062, 0.03), side(0.055, 0.09)].map((v) => at2(c, v));
       const d = `M${ring.map((q) => `${n(q.x)} ${n(q.y)}`).join('L')}`;
       const z = Math.max(armZ.R, armZ.L) - 0.001;
       const ball = at2(c, o, 0.092);
@@ -269,7 +282,7 @@ function markShapes(c: Cam, b: Body, m: Mark): Shape[] {
 /** Everything in the picture at one moment, back to front. */
 export function shapesAt(m: Move, time: number, marks = true): Shape[] {
   const c = camera(m.camera), b = pose(poseAt(m.keys, time)), depth = (v: V) => dot(v, c.d), long = m.who === 'long';
-  const far = Math.cos(m.camera[0] * RAD) > 0.45 ? 'L' : Math.cos(m.camera[0] * RAD) < -0.45 ? 'R' : '';
+  const far = Math.cos(m.camera[0] * RAD) > 0.6 ? 'L' : Math.cos(m.camera[0] * RAD) < -0.6 ? 'R' : '';
   const armW = long ? 0.88 : 1, k = long ? 0.93 : 1, bias = m.bias ?? {};
   const mid = (l: Limb) => (depth(l.top) + 2 * depth(l.mid) + depth(l.end)) / 4;
   const zT = depth(b.spine[9].p) + (bias.torso ?? 0);
@@ -279,11 +292,13 @@ export function shapesAt(m: Move, time: number, marks = true): Shape[] {
   for (const s of ['R', 'L'] as const) {
     const leg = s === 'R' ? b.legR : b.legL, shapes = legShapes(c, leg, s === 'R' ? b.footR : b.footL, far === s, long);
     // Where the leg meets the hips, the shorts are one garment: a patch covers the line across the joint.
-    if (legZ[s] > zT) shapes.push({ d: slices(c, b, HIPS.slice(0, 4), long ? 1.0 : 1, 1, 0.012), fill: 'shorts' });
+    if (far !== s) shapes.push({ d: slices(c, b, HIPS2.slice(0, 7), long ? 1.03 : 1, 1, 0.01), fill: 'shorts' });
     parts.push({ z: legZ[s], shapes });
     parts.push({ z: armZ[s], shapes: armShapes(c, s === 'R' ? b.armR : b.armL, s === 'R' ? b.handR : b.handL, !!(s === 'R' ? poseNow.aR : poseNow.aL).g, far === s, armW) });
   }
-  parts.push({ z: zT, shapes: [...joined(slices(c, b, HIPS, long ? 1.03 : 1, 1), 'shorts'), ...joined(slices(c, b, RIBS, k, b.breath), 'top'),
+  const hipsZ = Math.min(zT, ...(['R', 'L'] as const).filter((s) => far !== s).map((s) => legZ[s])) - 0.0005;
+  parts.push({ z: hipsZ, shapes: joined(slices(c, b, HIPS2, long ? 1.03 : 1, 1), 'shorts') });
+  parts.push({ z: zT, shapes: [...joined(slices(c, b, RIBS2, k, b.breath), 'top'),
     ...joined(tube([at2(c, along(b.neck, b.chestB.u, -0.035), long ? 0.046 : 0.054), at2(c, mix(b.neck, b.head, 0.6), long ? 0.04 : 0.047)]), 'skin')] });
   parts.push({ z: depth(b.head) + 0.02 + (bias.head ?? 0), shapes: headShapes(c, b, long) });
   for (const g of m.gear ?? []) parts.push(...gearParts(c, b, g, armZ));
@@ -291,7 +306,8 @@ export function shapesAt(m: Move, time: number, marks = true): Shape[] {
   const out: Shape[] = [];
   if (!m.noFloor) {
     const down = [b.hip, b.head, b.gripR, b.gripL, b.legR.mid, b.legL.mid, b.legR.end, b.legL.end, along(b.legR.end, b.footR.b.f, 0.1), along(b.legL.end, b.footL.b.f, 0.1)].map((v): V => [v[0], 0, v[2]]);
-    out.push({ d: hull(down.flatMap((v) => ringOf(c, v, [0.07, 0, 0], [0, 0, 0.07], 10))), fill: 'shadow' });
+    const xs = down.map((v) => v[0]), zs = down.map((v) => v[2]), x0 = Math.min(...xs), x1 = Math.max(...xs), z0 = Math.min(...zs), z1 = Math.max(...zs);
+    out.push({ d: hull(ringOf(c, [(x0 + x1) / 2, 0, (z0 + z1) / 2], [(x1 - x0) / 2 + 0.12, 0, 0], [0, 0, (z1 - z0) / 2 + 0.1], 36)), fill: 'shadow' });
   }
   for (const p of parts) out.push(...p.shapes);
   if (marks) { const T = lengthOf(m.keys), t = (((time % T) + T) % T) / T; for (const k2 of m.marks ?? []) if (t >= (k2.from ?? 0) && t <= (k2.to ?? 1)) out.push(...markShapes(c, b, k2)); }
@@ -310,4 +326,3 @@ export function windowFor(m: Move): string {
   fits.set(m.id, v); return v;
 }
 export const bodyAt = (m: Move, time: number): Body => pose(poseAt(m.keys, time));
-export { len };

@@ -1,0 +1,31 @@
+/* The exercise figures that the app draws (24 Dec 2026). The colors match the exercise pictures already in the app; the
+   mark that says what to watch is the app's own color for strength. */
+.fig { display: block; width: 100%; height: 100%; }
+.fig path { stroke-linejoin: round; stroke-linecap: round; }
+.fig {
+  --f-ink: #20242D;  --f-skin: #E9B08C;  --f-skinFar: #CE9371;  --f-top: #3F7FC6;  --f-topFar: #336BAA;  --f-shorts: #3A4050;
+  --f-shortsFar: #2C313E;  --f-hair: #4B3028;  --f-shoe: #F7F9FB;  --f-shoeFar: #DADFE7;  --f-sole: #9AA4B4;  --f-shadow: #20242D;
+  --f-pad1: #596072;  --f-pad2: #434A5A;  --f-pad3: #343A48;  --f-steel1: #C3CAD6;  --f-steel2: #A3ACBB;  --f-steel3: #828C9D;
+  --f-iron1: #6A7284;  --f-iron2: #474D5C;  --f-iron3: #353A47;  --f-mat1: #8FB4E0;  --f-mat2: #7199CB;  --f-mat3: #5F86B8;
+  --f-wall1: #C9D1DC;  --f-wall2: #B4BECC;  --f-wall3: #A3AEBE;  --f-band: #2F9E62;  --f-cable: #4A5262;  --f-ball: #A9B6C8;
+  --f-ballLine: #8E9CB1;  --f-ballLight: #C2CCDA;
+  --f-mark: color-mix(in srgb, var(--strength) 80%, #5A0B2E);
+}
+/* Two other looks, on the sample page only. Calm: one figure in the app's greys. Dark: the picture's own colors on a dark tile. */
+.fig-calm { --f-calm: color-mix(in srgb, var(--strength) 85%, #5A0B2E); --f-skin: #C9D2DE; --f-skinFar: #AEB9C8; --f-top: var(--f-calm); --f-shorts: #5B6679; --f-shortsFar: #475164; --f-hair: #5B6679; --f-ink: #2A303B; --f-mat1: #C9D2DE; --f-mat2: #B3BECD; --f-mat3: #A3AFBF; --f-band: #2A303B; }
+.fig-dark { --f-ink: #0B0E14; --f-shorts: #66718A; --f-shortsFar: #4C566B; --f-hair: #7A5240; --f-shadow: #000; --f-cable: #AAB4C4; --f-iron1: #8E98AB; --f-iron2: #6A7488; --f-iron3: #525C70; --f-pad1: #7C879C; --f-pad2: #626D82; --f-pad3: #4E586C; --f-mark: #FF7FAE; }
+.f-ink{fill:var(--f-ink)}.f-skin{fill:var(--f-skin)}.f-skinFar{fill:var(--f-skinFar)}.f-top{fill:var(--f-top)}.f-topFar{fill:var(--f-topFar)}.f-shorts{fill:var(--f-shorts)}.f-shortsFar{fill:var(--f-shortsFar)}.f-hair{fill:var(--f-hair)}.f-shoe{fill:var(--f-shoe)}.f-shoeFar{fill:var(--f-shoeFar)}.f-sole{fill:var(--f-sole)}.f-shadow{fill:var(--f-shadow)}.f-mark{fill:var(--f-mark)}.f-pad1{fill:var(--f-pad1)}.f-pad2{fill:var(--f-pad2)}.f-pad3{fill:var(--f-pad3)}.f-steel1{fill:var(--f-steel1)}.f-steel2{fill:var(--f-steel2)}.f-steel3{fill:var(--f-steel3)}.f-iron1{fill:var(--f-iron1)}.f-iron2{fill:var(--f-iron2)}.f-iron3{fill:var(--f-iron3)}.f-mat1{fill:var(--f-mat1)}.f-mat2{fill:var(--f-mat2)}.f-mat3{fill:var(--f-mat3)}.f-wall1{fill:var(--f-wall1)}.f-wall2{fill:var(--f-wall2)}.f-wall3{fill:var(--f-wall3)}.f-band{fill:var(--f-band)}.f-cable{fill:var(--f-cable)}.f-ball{fill:var(--f-ball)}.f-ballLine{fill:var(--f-ballLine)}.f-ballLight{fill:var(--f-ballLight)}.f-none{fill:none}
+.s-ink{stroke:var(--f-ink)}.s-mark{stroke:var(--f-mark)}.s-band{stroke:var(--f-band)}.s-cable{stroke:var(--f-cable)}.s-ballLine{stroke:var(--f-ballLine)}.s-iron2{stroke:var(--f-iron2)}
+.fig .f-shadow{fill-opacity:.16}
+.ex-tile > .fig { width: 100%; height: 100%; }
+.fig-moving { max-width: 380px; margin: 0 auto; }
+.ex-tile.fig-large { position: relative; width: 100%; height: auto; aspect-ratio: 1; }
+.fig-pause { position: absolute; right: 8px; bottom: 8px; width: 44px; height: 44px; border: 0; border-radius: 22px; background: rgba(20, 24, 31, .10); color: #14181F; display: flex; align-items: center; justify-content: center; cursor: pointer; }
+.fig-pause:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.fig-watch { margin: 10px 0 0; font-size: 14px; line-height: 1.45; color: var(--ink-2); }
+.figs-page { max-width: 1240px; margin: 0 auto; padding: calc(24px + var(--safe-t)) 18px 60px; }
+.figs-controls { display: flex; flex-wrap: wrap; gap: 14px 22px; margin: 16px 0 22px; align-items: flex-end; }
+.figs-grid { display: grid; gap: 18px; grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--figs-w)), 1fr)); }
+.figs-grid .ex-tile.on-dark { background: #1C222E; }
+.figs-was { display: flex; gap: 8px; margin-top: 10px; }
+.figs-was .ex-tile { width: 96px; height: 96px; }

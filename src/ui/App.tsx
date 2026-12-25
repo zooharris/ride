@@ -54,7 +54,7 @@ import { Icon } from './icons';
 import { FramedLogo, Logo } from './Brand';
 import { toast, Toaster } from './Toast';
 import { UpdateBanner } from './UpdateBanner';
-import { Skeleton } from './PageHead';
+import { BarHelp, Skeleton } from './PageHead';
 import { SideBlocks, SideStatus } from './SideBlocks';
 
 const TABS = [
@@ -257,7 +257,7 @@ export function App() {
       </nav>
       <header class="topbar">
         <Logo height={26} tag="beside" />
-        <a href="#/help" class="help-link" aria-label="Help"><Icon.help size={20} /></a>
+        <BarHelp />
         <a href="#/settings" class="help-link" aria-label="Settings" style="margin-left:0"><Icon.settings size={20} /></a>
       </header>
       <main class="main"><UpdateBanner />{screen}</main>

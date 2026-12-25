@@ -1,9 +1,23 @@
 import type { ComponentChildren } from 'preact';
-import { useEffect, useRef } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import { Mark } from './Brand';
 import { Icon } from './icons';
 import { BackLink, backLabel } from './BackLink';
 import { canGoBack } from './router';
+
+/**
+ * On a phone the bar at the top has a "?" of its own, since Help is not among the buttons at the bottom; the page's was a
+ * second one just beneath it. One is shown there now (25 Dec 2026): the bar's, which opens Help at the page's own section.
+ * On a wider screen there is no bar, and the page's own is the one.
+ */
+let pageHelp: string | undefined;
+const told = new Set<(h?: string) => void>();
+const setPageHelp = (h?: string) => { pageHelp = h; told.forEach((t) => t(h)); };
+export function BarHelp() {
+  const [help, setHelp] = useState(pageHelp);
+  useEffect(() => { setHelp(pageHelp); told.add(setHelp); return () => { told.delete(setHelp); }; }, []);
+  return <a href={help ? `#/help?s=${help}` : '#/help'} class="help-link" aria-label="Help"><Icon.help size={20} /></a>;
+}
 
 /**
  * The one header every screen uses: a small line above the title (the date,
@@ -21,6 +35,7 @@ export function PageHead({ title, eyebrow, back, help, children }: {
 }) {
   // Things pinned below the header (the ride page's map and readout) need its real height, which varies by page.
   const ref = useRef<HTMLElement>(null);
+  useEffect(() => { setPageHelp(help); return () => setPageHelp(); }, [help]);
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
@@ -52,7 +67,7 @@ export function PageHead({ title, eyebrow, back, help, children }: {
         <h1>{title}</h1>
         {way && eyebrow != null && <p class="eyebrow" style="margin-top:4px">{eyebrow}</p>}
       </div>
-      {(children || help) && <div class="ph-actions">{children}{help && <a class="icon-btn ph-help" href={`#/help?s=${help}`} aria-label="Help for this screen" title="Help for this screen"><Icon.help size={18} /></a>}</div>}
+      {(children || help) && <div class={`ph-actions${children ? '' : ' only-help'}`}>{children}{help && <a class="icon-btn ph-help" href={`#/help?s=${help}`} aria-label="Help for this screen" title="Help for this screen"><Icon.help size={18} /></a>}</div>}
     </header>
   );
 }

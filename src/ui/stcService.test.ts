@@ -173,6 +173,8 @@ describe('where it is kept', () => {
   });
   it('none of it is in the note kept in Intervals.icu, and the note is not asked for it', async () => {
     await fill();
+    // A save starts the app's own filling in of the other histories in the background: it is part of the note once it is there.
+    await vi.waitFor(async () => { expect(await getSetting('lthrHistory', null)).not.toBeNull(); });
     const note = JSON.parse(JSON.stringify(await localDoc({ note: true })));
     const keys: string[] = note.settings.map((s: { key: string }) => s.key);
     expect(keys.filter(notForService)).toEqual([]);

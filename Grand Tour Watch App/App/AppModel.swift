@@ -62,7 +62,7 @@ final class AppModel {
         let level = Double(WKInterfaceDevice.current().batteryLevel)
         snapshot.battery = level >= 0 ? level : nil
 
-        let needed = Set(face.slots.map { config[face, $0].source })
+        let needed = Set(config.slots(face).map { config[face, $0].source })
         if needed.contains(.weather), due(.weather, every: 15) {
             // Apple's weather first. If the account does not allow it yet, the free service fills in.
             let place = await location.current()

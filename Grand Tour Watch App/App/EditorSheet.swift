@@ -40,9 +40,20 @@ struct FaceEditor: View {
                 Picker("Color", selection: Binding(get: { model.config.color(face) }, set: { model.config.setColor($0, for: face) })) {
                     ForEach(face.colors) { Text($0.title).tag($0) }
                 }
+                if face.choosesFields {
+                    Picker("Data fields", selection: Binding(get: { model.config.fields(face) }, set: { model.config.setFields($0, for: face) })) {
+                        ForEach(1...3, id: \.self) { Text(String($0)).tag($0) }
+                    }
+                    if face == .pilot, model.config.fields(face) == 3 {
+                        Picker("Layout", selection: $model.config.pilotAround) {
+                            Text("In a row").tag(false)
+                            Text("Around the center").tag(true)
+                        }
+                    }
+                }
             }
             Section("Complications") {
-                ForEach(face.slots) { slot in
+                ForEach(model.config.slots(face)) { slot in
                     NavigationLink {
                         MetricPicker(face: face, slot: slot)
                     } label: {

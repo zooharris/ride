@@ -1,7 +1,7 @@
 import Foundation
 
 enum FaceStyle: String, CaseIterable, Codable, Identifiable {
-    case touring, classic, horizon
+    case touring, classic, horizon, pilot, chrono, diver
     var id: String { rawValue }
     var title: String { rawValue.capitalized }
 
@@ -11,11 +11,25 @@ enum FaceStyle: String, CaseIterable, Codable, Identifiable {
         case .touring: return [.top, .left, .right, .bottom]
         case .classic: return [.top, .left, .window, .pillLeft, .pillRight]
         case .horizon: return [.arc, .top, .cellLeft, .cellMiddle, .cellRight, .bottom]
+        case .pilot: return [.cellLeft, .cellMiddle, .cellRight, .left, .right, .bottom]
+        case .chrono: return [.left, .right, .bottom]
+        case .diver: return [.cellLeft, .cellMiddle, .cellRight]
         }
     }
 
+    /// Pilot, Chrono and Diver let the wearer choose one, two or three data fields.
+    var choosesFields: Bool { self == .pilot || self == .chrono || self == .diver }
+    var standardFields: Int { self == .chrono ? 3 : 2 }
+
     func standard(_ slot: Slot) -> Metric {
         switch (self, slot) {
+        case (.pilot, .cellLeft), (.diver, .cellLeft), (.pilot, .left): return .temperature
+        case (.pilot, .cellMiddle), (.diver, .cellMiddle), (.pilot, .right): return .wind
+        case (.pilot, .cellRight), (.diver, .cellRight), (.pilot, .bottom): return .rainTiming
+        case (.chrono, .left): return .wind
+        case (.chrono, .right): return .temperature
+        case (.chrono, .bottom): return .rideWindow
+        case (.pilot, .top), (.chrono, .top), (.diver, .top): return .none
         case (_, .top): return .digitalTime
         case (.touring, .left): return .wind
         case (.touring, .right): return .temperature
@@ -65,7 +79,8 @@ extension FaceStyle {
         switch self {
         case .touring: return [.black, .red, .blue, .green, .silver]
         case .classic: return [.silver, .black, .red, .blue, .green]
-        case .horizon: return [.blue, .black, .red, .green, .silver]
+        case .horizon, .diver: return [.blue, .black, .red, .green, .silver]
+        case .pilot, .chrono: return [.black, .red, .blue, .green, .silver]
         }
     }
 }
@@ -80,6 +95,11 @@ struct FaceConfig: Codable, Equatable {
     var classicColor = DialColor.silver
     var horizonColor = DialColor.blue
     var showEmblem = true
+    /// Colors and field counts of the newer faces, by face name.
+    var moreColors: [String: DialColor] = [:]
+    var fieldCounts: [String: Int] = [:]
+    /// Pilot's three fields: around the center, not in a row.
+    var pilotAround = false
 
     init() {}
 
@@ -94,6 +114,9 @@ struct FaceConfig: Codable, Equatable {
         classicColor = (try? c.decode(DialColor.self, forKey: .classicColor)) ?? .silver
         horizonColor = (try? c.decode(DialColor.self, forKey: .horizonColor)) ?? .blue
         showEmblem = (try? c.decode(Bool.self, forKey: .showEmblem)) ?? true
+        moreColors = (try? c.decode([String: DialColor].self, forKey: .moreColors)) ?? [:]
+        fieldCounts = (try? c.decode([String: Int].self, forKey: .fieldCounts)) ?? [:]
+        pilotAround = (try? c.decode(Bool.self, forKey: .pilotAround)) ?? false
     }
 
     subscript(_ face: FaceStyle, _ slot: Slot) -> Metric {
@@ -106,6 +129,7 @@ struct FaceConfig: Codable, Equatable {
         case .touring: chosen = touringColor
         case .classic: chosen = classicColor
         case .horizon: chosen = horizonColor
+        default: chosen = moreColors[face.rawValue] ?? face.colors[0]
         }
         return face.colors.contains(chosen) ? chosen : face.colors[0]
     }
@@ -114,6 +138,23 @@ struct FaceConfig: Codable, Equatable {
         case .touring: touringColor = color
         case .classic: classicColor = color
         case .horizon: horizonColor = color
+        default: moreColors[face.rawValue] = color
+        }
+    }
+    /// How many data fields a face shows.
+    func fields(_ face: FaceStyle) -> Int {
+        guard face.choosesFields else { return face.slots.count }
+        return min(max(fieldCounts[face.rawValue] ?? face.standardFields, 1), 3)
+    }
+    mutating func setFields(_ count: Int, for face: FaceStyle) { fieldCounts[face.rawValue] = count }
+    /// The positions in use. A hidden field keeps its choice for when it comes back.
+    func slots(_ face: FaceStyle) -> [Slot] {
+        let n = fields(face)
+        switch face {
+        case .chrono: return n == 1 ? [.bottom] : n == 2 ? [.left, .right] : [.left, .right, .bottom]
+        case .pilot where n == 3 && pilotAround: return [.left, .right, .bottom]
+        case .pilot, .diver: return Array([Slot.cellLeft, .cellMiddle, .cellRight].prefix(n))
+        default: return face.slots
         }
     }
     mutating func reset(_ face: FaceStyle) {

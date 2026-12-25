@@ -12,7 +12,7 @@ struct Theme {
                          accent: Ink(0x4C7FC4), gold: Ink(0x9A7A3A), press: Ink(0, 0))
         }
         switch face {
-        case .touring, .horizon:
+        case .touring, .horizon, .pilot, .chrono, .diver:
             return Theme(ink: Ink(0xFBF9F4), inkLow: Ink(0xC9C4BA), soft: Ink(0xE6E2D9), faint: Ink(0x8E8D8A),
                          accent: Ink(0x4A93F5), gold: Ink(0xF3BE57), press: Ink(0, 0.75))
         case .classic:
@@ -33,15 +33,24 @@ struct FaceRenderer {
     let data: Snapshot
     let dimmed: Bool
     var calendar: Calendar = .current
+    /// Set while drawing Chrono's small dials, whose floors are the opposite tone of the main dial.
+    var inset: Bool?
 
     private typealias Item = (metric: Metric, read: Reading)
     private var color: DialColor { config.color(face) }
     /// A silver dial is light, with dark lettering and blued hands; every other color is a dark dial with steel hands.
-    private var light: Bool { color == .silver && !dimmed }
+    private var silver: Bool { color == .silver && !dimmed }
+    private var light: Bool { inset ?? silver }
+    /// The positions in use on this face.
+    var slots: [Slot] { config.slots(face) }
+    private func shows(_ slot: Slot) -> Bool { slots.contains(slot) && has(slot) }
+    /// Chrono's three small dials.
+    private static let dials: [(Slot, CGPoint)] = [(.left, CGPoint(x: 51, y: 118)), (.right, CGPoint(x: 149, y: 118)), (.bottom, CGPoint(x: 100, y: 167))]
+    private static let dialScale: CGFloat = 0.76
     /// Blue clashes with red and green, so on those dials the second hand and Horizon's arc are steel.
     private var redDial: Bool { (color == .red || color == .green) && !dimmed }
     private var t: Theme {
-        var theme = Theme.of(light ? .classic : (face == .classic ? .touring : face), dimmed: dimmed)
+        var theme = Theme.of(light ? .classic : (face == .horizon ? .horizon : .touring), dimmed: dimmed)
         if redDial, face == .horizon { theme.accent = Ink(0xEDEAE3) }
         return theme
     }
@@ -71,9 +80,19 @@ struct FaceRenderer {
             if has(.pillLeft) || has(.pillRight) { pen.image(art + "-pill", in: CGRect(x: 38, y: 169, width: 124, height: 42)) }
         case .horizon:
             if has(.arc) { pen.image(art + "-arc", in: CGRect(x: 0, y: 0, width: 200, height: 100)) }
+        case .chrono:
+            if shows(.left) { pen.image(art + "-left", in: CGRect(x: 17, y: 84, width: 68, height: 68)) }
+            if shows(.right) { pen.image(art + "-right", in: CGRect(x: 115, y: 84, width: 68, height: 68)) }
+            if shows(.bottom) { pen.image(art + "-bottom", in: CGRect(x: 66, y: 133, width: 68, height: 68)) }
+        case .pilot, .diver:
+            break
         }
-        // The rider emblem, applied just above the center.
-        if config.showEmblem {
+        // The rider emblem. On the newer faces it is a raised piece, set as far above the center as the data sits below.
+        if config.showEmblem, face.choosesFields {
+            let y: CGFloat = face == .pilot ? 70 : face == .chrono ? 68 : 72
+            pen.image(silver ? "emblem2-navy" : "emblem2-silver", in: CGRect(x: 83.5, y: y - 9.93, width: 33, height: 19.85),
+                      opacity: dimmed ? 0.5 : 1, angle: 0, about: .zero)
+        } else if config.showEmblem {
             pen.image(light ? "emblem-navy" : "emblem-silver", in: CGRect(x: 85.5, y: face == .horizon ? 88.6 : 82.6, width: 29, height: 17.8),
                       opacity: dimmed ? 0.5 : 1, angle: 0, about: .zero)
         }
@@ -82,8 +101,27 @@ struct FaceRenderer {
     // MARK: Live information
 
     func drawContent(_ pen: Pen, now: Date) {
-        top(pen, item(.top, now))
+        if !face.choosesFields { top(pen, item(.top, now)) }
         switch face {
+        case .chrono:
+            // The small dials are silver on a dark dial and dark on the silver one.
+            var small = self
+            small.inset = dimmed ? false : !silver
+            for (slot, o) in Self.dials where slots.contains(slot) {
+                small.subdial(ScaledPen(pen: pen, o: o, k: Self.dialScale), item(slot, now), o)
+            }
+        case .pilot where slots.contains(.left):
+            cell(pen, item(.left, now), 61, 112.2, 126.5, 36)
+            cell(pen, item(.right, now), 139, 112.2, 126.5, 36)
+            cell(pen, item(.bottom, now), 100, 170.7, 185, 44)
+        case .pilot, .diver:
+            let y: CGFloat = face == .pilot ? 177 : 176, n = slots.count
+            let wide: CGFloat = n == 1 ? 60 : n == 2 ? 94 : (face == .pilot ? 120 : 112), each = wide / CGFloat(n)
+            for (i, slot) in slots.enumerated() {
+                let x = 100 - wide / 2 + each * (CGFloat(i) + 0.5)
+                cell(pen, item(slot, now), x, y - 6.3, y + 8, each - 6)
+                if i > 0, has(slot), has(slots[i - 1]) { divider(pen, x - each / 2, y - 12, y + 11) }
+            }
         case .touring:
             subdial(pen, item(.left, now), CGPoint(x: 50.5, y: 143))
             subdial(pen, item(.right, now), CGPoint(x: 149.5, y: 143))
@@ -214,20 +252,37 @@ struct FaceRenderer {
     }
 
     /// Whether an arrow is on this face at all.
-    var showsWindArrow: Bool { face != .horizon && (config[face, .left] == .wind || (face == .touring && config[face, .right] == .wind)) }
+    var showsWindArrow: Bool {
+        switch face {
+        case .touring: return config[face, .left] == .wind || config[face, .right] == .wind
+        case .classic: return config[face, .left] == .wind
+        case .chrono: return slots.contains { config[face, $0] == .wind }
+        default: return false
+        }
+    }
 
     /// The wind arrows, kept apart so they can turn without redrawing the rest.
     /// With a heading, the arrow shows where the wind is around you, and a gold mark shows north.
     func drawWind(_ pen: Pen, now: Date, heading: Double?) {
+        if face == .chrono {
+            var small = self
+            small.inset = dimmed ? false : !silver
+            for (slot, o) in Self.dials where slots.contains(slot) && config[face, slot] == .wind {
+                small.wind(ScaledPen(pen: pen, o: o, k: Self.dialScale), o, item(slot, now), heading)
+            }
+            return
+        }
         let places: [(Slot, CGPoint)] = face == .touring
             ? [(.left, CGPoint(x: 50.5, y: 143)), (.right, CGPoint(x: 149.5, y: 143))]
             : face == .classic ? [(.left, CGPoint(x: 42, y: 118))] : []
-        for (slot, o) in places where config[face, slot] == .wind {
-            guard let from = item(slot, now).read.bearing else { continue }
-            let turn = heading ?? 0
-            arrow(pen, o, from - turn)
-            pen.fill(.polygon([polar(-turn, 25.4, o), polar(-turn - 6, 30.4, o), polar(-turn + 6, 30.4, o)]), t.gold)
-        }
+        for (slot, o) in places where config[face, slot] == .wind { wind(pen, o, item(slot, now), heading) }
+    }
+
+    private func wind(_ pen: Pen, _ o: CGPoint, _ c: Item, _ heading: Double?) {
+        guard let from = c.read.bearing else { return }
+        let turn = heading ?? 0
+        arrow(pen, o, from - turn)
+        pen.fill(.polygon([polar(-turn, 25.4, o), polar(-turn - 6, 30.4, o), polar(-turn + 6, 30.4, o)]), t.gold)
     }
 
     private func ring(_ pen: Pen, _ o: CGPoint) {
@@ -407,6 +462,14 @@ struct FaceRenderer {
     func area(_ slot: Slot) -> CGRect {
         func around(_ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat) -> CGRect {
             CGRect(x: x - w / 2, y: y - h / 2, width: w, height: h)
+        }
+        if face == .chrono, let dial = Self.dials.first(where: { $0.0 == slot }) { return around(dial.1.x, dial.1.y, 46, 46) }
+        if face == .pilot, slots.contains(.left) {
+            return slot == .left ? around(61, 118, 42, 34) : slot == .right ? around(139, 118, 42, 34) : around(100, 177, 56, 34)
+        }
+        if face == .pilot || face == .diver, let i = slots.firstIndex(of: slot) {
+            let n = slots.count, wide: CGFloat = n == 1 ? 60 : n == 2 ? 94 : (face == .pilot ? 120 : 112), each = wide / CGFloat(n)
+            return around(100 - wide / 2 + each * (CGFloat(i) + 0.5), face == .pilot ? 177 : 176, each, 36)
         }
         switch slot {
         case .top: return around(100, face == .horizon ? 69 : 58, 90, 34)

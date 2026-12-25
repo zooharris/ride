@@ -79,7 +79,7 @@ struct FaceScreen: View {
                 Color.clear
                     .contentShape(Rectangle())
                     .onLongPressGesture { editing = .face(face) }
-                ForEach(face.slots) { slot in
+                ForEach(draw.slots) { slot in
                     let r = draw.area(slot)
                     Color.clear
                         .contentShape(Rectangle())

@@ -41,6 +41,19 @@ export function withTrainer(av: Availability, trainer: boolean): Availability {
     : { ...av, equipment: av.equipment.filter((q) => q !== 'trainer'), outdoor: av.outdoor.map((out, i) => out || !av.noBike?.[i]) };
 }
 
+/**
+ * "Bodyweight only" beside things to lift (25 Dec 2026): it stayed chosen next to Dumbbells. A rider with dumbbells also has
+ * their own weight, and the list a plan is built from still says so; the word "only" is shown chosen while there is
+ * nothing else to lift, and choosing it puts the rest away.
+ */
+const TO_LIFT: Equipment[] = ['dumbbells', 'kettlebell', 'bench', 'band', 'barbell', 'pullup-bar', 'dip-bars'];
+const hasMore = (have: Equipment[]) => have.some((q) => TO_LIFT.includes(q));
+export const showsChosen = (have: Equipment[], q: Equipment): boolean => have.includes(q) && !(q === 'bodyweight' && hasMore(have));
+export function pressEquipment(have: Equipment[], q: Equipment): Equipment[] {
+  if (q === 'bodyweight' && hasMore(have)) return ['bodyweight', ...have.filter((e) => e !== 'bodyweight' && !TO_LIFT.includes(e))];
+  return have.includes(q) ? have.filter((e) => e !== q) : [...have, q];
+}
+
 /** Whether the rider has said, or their FTP shows, that they could ride indoors to a target. */
 const ridesIndoors = (p: Profile): boolean => p.hasPower ?? !!knownFtp(p);
 export const indoorDays = (av: Availability): number[] => [0, 1, 2, 3, 4, 5, 6].filter((d) => av.hours[d] > 0 && !av.outdoor[d] && !av.noBike?.[d]);
@@ -114,7 +127,7 @@ const NEVER_LABEL = { ride: 'Ride', strength: 'Strength', walk: 'Walk', run: 'Ru
 export function WeekFields({ av, setAv, masters, setMasters, profile }: { av: Availability; setAv: (a: Availability) => void; masters: boolean; setMasters: (m: boolean) => void; profile: Profile }) {
   // A day holds from 0 to 12 hours of training, as its box says.
   const setHours = (i: number, v: number) => setAv({ ...av, hours: av.hours.map((h, k) => (k === i ? Math.min(12, Math.max(0, v)) : h)) });
-  const toggleEquipment = (q: Equipment) => setAv(q === 'trainer' ? withTrainer(av, !av.equipment.includes('trainer')) : { ...av, equipment: av.equipment.includes(q) ? av.equipment.filter((e) => e !== q) : [...av.equipment, q] });
+  const toggleEquipment = (q: Equipment) => setAv(q === 'trainer' ? withTrainer(av, !av.equipment.includes('trainer')) : { ...av, equipment: pressEquipment(av.equipment, q) });
   // A day's "Always" and "Never" for the same kind cannot both stand: choosing one clears the other.
   const setPin = (dow: number, kind: SessionKind | 'rest' | '') => setAv({ ...av, pins: [...(av.pins ?? []).filter((p) => p.dow !== dow), ...(kind ? [{ dow, kind }] : [])], never: (av.never ?? []).filter((x) => !(x.dow === dow && x.kind === kind)) });
   const may = mayOf(av);
@@ -181,7 +194,7 @@ export function WeekFields({ av, setAv, masters, setMasters, profile }: { av: Av
         <div class="field" style="margin-top:14px"><label>What you have</label>
           <div class="chips">
             {([['dumbbells', 'Dumbbells'], ['kettlebell', 'Kettlebell'], ['bench', 'Bench'], ['band', 'Bands'], ['barbell', 'Barbell'], ['pullup-bar', 'Pull-up bar'], ['dip-bars', 'Dip bars'], ['bodyweight', 'Bodyweight only'], ['trainer', 'Indoor trainer'], ['treadmill', 'Treadmill'], ['outdoor-walk', 'Somewhere to walk']] as Array<[Equipment, string]>).map(([q, l]) => (
-              <button key={q} class={`chip${av.equipment.includes(q) ? ' on' : ''}`} aria-pressed={av.equipment.includes(q)} onClick={() => toggleEquipment(q)}>{l}</button>
+              <button key={q} class={`chip${showsChosen(av.equipment, q) ? ' on' : ''}`} aria-pressed={showsChosen(av.equipment, q)} onClick={() => toggleEquipment(q)}>{l}</button>
             ))}
           </div>
           <span class="faint small">{indoorDays(av).length ? `Rides on ${dayOrder().filter((d) => indoorDays(av).includes(d)).map((d) => DAYS[d]).join(', ')} are planned for the indoor trainer, and the others for outdoors.` : 'Every ride is planned for outdoors.'}</span>

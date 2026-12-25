@@ -1,5 +1,6 @@
 import type { Equipment, Profile, UnsureNumber } from './types';
 import { pounds } from './units';
+import { hasRidePower } from './metrics';
 
 /**
  * Which of a rider's numbers are really theirs (13 Nov 2026). The first-run setup
@@ -160,8 +161,8 @@ export const NOT_KNOWN = 'not known yet';
 /** The FTP a ride's figures rest on: its own day's; for a ride from before each kept its own, the rider's now; 0 where the FTP of its day is not known. */
 export const rideFtp = (r: { ftpAtRide?: number; scoreByDay?: boolean }, p: { ftp?: number } | undefined | null): number => r.ftpAtRide || (r.scoreByDay ? 0 : p?.ftp || 0);
 /** Whether a ride recorded with power has no figures from it because the rider's FTP on its date is not known, though it is now. */
-export const ftpNotKnownForDay = (r: { ftpAtRide?: number; scoreByDay?: boolean; sport?: string; normalizedPower?: number; notTraining?: string }, p: { ftp?: number } | undefined | null): boolean =>
-  !!r.scoreByDay && r.sport === 'ride' && !r.notTraining && !!r.normalizedPower && !r.ftpAtRide && !!p?.ftp;
+export const ftpNotKnownForDay = (r: { ftpAtRide?: number; scoreByDay?: boolean; sport?: string; notTraining?: string } & Parameters<typeof hasRidePower>[0], p: { ftp?: number } | undefined | null): boolean =>
+  !!r.scoreByDay && r.sport === 'ride' && !r.notTraining && hasRidePower(r) && !r.ftpAtRide && !!p?.ftp;
 /** What such a ride says, and what puts it right. */
 export const FTP_NOT_KNOWN_THEN = 'Your FTP on this date is not known: the ride is from before your FTP history begins, and its file does not say what your FTP was. Say what it was in Settings, Thresholds and zones, under Your FTP history, or for this ride alone under Correct this activity';
 /** Why an activity has no load yet, and what gives it one (`tssBasis: 'waiting'`). */

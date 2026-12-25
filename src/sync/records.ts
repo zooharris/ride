@@ -11,7 +11,7 @@ import { devicePeriods, refreshThresholds, readHistory, writeHistory } from '../
 import { changeOne } from './ownService';
 import type { Fix } from '../engine/corrections';
 import { FOOT_LTHR_HISTORY, FTP_HISTORY, FTP_SCORING, LTHR_HISTORY, type HistoryKey } from '../engine/thresholdCtx';
-import { EMPTY_HISTORY, entryOn, usePeriod, withEntry, withoutEntry, type EntrySource, type FtpScoring, type Period, type ThresholdHistory } from '../engine/thresholdHistory';
+import { EMPTY_HISTORY, entryOn, deviceBefore, usePeriod, withEntry, withoutEntry, type EntrySource, type FtpScoring, type Period, type ThresholdHistory } from '../engine/thresholdHistory';
 import { saveProfile } from '../data/db';
 import { numbersToPush, pushAthleteNumbers } from './intervals';
 import { weightSystem } from '../engine/units';
@@ -280,6 +280,10 @@ export async function removeHistoryEntry(key: HistoryKey, from: string): Promise
 /** "Use the device's for this period" (A5). */
 export async function useDevicePeriod(p: Period & { until?: string }): Promise<{ rides: number; now?: number }> {
   return historyChanged(FTP_HISTORY, usePeriod((await readHistory(FTP_HISTORY)) ?? EMPTY_HISTORY, p, undefined, await devicePeriods()));
+}
+/** What the rider's files say of the time before their FTP history began, put into it with their yes (24 Dec 2026). */
+export async function useDeviceBefore(): Promise<{ rides: number; now?: number }> {
+  return historyChanged(FTP_HISTORY, deviceBefore(await readHistory(FTP_HISTORY), await devicePeriods()));
 }
 /** "From this ride onward" (C1, C2): an entry from the activity's day. */
 export async function setFromRideOnward(r: Pick<Ride, 'date' | 'sport'>, what: 'ftp' | 'lthr', value: number): Promise<{ rides: number; now?: number }> {

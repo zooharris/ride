@@ -189,6 +189,12 @@ export function usePeriod(h: ThresholdHistory | undefined | null, p: Period & { 
   return out;
 }
 
+/** The device's figures from before the history begins, put into it: each stretch an entry, up to the history's own first. The rides that carry them use them already. */
+export function deviceBefore(h: ThresholdHistory | undefined | null, device: Period[], at = new Date().toISOString()): ThresholdHistory {
+  const first = firstEntry(h);
+  return device.filter((d) => !first || d.from < first.from).reduce((out, d) => withEntry(out, { from: d.from, value: d.value, source: 'device', at }), h ?? EMPTY_HISTORY);
+}
+
 /** Which figure scores rides: Antogo's history (the default), or the one the device had set that day. */
 export type FtpScoring = 'antogo' | 'device';
 

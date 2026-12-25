@@ -13,7 +13,7 @@ import { ftpNotKnownForDay } from '../engine/known';
 import { activityNumbers } from '../ui/activityNumbers';
 import type { Profile, Ride } from '../engine/types';
 import { applyOwnTo, recordingOf, watchChangeOver } from './ownService';
-import { changeHistoryEntry, removeHistoryEntry, setFix, setFromRideOnward, setFtpScoring, setHistoryEntry, useDevicePeriod } from './records';
+import { changeHistoryEntry, removeHistoryEntry, setFix, setFromRideOnward, setFtpScoring, setHistoryEntry, useDeviceBefore, useDevicePeriod } from './records';
 import { rescorer, scoreActivity, startChangeOver } from './syncService';
 import { takeThreshold } from '../ui/testService';
 import { devicePeriods } from '../data/thresholds';
@@ -431,6 +431,15 @@ describe('bringing in files that carry FTP settings (Part E)', () => {
     await db.files.put({ id: 'old', date: '2025-03-01', status: 'kept', bytes: fit('2025-03-01'), size: 1, at: 'x' });
     await startChangeOver();
     expect(await ride('old')).toMatchObject({ ftpAtRide: 250, tssBasis: 'power' });
+  });
+  it('rides whose files say nothing take what the other files say, and no other ride changes', async () => {
+    await importFiles([fileOf('a.fit', fit('2026-01-10', { ftp: 228 })), fileOf('b.fit', fit('2026-02-01')), fileOf('c.fit', fit('2026-03-01', { ftp: 242 })), fileOf('d.fit', fit('2026-04-01')), fileOf('e.fit', fit('2025-12-01'))], () => {});
+    const by = async () => Object.fromEntries((await db.rides.toArray()).map((r) => [r.date, r.ftpAtRide]));
+    expect(await by()).toEqual({ '2025-12-01': undefined, '2026-01-10': 228, '2026-02-01': undefined, '2026-03-01': 242, '2026-04-01': undefined });
+    await useDeviceBefore();
+    // The ride from before any file says is still asked about.
+    expect(await by()).toEqual({ '2025-12-01': undefined, '2026-01-10': 228, '2026-02-01': 228, '2026-03-01': 242, '2026-04-01': 242 });
+    expect((await ftpHistory()).map(([d, v]) => [d, v])).toEqual([['2026-01-10', 228], ['2026-03-01', 242], ['2026-10-10', 250]]);
   });
   it('files are read in and the FTP asked about by the day, whatever order they come in', async () => {
     const res = await importFiles([fileOf('b.fit', fit('2026-11-01', { ftp: 250 })), fileOf('a.fit', fit('2026-02-01', { ftp: 228 }))], () => {});

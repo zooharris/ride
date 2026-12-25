@@ -53,8 +53,9 @@ const topsOf = (p: Profile): number[] => ridePowerZones(p).slice(0, -1).map((z) 
  * (24 Dec 2026): its efforts late in the ride, its steady stretches and its time in each zone would be another FTP's.
  */
 export function fromOldNumbers(r: Partial<Pick<Ride, 'ftpAtRide' | 'scoreByDay'>>, c: PowerCurve, p: Profile): boolean {
-  const ftp = rideFtp(r, p);
-  if (c.rf != null ? c.rf !== ftp : c.late ? c.late.at !== lateKj(ftp) : false) return true;
+  const ftp = rideFtp(r, p), known = !!r.ftpAtRide || !!r.scoreByDay;
+  // A ride with no FTP of its own day was read with the rider's at the time, and is not read again each time that moves.
+  if (known && (c.rf != null ? c.rf !== ftp : c.late ? c.late.at !== lateKj(ftp) : false)) return true;
   const tops = topsOf(p);
   return !!c.zt && ftp > 0 && (c.zt.length !== tops.length || c.zt.some((t, i) => Math.abs(t - tops[i]) > 0.0011));
 }

@@ -96,7 +96,7 @@ describe('Am I getting fitter?', () => {
   it('a point of fitness in six weeks is what a rider’s own weeks do, and an answer that is not clear promises nothing', () => {
     const r = rides(140, { power: true }).filter((_, i) => i % 11 !== 0);
     const a = fitter(facts(r)), fit = [...a.supporting, ...a.contra].find((p) => p.id === 'fitness');
-    if (fit) expect(fit.text).toMatch(/moves about [\d.]+ in a week, and over six weeks such moves add up to about [\d.]+/);
+    if (fit) expect(fit.text).toMatch(/moves about [\d.]+ in a week, and over six weeks such moves add up to about [\d.]+|the figure starts from nothing there/);
     const up = fitter(facts(rides(140, { power: true, grow: 4 })));
     expect(up.strength).toBe('likely');
     expect(up.act?.text).not.toMatch(/is working/);

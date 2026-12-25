@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { cancelImport, cutShort, cutShortWords, importFiles, UPLOAD_IMPORTS, watchImport, type ImportBatch, type ImportState } from '../import/importer';
-import { ftpScoring, readHistory } from '../data/thresholds';
+import { devicePeriods, ftpScoring, readHistory } from '../data/thresholds';
 import { ftpNotKnownForDay } from '../engine/known';
 import { numberChecks } from '../engine/numberChecks';
 import { today } from '../engine/load';
-import { setHistoryEntry } from '../sync/records';
+import { setHistoryEntry, useDeviceBefore } from '../sync/records';
 import { cleanNumberText } from './NumberBox';
 import { FTP_HISTORY } from '../engine/thresholdCtx';
-import { dayWords, firstEntry, importFtpWords } from '../engine/thresholdHistory';
+import { dayWords, firstEntry, importFtpWords, type Period } from '../engine/thresholdHistory';
 import { watchChangeOver, type ChangeOverState } from '../sync/ownService';
 import { APP_SHORT_NAME } from '../appName';
 import { db, getSetting, riderProfile, setSetting } from '../data/db';
@@ -132,13 +132,13 @@ function AddFilesSheet({ onClose }: { onClose: () => void }) {
  * until it is answered, however the files came in.
  */
 function FtpThen({ onLeave }: { onLeave: () => void }) {
-  const [q, setQ] = useState<{ n: number; from: string; begins: string } | null>(null);
+  const [q, setQ] = useState<{ n: number; from: string; begins: string; /** What the other files say of that time, where any does. */ said?: Period[] } | null>(null);
   const [val, setVal] = useState('');
   const [busy, setBusy] = useState(false);
   const load = async () => {
-    const [p, h, rides] = await Promise.all([riderProfile(), readHistory(FTP_HISTORY), db.rides.toArray()]);
+    const [p, h, rides, device] = await Promise.all([riderProfile(), readHistory(FTP_HISTORY), db.rides.toArray(), devicePeriods()]);
     const which = rides.filter((r) => ftpNotKnownForDay(r, p)), first = firstEntry(h);
-    setQ(which.length && first ? { n: which.length, from: which.reduce((m, r) => (r.date < m ? r.date : m), which[0].date), begins: first.from } : null);
+    setQ(which.length && first ? { n: which.length, from: which.reduce((m, r) => (r.date < m ? r.date : m), which[0].date), begins: first.from, said: device.filter((d) => d.from < first.from) } : null);
   };
   useEffect(() => { void load(); }, []);
   if (!q) return null;
@@ -150,15 +150,25 @@ function FtpThen({ onLeave }: { onLeave: () => void }) {
     catch (e) { toast({ ok: false, text: `Not saved: ${(e as Error).message}` }); }
     finally { setBusy(false); }
   };
+  const saveSaid = async () => {
+    setBusy(true);
+    try { const r = await useDeviceBefore(); await load(); notify(); toast({ ok: true, text: `Your FTP history now has the figures in your files. ${r.rides} ${r.rides === 1 ? 'activity' : 'activities'} worked out again.` }); }
+    catch (e) { toast({ ok: false, text: `Not saved: ${(e as Error).message}` }); }
+    finally { setBusy(false); }
+  };
   return (
     <div class="panel import-result import-then" style="margin-top:12px">
       <p class="small" style="margin:0"><b>What was your FTP before {dayWords(q.begins)}?</b></p>
       <p class="small muted" style="margin:4px 0 8px">{q.n === 1 ? 'One ride is' : `${q.n.toLocaleString('en-US')} rides are`} from before your FTP history begins, and {q.n === 1 ? 'its file does' : 'their files do'} not say what your FTP was. {q.n === 1 ? 'It has' : 'They have'} no intensity, and no load from power, until you say. {APP_SHORT_NAME} does not use today's figure for {q.n === 1 ? 'it' : 'them'}, because it may not have been yours then.</p>
-      <div class="row wrap th-edit" style="gap:8px;align-items:flex-end">
+      {q.said?.length ? <>
+        <p class="small" style="margin:0 0 8px">{importFtpWords({ periods: q.said, byDevice: 0, byHistory: 0, unknown: 1, differ: 0 }, 'antogo', null, APP_SHORT_NAME).found!.replace('Your files say', 'Your other files say')}</p>
+        <button class="btn sm primary" disabled={busy} onClick={() => void saveSaid()}>{busy ? 'Working them out…' : 'Use what my other files say'}</button>
+        <p class="faint small" style="margin:6px 0 0">Those figures go into your FTP history, from their own days. The rides that carry them use them already, and do not change.</p>
+      </> : <div class="row wrap th-edit" style="gap:8px;align-items:flex-end">
         <div class="field" style="width:190px"><label>FTP from {dayWords(q.from)} (watts)</label><input inputMode="numeric" value={val} aria-label={`Your FTP from ${dayWords(q.from)}, in watts`} onInput={(e) => setVal(cleanNumberText((e.target as HTMLInputElement).value, false))} /></div>
         <button class="btn sm primary" disabled={busy || !val} onClick={() => void save()}>{busy ? 'Working them out…' : 'Use it'}</button>
-      </div>
-      <p class="faint small" style="margin:6px 0 0">If it changed over that time, add each change in <a href="#/settings?open=ftp-history" onClick={onLeave}>your FTP history</a>.</p>
+      </div>}
+      <p class="faint small" style="margin:6px 0 0">{q.said?.length ? 'If you know better, add your own entries in' : 'If it changed over that time, add each change in'} <a href="#/settings?open=ftp-history" onClick={onLeave}>your FTP history</a>.</p>
     </div>
   );
 }

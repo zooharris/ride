@@ -32,6 +32,8 @@ import { hoursWords, pickStrength, strengthReason } from '../engine/shop';
 import { newId } from '../engine/workout';
 import { retargetWorkout } from '../engine/sessions';
 import { sameWithin, snap } from '../engine/snap';
+import { inOneStep } from '../data/oneStep';
+import { finishLeaving, noteLeaving } from '../sync/leaving';
 import { deleteEvent, sendWorkout, type HrProfile, type IntervalsCredentials } from '../sync/intervals';
 import { autoBackup } from '../data/backup';
 import { credentials } from '../sync/syncService';
@@ -190,13 +192,17 @@ export async function deletePlan(id: string): Promise<void> { await db.plans.del
 
 /** Give a plan a new name, here and on its sessions (so a rebuilt plan keeps it). */
 export async function renamePlan(id: string, name: string): Promise<void> {
+  if (await inOneStep(() => giveName(id, name))) notify();
+}
+/** The writes of a rename, for a step that makes other changes too. */
+export async function giveName(id: string, name: string): Promise<boolean> {
   const n = name.trim();
   const p = await db.plans.get(id);
-  if (!p || !n) return;
+  if (!p || !n) return false;
   await putPlan({ ...p, name: n });
   const sessions = await db.planned.filter((x) => x.planId === id).toArray();
   for (const x of sessions) await db.planned.update(x.id, { planName: n });
-  notify();
+  return true;
 }
 
 /**
@@ -452,8 +458,25 @@ async function planLayout(data: AppData, active: ActivePlan): Promise<Array<{ st
  * Put a plan on the calendar from today. Sessions already there that the new
  * plan keeps (same date, kind and name) are left alone, so a ride already on
  * the Garmin is not deleted and re-sent for nothing.
+ *
+ * The calendar, the workouts and the plan change in one step (data/oneStep).
  */
-export async function applyPlan(data: AppData, plan: Plan, goal: Goal, availability: Availability, masters: boolean, accept?: Set<string>, opts: { name?: string; planId?: string; away?: AwayRange[]; /** Built or rebuilt by the rider: keep today's findings with it (B3). */ saveFindings?: boolean } = {}): Promise<{ added: number; removed: number; kept: number }> {
+export async function applyPlan(...given: Parameters<typeof planChange>): Promise<{ added: number; removed: number; kept: number }> {
+  const change = await planChange(...given);
+  const out = await inOneStep(change.write);
+  await changed(change.c, true);
+  return out;
+}
+
+/** After a change to the calendar: the screens, the other devices, and the copies of sessions it took off that are still at the service. */
+export async function changed(c: IntervalsCredentials | null, plan = false): Promise<void> {
+  notify();
+  if (c && plan) void autoBackup(c, true);
+  await finishLeaving(c).catch(() => undefined);   // tried again at the next start
+}
+
+/** Everything applyPlan reads and works out, and `write`, which makes the change within one step and waits for nothing else. */
+export async function planChange(data: AppData, plan: Plan, goal: Goal, availability: Availability, masters: boolean, accept?: Set<string>, opts: { name?: string; planId?: string; away?: AwayRange[]; /** Built or rebuilt by the rider: keep today's findings with it (B3). */ saveFindings?: boolean; /** What else is written in the same step, once the plan is. */ also?: (plan: ActivePlan) => Promise<unknown> } = {}): Promise<{ c: IntervalsCredentials | null; write: () => Promise<{ added: number; removed: number; kept: number }> }> {
   const from = today();
   const profile = data.profile as Profile;
   const plans = await getPlans();
@@ -490,14 +513,15 @@ export async function applyPlan(data: AppData, plan: Plan, goal: Goal, availabil
     if (w) existing.set(sig(p.date, w.kind, w.name), p);
   }
   const c = await credentials();
-  let kept = 0, added = 0, removed = 0;
+  let kept = 0;
+  const reasons: Array<{ id: string; reason?: string }> = [], off: PlannedWorkout[] = [];
   const toAdd: Array<{ s: typeof incoming[number]['s']; label: string }> = [];
   for (const item of incoming) {
     const k = sig(item.s.date, item.s.kind, item.s.workout.name);
     if (existing.has(k) && !keep.has(k)) {
       keep.set(k, true); kept++;
       const p = existing.get(k)!;
-      if (p.reason !== item.s.reason) await db.planned.update(p.id, { reason: item.s.reason });   // the same session, kept: its reason follows the plan
+      if (p.reason !== item.s.reason) reasons.push({ id: p.id, reason: item.s.reason });   // the same session, kept: its reason follows the plan
     }
     else if (allowed(key(item.s.date, item.s.kind))) toAdd.push(item);
   }
@@ -505,24 +529,26 @@ export async function applyPlan(data: AppData, plan: Plan, goal: Goal, availabil
     if (keep.has(k)) continue;
     const w = findWorkout(data.mine, p.workoutId);
     if (w && !allowed(key(p.date, w.kind))) { kept++; continue; }   // the rider's own edit, or a change they declined
-    if (p.icuEventId && c) { try { await deleteEvent(c, p.icuEventId); } catch { /* a stale event is harmless */ } }
-    await db.planned.delete(p.id);
-    removed++;
+    off.push(p);
   }
-  const rows: PlannedWorkout[] = [];
-  for (const x of toAdd) rows.push({ id: newId(), date: x.s.date, workoutId: await storeSessionWorkout(x.s.workout), basis: profile.basis, status: 'planned' as const, note: x.label, planId, planName: name, reason: x.s.reason });
-  await db.planned.bulkAdd(rows);
-  added = toAdd.length;
-  await pruneOrphanWorkouts();
   const newWeeks: PlanWeekSummary[] = plan.weeks.map((w) => ({ start: w.start, phase: w.phase, label: w.label, tss: Math.round(w.tss), budget: w.targetTss, ...(w.eased ? { eased: w.eased } : {}), ...(w.noCheck ? { noCheck: true } : {}), ...(w.summary ? { summary: w.summary.replace(/^Week \d+: /, '') } : {}) }));
   const was = existingPlan && planIn(existingPlan, planScaleNow);
   const weeks = [...(was?.weeks ?? []).filter((w) => w.start < (newWeeks[0]?.start ?? '9999')), ...newWeeks];
   const active: ActivePlan = { id: planId, metrics, ...(plan.priority ? { builtFor: plan.priority, eventMinutes: Math.round(plan.demand.eventHours * 60) } : {}), name, goal, availability, masters, away: opts.away ?? existingPlan?.away, start: existingPlan?.start ?? planStart, goalDate: plan.goalDate, requiredCtl: plan.requiredCtl, projection: mergeProjection(was?.projection, plan.projection), appliedAt: new Date().toISOString(), lastCheck: from, weeks, qualityScores: (opts.saveFindings ? undefined : existingPlan?.qualityScores) ?? plan.qualityScores, ...(existingPlan && !opts.saveFindings ? (existingPlan.limiters ? { limiters: existingPlan.limiters } : {}) : { limiters: plan.limiters }),
     ...(opts.saveFindings ? { findings: await currentFindings(data) } : existingPlan?.findings ? { findings: existingPlan.findings } : {}) };
-  await putPlan(active);
-  notify();
-  if (c) autoBackup(c, true);
-  return { added, removed, kept };
+  const write = async () => {
+    for (const r of reasons) await db.planned.update(r.id, { reason: r.reason });
+    await noteLeaving(c, off);
+    for (const p of off) await db.planned.delete(p.id);
+    const rows: PlannedWorkout[] = [];
+    for (const x of toAdd) rows.push({ id: newId(), date: x.s.date, workoutId: await storeSessionWorkout(x.s.workout), basis: profile.basis, status: 'planned' as const, note: x.label, planId, planName: name, reason: x.s.reason });
+    await db.planned.bulkAdd(rows);
+    await pruneOrphanWorkouts();
+    await putPlan(active);
+    await opts.also?.(active);
+    return { added: toAdd.length, removed: off.length, kept };
+  };
+  return { c, write };
 }
 
 /** The rider's own saved workouts, offered to the planner alongside the Library; never the entries Part B created (B2.6 retires them). */
@@ -773,17 +799,21 @@ export async function retargetFootSessions(c: IntervalsCredentials | null): Prom
  * Garmin the old event is removed and the new one waits to be sent.
  */
 export async function replacePlanned(p: PlannedWorkout, w: Workout, basis: Basis, o: { /** The rider is offered Undo: the workout replaced is kept until that has passed (undoWindowPassed). */ undoable?: boolean } = {}): Promise<'replaced' | 'already'> {
+  const c = await credentials();
+  const out = await inOneStep(async () => { const r = await swapWorkout(c, p, w, basis); if (r === 'replaced' && !o.undoable) await pruneOrphanWorkouts(); return r; });
+  if (out === 'replaced') await changed(c);
+  return out;
+}
+/** The writes of a replacement, for a step that makes other changes too. */
+export async function swapWorkout(c: IntervalsCredentials | null, p: PlannedWorkout, w: Workout, basis: Basis): Promise<'replaced' | 'already'> {
   // Replacing with a workout that is already another entry on that day would make a duplicate (Batch 10 B).
   if (await alreadyOnDay(w, p.date, p.id)) return 'already';
-  const c = await credentials();
-  if (p.icuEventId && c) { try { await deleteEvent(c, p.icuEventId); } catch { /* harmless */ } }
+  await noteLeaving(c, [p]);
   let workoutId = w.id;
   if (w.source === 'library' && w.kind !== 'ride') { workoutId = `gen-${newId()}`; await db.workouts.put({ ...w, id: workoutId, source: 'generated', libraryId: w.libraryId ?? w.id }); }
   await db.planned.put({ ...p, workoutId, basis: w.bases.includes(basis) ? basis : w.bases[0], status: 'planned', icuEventId: undefined, activityId: undefined, userEdited: p.planId ? true : p.userEdited, replacedAt: new Date().toISOString(),
     // What a coach said of the session before is not about this one. A plan's own sentence is told apart as it is shown (engine/rideReason).
     ...(p.reason && !isPlansOwn(p.reason) ? { reason: chosenReason(w.kind) } : {}) });
-  if (!o.undoable) await pruneOrphanWorkouts();
-  notify();
   return 'replaced';
 }
 
@@ -795,12 +825,16 @@ export async function replacePlanned(p: PlannedWorkout, w: Workout, basis: Basis
  */
 export const undoable = (before: PlannedWorkout, changed: 'moved' | 'replaced'): boolean => before.status !== 'completed' && (changed === 'moved' || (!before.icuEventId && before.status !== 'sent'));
 export async function putBack(before: PlannedWorkout, changed: 'moved' | 'replaced'): Promise<boolean> {
+  const done = await inOneStep(() => putBackIn(before, changed));
+  if (done) notify();
+  return done;
+}
+async function putBackIn(before: PlannedWorkout, changed: 'moved' | 'replaced'): Promise<boolean> {
   const now = await db.planned.get(before.id);
   if (!now || now.status === 'completed' || now.icuEventId || (changed === 'moved' ? now.workoutId !== before.workoutId : now.date !== before.date)) return false;
   const { updatedAt: _stamp, icuEventId: _event, ...was } = before as PlannedWorkout & { updatedAt?: string };
   await db.planned.put({ ...was, status: was.status === 'sent' ? 'planned' : was.status, [changed === 'moved' ? 'movedAt' : 'replacedAt']: new Date().toISOString() });
   await pruneOrphanWorkouts();
-  notify();
   return true;
 }
 
@@ -821,10 +855,12 @@ export async function deleteWorkoutEverywhere(w: Pick<Workout, 'id' | 'name'>): 
   const where = entries.length ? ` It comes off ${entries.length === 1 ? 'the calendar day it is on' : `the ${entries.length} calendar days it is on`}${sent.length ? `, and off Intervals.icu and your devices for the ${sent.length === 1 ? 'one' : sent.length} not yet done` : ''}.` : '';
   if (!await ask(`Delete ${w.name}?${where}`, { ok: 'Delete' })) return false;
   const c = sent.length ? await credentials() : null;
-  for (const p of sent) if (c) { try { await deleteEvent(c, p.icuEventId!); } catch { /* a stale event in Intervals.icu is harmless */ } }
-  await db.planned.bulkDelete(entries.map((p) => p.id));
-  await db.workouts.delete(w.id);
-  notify();
+  await inOneStep(async () => {
+    await noteLeaving(c, sent);
+    await db.planned.bulkDelete(entries.map((p) => p.id));
+    await db.workouts.delete(w.id);
+  });
+  await changed(c);
   return true;
 }
 
@@ -835,14 +871,11 @@ export async function removePlanned(id: string, mine: Workout[]): Promise<boolea
   const what = `${w?.name ?? 'this session'} from ${fmtDate(p.date)}`;
   const also = p.status === 'completed' ? ' The recording stays in your activities; only the calendar entry goes.' : p.icuEventId ? ' It will also be removed from Intervals.icu and your devices.' : '';
   if (!await ask(`Remove ${what}?${also}`, { ok: 'Remove' })) return false;
-  if (p.icuEventId && p.status !== 'completed') {
-    const c = await credentials();
-    if (c) { try { await deleteEvent(c, p.icuEventId); } catch { /* the app's record is what matters; a stale event is harmless */ } }
-  }
-  await db.planned.delete(id);
+  const c = p.icuEventId && p.status !== 'completed' ? await credentials() : null;
+  await inOneStep(async () => { await noteLeaving(c, [p]); await db.planned.delete(id); });
   // The workout a plan made for it is kept for as long as Undo is offered (undoRemoval).
   setTimeout(() => void pruneOrphanWorkouts().catch(() => undefined), 6000);
-  notify();
+  await changed(c);
   return true;
 }
 
@@ -852,6 +885,11 @@ export async function removePlanned(id: string, mine: Workout[]): Promise<boolea
  * marks what it brings back. One that had been sent waits to be sent again. Nothing is done when the entry is there.
  */
 export async function undoRemoval(before: PlannedWorkout, w?: Workout): Promise<boolean> {
+  const done = await inOneStep(() => undoRemovalIn(before, w));
+  if (done) notify();
+  return done;
+}
+async function undoRemovalIn(before: PlannedWorkout, w?: Workout): Promise<boolean> {
   if (await db.planned.get(before.id)) return false;
   // A workout made for it that something else has let go meanwhile comes back with it.
   if (w?.source === 'generated' && !await db.workouts.get(w.id)) { await db.workouts.put({ ...w, restoredAt: new Date().toISOString() } as Workout); await db.tombstones.delete(`workouts:${w.id}`); }
@@ -859,7 +897,6 @@ export async function undoRemoval(before: PlannedWorkout, w?: Workout): Promise<
   const offService = !!was.icuEventId && was.status !== 'completed';
   await db.planned.put({ ...was, ...(offService ? { status: 'planned', icuEventId: undefined } : {}), restoredAt: new Date().toISOString() } as PlannedWorkout);
   await db.tombstones.delete(`planned:${before.id}`);
-  notify();
   return true;
 }
 
@@ -871,10 +908,14 @@ export async function undoRemoval(before: PlannedWorkout, w?: Workout): Promise<
 export async function movePlanned(p: PlannedWorkout, date: string): Promise<void> {
   if (date === p.date) return;
   const c = await credentials();
-  if (p.icuEventId && c) { try { await deleteEvent(c, p.icuEventId); } catch { /* harmless */ } }
+  await inOneStep(() => putOnDay(c, p, date));
+  await changed(c);
+}
+/** The writes of a move, for a step that makes other changes too. */
+export async function putOnDay(c: IntervalsCredentials | null, p: PlannedWorkout, date: string): Promise<void> {
+  await noteLeaving(c, [p]);
   const status = p.status === 'sent' || (p.status === 'missed' && date >= today()) ? 'planned' : p.status;
   await db.planned.put({ ...p, date, status, icuEventId: undefined, userEdited: p.planId ? true : p.userEdited, movedFrom: p.movedFrom ?? p.date, movedAt: new Date().toISOString() });
-  notify();
 }
 
 /**
@@ -979,13 +1020,13 @@ export async function cancelPlan(data: AppData, planId?: string): Promise<{ remo
   const c = await credentials();
   const stored = target && await db.plans.get(target.id), sessions = (await db.planned.bulkGet(future.map((p) => p.id))).filter((p): p is PlannedWorkout => !!p);
   const copies = (await db.workouts.bulkGet([...new Set(sessions.map((p) => p.workoutId))])).filter((w): w is Workout => !!w);
-  for (const p of future) {
-    if (p.icuEventId && c) { try { await deleteEvent(c, p.icuEventId); } catch { /* a stale event is harmless */ } }
-    await db.planned.delete(p.id);
-  }
-  if (target) await deletePlan(target.id);
-  await pruneOrphanWorkouts();
-  notify();
+  await inOneStep(async () => {
+    await noteLeaving(c, future);
+    for (const p of future) await db.planned.delete(p.id);
+    if (target) await deletePlan(target.id);
+    await pruneOrphanWorkouts();
+  });
+  await changed(c);
   /**
    * The plan and its sessions as they were (24 Dec 2026), marked as restored, so that the rider's other devices take them
    * back too. One that had been sent waits to be sent again. Refused when another plan has taken those days since.
@@ -993,11 +1034,13 @@ export async function cancelPlan(data: AppData, planId?: string): Promise<{ remo
   const undo = async (): Promise<boolean> => {
     if (stored && overlapping(await getPlans(), stored.start, stored.goalDate, stored.id)) return false;
     const restoredAt = new Date().toISOString(), back = <T extends object>(r: T): T => { const { updatedAt: _u, ...rest } = r as T & { updatedAt?: string }; return { ...rest, restoredAt } as unknown as T; };
-    const gone = await db.workouts.bulkGet(copies.map((w) => w.id));
-    for (const w of copies.filter((_, i) => !gone[i])) await db.workouts.put(back(w));
-    if (stored) await db.plans.put(back(stored));
-    for (const p of sessions) { const { icuEventId: _e, ...rest } = p; await db.planned.put(back({ ...rest, status: p.status === 'sent' ? 'planned' : p.status } as PlannedWorkout)); }
-    await db.tombstones.bulkDelete([...(stored ? [`plans:${stored.id}`] : []), ...sessions.map((p) => `planned:${p.id}`), ...copies.map((w) => `workouts:${w.id}`)]);
+    await inOneStep(async () => {
+      const gone = await db.workouts.bulkGet(copies.map((w) => w.id));
+      for (const w of copies.filter((_, i) => !gone[i])) await db.workouts.put(back(w));
+      if (stored) await db.plans.put(back(stored));
+      for (const p of sessions) { const { icuEventId: _e, ...rest } = p; await db.planned.put(back({ ...rest, status: p.status === 'sent' ? 'planned' : p.status } as PlannedWorkout)); }
+      await db.tombstones.bulkDelete([...(stored ? [`plans:${stored.id}`] : []), ...sessions.map((p) => `planned:${p.id}`), ...copies.map((w) => `workouts:${w.id}`)]);
+    });
     notify();
     return true;
   };

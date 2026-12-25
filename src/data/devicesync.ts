@@ -80,7 +80,9 @@ export const LOCAL_ONLY = new Set(['powerCurve', 'lastAutoBackup', 'lastBackup',
   // 24 Dec 2026: which removal of Apple Health's readings this device has carried out (the removal itself travels).
   'healthRemovedApplied', 'healthRemovedFolder',
   // 24 Dec 2026: the rider's numbers as Intervals.icu held them at this device's last sync.
-  'serviceNumbers']);
+  'serviceNumbers',
+  // 26 Dec 2026: the copies this device has still to delete from Intervals.icu (sync/leaving).
+  'leavingService']);
 /**
  * Secrets never leave the device in the sync note: the Intervals.icu key and the
  * Claude key are pasted once on each device. A file backup may carry them, at
@@ -223,12 +225,15 @@ export async function deviceName(): Promise<string> {
 export async function localDoc(opts: { withSecrets?: boolean; note?: boolean } = {}): Promise<SyncDoc> {
   const cutoff = new Date(Date.now() - TOMBSTONE_DAYS * 864e5).toISOString();
   const keep = opts.withSecrets ? (s: Settings) => !LOCAL_ONLY.has(s.key) : inNote;
-  return {
+  const device = await deviceId(), name = await deviceName();
+  // Read as one step (26 Dec 2026): table by table, a change made meanwhile was half in the document, a session taken
+  // off its day and the one in its place not there yet, and the rider's other devices took that as the rider's wish.
+  return db.transaction('r', [db.profile, db.settings, db.workouts, db.planned, db.dayNotes, db.plans, db.activityEdits, db.tombstones], async () => ({
     app: APP_NAME,
-    schema: 2,
+    schema: 2 as const,
     exportedAt: new Date().toISOString(),
-    device: await deviceId(),
-    deviceName: await deviceName(),
+    device,
+    deviceName: name,
     profile: await db.profile.get('me'),
     settings: (await db.settings.toArray()).filter((s) => keep(s) && !(opts.note && notForService(s.key))),
     workouts: await db.workouts.toArray(),
@@ -240,7 +245,7 @@ export async function localDoc(opts: { withSecrets?: boolean; note?: boolean } =
     ridesRemoved: await ridesRemoved(),
     sent: await sentAll(),
     dayReads: (await getSetting<unknown[] | null>('dayReads', null)) ?? [],
-  };
+  }));
 }
 
 const t = (s?: string) => (s ? Date.parse(s) : 0);

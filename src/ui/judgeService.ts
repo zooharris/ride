@@ -20,7 +20,9 @@ import { driftMeans, hrVsNormal, minutesWords, readWords } from '../engine/reads
 import { activityLine, driverWords, judgeDay, riderLine } from '../coach/claude';
 import { buildPacket, type PacketDay, type PacketGroup, type PacketInput, type PacketOption, type PacketSession } from '../coach/packet';
 import { ceilingsFrom, checkChanges, judgeSig, kindAllowed, plainWords, toChange, type CheckContext, type CheckSession, type CheckWorkout, type Judgment, type ResolvedChange } from '../coach/judge';
-import { deleteEvent } from '../sync/intervals';
+import type { IntervalsCredentials } from '../sync/intervals';
+import { inOneStep } from '../data/oneStep';
+import { noteLeaving } from '../sync/leaving';
 import { credentials } from '../sync/syncService';
 import { demandWord } from '../engine/stc';
 import { mayPropose, shownShare, withinStc, type RiderStc } from '../engine/stcRule';
@@ -32,7 +34,7 @@ import { allWorkouts, findWorkout, notify, type AppData } from './store';
 import { judgeTheDay, type DayJudgeInput, type DayJudgment, type DayOption, type DaySession } from '../engine/dayJudge';
 import { ownRecommendation, ownScale } from './planService';
 import { noHardDays } from '../engine/eventPriority';
-import { applyPlan, builtGoal, changeSig, changeWords, getActivePlan, goalWords, movePlanned, pruneOrphanWorkouts, recentNoteLines, rejectedSigs, replan, replacePlanned, storeSessionWorkout, withTimeout, type ActivePlan, type Recommended } from './planService';
+import { builtGoal, changed, changeSig, changeWords, getActivePlan, goalWords, planChange, pruneOrphanWorkouts, putOnDay, recentNoteLines, rejectedSigs, replan, storeSessionWorkout, swapWorkout, withTimeout, type ActivePlan, type Recommended } from './planService';
 
 /**
  * The re-check thinks (1 Nov 2026), Part C: the coach's judgment of the day.
@@ -403,8 +405,14 @@ export function judgedRows(j: Judgment, planned: PlannedWorkout[], rejected: Set
  * of the changed sessions had been sent, so the screen can offer to send again.
  */
 export async function applyJudged(data: AppData, changes: ResolvedChange[], active: ActivePlan | null): Promise<{ made: number; wereSent: number }> {
-  const profile = data.profile as Profile;
   const c = await credentials();
+  const out = await inOneStep(() => makeJudged(c, data, changes, active));
+  await changed(c);
+  return out;
+}
+/** The writes of the accepted judged changes, for a step that makes other changes too (data/oneStep). */
+async function makeJudged(c: IntervalsCredentials | null, data: AppData, changes: ResolvedChange[], active: ActivePlan | null): Promise<{ made: number; wereSent: number }> {
+  const profile = data.profile as Profile;
   let made = 0, wereSent = 0;
   for (const ch of changes) {
     const p = ch.plannedId ? await db.planned.get(ch.plannedId) : undefined;
@@ -412,13 +420,13 @@ export async function applyJudged(data: AppData, changes: ResolvedChange[], acti
     if (p?.status === 'sent') wereSent++;
     if (ch.action === 'replace' && p && ch.workoutId) {
       const w = findWorkout(data.mine, ch.workoutId);
-      if (!w || (await replacePlanned(p, w, profile.basis)) !== 'replaced') continue;
+      if (!w || (await swapWorkout(c, p, w, profile.basis)) !== 'replaced') continue;
       await db.planned.update(p.id, { reason: ch.why });
     } else if (ch.action === 'remove' && p) {
-      if (p.icuEventId && c) { try { await deleteEvent(c, p.icuEventId); } catch { /* a stale event is harmless */ } }
+      await noteLeaving(c, [p]);
       await db.planned.delete(p.id);
     } else if (ch.action === 'move' && p && ch.toDate) {
-      await movePlanned(p, ch.toDate);
+      await putOnDay(c, p, ch.toDate);
       await db.planned.update(p.id, { reason: ch.why });
     } else if (ch.action === 'add' && ch.workoutId) {
       const w = findWorkout(data.mine, ch.workoutId);
@@ -437,7 +445,6 @@ export async function applyJudged(data: AppData, changes: ResolvedChange[], acti
     const left = j.changes.filter((x) => !applied.has(`${x.action}|${x.plannedId ?? ''}|${x.workoutId ?? ''}|${x.date}`));
     await setSetting(JUDGMENT_KEY, { ...j, changes: left, sig: signatureOf({ ...data, planned: asPlacedThen(await db.planned.toArray()) }) });
   }
-  notify();
   return { made, wereSent };
 }
 
@@ -470,13 +477,20 @@ export async function acceptRecommended(data: AppData, check: Replan | null, rec
   // The coach's changes and the day judge's are made one by one; the plan's own (structural) changes through the plan.
   const judged = changes.map((c) => rec.judged?.get(changeSig(c))).filter((x): x is ResolvedChange => !!x);
   const own = changes.filter((c) => !rec.judged?.has(changeSig(c)));
+  // All of them in one step: neither the coach's changes without the plan's, nor a day between two sessions.
+  const c = await credentials();
+  const plan = own.length && check && active ? await planChange(data, check.plan, active.goal, active.availability, active.masters, new Set(own.flatMap(changeKeys)), { planId: active.id }) : null;
   let made = 0, wereSent = 0;
-  if (judged.length) { const r = await applyJudged(data, judged, active); made += r.made; wereSent += r.wereSent; }
-  if (own.length && check && active) {
-    const sent = new Set(data.planned.filter((p) => p.status === 'sent').map((p) => `${p.date}`));
-    await applyPlan(data, check.plan, active.goal, active.availability, active.masters, new Set(own.flatMap(changeKeys)), { planId: active.id });
-    made += own.length; wereSent += own.filter((c) => sent.has(c.date)).length;
-  }
+  await inOneStep(async () => {
+    made = 0; wereSent = 0;
+    if (judged.length) { const r = await makeJudged(c, data, judged, active); made += r.made; wereSent += r.wereSent; }
+    if (plan) {
+      const sent = new Set(data.planned.filter((p) => p.status === 'sent').map((p) => `${p.date}`));
+      await plan.write();
+      made += own.length; wereSent += own.filter((x) => sent.has(x.date)).length;
+    }
+  });
+  await changed(c, !!plan);
   return { made, wereSent };
 }
 

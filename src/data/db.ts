@@ -261,9 +261,12 @@ for (const name of TRACKED) {
     if (!tracking || typeof mods.updatedAt === 'string' || keepStamp.has(`${name}:${String(pk)}`)) return undefined;
     return { updatedAt: byDevice.has(`${name}:${String(pk)}`) ? justAfter(obj?.updatedAt) : new Date().toISOString() };
   });
-  table.hook('deleting', function (pk) {
+  table.hook('deleting', function (pk, _obj, trans) {
     if (!tracking || byDevice.has(`${name}:${String(pk)}`)) return;
     const at = new Date().toISOString();
+    // In a change made in one step the marker is part of it (26 Dec 2026, data/oneStep): written on its own, it outlived a
+    // change that was not finished, and took from every device a session that was still on this one's calendar.
+    if (trans.mode === 'readwrite' && trans.storeNames.includes('tombstones')) { void trans.table('tombstones').put({ id: `${name}:${String(pk)}`, at }); return; }
     Dexie.ignoreTransaction(() => db.tombstones.put({ id: `${name}:${String(pk)}`, at }).catch(() => {}));
   });
 }

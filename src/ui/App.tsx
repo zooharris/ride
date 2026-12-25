@@ -16,6 +16,7 @@ import { loadRampStep } from './useRampStep';
 import { askToKeep } from '../data/keepSafe';
 import { keepInStep } from '../data/inStep';
 import { autoSync, credentials, matchHistory, onHistoryMatched, onSyncRunning, syncRunning } from '../sync/syncService';
+import { finishLeaving } from '../sync/leaving';
 import { fillPlanReasons, keepEasyDaysEasy, keepRetiredRides, moveSessionsToLibrary, nameRideSessions, retargetFootSessions, retireCreatedWorkouts } from './planService';
 import { Today } from './screens/Today';
 import { Calendar } from './screens/Calendar';
@@ -100,6 +101,8 @@ export function App() {
       if (Date.now() - last < 60_000) return;
       last = Date.now();
       const c = await credentials();
+      // 26 Dec 2026: copies of changed sessions that closing the app, or being offline, left at the service.
+      void finishLeaving(c).catch(() => undefined);
       // Sources (11 Dec 2026): the readings already here get their source once, and a choice made elsewhere applies here.
       try { await ensureReadings(); if (await applyArrivedChoices()) notify(); } catch { /* tried again next time */ }
       try { if (await applyHealthRemoval() || await markOldFills()) notify(); } catch { /* tried again next time */ }

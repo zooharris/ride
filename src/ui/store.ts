@@ -11,6 +11,7 @@ import { dayPossessive, setFirstDay } from './derived';
 import { onDeviceSync } from '../data/devicesync';
 import { stepSoon } from '../data/inStep';
 import { inBackground } from '../data/background';
+import { inOneStep } from '../data/oneStep';
 import { credentials, onSyncRunning, recheckMatches, syncRunning } from '../sync/syncService';
 import { setLastWeightLookup } from '../sync/intervals';
 import { lastDone, weightText } from '../engine/record';
@@ -166,6 +167,11 @@ const EVERY_EQUIPMENT: Equipment[] = ['bodyweight', 'dumbbells', 'bench', 'kettl
  * rider's equipment changes later.
  */
 export async function scheduleWorkout(w: Workout, date: string, basis: 'power' | 'hr'): Promise<'added' | 'already'> {
+  const out = await inOneStep(() => putOnCalendar(w, date, basis));
+  if (out === 'added') notify();
+  return out;
+}
+async function putOnCalendar(w: Workout, date: string, basis: 'power' | 'hr'): Promise<'added' | 'already'> {
   // The same workout cannot go on a day twice while its first entry there is still to do (Batch 10 B).
   if (await alreadyOnDay(w, date)) return 'already';
   let id = w.id;
@@ -174,7 +180,6 @@ export async function scheduleWorkout(w: Workout, date: string, basis: 'power' |
     await db.workouts.put({ ...w, id, source: 'generated', libraryId: w.libraryId ?? w.id });
   }
   await db.planned.put({ id: newId(), date, workoutId: id, basis: w.bases.includes(basis) ? basis : w.bases[0], status: 'planned' });
-  notify();
   return 'added';
 }
 

@@ -8,7 +8,7 @@ import type { AppData } from '../store';
 import { findWorkout, sessionHref, setCurrentEquipment } from '../store';
 import { judgedOn } from '../../engine/eventPriority';
 import { builtAsAWords, priorityWords, willChangeWords } from '../../engine/priorityWords';
-import { applyPlan, builtGoal, cancelPlan, changeSig, redatedName, freshData, getActivePlan, getPlans, planIn, putPlan, rebuildPlan, rejectChanges, stayWords, renamePlan, replan, type ActivePlan, type PlanWeekSummary, plannedFitness } from '../planService';
+import { applyPlan, builtGoal, cancelPlan, changeSig, redatedName, freshData, getActivePlan, getPlans, giveName, planIn, putPlan, rebuildPlan, rejectChanges, stayWords, renamePlan, replan, type ActivePlan, type PlanWeekSummary, plannedFitness } from '../planService';
 import { changeKeys, type Change, type Replan } from '../../engine/adapt';
 import { weekSummary, type Availability, type AwayRange, type Plan as GeneratedPlan, type PlannedSession } from '../../engine/planner';
 import { contribution } from '../../engine/contribution';
@@ -275,14 +275,15 @@ function EditPlan({ data, plan }: { data: AppData; plan: ActivePlan }) {
 
   /** Save the settings and make the accepted changes; declined ones are turned down so the re-check does not bring them back. */
   async function apply(built: GeneratedPlan, accepted: Change[], declined: Change[], stay: PlannedWorkout[]) {
-    await applyPlan(data, built, goal, av, masters, new Set(accepted.flatMap(changeKeys)), { planId: plan.id, away, saveFindings: true });
-    // The settings are kept whatever was accepted, so tomorrow's re-check works from them.
-    const saved = (await getPlans()).find((p) => p.id === plan.id);
-    if (saved) await putPlan({ ...saved, goal, availability: av, masters, away, start: upcoming ? (built.weeks[0]?.sessions[0]?.date ?? startDate) : saved.start, goalDate: built.goalDate, projection: built.projection, requiredCtl: built.requiredCtl });
-    if (declined.length) await rejectChanges(declined);
     // A name the app gave the plan has its dates in it: moved to other dates, it is given again (25 Dec 2026). A name the rider typed stays.
     const newName = redatedName(plan, goal, built.goalDate, upcoming ? built.weeks[0]?.sessions[0]?.date ?? startDate : undefined);
-    if (newName) await renamePlan(plan.id, newName);
+    await applyPlan(data, built, goal, av, masters, new Set(accepted.flatMap(changeKeys)), { planId: plan.id, away, saveFindings: true,
+      // In the same step as the calendar. The settings are kept whatever was accepted, so tomorrow's re-check works from them.
+      also: async (saved) => {
+        await putPlan({ ...saved, goal, availability: av, masters, away, start: upcoming ? (built.weeks[0]?.sessions[0]?.date ?? startDate) : saved.start, goalDate: built.goalDate, projection: built.projection, requiredCtl: built.requiredCtl });
+        if (declined.length) await rejectChanges(declined);
+        if (newName) await giveName(plan.id, newName);
+      } });
     setCurrentEquipment(av.equipment);   // the Library builds sessions for this equipment
     const sent = garminCount(accepted);
     toast({ ok: true, text: `${accepted.length ? `Plan saved; ${accepted.length} change${accepted.length === 1 ? '' : 's'} made on the calendar.` : 'Plan settings saved; the calendar is unchanged.'}${sent ? ` ${sent} changed session${sent === 1 ? ' was' : 's were'} already sent: send the week again from the calendar.` : ''}${stay.length ? ` ${stayWords(stay)}` : ''}` });

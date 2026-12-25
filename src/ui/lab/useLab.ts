@@ -81,7 +81,7 @@ export function useLab(data: AppData): LabData {
       isEndurance: (r) => { const p = data.planned.find((x) => x.activityId === r.id); const w = p ? findWorkout(data.mine, p.workoutId) : undefined; return w ? (w.family === 'endurance' || w.family === 'recovery') : undefined; },
       hrZones: hr.ladders?.hr,
       weightUnit: pounds(profile) ? 'lb' : 'kg', distUnit: miles(profile) ? 'mi' : 'km',
-      readiness: () => new Map(readinessSeries(data.wellness, series, loadsOf(data.rides), data.wellness.reduce((m, w) => (!m || w.date < m ? w.date : m), t), t).map((x) => [x.date, x.score])),
+      readiness: () => new Map(readinessSeries(data.wellness, series, loadsOf(data.rides), data.wellness.reduce((m, w) => (!m || w.date < m ? w.date : m), series[0]?.date ?? t), t).map((x) => [x.date, x.score])),
     }, labExtra({
       distUnit: miles(profile) ? 'mi' : 'km', weightUnit: pounds(profile) ? 'lb' : 'kg',
       curves: curvesState.curves,

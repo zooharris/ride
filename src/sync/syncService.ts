@@ -20,7 +20,7 @@ import { inBackground, later } from '../data/background';
 import { ensureHistories, refreshThresholds } from '../data/thresholds';
 import { getThresholdCtx, thresholdsOf } from '../engine/thresholdCtx';
 import { weightSystem } from '../engine/units';
-import { onlyKnown } from '../engine/known';
+import { onlyKnown, rideFtp } from '../engine/known';
 import { isPracticeRide, practiceEdit } from '../engine/practice';
 import { backToPlannedDay, toDoneDay } from './doneDay';
 
@@ -466,7 +466,9 @@ export function scoreActivity(r: Ride, profile: Pick<Profile, 'ftp' | 'lthr'> & 
   r.notTraining = practiceEdit(ctx?.edits.get(r.id)) ? 'practice' : looksLikeADrive(r) ? 'drive' : !opts.handMatched && isTrivialRecording(r) ? 'trivial' : undefined;
   // Both families (Build 1, Stage 1): Effective Power from the ride's two totals where its recording gave none, and its
   // intensity against the same FTP.
-  fillEffective(r, r.ftpAtRide || profile?.ftp || 0);
+  // The FTP of its day, or none: a ride whose day's FTP is not known is never scored with today's (24 Dec 2026).
+  const ftp = ctx ? rideFtp(r, profile) : r.ftpAtRide || profile?.ftp || 0;
+  fillEffective(r, ftp);
   if (r.notTraining) { setOneLoad(r, 0); r.tssBasis = undefined; return; }
   // Rides are judged on the bike ladder; anything on foot on the foot threshold and its ladder.
   const onFoot = r.sport === 'walk' || r.sport === 'run';
@@ -483,7 +485,7 @@ export function scoreActivity(r: Ride, profile: Pick<Profile, 'ftp' | 'lthr'> & 
     // A power meter that dropped out for a good part of the ride (22 Nov 2026): the power recorded is not the whole
     // ride's, so heart rate, which was there throughout, scores it.
     const partial = r.powerCoverage != null && r.powerCoverage < POWER_ENOUGH;
-    if (r.normalizedPower && (r.ftpAtRide || profile?.ftp) && !(partial && hrOnly)) set(rideTss(r, profile?.ftp ?? 0, lthr, ladder), 'power', r.effectivePower != null ? powerTss(r.seconds, r.effectivePower, r.ftpAtRide || profile?.ftp || 0) : undefined);
+    if (r.normalizedPower && ftp && !(partial && hrOnly)) set(rideTss(r, ftp, lthr, ladder), 'power', r.effectivePower != null ? powerTss(r.seconds, r.effectivePower, ftp) : undefined);
     else if (hrOnly) set(hrOnly, 'heart-rate');
     else if (r.icuLoad) set(r.icuLoad, 'intervals');
     else if (r.normalizedPower || r.averageHr) wait();

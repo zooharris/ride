@@ -8,7 +8,7 @@
  */
 import type { Profile, Ride } from '../engine/types';
 import { rideLoad, ridePowerIntensity, rideWatts } from '../engine/metrics';
-import { onlyKnown } from '../engine/known';
+import { onlyKnown, rideFtp } from '../engine/known';
 import { scoreActivity } from '../sync/syncService';
 import { loadNameOf } from '../ui/activityNumbers';
 import { stopsOf, totals, type Totals } from './summary';
@@ -36,7 +36,7 @@ export function rideFigures(rec: Pick<Recording, 'samples' | 'date' | 'events'> 
     ...(powered && t.seconds ? { powerCoverage: Math.round((powered / t.seconds) * 100) / 100 } : {}),
   } as Ride;
   scoreActivity(r, profile, { handMatched: o.live });
-  const ftp = r.ftpAtRide || profile.ftp;
+  const ftp = rideFtp(r, profile);
   if (ftp > 0 && r.normalizedPower) { r.intensityFactor = r.normalizedPower / ftp; if (r.effectivePower) r.effectiveIntensity = r.effectivePower / ftp; }
   else { delete r.intensityFactor; delete r.effectiveIntensity; }
   // A practice ride counts toward nothing (engine/practice): its summary says 0, as its activity does.

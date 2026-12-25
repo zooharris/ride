@@ -7,7 +7,7 @@ import { buildDoneRecord, recordTss } from '../engine/record';
 import type { ActivityEdit, DoneRecord, PlannedWorkout, Ride, SessionKind, Workout } from '../engine/types';
 import { deleteActivity, deleteEvent, durationFor, sportOf, updateActivityName, updateActivityType } from './intervals';
 import { applyLoadEdits, credentials, recheckMatches, rescorer, scoreActivity, startChangeOver, writeRecord } from './syncService';
-import { refreshThresholds, readHistory, writeHistory } from '../data/thresholds';
+import { devicePeriods, refreshThresholds, readHistory, writeHistory } from '../data/thresholds';
 import { changeOne } from './ownService';
 import type { Fix } from '../engine/corrections';
 import { FOOT_LTHR_HISTORY, FTP_HISTORY, FTP_SCORING, LTHR_HISTORY, type HistoryKey } from '../engine/thresholdCtx';
@@ -278,8 +278,8 @@ export async function removeHistoryEntry(key: HistoryKey, from: string): Promise
   return historyChanged(key, withoutEntry((await readHistory(key)) ?? EMPTY_HISTORY, from));
 }
 /** "Use the device's for this period" (A5). */
-export async function useDevicePeriod(p: Period): Promise<{ rides: number; now?: number }> {
-  return historyChanged(FTP_HISTORY, usePeriod((await readHistory(FTP_HISTORY)) ?? EMPTY_HISTORY, p));
+export async function useDevicePeriod(p: Period & { until?: string }): Promise<{ rides: number; now?: number }> {
+  return historyChanged(FTP_HISTORY, usePeriod((await readHistory(FTP_HISTORY)) ?? EMPTY_HISTORY, p, undefined, await devicePeriods()));
 }
 /** "From this ride onward" (C1, C2): an entry from the activity's day. */
 export async function setFromRideOnward(r: Pick<Ride, 'date' | 'sport'>, what: 'ftp' | 'lthr', value: number): Promise<{ rides: number; now?: number }> {

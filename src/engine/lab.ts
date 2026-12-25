@@ -4,7 +4,7 @@ import { addDays } from './load';
 import { CURVE_SECONDS, weeklyZones } from './progress';
 import { aerobicTrend } from './aerobicTrend';
 import { fitCp, FIT_SECONDS } from './cpFit';
-import type { LateEfforts } from './progressMore';
+import { lateAt, type LateEfforts, type LateLength } from './progressMore';
 import type { MeasureDef, MeasureExtra, MeasureGroup, Measures, Values } from './measures';
 
 /**
@@ -125,8 +125,8 @@ export function labDefs(i: Pick<LabInput, 'distUnit' | 'weightUnit'>): Extra[] {
     x('vt1', 'breathing', NEEDS.breath, 'First breathing threshold', 'first breathing threshold', 'The power at your first breathing threshold, each time a test read it.', 'W', 'day', 'dots', 0, 'Breathing'),
     x('vt2', 'breathing', NEEDS.breath, 'Second breathing threshold', 'second breathing threshold', 'The power at your second breathing threshold, each time a test read it.', 'W', 'day', 'dots', 0, 'Breathing'),
     // Durability
-    x('late5', 'durability', NEEDS.long, '5-minute power held late', '5-minute power held late', 'Your best 5 minutes after an hour’s worth of work at FTP, as a share of your best 5 minutes before it on the same ride.', '%', 'day', 'dots', 0, 'Riding'),
-    x('late20', 'durability', NEEDS.long, '20-minute power held late', '20-minute power held late', 'Your best 20 minutes after an hour’s worth of work at FTP, as a share of your best 20 minutes before it on the same ride.', '%', 'day', 'dots', 0, 'Riding'),
+    x('late5', 'durability', NEEDS.long, '5-minute power held late', '5-minute power held late', 'Your best 5 minutes after an hour’s worth of work at FTP, as a share of your best 5 minutes before it on the same ride. Only rides with a hard 5 minutes on both sides count.', '%', 'day', 'dots', 0, 'Riding'),
+    x('late20', 'durability', NEEDS.long, '20-minute power held late', '20-minute power held late', 'Your best 20 minutes after an hour’s worth of work at FTP, as a share of your best 20 minutes before it on the same ride. Only rides with a hard 20 minutes on both sides count.', '%', 'day', 'dots', 0, 'Riding'),
     x('late5w', 'durability', NEEDS.long, 'Best 5 minutes, late in a ride', 'late 5-minute power', 'Your best 5 minutes after an hour’s worth of work at FTP.', 'W', 'day', 'dots', 0, 'Riding'),
     x('late20w', 'durability', NEEDS.long, 'Best 20 minutes, late in a ride', 'late 20-minute power', 'Your best 20 minutes after an hour’s worth of work at FTP.', 'W', 'day', 'dots', 0, 'Riding'),
     // Volume and consistency
@@ -151,6 +151,8 @@ export function labDefs(i: Pick<LabInput, 'distUnit' | 'weightUnit'>): Extra[] {
   ];
 }
 
+/** Late power as a share of fresh power on one ride, where both efforts were hard (progressMore, lateAt). */
+const heldLate = (c: LabCurve, len: LateLength): number | undefined => { const [fresh, late] = lateAt(c.late, len); return fresh && late ? (late / fresh) * 100 : undefined; };
 const pos = (v: unknown): v is number => typeof v === 'number' && isFinite(v) && v > 0;
 const mean = (l: number[]) => l.reduce((a, b) => a + b, 0) / l.length;
 
@@ -246,8 +248,8 @@ export function labExtra(li: LabInput): MeasureExtra & { defs: Extra[] } {
         for (const t of li.tests) { const v = t[get]; if (pos(v)) out.set(t.date, Math.max(v, out.get(t.date) ?? 0)); }
         return out;
       }
-      case 'late5': return perCurve((c) => (pos(c.late?.a5) && pos(c.late?.b5) ? c.late!.a5! / c.late!.b5! * 100 : undefined));
-      case 'late20': return perCurve((c) => (pos(c.late?.a20) && pos(c.late?.b20) ? c.late!.a20! / c.late!.b20! * 100 : undefined));
+      case 'late5': return perCurve((c) => heldLate(c, 300));
+      case 'late20': return perCurve((c) => heldLate(c, 1200));
       case 'late5w': return perCurve((c) => c.late?.a5);
       case 'late20w': return perCurve((c) => c.late?.a20);
       case 'weekRideHours': return perWeek((r) => r.seconds / 3600, onlyRides);

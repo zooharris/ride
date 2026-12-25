@@ -1,4 +1,5 @@
 import { hasRidePower } from '../engine/metrics';
+import { rideFtp } from '../engine/known';
 import { CLARKES_GAP } from '../data/uppervilleMove';
 import { db, type PowerCurve } from '../data/db';
 import { CURVE_SECONDS, meanMaxPower } from '../engine/progress';
@@ -46,21 +47,19 @@ export const BREATH_VERSION = 4;
 export const HR_VERSION = 1;
 /** 1 (24 Dec 2026): readings no rider made are left out of the bests (ridePower, withoutSpikes). Only a record whose best second is high enough to hold one is read again. */
 export const SPIKE_VERSION = 1;
-/** The FTP a ride's record is worked out with: that of its day, or the rider's now where the ride has none of its own. */
-const dayFtp = (r: Partial<Pick<Ride, 'ftpAtRide'>>, p: Pick<Profile, 'ftp'> | undefined): number => r.ftpAtRide || p?.ftp || 0;
 const topsOf = (p: Profile): number[] => ridePowerZones(p).slice(0, -1).map((z) => z.high);
 /**
  * Whether what a record holds was worked out with an FTP for the ride's day, or with zones, that have since changed
  * (24 Dec 2026): its efforts late in the ride, its steady stretches and its time in each zone would be another FTP's.
  */
-export function fromOldNumbers(r: Partial<Pick<Ride, 'ftpAtRide'>>, c: PowerCurve, p: Profile): boolean {
-  const ftp = dayFtp(r, p);
+export function fromOldNumbers(r: Partial<Pick<Ride, 'ftpAtRide' | 'scoreByDay'>>, c: PowerCurve, p: Profile): boolean {
+  const ftp = rideFtp(r, p);
   if (c.rf != null ? c.rf !== ftp : c.late ? c.late.at !== lateKj(ftp) : false) return true;
   const tops = topsOf(p);
   return !!c.zt && ftp > 0 && (c.zt.length !== tops.length || c.zt.some((t, i) => Math.abs(t - tops[i]) > 0.0011));
 }
 /** Whether a record's best second could be a reading no rider made, read before those were left out. */
-const mayHoldSpike = (r: Partial<Pick<Ride, 'ftpAtRide'>>, c: PowerCurve, p: Profile): boolean => c.sv !== SPIKE_VERSION && (c.w[0] ?? 0) > Math.min(SPIKE.atLeast, dayFtp(r, p) * SPIKE.timesFtp || SPIKE.atLeast);
+const mayHoldSpike = (r: Partial<Pick<Ride, 'ftpAtRide' | 'scoreByDay'>>, c: PowerCurve, p: Profile): boolean => c.sv !== SPIKE_VERSION && (c.w[0] ?? 0) > Math.min(SPIKE.atLeast, rideFtp(r, p) * SPIKE.timesFtp || SPIKE.atLeast);
 /** The rider's normal breathing at each effort, learned from their rides (2A). */
 export const BREATH_NORMAL_KEY = 'breathNormal';
 
@@ -231,9 +230,9 @@ export function judgedAgain(was: PowerCurve, r: Pick<Ride, 'id' | 'date'> & Part
 }
 
 /** One ride's record. Pure apart from the context's lookups. */
-export function curveRecord(r: Pick<Ride, 'id' | 'date'> & Partial<Pick<Ride, 'ftpAtRide' | 'type' | 'distanceM'>>, s: StreamsIn, ctx?: CurveContext, laps?: RideLap[]): PowerCurve {
+export function curveRecord(r: Pick<Ride, 'id' | 'date'> & Partial<Pick<Ride, 'ftpAtRide' | 'scoreByDay' | 'type' | 'distanceM'>>, s: StreamsIn, ctx?: CurveContext, laps?: RideLap[]): PowerCurve {
   // The bests leave out readings no rider made; everything else reads the recording as it is.
-  const rf = dayFtp(r, ctx?.profile), clean = s.watts?.length ? withoutSpikes(s.time, s.watts, rf) : undefined;
+  const rf = rideFtp(r, ctx?.profile), clean = s.watts?.length ? withoutSpikes(s.time, s.watts, rf) : undefined;
   const w = clean ? meanMaxPower(s.time, clean.watts, CURVE_SECONDS) : CURVE_SECONDS.map(() => 0);
   const h = s.heartrate?.length ? bestMean(s.time, s.heartrate, -Infinity, Infinity, 30) : undefined;
   const hr: Pick<PowerCurve, 'hr30' | 'hv' | 'dv' | 'bins' | 'cp' | 'hrc' | 'hrDrop' | 'ph' | 'zrun' | 'zt' | 'steady' | 'sth' | 'vmax' | 'sv' | 'rf' | 'spikes'> = { ...(h != null ? { hr30: Math.round(h) } : {}), hv: HR_VERSION,

@@ -10,6 +10,7 @@ import { applyRec, keepThumb, workOut } from '../sync/ownService';
 import { refreshThresholds } from '../data/thresholds';
 import { thresholdsOf } from '../engine/thresholdCtx';
 import { periodsOf, type Period } from '../engine/thresholdHistory';
+import { hasRidePower } from '../engine/metrics';
 
 /**
  * Bringing activities and wellness in from files (Stage 1, 22 Nov 2026): one file, many, a folder, or a whole-account
@@ -39,7 +40,7 @@ export function rideFromParsed(p: ParsedActivity): Ride {
     name: `${part} ${NOUN[sport]}`, type, sport,
     seconds: durationFor(sport, p.movingS, p.elapsedS), movingSeconds: p.movingS, elapsedSeconds: p.elapsedS, ...(p.movingS && p.movingS < p.elapsedS ? { timerSeconds: p.movingS } : {}),
     distanceM: p.distanceM, elevationM: p.ascentM != null ? Math.round(p.ascentM) : undefined, elevationLossM: p.descentM != null ? Math.round(p.descentM) : undefined,
-    calories: p.calories, averageSpeedMs: avg, device: p.device, source: 'file', ...(p.ftp ? { ftpDevice: p.ftp } : {}),
+    calories: p.calories, averageSpeedMs: avg, device: p.device, source: 'file', scoreByDay: true, ...(p.ftp ? { ftpDevice: p.ftp } : {}),
   };
 }
 
@@ -51,26 +52,31 @@ export interface ImportResult {
   /** This run's record, when it added anything, so it can be undone. */
   batchId?: string;
   /**
-   * The files carried FTP settings from a device (Part E, 22 Nov 2026): what they say, in periods, and how the new
-   * rides will be scored under the rider's setting. While `waiting`, nothing brought in has been scored yet.
+   * What the files say the device's FTP was, in periods, and how the new rides were scored (Part E, 22 Nov 2026): only
+   * when there is something in it for the rider to know or to decide (24 Dec 2026; see ftpFoundIn).
    */
   ftpFound?: FtpFound;
-  waiting?: boolean;
+  /** Stopped by the rider before the end: how many of the files had been read, of how many. */
+  stopped?: { read: number; of: number };
 }
 
-/** What the files brought in say the device's FTP was, and how the new rides among them will be scored. */
+/** What the files brought in say the device's FTP was, and how the new rides among them were scored. */
 export interface FtpFound {
   periods: Period[];
-  /** New rides scored with the FTP from their own file; with Antogo's history; and (older than the history, with no FTP in the file) with the history's first entry. */
-  byDevice: number; byHistory: number; byFirst: number;
+  /** New rides scored with the FTP from their own file; with Antogo's history; and not from power at all, as neither says what the FTP was on their date. */
+  byDevice: number; byHistory: number; unknown: number;
+  /** New rides whose own file says another FTP than the one they were scored with. */
+  differ: number;
 }
 
 /**
  * One run of bringing files in, as it can be undone (22 Nov 2026): the activities it added, and for each day of
  * wellness the measures it added (and whether the day itself was new).
  */
-export interface ImportBatch { id: string; at: string; label: string; rides: string[]; wellness: Array<{ date: string; keys: string[]; newDay: boolean }> }
-export interface ImportState { running: boolean; done: number; total: number; result?: ImportResult; error?: string }
+export interface ImportBatch { id: string; at: string; label: string; rides: string[]; wellness: Array<{ date: string; keys: string[]; newDay: boolean }>;
+  /** While it runs, and for good if the app closed before its end (24 Dec 2026): how many files had been read, of how many. `told`: the rider has been told. */
+  part?: { read: number; of: number; told?: boolean } }
+export interface ImportState { running: boolean; /** Every file is read, and the new activities are being worked out. */ scoring?: boolean; done: number; total: number; result?: ImportResult; error?: string }
 
 let state: ImportState = { running: false, done: 0, total: 0 };
 const listeners = new Set<(s: ImportState) => void>();
@@ -112,9 +118,10 @@ export async function itemsOf(files: File[]): Promise<{ activities: ImportItem[]
 export async function importFiles(files: File[], onChanged: () => void): Promise<ImportResult> {
   if (state.running) throw new Error('An import is already running.');
   cancelled = false;
+  const letGo = holdRun();
   const result: ImportResult = { added: 0, already: 0, wellnessDays: 0, unreadable: [], notRead: [], notActivities: 0 };
   const batch: ImportBatch = { id: `imp-${Date.now()}`, at: new Date().toISOString(), label: files.length === 1 ? files[0].name : `${files.length} files`, rides: [], wellness: [] };
-  emit({ running: true, done: 0, total: 0, result: undefined, error: undefined });
+  emit({ running: true, scoring: false, done: 0, total: 0, result: undefined, error: undefined });
   try {
     const { activities, wellness, skipped } = await itemsOf(files);
     result.notRead.push(...skipped);
@@ -125,7 +132,11 @@ export async function importFiles(files: File[], onChanged: () => void): Promise
     // The FTP each file says the device had set, so the summary can say what was found before anything is scored (Part E).
     const deviceFtp: Array<{ date: string; value: number | undefined }> = [];
     await refreshThresholds();
-    let n = 0;
+    let n = 0, saved = 0, shown = Date.now();
+    const of = activities.length + wellness.length;
+    // What has come in is on record as it comes, so a run the app's closing cuts short can be named, and undone.
+    const keep = () => { saved = n; return db.imports.put({ ...batch, part: { read: n, of } }); };
+    await keep();
     for (const item of activities) {
       if (cancelled) break;
       try {
@@ -141,7 +152,9 @@ export async function importFiles(files: File[], onChanged: () => void): Promise
         }
       } catch (e) { result.unreadable.push({ name: item.name, why: (e as Error).message }); }
       emit({ done: ++n });
-      if (n % 20 === 0) { onChanged(); await new Promise((res) => setTimeout(res, 0)); }
+      if (n - saved >= 20) { await keep(); await new Promise((res) => setTimeout(res, 0)); }
+      // Every page works its figures out again when told, so with years of files that is every few seconds and not every few files.
+      if (n === 1 || Date.now() - shown > SHOW_EVERY_MS) { shown = Date.now(); onChanged(); }
     }
     // Wellness: every file's days, then added where the device lacks them.
     const found = new Map<string, Partial<Wellness>>();
@@ -167,46 +180,84 @@ export async function importFiles(files: File[], onChanged: () => void): Promise
       await takeReadings('file', [...found].map(([date, m]) => ({ ...m, date })));
       result.wellnessDays = add.length;
     }
-    if (batch.rides.length || batch.wellness.length) { await db.imports.put(batch); result.batchId = batch.id; }
+    if (cancelled && n < of) result.stopped = { read: n, of };
+    // The run is over: an earlier one that was cut short is answered by it, unless this one was stopped as well.
+    if (!result.stopped) for (const b of await db.imports.toArray()) if (b.part && b.id !== batch.id) await endPart(b);
+    if (batch.rides.length || batch.wellness.length) { await db.imports.put(batch); result.batchId = batch.id; } else await db.imports.delete(batch.id);
     // A second copy that slipped in (an activity whose kind was changed here) becomes one with the one already here.
     try { const merged = await mergeFileCopies(); if (merged) { result.added -= merged; result.already += merged; } } catch { /* the next sync does it */ }
     const still = (await db.rides.bulkGet(fresh.map((r) => r.id))).filter((r): r is Ride => !!r);
-    pending = still.map((r) => r.id);
-    // Files that carry a device's FTP settings: the summary says what they say and how they will be used, and the
-    // rider carries on from there, or looks at their FTP history first. Otherwise the activities are scored at once.
-    const ftpFound = ftpFoundIn(deviceFtp, still, p ?? undefined);
-    if (ftpFound && still.length) { result.ftpFound = ftpFound; result.waiting = true; onChanged(); emit({ running: false, result }); return result; }
-    await finishImport(onChanged);
-    emit({ running: false, result });
+    // Scored at once, always (24 Dec 2026). It used to wait for the rider to press "Carry on" in a summary that had closed
+    // itself, and every ride stood without a load until the app was opened again. The figure each ride uses follows the
+    // rider's setting, the summary says what was used, and a change in the FTP history puts any of it right.
+    emit({ scoring: true });
+    await finishImport(still.map((r) => r.id), onChanged);
+    result.ftpFound = ftpFoundIn(deviceFtp, (await db.rides.bulkGet(still.map((r) => r.id))).filter((r): r is Ride => !!r), (await riderProfile()) ?? undefined);
+    emit({ running: false, scoring: false, result });
     return result;
   } catch (e) {
-    emit({ running: false, error: (e as Error).message, result });
+    emit({ running: false, scoring: false, error: (e as Error).message, result });
     throw e;
-  }
+  } finally { letGo(); }
 }
 
-let pending: string[] = [];
+/** How often the pages are told of what has come in while files are read. */
+const SHOW_EVERY_MS = 3000;
 
-/** What the files say the device's FTP was, in periods, and how the new rides will be scored under the rider's setting. */
-export function ftpFoundIn(points: Array<{ date: string; value: number | undefined }>, fresh: Ride[], p: Profile | undefined): FtpFound | undefined {
-  const periods = periodsOf(points);
-  if (!periods.length) return undefined;
-  const out: FtpFound = { periods, byDevice: 0, byHistory: 0, byFirst: 0 };
-  for (const r of fresh) {
-    if (r.sport !== 'ride') continue;
-    const k = thresholdsOf(r, p).ftp?.why.kind;
-    if (k === 'device' || k === 'device-before') out.byDevice++; else if (k === 'first') out.byFirst++; else out.byHistory++;
+/** A run that ended: no longer partly done. One that brought nothing in leaves nothing to undo. */
+const endPart = async (b: ImportBatch): Promise<void> => { const { part: _p, ...whole } = b; await (b.rides.length || b.wellness.length ? db.imports.put(whole) : db.imports.delete(b.id)); };
+
+/** While a run goes on it holds a lock of this name, which every tab of the app can see and which goes when its tab does. */
+const RUN_LOCK = 'antogo-import';
+const locks = () => (typeof navigator === 'undefined' ? undefined : (navigator as { locks?: LockManager }).locks);
+function holdRun(): () => void {
+  let done: () => void = () => undefined;
+  const until = new Promise<void>((res) => { done = res; });
+  void locks()?.request(RUN_LOCK, { mode: 'shared' }, () => until).catch(() => undefined);
+  return done;
+}
+/** The run that the app's closing cut short before every file was read, newest first; nothing while a run goes on, here or in another tab. */
+export async function cutShort(): Promise<ImportBatch | undefined> {
+  if (state.running) return undefined;
+  try { if ((await locks()?.query())?.held?.some((l) => l.name === RUN_LOCK)) return undefined; } catch { /* a browser without locks: the record is what there is */ }
+  let found: ImportBatch | undefined;
+  for (const b of (await importBatches()).filter((x) => x.part)) {
+    // Every file was read, and only the working-out was left, which the app's opening has done.
+    if (b.part!.read >= b.part!.of) await endPart(b); else found ??= b;
   }
-  return out;
+  return found;
+}
+/** What is said of a run cut short. */
+export const cutShortWords = (b: ImportBatch, app: string): string =>
+  `${app} closed before all your files were in: ${b.part!.read.toLocaleString('en-US')} of ${b.part!.of.toLocaleString('en-US')} had been read. What came in is here and scored. To bring in the rest, choose the same files again; what is already here is passed over.`;
+/** The same, once, when the app opens. */
+export async function sayCutShort(say: (b: ImportBatch) => void): Promise<void> {
+  const b = await cutShort();
+  if (!b || b.part!.told) return;
+  await db.imports.put({ ...b, part: { ...b.part!, told: true } });
+  say(b);
 }
 
 /**
- * The activities brought in are worked out and scored (the second half of bringing files in). Run at once when the
- * files carry no FTP settings; otherwise when the rider carries on from the summary. Should the app be closed in
- * between, they are worked out the next time it opens, like any activity not yet on Antogo's numbers.
+ * What the files say the device's FTP was, in periods, and how the new rides were scored. Nothing when there is nothing
+ * to know or to decide: every ride was scored with the very figure its own file has, or no file has one.
  */
-export async function finishImport(onChanged: () => void): Promise<void> {
-  const ids = pending; pending = [];
+export function ftpFoundIn(points: Array<{ date: string; value: number | undefined }>, fresh: Ride[], p: Profile | undefined): FtpFound | undefined {
+  const out: FtpFound = { periods: periodsOf(points), byDevice: 0, byHistory: 0, unknown: 0, differ: 0 };
+  for (const r of fresh) {
+    if (r.sport !== 'ride' || !hasRidePower(r)) continue;
+    const used = thresholdsOf(r, p).ftp, k = used?.why.kind;
+    if (!used) { if (p?.ftp) out.unknown++; } else if (k === 'device' || k === 'device-before') out.byDevice++; else out.byHistory++;
+    if (used && r.ftpDevice && r.ftpDevice !== used.value) out.differ++;
+  }
+  return out.unknown || out.differ || out.periods.length > 1 ? out : undefined;
+}
+
+/**
+ * The activities brought in are worked out and scored (the second half of bringing files in). Should the app be closed
+ * before its end, the rest are worked out the next time it opens, like any activity not yet on Antogo's numbers.
+ */
+async function finishImport(ids: string[], onChanged: () => void): Promise<void> {
   const { startChangeOver } = await import('../sync/syncService');
   await startChangeOver();
   const fresh = (await db.rides.bulkGet(ids)).filter((r): r is Ride => !!r);
@@ -214,7 +265,6 @@ export async function finishImport(onChanged: () => void): Promise<void> {
     await pairNew(fresh, (await riderProfile()) ?? undefined);
     await db.rides.bulkPut(fresh);
   }
-  if (state.result?.waiting) emit({ result: { ...state.result, waiting: false } });
   onChanged();
 }
 
@@ -241,7 +291,8 @@ export async function playerMadeIds(): Promise<Set<string>> {
  * others as a second activity.
  */
 export async function addActivity(parsed: ParsedActivity, bytes: Uint8Array, p: Profile | undefined, opts: { defer?: boolean; own?: string; fromFolder?: boolean; /** Made from an Apple Health workout (11 Dec 2026). */ fromHealth?: boolean } = {}): Promise<Ride | 'already'> {
-  const ride = opts.own ? { ...rideFromParsed(parsed), id: opts.own } : rideFromParsed(parsed);
+  // The player's own ride is scored as it always was: its day's FTP is Antogo's.
+  const ride: Ride = opts.own ? { ...rideFromParsed(parsed), id: opts.own, scoreByDay: undefined } : rideFromParsed(parsed);
   const day = ride.date;
   // An activity the rider deleted is not taken in again from the folder; added again by hand, the deletion is taken back.
   if (opts.fromFolder) { if (removalOf(ride, await ridesRemoved())) return 'already'; }

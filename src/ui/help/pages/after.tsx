@@ -862,11 +862,12 @@ export const AFTER_PAGES: Article[] = [
         <Sec>Activities that are already here</Sec>
         <p>An activity is never added twice. Two are treated as the same when they are the same kind, start within two minutes of each other, and last within a tenth of the same time. The file is then kept with the activity you already have. If an activity you brought in later arrives through a connected platform too, the two become one.</p>
         <Sec>If the files say what FTP your device had</Sec>
-        <p>Many files record the FTP that was set on the device. The summary then lists what they say, in periods, such as “230 W from May 2024, then 244 W from June 2026”. It also says which of the new rides will use those figures, and which will use your FTP history. Nothing has been scored at this point.</p>
-        <Table head={['You press', 'What happens']} rows={[
-          ['Carry on', 'The new rides are scored now, as the summary describes.'],
-          ['Open my FTP history first', 'You can correct your FTP history, and the rides are then scored with it.'],
-        ]} />
+        <p>Many files record the FTP that was set on the device. When it changed over time, or differs from your FTP history, the summary lists what the files say, in periods, such as “230 W from May 2024, then 244 W from June 2026”. It also says how many of the new rides were scored with those figures, and how many with your FTP history. Every new activity is worked out as soon as the files have been read.</p>
+        <p>If you think your device had the right figure, open <b>Your FTP history</b> in Settings, Thresholds and zones. It lists each period of your device’s with a button that uses it.</p>
+        <Sec>If nothing says what your FTP was then</Sec>
+        <p>A ride can be from before your FTP history begins, and its file may not say what your FTP was. {APP_SHORT_NAME} does not score it with today’s figure. The window asks once, for all such rides together, what your FTP was. Until you answer, those rides have no intensity and no load from power. If they have a heart rate, their load comes from that.</p>
+        <Sec>If it is stopped before the end</Sec>
+        <p>{APP_SHORT_NAME} has to stay open while files come in. If it closes, or you press <b>Stop here</b>, what has come in stays and is scored. {APP_SHORT_NAME} tells you how many files had been read. Choose the same files again to bring in the rest.</p>
         <Sec>Undoing it</Sec>
         <p>Settings, History lists each time you brought files in, under <b>Brought in from files</b>. <b>Undo</b> takes out the activities and wellness that were added that time, and nothing that was here before. You can bring the files in again.</p>
       </>
@@ -947,7 +948,7 @@ export const AFTER_PAGES: Article[] = [
         <p class="h-lead">A ride’s load, its intensity and its time in power zones are measured against your FTP on the day you rode. FTP is the highest power you can hold in a steady state. As it changes, an older ride keeps being judged by the rider you were then.</p>
         <Flow label="Which FTP is used for a ride" steps={[
           { kind: 'ask', title: 'Settings, Thresholds and zones: Score my rides with', paths: [
-            { answer: `${APP_SHORT_NAME}’s FTP history`, steps: [{ kind: 'end', title: 'The entry in force on that day', text: 'A ride older than your first entry uses the FTP in its own file. If the file has none, it uses your first entry.' }] },
+            { answer: `${APP_SHORT_NAME}’s FTP history`, steps: [{ kind: 'end', title: 'The entry in force on that day', text: 'A ride older than your first entry uses the FTP in its own file. If the file has none, it has no intensity until you add an entry for its time.' }] },
             { answer: 'The FTP my device had set that day', steps: [{ kind: 'end', title: 'The FTP in the ride’s own file', text: 'A ride whose file has none uses your FTP history.' }] },
           ] },
         ]} />

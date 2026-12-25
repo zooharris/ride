@@ -24,9 +24,17 @@ export const LATE_VERSION = 2;
 /** The lengths a ride's late efforts are read at, in seconds. */
 export const LATE_LENGTHS = [60, 300, 600, 1200] as const;
 export type LateLength = (typeof LATE_LENGTHS)[number];
-/** A ride's best before and after the late point at one length. */
+/**
+ * How hard an effort must be to say anything of how a rider lasts, as a share of the FTP of that day (24 Dec 2026):
+ * a general rule, stated on the page. An easy ride has a best 20 minutes too, and the best of its second half against
+ * the best of its first is only how evenly it was ridden: 173 W and then 192 W, at an FTP of 255, read as "111% held".
+ */
+export const HARD_LATE: Record<LateLength, number> = { 60: 1, 300: 0.9, 600: 0.75, 1200: 0.75 };
+/** A ride's best before and after the late point at one length; nothing unless both were hard. */
 export function lateAt(l: LateEfforts | undefined, len: LateLength): [number | undefined, number | undefined] {
-  return len === 60 ? [l?.b1, l?.a1] : len === 300 ? [l?.b5, l?.a5] : len === 600 ? [l?.b10, l?.a10] : [l?.b20, l?.a20];
+  const [b, a] = len === 60 ? [l?.b1, l?.a1] : len === 300 ? [l?.b5, l?.a5] : len === 600 ? [l?.b10, l?.a10] : [l?.b20, l?.a20];
+  const least = ((l?.at ?? 0) / 3.6) * HARD_LATE[len];
+  return b && a && b >= least && a >= least ? [b, a] : [undefined, undefined];
 }
 export function lateKj(ftp: number): number { return Math.round(ftp * 3.6); }
 

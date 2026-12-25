@@ -8,6 +8,7 @@ import { veAtPower, type BreathNormal, type VeAtPower } from './breathOffset';
 import { breathingOf } from './breathFreeze';
 import { analyseRide, stepReadout, type RideLap } from './analysis';
 import { judgeSession, type SessionVerdict } from './sessionVerdict';
+import { rideFtp } from './known';
 import { footHrZones, footLthr, rideHrZones, ridePowerZones, zoneAt } from './zones';
 import { addDays } from './load';
 
@@ -233,7 +234,7 @@ export function readActivity(r: Ride, s: Streams | undefined, ctx: ReadContext):
   // Power.
   if (!onFoot) {
     // Against the FTP of the activity's day, as its page shows it (22 Dec 2026): the coach was told a share of today's.
-    const dayFtp = r.ftpAtRide || p.ftp;
+    const dayFtp = rideFtp(r, p);
     const got = s && watts && time.length ? powerOf(s, watts) : {};
     // The figures the activity's page shows, where it has them; otherwise from this recording. (Until 22 Dec 2026 the coach
     // could be told others: a recording fetched for its reading can differ a little from what the ride was scored on.)

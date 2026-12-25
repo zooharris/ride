@@ -3,6 +3,8 @@ import { fmtDate, monthYear } from '../derived';
 
 export const dayN = (from: string, d: string) => Math.round((Date.parse(d + 'T00:00:00Z') - Date.parse(from + 'T00:00:00Z')) / 864e5);
 export const short = (d: string) => fmtDate(d, { month: 'short', day: 'numeric' });
+/** The same, with its year when that is not this one (24 Dec 2026: "Nov 11 to Nov 10" was a year). */
+export const shortIn = (d: string, today: string) => (d.slice(0, 4) === today.slice(0, 4) ? short(d) : fmtDate(d, { month: 'short', day: 'numeric', year: 'numeric' }));
 export const longDay = (d: string) => fmtDate(d, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
 export const mean = (l: number[]) => (l.length ? l.reduce((a, b) => a + b, 0) / l.length : 0);
 export const median = (l: number[]) => { const s = [...l].sort((a, b) => a - b); const m = Math.floor(s.length / 2); return s.length ? (s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2) : 0; };

@@ -1,4 +1,4 @@
-import { NOT_KNOWN } from '../engine/known';
+import { ftpNotKnownForDay, NOT_KNOWN } from '../engine/known';
 import { hasRidePower, rideUncounted } from '../engine/metrics';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { ComponentChildren } from 'preact';
@@ -132,6 +132,7 @@ export function CorrectActivity({ ride: r, data, planned, workout, onDifferent, 
     // Where the figure came from is said here, for the rider who opens this; the page's Numbers list the figure alone.
     return (
       <>
+        {!u && what === 'ftp' && ftpNotKnownForDay(r, profile) && <p class="small fix-why" style="margin:0 0 6px">Not known for this date. The ride is from before your FTP history begins, and its file does not say what your FTP was.</p>}
         {u && <p class="small fix-why" style="margin:0 0 6px">{usedWords(u, unit, t, APP_SHORT_NAME)}</p>}
         <p class="faint small" style="margin:0 0 8px">{what === 'ftp' ? `Training load, intensity and time in power zones are measured against it. If the figure used for this ride is wrong, type the right one.` : `Heart-rate zones and heart-rate load are measured against it${onFoot ? ' (the one on foot, for a walk or run)' : ''}. If the figure used for this activity is wrong, type the right one.`}</p>
         <div class="row wrap" style="gap:8px;align-items:flex-end">

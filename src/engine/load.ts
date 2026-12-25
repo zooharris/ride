@@ -97,6 +97,15 @@ export function rideTss(ride: Pick<Ride, 'seconds' | 'normalizedPower' | 'averag
 }
 
 /**
+ * The first days of a record (24 Dec 2026). Fitness is an average of six weeks and starts from nothing on the first day on
+ * record, so for these days it rises however steady the riding was, and form stands far below it: the figures are still
+ * filling in, and nothing is said of the training from them.
+ */
+export const FILLING_DAYS = 42;
+/** Whether a day is among them. */
+export const fillingIn = (day: string, begins: string): boolean => (Date.parse(day) - Date.parse(begins)) / 864e5 < FILLING_DAYS;
+
+/**
  * The performance-management model. Fitness (CTL) is a 42-day exponentially
  * weighted average of daily load; fatigue (ATL) a 7-day one; form (TSB) is
  * fitness minus fatigue, of the same day, so the three numbers shown together

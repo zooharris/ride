@@ -1,6 +1,6 @@
 import { hasRidePower, holdsBoth, metricNames, midSentence } from '../../engine/metrics';
 import { plural } from '../../engine/plural';
-import { loadWaits, NOT_KNOWN, knownFtp } from '../../engine/known';
+import { FTP_NOT_KNOWN_THEN, loadWaits, NOT_KNOWN, knownFtp, rideFtp } from '../../engine/known';
 import { isPracticeRide, PRACTICE_RIDE, PRACTICE_SAYS } from '../../engine/practice';
 import { fullNameTip } from '../glossary';
 import { routePoints } from '../routePoints';
@@ -156,7 +156,7 @@ function RideList({ data, mph }: { data: AppData; mph: (ms?: number) => string }
                       </div>
                       {zones && zones.some((z) => z > 0) && <ZoneStrip seconds={zones} power={!!r.powerZoneSeconds?.length} />}
                       <div class="act-load">
-                        <div class="num" style="font-size:18px;line-height:22px" title={loadTitle(r)}>{isPracticeRide(r) ? PRACTICE_RIDE : r.notTraining ? 'not training' : <>{r.tssBasis === 'estimate' ? '≈ ' : ''}{rideLoad(r) ?? (r.tssBasis === 'waiting' ? <span class="small muted">{NOT_KNOWN}</span> : '–')}<span class="faint small" style="font-weight:400"><span class="wide-only"> {midSentence(loadNameOf(r))}</span><span class="narrow-only"> load</span></span></>}</div>
+                        <div class="num" style="font-size:18px;line-height:22px" title={loadTitle(r, !!knownFtp(profile))}>{isPracticeRide(r) ? PRACTICE_RIDE : r.notTraining ? 'not training' : <>{r.tssBasis === 'estimate' ? '≈ ' : ''}{rideLoad(r) ?? (r.tssBasis === 'waiting' ? <span class="small muted">{NOT_KNOWN}</span> : '–')}<span class="faint small" style="font-weight:400"><span class="wide-only"> {midSentence(loadNameOf(r))}</span><span class="narrow-only"> load</span></span></>}</div>
                         {c && <div class="small" style="color:var(--ink-2)"><span class="sw-dot" style={`background:${verdictColor(c.verdict)}`} /> {w?.test ? 'Done' : verdictLabel(c.verdict)}</div>}
                         {!c && p?.status === 'completed' && <div style="margin-top:3px"><StatusPill status="done" /></div>}
                       </div>
@@ -318,7 +318,7 @@ function RideDetail({ ride: r, data }: { ride: Ride; data: AppData }) {
   // The chart opened large (22 Nov 2026, brief Part C): laps and steps, the planned target, zones as of the ride.
   const largeExtras = useMemo<LargeExtras | undefined>(() => {
     if (!shown) return undefined;
-    const dayProfile = { ...profile, ftp: r.ftpAtRide ?? profile.ftp, lthr: recLthr ?? (r.sport === 'ride' ? r.lthrAtRide : undefined) ?? profile.lthr };
+    const dayProfile = { ...profile, ftp: rideFtp(r, profile), lthr: recLthr ?? (r.sport === 'ride' ? r.lthrAtRide : undefined) ?? profile.lthr };
     // The measure the target was set in: breathing when ridden or sent by breathing, else the basis the session was planned on.
     const measure: TargetMeasure = (p?.rodeByBreath || p?.sentBreath) && breathZones(profile) ? 've' : (p?.basis ?? basis) === 'hr' ? 'hr' : 'watts';
     const has = measure === 'watts' ? !!shown.watts?.length : measure === 'hr' ? !!shown.heartrate?.length : !!shown.ve?.some((v) => v > 0);
@@ -526,8 +526,8 @@ function RideDetail({ ride: r, data }: { ride: Ride; data: AppData }) {
       {isRide && streams?.watts?.length ? (
         <section class="section">
           <h2>Power distribution</h2>
-          <How>Minutes spent in each 25-watt band{r.ftpAtRide || knownFtp(profile) ? ', colored by zone' : ''}. A steady endurance ride is one tall hump; intervals show two.</How>
-          <div class="panel"><PowerDistribution streams={streams} ftp={r.ftpAtRide ?? profile.ftp} powerZones={ridePowerZones(profile)} /></div>
+          <How>Minutes spent in each 25-watt band{rideFtp(r, profile) ? ', colored by zone' : ''}. A steady endurance ride is one tall hump; intervals show two.</How>
+          <div class="panel"><PowerDistribution streams={streams} ftp={rideFtp(r, profile)} powerZones={ridePowerZones(profile)} /></div>
         </section>
       ) : null}
       {streams?.intervals?.length ? (
@@ -535,7 +535,7 @@ function RideDetail({ ride: r, data }: { ride: Ride; data: AppData }) {
           <h2>{r.sport === 'strength' || r.sport === 'mobility' ? 'Sets and rests' : isRide ? 'Laps and intervals' : 'Laps'}</h2>
           <p class="faint small" style="margin:4px 0 10px">{r.sport === 'strength' ? 'Each set ended on the lap button; rests were timed. In order, with heart rate.' : r.sport === 'mobility' ? 'Each stretch or hold, and each move into position, in order, with heart rate.' : playerLaps ? 'Each step you rode, and any lap you pressed, in order.' : isRide && r.source !== 'file' ? 'The laps you pressed and the efforts Intervals.icu found, in order.' : 'The laps in the recording, in order.'}</p>
           {lapNames && !lapNames.matched && w && <p class="faint small" style="margin:-4px 0 10px">The laps don't line up with the {plural(lapSteps!.length, 'step')} of {w.name} (a lap press missed or extra), so they're numbered rather than named.</p>}
-          <div class="panel" style="overflow-x:auto"><LapsTable names={lapNames?.names} intervals={streams.intervals} watts={streams.watts} heartrate={streams.heartrate} pauses={streams.pauses} ftp={r.ftpAtRide ?? profile.ftp} lthr={r.lthrAtRide ?? (isRide ? profile.lthr : footLthr(profile))} hrZones={isRide ? rideHrZones(profile) : footHrZones(profile)} powerZones={ridePowerZones(profile)} heartRateOnly={!isRide} distance={r.sport === 'run' ? streams.distance : undefined} time={streams.time} imperial={miles(profile)} /></div>
+          <div class="panel" style="overflow-x:auto"><LapsTable names={lapNames?.names} intervals={streams.intervals} watts={streams.watts} heartrate={streams.heartrate} pauses={streams.pauses} ftp={rideFtp(r, profile)} lthr={r.lthrAtRide ?? (isRide ? profile.lthr : footLthr(profile))} hrZones={isRide ? rideHrZones(profile) : footHrZones(profile)} powerZones={ridePowerZones(profile)} heartRateOnly={!isRide} distance={r.sport === 'run' ? streams.distance : undefined} time={streams.time} imperial={miles(profile)} /></div>
         </section>
       ) : null}
       <section class="section">
@@ -632,17 +632,17 @@ function recordedAs(r: Ride): string | null {
 }
 
 /** Where an activity's training load came from, for the hover text on the list. */
-function loadTitle(r: Ride): string {
+function loadTitle(r: Ride, ftpKnownNow = false): string {
   if (isPracticeRide(r)) return PRACTICE_SAYS;
   if (r.notTraining === 'drive') return 'Not training: at car speed with no power. Counts 0.';
   if (r.notTraining === 'trivial') return 'Not training: under five minutes. Counts 0.';
   if (rideUncounted(r) != null) return `Left out of training load at your request (it would be ${rideUncounted(r)}).`;
   switch (r.tssBasis) {
     case 'power': return `${holdsBoth(r) ? metricNames().load : oneLoadName()}, from power.`;
-    case 'heart-rate': return 'Load from heart rate (no power recorded).';
+    case 'heart-rate': return !hasRidePower(r) ? 'Load from heart rate (no power recorded).' : r.scoreByDay && !r.ftpAtRide ? 'Load from heart rate: your FTP on this date is not known.' : 'Load from heart rate: power was recorded for only part of it.';
     case 'intervals': return 'Load as Intervals.icu scored it.';
     case 'effort': return 'Load from your effort rating.';
-    case 'waiting': return `${loadWaits({ power: hasRidePower(r) })}.`;
+    case 'waiting': return `${ftpKnownNow && r.scoreByDay && hasRidePower(r) ? FTP_NOT_KNOWN_THEN : loadWaits({ power: hasRidePower(r) })}.`;
     case 'estimate': return 'Worked out from the time alone: no power and no heart rate were recorded.';
     default: return 'Training load.';
   }

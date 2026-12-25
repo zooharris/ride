@@ -9,7 +9,7 @@ import { morningsAfter } from '../../engine/mornings';
 import { workoutStats } from '../../engine/workout';
 import { ladderTops, rideHrZones, ridePowerZones, zoneAt, zoneEdges } from '../../engine/zones';
 import { hasPowerHistory } from '../../engine/hrRecords';
-import { knownFtp } from '../../engine/known';
+import { knownFtp, rideFtp } from '../../engine/known';
 import { fmtValue, inRange } from '../../engine/measures';
 import { PERIOD_LABEL, readings } from '../../engine/lab';
 import { findWorkout } from '../store';
@@ -188,7 +188,7 @@ function ZonesPage({ L }: { L: LabData }) {
     if (basis === 'breath') return [];
     return L.rides.filter((r) => r.sport === 'ride' && r.date >= a0 && r.date <= b0).map((r) => {
       const secs = (basis === 'power' ? r.powerZoneSeconds : r.hrZoneSeconds)?.[zs] ?? 0;
-      const c = curveOf.get(r.id), f = r.ftpAtRide || ftp0;
+      const c = curveOf.get(r.id), f = rideFtp(r, { ftp: ftp0 });
       let stretch: number | undefined, watts: number | undefined, hr: number | undefined;
       if (basis === 'power' && c) {
         if (sameTops(c.zt)) stretch = c.zrun?.[zs] || undefined;

@@ -18,6 +18,8 @@ describe('Cockpit always rides the road version (23 Dec 2026)', () => {
       for (const s of run.timeline) {
         const { text, low, high } = run.band(s);
         if (s.step.allOut) { expect(text).toBe('All out'); continue; }
+        // The effort a fitness test measures is held to no number (24 Dec).
+        if (s.step.letGo) { expect([w.family, text, low, high]).toEqual(['test', 'Your best even effort', 0, 0]); continue; }
         expect(text, `${w.name} ${s.name}`).toMatch(/^(\d+–\d+|up to \d+) W$/);
         if (s.noFloor) continue;
         expect(high - low, `${w.name} ${s.name}`).toBeGreaterThanOrEqual(20);
@@ -26,7 +28,7 @@ describe('Cockpit always rides the road version (23 Dec 2026)', () => {
     }
   });
   it('by heart rate every target is a range of beats too', () => {
-    for (const w of rides.filter((x) => x.bases.includes('hr'))) { const run = new WorkoutRun(w, rider(250), 'hr'); for (const s of run.timeline) if (!s.step.allOut) expect(run.band(s).text, `${w.name} ${s.name}`).toMatch(/^(\d+–\d+|up to \d+) bpm$/); }
+    for (const w of rides.filter((x) => x.bases.includes('hr'))) { const run = new WorkoutRun(w, rider(250), 'hr'); for (const s of run.timeline) if (!s.step.allOut && !s.step.letGo) expect(run.band(s).text, `${w.name} ${s.name}`).toMatch(s.step.noBpm ? /^zone \d, by feel$/ : /^(\d+–\d+|up to \d+) bpm$/); }
   });
   it('the steps ridden, the steps listed and the picture are the same steps', () => {
     for (const w of rides) {
@@ -52,7 +54,7 @@ describe('Cockpit always rides the road version (23 Dec 2026)', () => {
   it('a workout with single numbers, from a file or the rider\'s own, is shown as ranges and not changed', () => {
     const mine: Workout = { id: 'm', name: 'Mine', kind: 'ride', family: 'threshold', purpose: '', phases: ['any'], bases: ['power'], setting: 'any', source: 'mine', blocks: [{ kind: 'step', seconds: 600, intensity: 0.5 }, { kind: 'step', seconds: 600, intensity: 1 }] };
     const run = new WorkoutRun(mine, rider(250), 'power');
-    expect(run.timeline.map((s) => run.band(s).text)).toEqual(['up to 138 W', '238–263 W']);
+    expect(run.timeline.map((s) => run.band(s).text)).toEqual(['up to 137 W', '238–263 W']);
     expect(mine.blocks[1]).toEqual({ kind: 'step', seconds: 600, intensity: 1 });
   });
 });

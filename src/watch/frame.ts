@@ -10,6 +10,7 @@
  * Pure: the same ride at the same moment always gives the same frame. Every number the watch judges by is in WATCH.
  */
 import { onlyCadenceChanges } from '../cycling/player/timeline';
+import { BY_FEEL } from '../engine/unknown';
 import type { Cue } from '../engine/route';
 import type { Live } from '../engine/recorder';
 import type { WorkoutNow } from '../engine/workoutRun';
@@ -52,7 +53,7 @@ export interface WatchFrame {
   z?: { by: 'power' | 'hr'; n: number; name: string; col: string };
   /** The workout being followed. */
   /** `i` the step's number from 0 and `n` how many steps (board 3: "THRESHOLD · 3 OF 4"); `next` the next step's name and length. */
-  wk?: { i: number; n?: number; dur: number; name: string; step: string; low: number; high: number; unit: 'W' | 'bpm'; left: number; totalLeft: number; standing?: 'on' | 'edge' | 'off'; next?: string; held: boolean; done: boolean; /** Ridden all out: it has no target, and is not "by feel". */ all?: boolean; /** A test's step that holds one set power (watts): said as that number, as on the phone, and judged in low to high. */ set?: number };
+  wk?: { i: number; n?: number; dur: number; name: string; step: string; low: number; high: number; unit: 'W' | 'bpm'; left: number; totalLeft: number; standing?: 'on' | 'edge' | 'off'; next?: string; held: boolean; done: boolean; /** What a step with no number to ride to asks for: "all out", "best even effort", "zone 5, by feel", "ride by feel". */ say?: string; /** A test's step that holds one set power (watts): said as that number, as on the phone, and judged in low to high. */ set?: number };
   /** The next turn: its kind, how far (metres), the road it leads onto, the words for it; `near` when it is close enough
    *  to be shown inside the car-behind takeover. */
   tn?: { id: number; kind: Cue['kind']; inM: number; road?: string; words: string; near: boolean };
@@ -141,6 +142,9 @@ const round = (v: number | undefined, k = 1) => (v == null || !Number.isFinite(v
 const LONGEST_NAME = 24;
 export const watchName = (name: string): string => (name.length > LONGEST_NAME && name.includes(',') ? name.split(',')[0] : name);
 
+/** The step's caption: its cadence, where it asks for one, then its name. */
+export const stepSaid = (s: { name: string; cadence?: number }): string => (s.cadence ? `${s.cadence} rpm · ${s.name.split(',')[0]}` : watchName(s.name));
+
 export function watchFrame(i: FrameInput): WatchFrame {
   const l = i.live;
   const pw = round(l.p3 ?? l.power), hr = round(l.hr);
@@ -157,9 +161,10 @@ export function watchFrame(i: FrameInput): WatchFrame {
   };
   if (w) {
     f.wk = {
-      i: w.step.index, n: i.workoutSteps, dur: Math.round(w.step.seconds), name: w.name, step: w.step.cadence ? `${w.step.cadence} rpm · ${w.step.name.split(',')[0]}` : watchName(w.step.name), low: Math.round(w.band.low), high: Math.round(w.band.high), unit: i.workoutBasis === 'hr' ? 'bpm' : 'W',
+      // Beside a long name the count of steps goes, so the name can be read.
+      i: w.step.index, n: stepSaid(w.step).length > LONGEST_NAME ? undefined : i.workoutSteps, dur: Math.round(w.step.seconds), name: w.name, step: stepSaid(w.step), low: Math.round(w.band.low), high: Math.round(w.band.high), unit: i.workoutBasis === 'hr' ? 'bpm' : 'W',
       left: Math.max(0, Math.round(w.left)), totalLeft: Math.max(0, Math.round(w.totalLeft)), standing: w.standing,
-      next: w.next ? `${onlyCadenceChanges(w.step, w.next.step) ? `${w.next.step.cadence} rpm` : watchName(w.next.step.name)} · ${clockText(w.next.step.seconds)}` : undefined, held: w.held, done: w.done, ...(w.step.step?.allOut ? { all: true } : {}), ...(w.step.step?.single && i.workoutBasis !== 'hr' && w.band.high > 0 ? { set: Math.round(w.band.mid) } : {}),
+      next: w.next ? `${onlyCadenceChanges(w.step, w.next.step) ? `${w.next.step.cadence} rpm` : watchName(w.next.step.name)} · ${clockText(w.next.step.seconds)}` : undefined, held: w.held, done: w.done, ...(w.band.high > 0 ? {} : { say: w.step.step?.allOut ? 'all out' : w.step.step?.letGo ? 'best even effort' : w.band.text && w.band.text !== BY_FEEL ? w.band.text : 'ride by feel' }), ...(w.step.step?.single && i.workoutBasis !== 'hr' && w.band.high > 0 ? { set: Math.round(w.band.mid) } : {}),
     };
   }
   if (i.turn && i.turn.inM >= 0) f.tn = { id: Math.round(i.turn.cue.at), kind: i.turn.cue.kind, inM: Math.round(i.turn.inM), road: i.turn.road, words: i.turn.words, near: i.turn.inM <= WATCH.turnCloseM };

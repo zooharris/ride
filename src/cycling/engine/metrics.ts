@@ -52,14 +52,24 @@ export function withNumbers<T>(n: NumbersSet, work: () => T): T {
   numbers = n;
   try { return work(); } finally { numbers = was; }
 }
-/** The scale a plan's figures are on: its family, how its rides were scored, and its set of fixed numbers (absent: the first). */
-export interface PlanScale { family: MetricFamily; scoring: PlannedScoring; numbers?: NumbersSet }
-export const scaleNow = (): PlanScale => ({ family: current, scoring, numbers });
+/**
+ * Whether the rides the Library gained for short days (24 Dec 2026, library/batch3 SHORT_DAYS) are ordinary choices on the
+ * days they are for. Yes for every plan built from then on; a plan built before is still checked again without them, so
+ * none of its sessions is offered a change because the Library grew.
+ */
+let shortDays = true;
+export const shortDayRides = (): boolean => shortDays;
+/**
+ * The scale a plan's figures are on: its family, how its rides were scored, its set of fixed numbers (absent: the first),
+ * and whether it chooses from the rides added for short days (absent: no).
+ */
+export interface PlanScale { family: MetricFamily; scoring: PlannedScoring; numbers?: NumbersSet; shortDays?: boolean }
+export const scaleNow = (): PlanScale => ({ family: current, scoring, numbers, shortDays });
 /** Work something out on a plan's own scale: it is checked again as it was built. Not for anything that waits. */
 export function onScale<T>(s: PlanScale, work: () => T): T {
-  const was = scoring;
-  scoring = s.scoring;
-  try { return inFamily(s.family, () => withNumbers(s.numbers ?? 1, work)); } finally { scoring = was; }
+  const was = scoring, wasShort = shortDays;
+  scoring = s.scoring; shortDays = !!s.shortDays;
+  try { return inFamily(s.family, () => withNumbers(s.numbers ?? 1, work)); } finally { scoring = was; shortDays = wasShort; }
 }
 
 /** A ride's Effective Load as a share of its conventional one, for a rider with too little history to know their own. */
@@ -88,8 +98,12 @@ const round2 = (x: number) => Math.round(x * 100) / 100;
 export const rideSteadiness = (r: R): number | undefined => (!eff() ? r.variabilityIndex : has(r) && r.averagePower ? round2(r.effectivePower! / r.averagePower) : undefined);
 /** The leading power per heartbeat. Never a conventional one among Effective ones: a trend must not mix the two. */
 export const rideWattsPerBeat = (r: R): number | undefined => (!eff() ? r.efficiencyFactor : has(r) && r.averageHr ? round2(r.effectivePower! / r.averageHr) : undefined);
-/** Carbohydrate used. The data service's own figure is the same in both; Antogo's estimate follows the intensity that leads. */
-export const rideCarbs = (r: R): number | undefined => (eff() ? r.effectiveCarbsG ?? r.carbsUsedG : r.carbsUsedG);
+/**
+ * Carbohydrate used: one figure whichever metrics lead (24 Dec 2026). A ride used one amount, and the setting, which
+ * changes the power family, its intensity and its load, never changes a physical fact. Antogo's estimate is the one
+ * from Effective Intensity where the ride has it; the data service's own figure stands as it is.
+ */
+export const rideCarbs = (r: R): number | undefined => r.effectiveCarbsG ?? r.carbsUsedG;
 /** The leading power for comparing rides with each other, or the average where a ride has none; 0 with no power at all. */
 export const leadingWatts = (r: R): number => (eff() ? r.effectivePower : r.normalizedPower) || r.averagePower || 0;
 /** Whether a ride holds figures of its own in both families, not one load for both. */

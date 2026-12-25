@@ -53,13 +53,14 @@ const by = (name) => { const w = LIBRARY.find((x) => x.name === name); if (!w) t
 const stepsOf = (w) => roadSteps(w, profile);
 const first = (w, ok) => { const s = stepsOf(w), i = s.findIndex((x, k) => ok(x, s[k - 1], s[k + 1])); return i < 0 ? 0 : i; };
 const longest = [...LIBRARY.filter((w) => w.kind === 'ride')].sort((a, b) => Math.max(...stepsOf(b).map((s) => s.name.length)) - Math.max(...stepsOf(a).map((s) => s.name.length)))[0];
+const hrShort = LIBRARY.find((w) => w.kind === 'ride' && w.bases.includes('hr') && stepsOf(w).some((s) => s.step.noBpm && s.zone >= 4)) ?? by('Hunter Mill');
 const RIDES = [
   ['cadence', 'Dunn Loring', 'power', (s, a, b) => b && onlyCadenceChanges(s, b)], ['cadence-asked', 'Dunn Loring', 'power', (s, a) => a && onlyCadenceChanges(a, s)],
   ['over-unders', 'Merrifield', 'power', (s) => s.work], ['thirties', 'Buzzard Rock', 'power', (s) => s.work && s.seconds <= 40], ['vo2', 'Old Rag', 'power', (s) => s.zone === 5],
   ['sprint', 'Vienna', 'power', (s) => s.step.allOut], ['before-sprint', 'Vienna', 'power', (s, a, b) => b?.step.allOut], ['long', 'Harpers Ferry', 'power', (s) => s.seconds > 600],
   ['easy', 'Reston', 'power', (s) => s.noFloor], ['heart-rate', 'Hunter Mill', 'hr', (s) => s.seconds > 300], ['heart-rate-easy', 'Tysons', 'hr', (s, a) => a?.work && s.noFloor],
   ['long-name', longest.name, 'power', (s) => s.name.length >= Math.max(...stepsOf(longest).map((x) => x.name.length))], ['level', 'Crabtree Falls, level 4', 'power', (s) => s.work], ['threshold', 'High Bridge, level 2', 'power', (s) => s.work],
-  ['ramp', 'Ramp Test', 'power', (s) => s.index === 4], ['twenty', 'FTP Test, 20 minutes', 'power', (s) => s.seconds === 1200], ['stc', 'STC test', 'power', (s) => s.index === 2],
+  ['ramp', 'Ramp Test', 'power', (s) => s.index === 4], ['twenty', 'FTP Test, 20 minutes', 'power', (s) => s.seconds === 1200], ['before-test', 'FTP Test, 20 minutes', 'power', (s, a, b) => b?.step.letGo], ['hr-short', hrShort.name, 'hr', (s) => s.step.noBpm], ['hr-before-short', hrShort.name, 'hr', (s, a, b) => b?.step.noBpm && !s.step.noBpm], ['stc', 'STC test', 'power', (s) => s.index === 2],
 ].map(([key, name, basis, ok]) => { const w = by(name); return { key, workout: w, basis, step: first(w, ok) }; });
 const topics = TOPICS.map((t) => t.title);
 await src.close();

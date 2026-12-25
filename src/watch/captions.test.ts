@@ -13,7 +13,7 @@ import { LIBRARY } from '../cycling/library/workouts';
 import { onlyCadenceChanges } from '../cycling/player/timeline';
 import { roadSteps } from '../engine/road';
 import { clockText } from '../engine/fields';
-import { watchName } from './frame';
+import { stepSaid, watchName } from './frame';
 
 const font = opentype.loadSync(new URL('../../ios/App/Watch/Fonts/BarlowSemiCondensed-SemiBold.ttf', import.meta.url).pathname);
 const width = (t: string) => font.getAdvanceWidth(t.toUpperCase(), 19) + 1.5 * (t.length - 1);
@@ -50,7 +50,7 @@ describe('the watch captions', () => {
     for (const w of LIBRARY) {
       const steps = roadSteps(w, { ftp: 264, lthr: 164, maxHr: 182 } as never);
       steps.forEach((x, i) => {
-        const c = `${x.cadence ? `${x.cadence} rpm · ${x.name.split(',')[0]}` : watchName(x.name)} · ${i + 1} of ${steps.length}`, n = steps[i + 1];
+        const said = stepSaid(x), c = said.length > 24 ? said : `${said} · ${i + 1} of ${steps.length}`, n = steps[i + 1];
         if (width(c) * 0.7 > beside) over.add(c);
         const next = n && `${onlyCadenceChanges(x, n) ? `${n.cadence} rpm` : watchName(n.name)} · ${clockText(n.seconds)}`;
         if (next && font.getAdvanceWidth(next, 24) * 0.6 > nextRoom) over.add(next);

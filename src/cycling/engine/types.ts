@@ -127,7 +127,7 @@ export interface WorkoutStep {
    * the step's end. `rep` limits a line in a repeated set to one repetition ('last' for the final one).
    * Not sent to the Garmin, which shows the step's label as it always has.
    */
-  cues?: Array<{ at: number; text: string; rep?: number | 'last'; kind?: CueKind }>;
+  cues?: Array<{ at: number; text: string; rep?: number | 'last'; kind?: CueKind; /** What it says in the road version, where that differs (steps joined there make the next effort longer). */ road?: string }>;
   /**
    * All out (12 Nov 2026, the ride design guide, section 6): no target. The player lets go of the trainer and the
    * rider pushes freely; a bike computer gets an open step. `intensity` is then only the stand-in a load estimate
@@ -141,6 +141,10 @@ export interface WorkoutStep {
   mid?: number;
   /** Only on a ride as shown (engine/ranges rideVersion), never stored: the range in this rider's watts, the least width kept. */
   watts?: [low: number, high: number];
+  /** Only on a ride as shown (engine/ranges, isMeasured): the effort a test takes its number from. No target; the player lets go of the trainer, and a file leaves the step open. */
+  letGo?: boolean;
+  /** Only on a ride as shown (engine/ranges, withMarks): too short for heart rate to follow, so it has no target in beats per minute. */
+  noBpm?: boolean;
   /** Only on a ride as shown: a test's set watts, shown as the one number the trainer holds and judged in its range. */
   single?: boolean;
   /**
@@ -251,7 +255,7 @@ export interface Workout {
   /** Ridden only in the ride player on a trainer: never sent to the Garmin (a Garmin workout is a fixed list of steps; it can't run until you fail). */
   trainerOnly?: boolean;
   /** A fitness test whose recording the app turns into results (FTP, VO2max, threshold heart rate). */
-  test?: 'ramp' | '20min' | 'stc';
+  test?: 'ramp' | '20min' | 'stc' | 'lthr';
   /**
    * A Library strength session's quality, focus and equipment (30 Oct 2026). `dose` is set on the copy
    * a plan or the rider puts on the calendar; the Library's own session carries none and is shown at
@@ -444,6 +448,12 @@ export interface Ride {
   seconds: number;          // the duration the app uses: moving time for rides (and runs), elapsed time for walks, strength and mobility
   movingSeconds?: number;   // as the device judged it; a watch on a still arm (treadmill, phone in hand) under-counts it
   elapsedSeconds?: number;  // start to finish
+  /**
+   * The time its timer ran, where its file says and some of it was stopped; since 24 Dec 2026, for an activity brought in
+   * from then on. Average heart rate leaves the stops out, so a load worked out from it does too (syncService). Not
+   * `movingSeconds` from a data service, which is a watch's guess from the movement of an arm.
+   */
+  timerSeconds?: number;
   distanceM?: number;
   elevationM?: number;
   tss?: number;             // as computed by the engine

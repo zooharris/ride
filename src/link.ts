@@ -10,7 +10,7 @@
 import { FolderFault, type FolderStore } from './cycling/data/folder/store';
 import { mergeProfile, restoredProfile, setTime } from './cycling/engine/profileMerge';
 import type { PlannedWorkout, Profile, Workout } from './cycling/engine/types';
-import { zoneTable } from './cycling/engine/zones';
+import { rideHrZones, ridePowerZones, tableOf } from './cycling/engine/zones';
 import { knownFtp, knownLthr, knownMaxHr, knownWeight } from './cycling/engine/known';
 import { LIBRARY } from './cycling/library/workouts';
 import { native } from './sources/native';
@@ -191,7 +191,8 @@ export async function readShared(store: FolderStore, day = today(), me?: string,
 
 /** The rider's numbers as Cockpit uses them, taken from the platform's profile. A number the rider does not know is not taken; Antogo's own estimate is, as Antogo uses it (cycling/engine/known). */
 export function numbersFrom(p: Profile): { ftp?: number; maxHr?: number; lthr?: number; weightKg?: number; units?: 'imperial' | 'metric'; powerTops?: number[]; hrTops?: number[]; age?: number } {
-  const tops = (basis: 'power' | 'hr') => zoneTable(p, basis).slice(0, -1).map((r) => r.high ?? Infinity);
+  // The whole ladder, not the table as it is shown: that ends at the maximum heart rate, and which zone a beat is in does not depend on it.
+  const tops = (basis: 'power' | 'hr') => (basis === 'power' ? tableOf(ridePowerZones(p), p.ftp) : tableOf(rideHrZones(p), p.lthr)).slice(0, -1).map((r) => r.high ?? Infinity);
   return {
     ftp: knownFtp(p), maxHr: knownMaxHr(p), lthr: knownLthr(p), weightKg: knownWeight(p),
     units: p.distUnits ? (p.distUnits === 'mi' ? 'imperial' : 'metric') : p.units,

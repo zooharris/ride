@@ -52,7 +52,8 @@ const withoutUnsure = (o: Loose, k: string): void => {
 
 /**
  * A profile about to be saved over `before`, with every threshold it lacks put back, except those the rider removes
- * by this very save. A number the rider knows is likewise never replaced by "not known" or an estimate from a setup.
+ * by this very save. A number the rider knows is likewise never replaced by "not known" or an estimate from a setup:
+ * it is not known again only when they say so themselves (24 Dec 2026), which is a removal like the others.
  */
 export function keepThresholds<T extends Stamped>(before: Stamped | undefined, after: T, removes: readonly string[] = []): T {
   if (!before) return after;
@@ -60,7 +61,7 @@ export function keepThresholds<T extends Stamped>(before: Stamped | undefined, a
   for (const k of THRESHOLD_KEYS) if (has(b[k]) && !has(out[k]) && !removes.includes(k)) out[k] = b[k];
   // A profile from the app holds 0 for a number not known (engine/known, onlyKnown): the record keeps the stand-in it had.
   for (const k of UNSURE) if (has(b[k]) && !has(out[k]) && before.unsure?.[k]) out[k] = b[k];
-  for (const k of UNSURE) if (has(b[k]) && !before.unsure?.[k] && after.unsure?.[k]) {
+  for (const k of UNSURE) if (has(b[k]) && !before.unsure?.[k] && after.unsure?.[k] && !removes.includes(k)) {
     out[k] = b[k];
     const on = SET_ON[k];
     if (on) { if (b[on] !== undefined) out[on] = b[on]; else delete out[on]; }
@@ -73,7 +74,7 @@ export function keepThresholds<T extends Stamped>(before: Stamped | undefined, a
 export function removalMarks(before: Stamped | undefined, after: Stamped, removes: readonly string[], now: string): Record<string, string> | undefined {
   const b = (before ?? {}) as unknown as Loose, a = after as unknown as Loose, out: Record<string, string> = {};
   for (const [k, at] of Object.entries(before?.removed ?? {})) if (!has(a[k])) out[k] = at;
-  for (const k of removes) if (KEEP.has(k) && has(b[k]) && !has(a[k])) out[k] = now;
+  for (const k of removes) if ((KEEP.has(k) || k === 'weightKg') && has(b[k]) && !has(a[k])) out[k] = now;
   return Object.keys(out).length ? out : undefined;
 }
 
@@ -261,6 +262,9 @@ export function mergeProfile<T extends Stamped>(mine: T, theirs: T, now: string 
     const unknown = (p: Stamped) => !!p.unsure?.[k], known = (p: Stamped) => p[k] != null && !p.unsure?.[k];
     const win = known(mine) && unknown(theirs) ? mine : unknown(mine) && known(theirs) ? theirs : undefined;
     if (!win) continue;
+    // Said to be not known since it was set, on either device: that stands, on both.
+    const gone = removed[k], set = gone ? setTime(win, k) : undefined;
+    if (gone && !(set!.known && set!.at > gone)) { delete out[k]; out.unsure = { ...((out.unsure as object | undefined) ?? {}), [k]: {} }; continue; }
     const lose = win === mine ? theirs : mine, w = win as unknown as Loose, keys = [k, 'unsure', ...(setOn ? [setOn] : [])];
     out[k] = w[k];
     if (setOn) { if (w[setOn] !== undefined) out[setOn] = w[setOn]; else delete out[setOn]; }

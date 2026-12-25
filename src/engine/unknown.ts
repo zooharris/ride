@@ -16,7 +16,7 @@ export const numberWords = (v: number, unit: string, digits = 0): string => (v >
 export const BY_FEEL = 'by feel';
 /** A step's target, as Antogo works it out; with the FTP (by power) or the threshold heart rate (by heart rate) not known, none. */
 export function bandFor(s: TimelineStep, basis: Basis, profile: Profile, scale = 1): { low: number; high: number; mid: number; text: string } {
-  if (!s.step.allOut && !((basis === 'power' ? profile.ftp : profile.lthr) > 0)) return { low: 0, high: 0, mid: 0, text: BY_FEEL };
+  if (!s.step.allOut && !s.step.letGo && !((basis === 'power' ? profile.ftp : profile.lthr) > 0)) return { low: 0, high: 0, mid: 0, text: BY_FEEL };
   return targetBand(s, basis, profile, basis === 'power' ? scale : 1);
 }
 

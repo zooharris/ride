@@ -59,10 +59,14 @@ describe('the frame the watch is sent', () => {
 
   it('tells an all-out step from one ridden by feel: both have no target', () => {
     const w = (allOut: boolean) => ({ name: 'W', step: { name: 'Sprint, all out', index: 1, seconds: 15, step: { allOut } }, band: { low: 0, high: 0 }, left: 1, totalLeft: 1, held: false, done: false }) as unknown as WorkoutNow;
-    expect(watchFrame(input({ workout: w(true), workoutBasis: 'power' })).wk).toMatchObject({ low: 0, high: 0, all: true });
-    expect(watchFrame(input({ workout: w(false), workoutBasis: 'power' })).wk?.all).toBeUndefined();
+    expect(watchFrame(input({ workout: w(true), workoutBasis: 'power' })).wk).toMatchObject({ low: 0, high: 0, say: 'all out' });
+    expect(watchFrame(input({ workout: w(false), workoutBasis: 'power' })).wk?.say).toBe('ride by feel');
+    const test = { ...w(false), step: { name: 'Test', index: 1, seconds: 1200, step: { letGo: true } }, band: { low: 0, high: 0, text: 'Your best even effort' } } as unknown as WorkoutNow;
+    expect(watchFrame(input({ workout: test, workoutBasis: 'power' })).wk?.say).toBe('best even effort');
+    const short = { ...w(false), band: { low: 0, high: 0, text: 'zone 5, by feel' } } as unknown as WorkoutNow;
+    expect(watchFrame(input({ workout: short, workoutBasis: 'hr' })).wk?.say).toBe('zone 5, by feel');
     const page = readFileSync(join(process.cwd(), 'ios/App/Watch/Pages.swift'), 'utf8'), model = readFileSync(join(process.cwd(), 'ios/App/Watch/Model.swift'), 'utf8');
-    expect(model).toMatch(/struct Workout[\s\S]*?var all: Bool\?/); expect(page).toMatch(/w\.all == true \? "[^"]*all out"/);
+    expect(model).toMatch(/struct Workout[\s\S]*?var say: String\?/); expect(page).toMatch(/w\.say \?\? "ride by feel"/);
     // A test's set power is said as one number on the watch too, as on the phone.
     const t = { name: 'Ramp Test', step: { name: 'Step 4', index: 4, seconds: 60, step: { single: true } }, band: { low: 191, high: 211, mid: 201 }, left: 1, totalLeft: 1, held: false, done: false } as unknown as WorkoutNow;
     expect(watchFrame(input({ workout: t, workoutBasis: 'power' })).wk).toMatchObject({ low: 191, high: 211, set: 201 });

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { HR_LADDER, hrTops, hrZone, powerTops, powerZone, setOwnZones } from './zones';
-import { zoneAt, zoneTable, rideHrZones, ridePowerZones } from '../cycling/engine/zones';
+import { zoneAt, zoneTable, tableOf, rideHrZones, ridePowerZones } from '../cycling/engine/zones';
 import { numbersFrom } from '../link';
 import type { Profile } from '../cycling/engine/types';
 
@@ -21,7 +21,7 @@ describe('a value at a zone boundary', () => {
   });
   it('and for every threshold heart rate from 120 to 200', () => {
     for (let lthr = 120; lthr <= 200; lthr++) for (const maxHr of [lthr + 15, 222]) {
-      const p = rider({ lthr, maxHr }), table = zoneTable(p, 'hr');
+      const p = rider({ lthr, maxHr }), table = tableOf(rideHrZones(p), lthr);
       for (const own of [HR_LADDER, numbersFrom(p).hrTops!.map((b) => b / lthr)]) {
         setOwnZones({ hr: own });
         expect(hrTops(lthr), `${lthr}`).toEqual(table.slice(0, 6).map((r) => r.high));

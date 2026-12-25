@@ -561,7 +561,7 @@ struct WorkoutPage: View {
                 Text(w.held ? "PRESS LAP TO START" : "LEFT IN STEP").font(barlow(18, .semibold, k)).tracking(1 * k).foregroundColor(Ink.soft).lineLimit(1).fixedSize()
                 HStack(alignment: .firstTextBaseline, spacing: 10 * k) {
                     Text(Words.whole(reading.value)).font(barlow(60, .bold, k)).foregroundColor(old ? .white : standingColor(w.standing, red: m.red))
-                    Text(Self.aim(w)).font(barlow(24, .semibold, k)).foregroundColor(Ink.soft)
+                    Text(Self.aim(w)).font(barlow(24, .semibold, k)).foregroundColor(Ink.soft).lineLimit(1).minimumScaleFactor(0.7)
                 }
                 // The color also said in a word, for every rider.
                 if let st = w.standing, !old { Text(st == "on" ? "ON TARGET" : st == "edge" ? "NEAR THE EDGE" : "OFF TARGET").font(barlow(17, .bold, k)).tracking(1.5 * k).foregroundColor(standingColor(st, red: m.red))
@@ -590,7 +590,7 @@ extension WorkoutPage.Inner {
     static func aim(_ w: Frame.Workout) -> String {
         if let x = w.set { return "\(w.unit) · target \(Int(x))" }
         if w.high > 0 { return w.low > 0 ? "\(w.unit) · target \(Int(w.low))–\(Int(w.high))" : "\(w.unit) · target up to \(Int(w.high))" }
-        return w.all == true ? "\(w.unit) · all out" : "\(w.unit) · ride by feel"
+        return "\(w.unit) · \(w.say ?? "ride by feel")"
     }
     static func ringStyle(_ standing: String?, _ k: CGFloat) -> StrokeStyle {
         switch standing {

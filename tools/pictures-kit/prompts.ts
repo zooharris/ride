@@ -2,7 +2,7 @@
 import { copyFileSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { PILOT, moments } from './poses';
-import { BACKGROUND, COMMON_NOT, FIX, LETTER, PERSON, SAID, STYLE, sheetPrompt } from './words';
+import { BACKGROUND, COMMON_NOT, FIX, GIF, LETTER, PERSON, SAID, SHEET_CHECK, STYLE, sheetPrompt } from './words';
 
 const kit = resolve(process.argv[2]); for (const d of ['prompts', 'sheet', 'returned', 'accepted']) mkdirSync(join(kit, d), { recursive: true });
 interface Job { name: string; order: number; kind: 'sheet' | 'start' | 'later'; size: string; attach: string[]; prompt: string; title: string }
@@ -26,6 +26,7 @@ for (const { p, m } of [...all.filter((x) => x.m === 'start'), ...all.filter((x)
 const byHand = (j: Job) => j.prompt.replace('{BACKGROUND}', BACKGROUND.hand);
 for (const j of jobs) writeFileSync(join(kit, 'prompts', `${String(j.order).padStart(2, '0')}-${j.name}.txt`), `${byHand(j)}\n`);
 writeFileSync(join(kit, 'prompts', 'style-lock.txt'), `${STYLE}\n`);
+writeFileSync(join(kit, 'prompts', '31-optional-squat-gif.txt'), `${GIF}\n`);
 writeFileSync(join(kit, 'prompts', 'fixes.txt'), `${FIX.map(([t, x]) => `${t.toUpperCase()}\n${x}`).join('\n\n')}\n`);
 writeFileSync(join(kit, 'manifest.json'), `${JSON.stringify({ background: BACKGROUND.api, jobs: jobs.map(({ name, kind, size, attach, prompt, title }) => ({ name, title, kind, size, attach, prompt })) }, null, 1)}\n`);
 const block = (t: string) => ['```text', t, '```'];
@@ -39,7 +40,8 @@ writeFileSync(join(kit, 'prompts.md'), [
   '- The magenta background looks strange on purpose. Claude removes it. *Try, if you like:* ask for "a transparent background" instead. If the picture comes back with a drawn checkerboard or a white background, go back to magenta.', '',
   '## The style lock', '', 'It is already inside every prompt below. Paste it at the top of any other picture you ask for.', '', ...block(STYLE), '',
   '## When a picture is not right', '', 'Reply in the same chat with one of these. After two failed corrections, start a new chat and run the step again: long chats drift.', '', ...FIX.flatMap(([t, x]) => [`**${t}**`, '', ...block(x), '']),
-  '## The character sheets', '', ...jobs.filter((j) => j.kind === 'sheet').flatMap(step), '## The start pictures', '', ...jobs.filter((j) => j.kind === 'start').flatMap(step), '## The middle and finish pictures', '', ...jobs.filter((j) => j.kind === 'later').flatMap(step),
+  '## The character sheets', '', '**Accept a sheet only when all of this is true.** Otherwise reply with one of the corrections above, or run the step again.', '', ...SHEET_CHECK.map((x) => `- [ ] ${x}`), '', 'If you prefer the woman in the shorter sports top of today, replace "that reaches the waistband" with "that ends just below the ribs" and tell Claude, so that every later prompt says the same.', '', ...jobs.filter((j) => j.kind === 'sheet').flatMap(step), '## The start pictures', '', ...jobs.filter((j) => j.kind === 'start').flatMap(step), '## The middle and finish pictures', '', ...jobs.filter((j) => j.kind === 'later').flatMap(step),
+  '## Optional, last: one moving picture made by ChatGPT', '', 'ChatGPT can now make short animated pictures (GIF). Try it once, on the squat, after its three pictures are accepted. If ChatGPT refuses, or the person changes from frame to frame, leave it: the three pictures are enough for the loop. If it is clean, Claude can take its frames apart and use them, and the movement will be much smoother.', '', '**Attach:** `accepted/bw-squat-a.png`, `accepted/bw-squat-m.png`, `accepted/bw-squat-b.png`', '', '**Save the result as:** `returned/bw-squat-loop.gif`', '', ...block(GIF), '',
 ].join('\n'));
 copyFileSync('tools/pictures-kit/make_pictures.py', join(kit, 'make_pictures.py'));
 console.log(`${jobs.length} prompts`);

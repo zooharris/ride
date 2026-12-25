@@ -59,3 +59,19 @@ export const FIX: Array<[string, string]> = [
   ['Size or place changed', 'The figure is not the same size and in the same place as in the pose guide. Keep the drawing and move and scale it so that the feet, the head and the equipment fall where they are in the guide. Nothing may touch the edge.'],
   ['The background is wrong', 'Keep the drawing exactly as it is. Make the whole background one flat solid magenta (#FF00FF), also between the arms and the legs, with no shadow, no floor and no tint on the figure.'],
 ];
+export const SHEET_CHECK = [
+  'Would this person look right in an app that riders pay for? If not, make it again: every picture inherits this.',
+  'An adult with real proportions: the head is not too large, and the eyes are small and natural.',
+  'The same face, hair, height and clothes in all four views.',
+  'The whole body is in view, and the feet stand on one line.',
+  'Every hand has four fingers and a thumb, and the fingers close around the bar, the dumbbell and the handle.',
+  'The top is blue, the leggings or shorts are nearly black, and the shoes are white with a gray sole. No logo, no text, no numbers.',
+  'The outlines are clean and even, with one soft shadow tone.',
+  'The woman and the man look as if the same artist drew them. Put the two sheets side by side.',
+];
+/** Optional: ChatGPT's own moving pictures, tried on one exercise. */
+export const GIF = `Attached picture 1 is the START, picture 2 is the MIDDLE and picture 3 is the FINISH of one bodyweight squat, drawn with the same person, camera, size and place.
+
+Make a looping animated GIF, square, 12 frames: from the start down through the middle to the finish, a short pause, back up the same way to the start, a short pause. The movement slows down gently at both ends. Draw real in-between positions; do not fade one picture into another.
+
+Keep the face, hair, clothes, shoes, outline, colors, size and camera exactly as in the pictures. The feet do not move at all. The background is flat solid magenta (#FF00FF) in every frame. No text.`;

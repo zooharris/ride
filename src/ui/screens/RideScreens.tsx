@@ -1361,7 +1361,9 @@ export function RideDone({ rec, workout, planned, timeline, profile, recovered, 
 
   // What becomes of the ride. On a phone or an iPad only the two a rider must know are said, where there is room for one line:
   // a ride still to be saved, and (25 Dec 2026) one for practice, which a computer alone said counts toward nothing.
+  // A phone on its side has the room for it under the ride's name, and not under the buttons.
   const keptWords = state === 'waiting' ? `The ride is kept on ${thisDevice()} and tried again each time the app opens.` : rec.simulated ? `A practice ride is kept on ${thisDevice()} when you save it, and counts toward nothing.` : uploads ? `A copy stays on ${thisDevice()} until the upload succeeds.` : `The ride is kept on ${thisDevice()} when you save it.`;
+  const kept = (state === 'waiting' || (rec.simulated && state !== 'saved')) && <p class="faint small rc-kept">{keptWords}</p>;
   // Save, Download and Discard: the same three, in the same place, on both of a phone's pages (26 Nov 2026).
   const actions = <>
     {state === 'saved' ? savedBox : <button class="btn primary rd-savebtn" disabled={state === 'saving'} onClick={() => void save()}>{saveWord}</button>}
@@ -1371,7 +1373,7 @@ export function RideDone({ rec, workout, planned, timeline, profile, recovered, 
       {state === 'waiting' && <button class="btn quiet" onClick={done}>Done for now</button>}
       {state === 'saved' && <button class="btn primary" onClick={done}>Done</button>}
     </div>
-    {(state === 'waiting' || (rec.simulated && state !== 'saved')) && <p class="faint small rc-kept">{keptWords}</p>}
+    {kept}
   </>;
 
   const headBlock = (
@@ -1379,6 +1381,7 @@ export function RideDone({ rec, workout, planned, timeline, profile, recovered, 
       <p class="eyebrow"><span>{testKind ? 'Test complete' : 'Ride complete'}{recovered ? ', recovered' : ''}</span> · <span>{whenWords}</span></p>
       <h1>{rec.name}</h1>
       <div class="rc-pills">{verdict}</div>
+      {phone && kept}
     </div>
   );
   const feelCard = (

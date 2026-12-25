@@ -214,8 +214,18 @@ test('Ride complete after a practice ride says that it counts toward nothing, an
         await page.waitForFunction((i) => { const el = document.querySelector('.rp-pages'); return !!el && Math.abs(el.scrollLeft - i * el.clientWidth) < 1; }, name === 'Summary' ? 0 : 1);
       }
       for (const f of await faults(page, room, side)) wrong.push(`${at}: ${f}`);
-      const line = page.getByText(/^A practice ride is kept on .+ when you save it, and counts toward nothing\.$/).nth(name === 'Details' ? 1 : 0);
-      const b = await line.boundingBox(), v = page.viewportSize()!;
+      // The ride's drawing stays in its card, and the numbers from 1 to 10 clear of the words under them.
+      wrong.push(...(await page.evaluate(() => {
+        const out: string[] = [], box = (el: Element) => el.getBoundingClientRect();
+        for (const c of document.querySelectorAll('.rd-chartcard')) for (const el of c.querySelectorAll('*')) if (box(el).height > 0 && box(el).bottom > box(c).bottom + 1) { out.push(`the ride's drawing runs ${Math.round(box(el).bottom - box(c).bottom)}px below its card`); break; }
+        const chips = [...document.querySelectorAll('.rd-effort .chip')].map((x) => box(x).bottom), words = document.querySelector('.rd-effort-words');
+        if (words && Math.max(...chips) > box(words).top + 1) out.push(`the effort numbers lie ${Math.round(Math.max(...chips) - box(words).top)}px over the words under them`);
+        return out;
+      })).map((f) => `${at}: ${f}`));
+      const lines = page.locator(name === 'Details' ? '.rc-det .rc-kept' : name ? '.rc-sum .rc-kept' : '.rc-kept').filter({ visible: true });
+      await expect(lines).toHaveCount(1);
+      await expect(lines).toHaveText(/^A practice ride is kept on .+ when you save it, and counts toward nothing\.$/);
+      const b = await lines.boundingBox(), v = page.viewportSize()!;
       if (!b || b.y < 0 || b.y + b.height > v.height - room.b + 1 || b.x < 0 || b.x + b.width > v.width + 1) wrong.push(`${at}: the line about practice is not on the screen (${JSON.stringify(b)})`);
       if (shots) await page.screenshot({ path: `${shots}/practice-${at}.png`.replace(/ /g, '-') });
     }

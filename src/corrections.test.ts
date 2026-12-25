@@ -93,7 +93,7 @@ describe('item 1: the simulated ride', () => {
     const hub = readFileSync(new URL('./hub.ts', import.meta.url), 'utf8');
     expect(hub).toMatch(/const paused = this\.rec\.state === 'paused'/);
     expect(hub).toMatch(/\.step\(now, paused\)/);
-    expect(hub).toMatch(/this\.setVehicles\(!paused &&/);
+    expect(hub).toMatch(/this\.radarReport\(.practice-radar., now, !paused &&/);
   });
 });
 

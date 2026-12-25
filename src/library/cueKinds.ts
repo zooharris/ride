@@ -133,12 +133,12 @@ const add = (s: WorkoutStep, kind: CueKind, at: number, text: string, rep?: numb
 
 /**
  * The kind of work a ride is for, from what its steps measure (library/trains): the one its family is named after when
- * enough of it is there to count, otherwise the hardest that counts. A minute in the warm-up never decides it.
+ * enough of it is there to count, otherwise its main work. A minute in the warm-up never decides it.
  */
 export function mainWork(w: Pick<Workout, 'blocks' | 'family' | 'skills'>): System | undefined {
-  const counted = trainsOf(w).counted;
+  const { counted, main } = trainsOf(w);
   const own: Partial<Record<Workout['family'], System[]>> = { anaerobic: ['sprint', 'anaerobic'], vo2max: ['vo2'], threshold: ['threshold'], sweetspot: ['sweetspot'], tempo: ['tempo'] };
-  return own[w.family]?.find((s) => counted.includes(s)) ?? counted[0];
+  return own[w.family]?.find((s) => counted.includes(s)) ?? main;
 }
 /** Whether a step is part of that work. The hard half of a set of short rounds counts as VO2max, whatever its watts. */
 const doesWork = (s: WorkoutStep, sys: System): boolean => { const b = bandOf(s); return b === sys || (sys === 'vo2' && b === 'anaerobic' && s.seconds <= 60); };

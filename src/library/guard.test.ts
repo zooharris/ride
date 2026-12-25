@@ -68,7 +68,7 @@ describe('every Library ride, as shown', () => {
         if (st.allOut) continue;
         expect(st.watts, `${w.name} ${st.label}`).toBeDefined();
         expect(st.noFloor || st.intensityHigh! > st.intensity, `${w.name} ${st.label}`).toBe(true);
-        if (!st.noFloor) expect(st.intensityHigh! - st.intensity, `${w.name} ${st.label}`).toBeGreaterThanOrEqual(widthOf(kindOf(middleOf(st)), st.seconds, where) - 0.0015);
+        if (!st.noFloor && !st.guide) expect(st.intensityHigh! - st.intensity, `${w.name} ${st.label}`).toBeGreaterThanOrEqual(widthOf(kindOf(middleOf(st)), st.seconds, where) - 0.0015);
       }
       if (where === 'trainer') for (const f of ['conventional', 'effective'] as const) expect(workoutStats(v.blocks, f).tss, w.name).toBe(workoutStats(w.blocks, f).tss);
       expect(guardRide(w).problems.filter((p) => p.rule === 'watts'), w.name).toEqual([]);

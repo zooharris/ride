@@ -1,8 +1,8 @@
 import type { Workout, WorkoutStep } from '../engine/types';
 import { family, fixedNumbers } from '../engine/metrics';
 import { workoutSeconds, workoutStats } from '../engine/workout';
-import { middleOf, rideVersion, sameStepsOnRoad } from '../engine/ranges';
-import { trainsOf } from './trains';
+import { isEasy, middleOf, rideVersion, sameStepsOnRoad } from '../engine/ranges';
+import { bandOf, trainsOf } from './trains';
 
 /**
  * The Library's tags (9 Nov 2026, "the Library grows up", Part A). Every Library workout
@@ -40,6 +40,14 @@ export interface WorkoutTags {
   series?: { id: string; rung: number };
 }
 
+/**
+ * The groups of different rides whose levels follow what a coach would call harder to finish, not how much work a ride
+ * adds up to (the owner, 24 Dec 2026): longer efforts without a break and more minutes of effort come later, so that forty
+ * minutes without a rest is above the same forty in two halves (library/batch2.test holds the rule). The levels of every
+ * other group rise with planned load.
+ */
+export const BY_HARDNESS = new Set(['sweetspot-hr', 'threshold-long', 'threshold-short', 'durability']);
+
 /** The tags a workout carries as data. A ride's hardness is left out unless the ride states it (see tagsOf). */
 export type StoredTags = Omit<WorkoutTags, 'intensity'> & { intensity?: Intensity };
 
@@ -75,15 +83,16 @@ const OVERRIDES: Record<string, Partial<WorkoutTags>> = {
 };
 
 /**
- * A ride's purpose is what it trains (12 Nov 2026, brief B1: one way of describing a ride, not two): the hardest
- * system that counts in its steps (library/trains), sprints filed with anaerobic. A ride where nothing counts keeps
+ * A ride's purpose is what it trains (12 Nov 2026, brief B1: one way of describing a ride, not two): its main work, which
+ * is the hardest system that counts in its steps unless that is only pushes inside longer work (library/trains, mainOf),
+ * sprints filed with anaerobic. A ride where nothing counts keeps
  * its family's purpose (recovery, or easy riding), and so does an easy-day ride whose only work is a few short
  * sprints: they keep the top end awake but do not make it a hard ride. Tests are tests.
  */
 function purposeOf(w: Workout): Purpose {
   if (w.family === 'test') return 'test';
   const t = trainsOf(w);
-  const top = t.counted[0];
+  const top = t.main;
   const easyFamily = w.family === 'endurance' || w.family === 'recovery';
   if (!top || (easyFamily && top === 'sprint')) return RIDE_PURPOSE[w.family];
   return top === 'sprint' || top === 'anaerobic' ? 'anaerobic' : top;
@@ -135,10 +144,24 @@ export function outdoorRating(w: Workout): OutdoorRating {
   return w.road || sameStepsOnRoad(w) ? 'well' : 'adjustable';
 }
 
+/** The least easy riding after a sprint for it to be a full rest, seconds (the ride design guide: two minutes or more). */
+const FULL_REST_S = 120;
+/**
+ * The least hardness of a ride filed as sprints (the owner, 24 Dec 2026). A minute or two of sprinting in all, each sprint
+ * with a full rest after it, does not make a hard day: such a ride is Moderate, or what the rest of its work or its
+ * planned load says. One with other work above threshold, or with sprints that run into each other, is Very hard as before.
+ */
+function sprintFloor(w: Workout): Intensity | undefined {
+  const { counted, main } = trainsOf(w), s = flatSteps(w);
+  if (main !== 'sprint' || counted.some((x) => x === 'anaerobic' || x === 'vo2')) return undefined;
+  if (s.some((x, i) => bandOf(x) === 'sprint' && !(s[i + 1] && isEasy(s[i + 1]) && s[i + 1].seconds >= FULL_REST_S))) return undefined;
+  return counted.slice(1).reduce<Intensity>((a, x) => (x === 'sprint' ? a : atLeast(a, PURPOSE_FLOOR[x])), 'moderate');
+}
+
 function rideIntensity(w: Workout, purpose: Purpose): Intensity {
   const planned = workoutStats(w.blocks).intensityFactor, [moderate, hard, veryHard] = fixedNumbers().intensity.labels;
   const byPlan: Intensity = planned >= veryHard ? 'very-hard' : planned >= hard ? 'hard' : planned >= moderate ? 'moderate' : 'easy';
-  return atLeast(byPlan, PURPOSE_FLOOR[purpose]);
+  return atLeast(byPlan, (purpose === 'anaerobic' && sprintFloor(w)) || PURPOSE_FLOOR[purpose]);
 }
 
 function compute(w: Workout, given: Partial<WorkoutTags> = {}): StoredTags {

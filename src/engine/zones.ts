@@ -160,11 +160,11 @@ export function footHrZones(p: FootHrFields): Zone[] {
 export const hrCeiling = (p: Pick<Profile, 'lthr'> & Partial<Pick<Profile, 'maxHr' | 'unsure'>>, threshold = p.lthr): number =>
   (p.maxHr && p.maxHr > threshold && !(p.unsure?.maxHr && !p.unsure.maxHr.estimate) ? p.maxHr : 0);
 
-/** Both ladders a ride is judged on. `hrMax`: max heart rate as a share of threshold, which no heart-rate target passes. */
-export interface Ladders { hr: Zone[]; power: Zone[]; hrMax?: number }
+/** Both ladders a ride is judged on. `hrMax`: max heart rate as a share of threshold, which no heart-rate target passes; `hrLeast`: the least width of a heart-rate range, the same way. */
+export interface Ladders { hr: Zone[]; power: Zone[]; hrMax?: number; hrLeast?: number }
 export function rideLadders(p: PowerFields & RideHrFields & Partial<Pick<Profile, 'maxHr' | 'unsure'>>): Ladders {
   const max = hrCeiling(p);
-  return { hr: rideHrZones(p), power: ridePowerZones(p), ...(max ? { hrMax: max / p.lthr } : {}) };
+  return { hr: rideHrZones(p), power: ridePowerZones(p), ...(max ? { hrMax: max / p.lthr } : {}), ...(p.lthr ? { hrLeast: HR_LEAST_BEATS / p.lthr } : {}) };
 }
 
 export function zonesFor(basis: Basis, hr: Zone[] = HR_ZONES, power: Zone[] = POWER_ZONES): Zone[] {
@@ -227,21 +227,26 @@ export function powerToHrFraction(powerFraction: number, hr: Zone[] = HR_ZONES, 
   return round3(hz.low + t * (hiHigh - hz.low));
 }
 
-/** The least a heart-rate range spans, as a share of threshold heart rate: about 5 beats for most riders, the smallest change that can be ridden to. */
-export const HR_LEAST = 0.03;
+/**
+ * The least a heart-rate range spans, in beats a minute (the owner, 24 Dec 2026; it was 3% of threshold heart rate, which
+ * is about five): heart rate drifts by more than that inside one steady effort, and a rider would be told to speed up or
+ * ease off for nothing.
+ */
+export const HR_LEAST_BEATS = 8;
 /** The least a breathing range spans, as a share of the second breathing threshold. */
 export const BREATH_LEAST = 0.03;
 
 /**
  * A step's heart-rate range, as shares of threshold heart rate, from its power range (Build 2, 23 Dec 2026): each end
  * carried through the zones as before, then never narrower than a third of the rider's own zone its middle is in, nor
- * than HR_LEAST. A power range that spans little of a zone would otherwise be two or three beats wide. `most`: the
- * rider's max heart rate as a share of threshold, where it is known.
+ * than HR_LEAST_BEATS. A power range that spans little of a zone would otherwise be two or three beats wide. `most`: the
+ * rider's max heart rate as a share of threshold, where it is known; `beats`: HR_LEAST_BEATS the same way (without a
+ * rider, as for a threshold of 160).
  */
-export function hrShares(lo: number, hi: number, hr: Zone[] = HR_ZONES, power: Zone[] = POWER_ZONES, most = Infinity): { lo: number; hi: number } {
+export function hrShares(lo: number, hi: number, hr: Zone[] = HR_ZONES, power: Zone[] = POWER_ZONES, most = Infinity, beats = HR_LEAST_BEATS / 160): { lo: number; hi: number } {
   const a = powerToHrFraction(lo, hr, power), b = powerToHrFraction(hi, hr, power), mid = (a + b) / 2;
   const at = hr.findIndex((z) => mid < z.high), z = hr[at < 0 || at > 5 ? 5 : Math.max(1, at)];
-  const least = Math.max(HR_LEAST, (z.high - z.low) / 3);
+  const least = Math.max(beats, (z.high - z.low) / 3);
   const s = b - a >= least ? { lo: a, hi: b } : { lo: mid - least / 2, hi: mid + least / 2 };
   // Nothing asks for more than the rider's max heart rate: the range ends there, and keeps its least width below it.
   return s.hi <= most ? s : { lo: Math.min(s.lo, most - least), hi: most };
@@ -251,9 +256,9 @@ export const hrTopShare = (hi: number, l: Partial<Ladders> = {}): number => Math
 
 /** The same in beats a minute, as every screen shows it. */
 export function hrRangeOf(lo: number, hi: number, profile: Profile): { low: number; high: number } {
-  const l = rideLadders(profile), s = hrShares(lo, hi, l.hr, l.power, l.hrMax);
-  const low = Math.round(s.lo * profile.lthr);
-  return { low, high: Math.max(Math.round(s.hi * profile.lthr), low + 1) };
+  const l = rideLadders(profile), s = hrShares(lo, hi, l.hr, l.power, l.hrMax, l.hrLeast);
+  const high = Math.round(s.hi * profile.lthr);
+  return { low: Math.min(Math.round(s.lo * profile.lthr), high - (profile.lthr ? HR_LEAST_BEATS : 1)), high };
 }
 
 /**

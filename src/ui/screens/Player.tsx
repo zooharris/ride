@@ -11,7 +11,7 @@ import type { AppData } from '../store';
 import { allWorkouts, findWorkout } from '../store';
 import { hrAlternatives } from '../../player/alternatives';
 import type { Basis, PlannedWorkout, Profile, Workout, WorkoutStep } from '../../engine/types';
-import { cadenceBeside, clock, flattenSteps, formatDuration, stepBreath, stepIntensity, stepTargets, stepZone, workoutStats } from '../../engine/workout';
+import { cadenceBeside, clock, flattenSteps, formatDuration, guideWatts, stepBreath, stepIntensity, stepTargets, stepZone, workoutStats } from '../../engine/workout';
 import { rideVersion } from '../../engine/ranges';
 import { ridePowerZones } from '../../engine/zones';
 import { addDays, today } from '../../engine/load';
@@ -47,7 +47,7 @@ import { BREATH_OPTIONAL, BREATH_QUIET, cleanName, FIND_KIND, FIND_WORDS, KIND_N
 import { toast } from '../Toast';
 import { miles } from '../../engine/units';
 import { sameSessionName } from '../../engine/units';
-import { isUnknown } from '../../engine/known';
+import { isUnknown, knownFtp } from '../../engine/known';
 import { gateWords, StcSteps } from '../StcTest';
 import { proposes, usePracticeSetup, useStcGate } from '../stcService';
 import { easyWatts, effortWatts } from '../../player/stcTest';
@@ -301,7 +301,7 @@ function PreRide({ workout: given, planned, profile, sim, bt, mine, history, his
 
   // The effort a test measures (24 Dec 2026): said before the ride, as the player says it during it.
   const measured = flattenSteps(drawn.blocks).find((st) => st.letGo);
-  const letGoSays = measured ? `For the ${Math.round(measured.seconds / 60)}-minute test ${trainerRuns ? 'the trainer lets go, so that it measures you: ' : ''}ride the ${bestWords(basis)} you can hold evenly for the whole ${Math.round(measured.seconds / 60)} minutes${trainerRuns ? ', using your gears' : ''}.` : '';
+  const letGoSays = measured ? `For the ${Math.round(measured.seconds / 60)}-minute test ${trainerRuns ? 'the trainer lets go, so that it measures you: ' : ''}ride the ${bestWords(basis)} you can hold evenly for the whole ${Math.round(measured.seconds / 60)} minutes${trainerRuns ? ', using your gears' : ''}.${basis === 'power' && guideWatts(measured, knownFtp(profile)) ? ` If your FTP is right, that is about ${guideWatts(measured, knownFtp(profile))}.` : ''}` : '';
 
   // On a phone, the screen before the ride is one screen (26 Nov 2026): the ride, your devices, how it runs, Start.
   // The steps, the test's own choice and the longer explanations open over it.

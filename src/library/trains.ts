@@ -85,10 +85,31 @@ export interface Trains {
   touches: TrainsPart[];
   /** The systems that count, hardest first. */
   counted: System[];
+  /** The one a ride is labeled and filed by: its main work (mainOf). None where nothing counts. */
+  main?: System;
   /** More than three count: the guide's limit is three (listed in the report, never changed silently). */
   overThree: boolean;
   /** "Sprint, VO2max and threshold"; for a ride where nothing counts, "Recovery" or "A skill ride". */
   label: string;
+}
+
+/**
+ * The short on-off sets among steps in ride order (the ride design guide): efforts of a minute or less at VO2max or above,
+ * each followed by a rest no longer than it and below tempo, three pairs or more in a row. Each is [first step, step after
+ * the last]. The whole set, rests and all, is VO2max work: on a ride's page, and in what a plan counts it for
+ * (engine/contribution).
+ */
+export function onOffSets(steps: WorkoutStep[]): Array<[number, number]> {
+  const out: Array<[number, number]> = [];
+  for (let i = 0; i + 1 < steps.length;) {
+    let j = i;
+    while (j + 1 < steps.length) {
+      const on = steps[j], off = steps[j + 1];
+      if (!on.allOut && middleOf(on) > 1.05 && on.seconds <= 60 && !isWork(off) && off.seconds <= on.seconds) j += 2; else break;
+    }
+    if (j - i >= 6) { out.push([i, j]); i = j; } else i++;
+  }
+  return out;
 }
 
 /** How much of each system a ride's steps hold, and which count. */
@@ -98,17 +119,9 @@ export function trainsOf(w: Pick<Workout, 'blocks' | 'family' | 'skills'>): Trai
   const taken = new Set<number>();
   let rests = 0;
   const gave: Array<{ k: number; sys: System; amt: number }> = [];
-  // A short on-off set: efforts of a minute or less at VO2max or above, each followed by a rest no longer than it
-  // and below tempo; three pairs or more in a row. The whole set's length counts as VO2max.
-  for (let i = 0; i + 1 < steps.length;) {
-    let j = i, pairs = 0;
-    while (j + 1 < steps.length) {
-      const on = steps[j].st, off = steps[j + 1].st;
-      const onI = middleOf(on);
-      if (!on.allOut && onI > 1.05 && on.seconds <= 60 && !isWork(off) && off.seconds <= on.seconds) { pairs++; j += 2; } else break;
-    }
-    if (pairs >= 3) { for (let k = i; k < j; k++) { taken.add(k); amount.vo2 += steps[k].st.seconds; if ((k - i) % 2) rests += steps[k].st.seconds; gave.push({ k, sys: 'vo2', amt: steps[k].st.seconds }); } i = j; } else i++;
-  }
+  // A short on-off set: the whole set's length counts as VO2max.
+  for (const [i, j] of onOffSets(steps.map((x) => x.st)))
+    for (let k = i; k < j; k++) { taken.add(k); amount.vo2 += steps[k].st.seconds; if ((k - i) % 2) rests += steps[k].st.seconds; gave.push({ k, sys: 'vo2', amt: steps[k].st.seconds }); }
   // The first and last runs of easy steps are the warm-up and cool-down, whatever their labels say, in a ride with work.
   const anyWork = steps.some((x) => isWork(x.st));
   let firstWork = steps.findIndex((x) => isWork(x.st)); if (firstWork < 0) firstWork = 0;
@@ -142,7 +155,43 @@ export function trainsOf(w: Pick<Workout, 'blocks' | 'family' | 'skills'>): Trai
   const list = counted.slice(0, 3).map((s, i) => (i === 0 ? name(s) : name(s).replace(/^(?!VO2)\w/, (c) => c.toLowerCase())));
   const label = list.length === 0 ? (w.skills?.length ? 'A skill ride' : w.family === 'recovery' ? 'Recovery' : 'Easy riding')
     : list.length === 1 ? list[0] : `${list.slice(0, -1).join(', ')} and ${list[list.length - 1]}`;
-  return { parts, touches, counted, overThree: counted.length > 3, label };
+  return { parts, touches, counted, main: mainOf(counted, steps.map((x) => x.st), gave), overThree: counted.length > 3, label };
+}
+
+/**
+ * The system a ride is labeled by (the owner, 24 Dec 2026): the hardest that counts, unless that is only pushes inside or
+ * after longer work of another kind. Until then two minutes of ten-second pushes made a ride of three eight-minute
+ * threshold efforts "Anaerobic, Very hard". Efforts above threshold give way when both hold:
+ *  - another kind of work fills a larger share of a full session of its own (SYSTEMS, `full`): easy riding is not asked;
+ *  - every one of them is part of an effort that also holds that work, with no rest between, or comes after it has begun.
+ *    A set of hard efforts that opens the ride is what the ride is for, however long the steady work after it.
+ * A sprint joined to other work, with no rest of its own, is not sprint training: it is measured by its seconds, as a push.
+ */
+function mainOf(counted: System[], steps: WorkoutStep[], gave: Array<{ k: number; sys: System; amt: number }>): System | undefined {
+  const top = counted[0];
+  if (!top || !['sprint', 'anaerobic', 'vo2'].includes(top)) return top;
+  /** Which unbroken stretch of work a step is in. */
+  const run: number[] = [];
+  steps.forEach((s, k) => run.push(isWork(s) ? (k > 0 && isWork(steps[k - 1]) ? run[k - 1] : k) : -1));
+  const inRun = (k: number) => gave.some((g) => g.k !== k && g.sys !== 'sprint' && run[g.k] === run[k] && run[k] >= 0);
+  const share = (sys: System): number => {
+    const own = gave.filter((g) => g.sys === sys);
+    if (sys === 'sprint' && own.every((g) => inRun(g.k))) return own.reduce((a, g) => a + steps[g.k].seconds, 0) / SYSTEM.anaerobic.full;
+    return own.reduce((a, g) => a + g.amt, 0) / SYSTEM[sys].full;
+  };
+  const other = counted.slice(1).filter((s) => s !== 'endurance').sort((a, b) => share(b) - share(a))[0];
+  if (!other || share(other) <= share(top)) return top;
+  const work = gave.filter((g) => g.sys === other);
+  return gave.filter((g) => g.sys === top).every((g) => work.some((x) => x.k < g.k || (run[g.k] >= 0 && run[x.k] === run[g.k]))) ? other : top;
+}
+
+/**
+ * The kind of work a workout is for when a plan chooses it and says why. A race or group ride is labeled as one, and its
+ * hardest work is what a plan has always taken it for.
+ */
+export function workOf(w: Pick<Workout, 'blocks' | 'family' | 'skills' | 'tags'>): System | undefined {
+  const t = trainsOf(w);
+  return w.tags?.purpose === 'mixed' ? t.counted[0] : t.main;
 }
 
 /** "4 efforts", "12 min", "3 min 20". */
@@ -153,9 +202,9 @@ export function amountWords(p: Pick<TrainsPart, 'sys' | 'amount'>): string {
   return s ? `${m} min ${String(s).padStart(2, '0')}` : `${m} min`;
 }
 
-/** The Library family a ride is filed under: the family of the hardest system it counts toward (sprints file under anaerobic). */
-export function familyFor(t: Trains, fallback: Workout['family']): Workout['family'] {
-  const top = t.counted[0];
+/** The Library family a ride is filed under: the family of its main work (sprints file under anaerobic). */
+export function familyFor(t: Pick<Trains, 'main'>, fallback: Workout['family']): Workout['family'] {
+  const top = t.main;
   if (!top) return fallback;
   return top === 'sprint' || top === 'anaerobic' ? 'anaerobic' : top === 'vo2' ? 'vo2max' : top;
 }

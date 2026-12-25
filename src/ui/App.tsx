@@ -16,7 +16,7 @@ import { loadRampStep } from './useRampStep';
 import { askToKeep } from '../data/keepSafe';
 import { keepInStep } from '../data/inStep';
 import { autoSync, credentials, matchHistory, onHistoryMatched, onSyncRunning, syncRunning } from '../sync/syncService';
-import { fillPlanReasons, keepEasyDaysEasy, moveSessionsToLibrary, nameRideSessions, retargetFootSessions, retireCreatedWorkouts } from './planService';
+import { fillPlanReasons, keepEasyDaysEasy, keepRetiredRides, moveSessionsToLibrary, nameRideSessions, retargetFootSessions, retireCreatedWorkouts } from './planService';
 import { Today } from './screens/Today';
 import { Calendar } from './screens/Calendar';
 import { Library } from './screens/Library';
@@ -115,6 +115,8 @@ export function App() {
       void startChangeOver().then(async (n) => { if (n && (await buildReads(readsInput(await loadAppData())))) notify(); }).catch(() => { /* tried again next time */ });
       // 23 Dec 2026: easy days a plan gave the old Upperville keep the same ride, under the name Clarke's Gap. Nothing is said: only the name changes.
       try { if (await keepEasyDaysEasy()) await keepInStep(c); } catch { /* runs again at the next start */ }
+      // 24 Dec 2026: days that hold the thirty-minute Fort Hunt keep the same ride, under the name Reston.
+      try { if (await keepRetiredRides()) await keepInStep(c); } catch { /* runs again at the next start */ }
       // Batch 6: walks and runs on the calendar move to their new targets once, after the merge, so a
       // device that already has another device's conversion does nothing.
       try {

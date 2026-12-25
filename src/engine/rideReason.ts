@@ -1,7 +1,8 @@
 import type { Basis, PlannedWorkout, Workout, WorkoutStep } from './types';
 import type { Ability } from './contribution';
 import { middleOf } from './ranges';
-import { bandOf, trainsOf, type System } from '../library/trains';
+import { flattenSteps } from './workout';
+import { bandOf, onOffSets, workOf, type System } from '../library/trains';
 
 /**
  * Why a ride is on the plan, in words that are true of that ride (24 Dec 2026, the tester's faults 5, 6, 7 and 46). Until
@@ -24,34 +25,40 @@ function eachStep(w: Workout, fn: (s: WorkoutStep, times: number) => void): void
 }
 
 export interface RideHolds {
-  /** The hardest kind of riding it trains; none for an easy ride. */
+  /** The kind of hard riding that is its main work; none for an easy ride. */
   top?: Hard;
   /** Minutes of each hard kind it has, warm-up and cool-down left out, and no rest counted. */
   minutes: Record<Hard, number>;
   sprints: number;
+  /** Minutes of its VO2max work that are the short rests of an on-off set. */
+  rests?: number;
   /** Share of its time in zone 1 and in zone 2. */
   zone1: number; zone2: number;
 }
 export function holds(w: Workout): RideHolds {
   const minutes: Record<Hard, number> = { tempo: 0, sweetspot: 0, threshold: 0, vo2: 0, anaerobic: 0 };
   let sprints = 0, z1 = 0, z2 = 0, all = 0;
+  // A set of short efforts and short rests is VO2max work, whole, as the ride's page and the plan count it (library/trains).
+  const flat = flattenSteps(w.blocks), inSet = new Set(onOffSets(flat).flatMap(([i, j]) => flat.slice(i, j)));
+  let rests = 0;
   eachStep(w, (s, times) => {
     const m = s.seconds * times / 60, i = middleOf(s);
     all += m;
     if (!s.allOut) { if (i < 0.555) z1 += m; else if (i < 0.755) z2 += m; }
     if (WARM_COOL.test(s.label ?? '')) return;
+    if (inSet.has(s)) { minutes.vo2 += m; if (i <= 1.05) rests += m; return; }
     const sys = bandOf(s);
     if (sys === 'sprint') sprints += times;
     else if (sys && sys !== 'endurance') minutes[ABILITY[sys]!] += m;
   });
-  const top = trainsOf(w).counted.map((s) => ABILITY[s]).find((a): a is Hard => !!a);
-  return { top, minutes, sprints, zone1: all ? z1 / all : 0, zone2: all ? z2 / all : 0 };
+  const main = workOf(w), top = main && ABILITY[main];
+  return { top, minutes, ...(rests ? { rests } : {}), sprints, zone1: all ? z1 / all : 0, zone2: all ? z2 / all : 0 };
 }
 const whole = (m: number) => Math.max(1, Math.round(m));
 const minutesWords = (m: number) => `${whole(m)} ${whole(m) === 1 ? 'minute' : 'minutes'}`;
 const sprintsWords = (n: number) => `${n} short ${n === 1 ? 'sprint' : 'sprints'}`;
 /** What it has of a kind: "30 minutes"; for sprints, how many. */
-const amount = (h: RideHolds, a: Hard): string => (a === 'anaerobic' && h.minutes.anaerobic < 1 ? sprintsWords(h.sprints) : minutesWords(h.minutes[a]));
+const amount = (h: RideHolds, a: Hard): string => (a === 'anaerobic' && h.minutes.anaerobic < 1 ? sprintsWords(h.sprints) : `${minutesWords(h.minutes[a])}${a === 'vo2' && h.rests ? ', counting the short rests' : ''}`);
 
 /**
  * A hard ride: what the week asks for of its kind of riding, and what the ride has. `week`: the minutes the week asks for

@@ -4,6 +4,9 @@ import { availabilityOf, EQUIPMENT_SETS, riderAssessment } from './sweep';
 import { addDays } from './load';
 import { onScale, setFamily, type MetricFamily } from './metrics';
 import { KEEP_HARD_WITHIN } from './shop';
+import { contribution } from './contribution';
+import { fastShare } from './stc';
+import { libraryById } from '../library/workouts';
 import type { Goal } from './goals';
 import type { Profile } from './types';
 
@@ -53,6 +56,42 @@ describe('a re-check with fitness off the plan\'s line', () => {
       const hours = request(r).availability.hours.map((h) => (h > 1 ? h - 0.5 : h)), less = recheck(r, plan, 2, 0, hours);
       for (const s of all(less)) if (s.kind === 'ride' && s.date >= addDays(START, 2)) expect(s.seconds / 60).toBeLessThanOrEqual(hours[new Date(s.date + 'T00:00:00').getDay()] * 60 + 2);
       expect(all(less).filter((s) => s.kind === 'ride').some((s) => on(plan, s.date, 'ride') !== s.workout.name)).toBe(true);
+    }
+  }, 60_000);
+});
+
+/** What a ride is counted as, or filed under, can change (24 Dec 2026). That alone is no reason to move a plan already on the calendar. */
+describe('on the plan\'s line, the hard rides a week was placed with all stay', () => {
+  const rides = (p: Plan) => all(p).filter((s) => s.kind === 'ride');
+  /** The plan as if each hard ride of one kind had been another, chosen when rides were counted differently. */
+  const placedWith = (plan: Plan, to: string): { plan: Plan; dates: string[] } => {
+    const ride = libraryById(to)!, minutes = contribution(ride).minutes, dates: string[] = [];
+    const weeks = plan.weeks.map((w) => ({ ...w, sessions: w.sessions.map((s) => {
+      if (s.kind !== 'ride' || s.type === 'long' || !HARD.includes(s.workout.family) || Math.abs(s.seconds / 60 - minutes) > 20 || s.seconds / 60 < minutes) return s;
+      dates.push(s.date);
+      return { ...s, workout: ride, seconds: minutes * 60, tss: Math.round(contribution(ride).tss) };
+    }) }));
+    return { plan: { ...plan, weeks }, dates };
+  };
+  it('whatever the ride counts for now: over-unders, on-off sets, and one written for riders with a small STC', () => {
+    let looked = 0;
+    for (const r of [TT, FTP]) for (const to of ['g-goshen-pass-1', 'b2-tabata', 'c-vo2-10x1', 'c-vo2-30-30']) {
+      const { plan, dates } = placedWith(run(r), to), again = recheck(r, plan, 2, 0);
+      for (const d of dates.filter((x) => x >= addDays(START, 2))) { looked++; expect(on(again, d, 'ride'), `${d}, ${to}`).toBe(on(plan, d, 'ride')); }
+      // And no easy day has become a hard one for it.
+      for (const s of rides(plan)) if (s.date >= addDays(START, 2) && !HARD.includes(s.workout.family)) expect(HARD, s.date).not.toContain(rides(again).find((x) => x.date === s.date)?.workout.family);
+    }
+    expect(looked).toBeGreaterThan(20);
+  }, 60_000);
+  it('for a rider with a small measured STC, a plan re-checked the next day keeps every hard ride', () => {
+    const stc = { joules: 7000, fast: fastShare(0.45, 115, 230) };
+    for (const r of [TT, FTP]) {
+      const plan = run(r, { stc }), t = addDays(START, 1), ss = all(plan), byWeek: Record<string, never[]> = {};
+      for (const w of plan.weeks) for (const s of w.sessions) if (s.date >= t && s.kind === 'ride' && HARD.includes(s.workout.family)) (byWeek[w.start] ??= []).push(s.workout.family as never);
+      const again = run(r, { stc, layout: plan.weeks.map((w) => ({ start: w.start, phase: w.phase, budget: w.targetTss })), notBefore: t, planStart: ss[0].date, keepBudgets: true, keepQuality: { scores: plan.qualityScores, byWeek }, onCalendar: ss.filter((s) => s.date >= t).map((s) => ({ date: s.date, id: id(s) })), pastSessions: ss.filter((s) => s.date < t) });
+      const hard = (p: Plan) => rides(p).filter((s) => HARD.includes(s.workout.family) && s.date >= t).map((s) => `${s.date} ${s.workout.name}`);
+      expect(hard(plan).length).toBeGreaterThan(10);
+      expect(hard(again)).toEqual(hard(plan));
     }
   }, 60_000);
 });

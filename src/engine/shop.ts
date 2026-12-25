@@ -9,7 +9,8 @@ import { QUALITY_LABEL } from '../library/strength';
 import { estimateSessionTss } from './sessions';
 import { forTrainerOnly } from './workout';
 import { easyReason, hardReason, longHow, type EasyDay } from './rideReason';
-import { familyFor, trainsOf } from '../library/trains';
+import { familyFor, workOf } from '../library/trains';
+import { OUTDOORS_ON_SHORT_DAYS } from '../library/batch3';
 import { tolerance } from './snap';
 import { proposable, withinStc, type RiderStc } from './stcRule';
 
@@ -74,7 +75,7 @@ export interface ShopContext {
    * had already). Both are kept, so the re-check has nothing to say about either.
    */
   onCalendarTwice?: Set<string>;
-  /** Re-checking with fitness on the plan's line: the calendar's rides by day. A hard ride whose kind is held stays the ride it is (24 Dec 2026). */
+  /** Re-checking a week whose load is what it was placed with (fitness on the plan's line, or near enough): the calendar's rides by day. A hard ride whose kind is held stays the ride it is (24 Dec 2026). */
   keepOn?: Map<string, string>;
   /** Re-checking, on the plan's line or off it: the calendar's rides by day. A hard ride nearly as good as the best one stays (KEEP_HARD_WITHIN). */
   calendarOn?: Map<string, string>;
@@ -119,10 +120,10 @@ const W_EASY_IN_HARD = 0.25;
 const HARD_FAMILIES: Family[] = ['tempo', 'sweetspot', 'threshold', 'vo2max', 'anaerobic'];
 const FAMILY_ABILITY: Partial<Record<Family, Ability>> = { tempo: 'tempo', sweetspot: 'sweetspot', threshold: 'threshold', vo2max: 'vo2', anaerobic: 'anaerobic' };
 /**
- * Whether a ride does a hard day's job: it is filed under the kind of day wanted, and that is the hardest thing its own
- * steps train (library/trains). A ride of another kind that touches the effort in passing does not.
+ * Whether a ride does a hard day's job: it is filed under the kind of day wanted, and that is the main work of its own
+ * steps (library/trains). A ride of another kind that touches the effort in passing does not.
  */
-export const doesJob = (w: Workout, want: Ability): boolean => FAMILY_ABILITY[w.family] === want && familyFor(trainsOf(w), 'endurance') === w.family;
+export const doesJob = (w: Workout, want: Ability): boolean => FAMILY_ABILITY[w.family] === want && familyFor({ main: workOf(w) }, 'endurance') === w.family;
 /**
  * A re-check keeps the calendar's hard ride unless the best one of its kind scores better by more than this (24 Dec 2026;
  * the owner). On the scoring's own scale (scoreOf): 4 is under three minutes of the threshold work the week still needs, or
@@ -132,8 +133,10 @@ export const doesJob = (w: Workout, want: Ability): boolean => FAMILY_ABILITY[w.
  */
 export const KEEP_HARD_WITHIN = 4;
 const isOpeners = (w: Workout) => w.name === 'Openers' || w.subtitle === 'Openers';
+/** How much longer than one of the short-day rides a day may be and still be one it is for, minutes. */
+const SHORT_DAY_SLACK = 10;
 /** A day ridden outdoors takes no ride that is for the trainer only (24 Dec 2026), unless a plan already placed has it on that day: a placed plan keeps its sessions. */
-const fitsSetting = (w: Workout, s: Pick<Slot, 'outdoor' | 'has'>) => !s.outdoor || (w.setting !== 'indoor' && !forTrainerOnly(w)) || (!!w.indoorWhy && w.setting !== 'indoor' && !!s.has?.has(w.libraryId ?? w.id));
+const fitsSetting = (w: Workout, s: Pick<Slot, 'outdoor' | 'has' | 'minutes'>) => !s.outdoor || (w.setting !== 'indoor' && !forTrainerOnly(w) && (!OUTDOORS_ON_SHORT_DAYS.has(w.id) || s.minutes <= contribution(w).minutes + SHORT_DAY_SLACK || !!s.has?.has(w.id))) || (!!w.indoorWhy && w.setting !== 'indoor' && !!s.has?.has(w.libraryId ?? w.id));
 /** The day a ride is wanted for, as far as choosing one goes. */
 export type Day = Pick<Slot, 'minutes' | 'outdoor' | 'has'>;
 /** The rides a hard day can choose from. */
@@ -161,8 +164,6 @@ export const easyRides = (rides: Workout[], s: Day, basis: Basis, afterLong: boo
     if (afterLong) return w.family === 'recovery' && c.minutes <= 50;
     return c.minutes >= Math.min(30, s.minutes);
   });
-/** How much longer than one of the short-day rides a day may be and still be one it is for, minutes. */
-const SHORT_DAY_SLACK = 10;
 /** Of the rides for short days, those that all but fill this one. */
 const forDay = (rides: Workout[], s: Pick<Slot, 'minutes'>): Workout[] => rides.filter((w) => contribution(w).minutes >= s.minutes - SHORT_DAY_SLACK);
 const prev = (dow: number) => (dow + 6) % 7;
@@ -206,6 +207,8 @@ export function shopWeek(needs: WeekNeeds, slotsIn: Slot[], ctx: ShopContext, fi
   };
   const okBasis = (w: Workout) => w.bases.includes(ctx.basis);
   const rides = ctx.library.rides.filter((w) => w.kind === 'ride');
+  // Whatever list a ride on the calendar was chosen from, a re-check knows it (24 Dec 2026: the ones added for a small STC were not looked for).
+  const everyRide = [...rides, ...(ctx.library.shortRides ?? []), ...(ctx.library.insteadRides ?? [])];
   // The one rule about the rider's STC (stcRule): applied to each list the week chooses from. What the calendar has stays choosable.
   const onCal = (w: Workout) => !!ctx.onCalendar?.has(w.libraryId ?? w.id);
   // It reads the version the day is ridden in, as the ride's page on that day does.
@@ -337,23 +340,34 @@ export function shopWeek(needs: WeekNeeds, slotsIn: Slot[], ctx: ShopContext, fi
     hardDays.push(testAt.dow); hardDone++;
   }
   let hardStop: ShopResult['hardStop'];
+  /**
+   * A re-check whose reasons for the week's kinds of hard ride have not moved: the hard ride the calendar has on a day,
+   * while it still fits that day. Its day is filled before the others. On the plan's line it stays; off it, it gives way
+   * only to a ride of its kind with another load (nearlyAsGood). Fitted again day by day, a week can reach another ride just as good, and what a ride is
+   * counted as can change (24 Dec 2026: on-off sets as VO2max, over-unders as threshold); neither is a reason to move a placed plan.
+   */
+  const placedOn = (s: Slot): Workout | undefined => {
+    const w = ctx.heldFamilies?.length ? everyRide.find((x) => x.id === ctx.calendarOn?.get(s.date)) : undefined;
+    return w && HARD_FAMILIES.includes(w.family) && !isOpeners(w) && okBasis(w) && fitsSetting(w, s) && contribution(w).minutes <= s.minutes + 2 ? w : undefined;
+  };
   /** The calendar's ride for a day, where the one just chosen is of its kind and hardly better (KEEP_HARD_WITHIN). */
   const nearlyAsGood = (pick: Workout, s: Slot, target: Ability, last?: Family): Workout | undefined => {
-    const id = ctx.calendarOn?.get(s.date), was = id && id !== pick.id && !usedIds.has(id) ? [...rides, ...(ctx.library.shortRides ?? [])].find((w) => w.id === id) : undefined;
+    const id = ctx.calendarOn?.get(s.date), was = id && id !== pick.id && !usedIds.has(id) ? everyRide.find((w) => w.id === id) : undefined;
     if (!was || !hardRides([was], s, ctx.basis, pick.family).length) return undefined;
     const score = (w: Workout) => scoreOf(w, s, target, rem, variety, last);
-    return score(pick) - score(was) <= KEEP_HARD_WITHIN && Math.abs(contribution(pick).tss - contribution(was).tss) <= tolerance('ride', contribution(was).minutes, contribution(was).tss).tss ? was : undefined;
+    return (was === placedOn(s) || score(pick) - score(was) <= KEEP_HARD_WITHIN) && Math.abs(contribution(pick).tss - contribution(was).tss) <= tolerance('ride', contribution(was).minutes, contribution(was).tss).tss ? was : undefined;
   };
   /** The hard rides chosen, each with what it was chosen on, for the look at short days at the end. */
   const chosen: Array<{ s: Slot; w: Workout; target: Ability; rem: Minutes; held?: Family; last?: Family }> = [];
   for (let k = hardDone; k < needs.hardSessions; k++) {
     const cands = rideSlots.filter((s) => !rideDays.has(s.dow) && s.minutes >= 45);
     if (!cands.length) { hardStop = slots.some((x) => !open(x) && rideable(x) && x.minutes >= 45) ? 'rest' : 'no-day'; break; }
-    const s = [...cands].sort((x, y) => cost(x) - cost(y) || y.minutes - x.minutes)[0];
-    if (hardDays.length > 0 && cost(s) >= 2.5) { hardStop = 'beside'; break; }
-    const choose = chooseOn(s), tooMuch = (w: Workout) => tooMuchOn(w, s);
     const isTest = needs.test && !ctx.test && !testDone && k === hardDone;
     const isOpenersDay = needs.openers && !openersDone && k === hardDone;
+    const byCost = [...cands].sort((x, y) => cost(x) - cost(y) || y.minutes - x.minutes);
+    const s = (!isTest && !isOpenersDay && byCost.find(placedOn)) || byCost[0], placed = isTest || isOpenersDay ? undefined : placedOn(s), here = ctx.keepOn && placed;
+    if (!here && hardDays.length > 0 && cost(s) >= 2.5) { hardStop = 'beside'; break; }
+    const choose = chooseOn(s), tooMuch = (w: Workout) => tooMuchOn(w, s);
     let pick: Workout | null = null, standsFor: Workout | undefined;
     let reason = '';
     let type: SessionType = 'endurance';
@@ -376,17 +390,18 @@ export function shopWeek(needs: WeekNeeds, slotsIn: Slot[], ctx: ShopContext, fi
       // is made as it was, among rides of the held family nearest in hardness to what the week asks for next.
       const target0 = [...QUALITY_ABILITIES].reverse().find((a) => rem[a] >= 8);
       let family: Family | undefined;
-      // Fitted again day by day, a week can reach another ride just as good as the calendar's; that is not a reason to change it.
-      const here = ctx.keepOn && [...rides, ...(ctx.library.shortRides ?? [])].find((w) => w.id === ctx.keepOn!.get(s.date) && heldLeft.includes(w.family) && okBasis(w) && fitsSetting(w, s) && contribution(w).minutes <= s.minutes + 2);
-      if (here) { family = here.family; heldLeft.splice(heldLeft.indexOf(family), 1); }
+      if (here) { family = here.family; unhold(family); }
+      else if (placed) { family = placed.family; unhold(family); }
       else if (heldLeft.length) {
         const rank = (a: Ability) => QUALITY_ABILITIES.indexOf(a);
         const want = target0 ?? 'tempo';
         family = [...heldLeft].sort((x, y) => Math.abs(rank(FAMILY_ABILITY[x]!) - rank(want)) - Math.abs(rank(FAMILY_ABILITY[y]!) - rank(want)) || rank(FAMILY_ABILITY[y]!) - rank(FAMILY_ABILITY[x]!))[0];
         heldLeft.splice(heldLeft.indexOf(family), 1);
       }
+      // The hard rides the week was placed with are all kept: a day with an easy one on the calendar does not take another.
+      else if (ctx.keepOn?.has(s.date) && !HARD_FAMILIES.includes(everyRide.find((w) => w.id === ctx.keepOn!.get(s.date))?.family ?? 'endurance')) break;
       // Held types choose the family; they never add a hard day the week no longer asks for.
-      const target = target0;
+      const target = target0 ?? (here && FAMILY_ABILITY[here.family]);   // one it was placed with stays though the week's sum is met without it
       if (!target) break;
       const before = rem[target], last = lastHard([...(fixed?.sessions ?? []), ...sessions]);
       const r = here ? { pick: here, wanted: here } : bestQuality(rides, s, target, rem, ctx, variety, [...(fixed?.sessions ?? []), ...sessions], family, choose, tooMuch);

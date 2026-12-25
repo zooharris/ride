@@ -33,12 +33,18 @@ export function secs(seconds: number, middle: number, o: Opts = {}, where: Where
   return { kind: 'step', seconds, intensity: r3(middle - half), intensityHigh: r3(middle + half), ...o };
 }
 /**
+ * The middle of the range both 20-minute FTP tests give (the owner, 24 Dec 2026): 102 to 108% of FTP. FTP is 95% of the
+ * average, so a rider whose FTP is right averages about 105%. It is a guide, never a target.
+ */
+export const TWENTY_MINUTE_GUIDE = 1.05;
+/**
  * What is said during the twenty minutes of both FTP tests. The trainer lets go for them: held at a share of the FTP the
  * rider already has, their average, and so the result, could only be that share again (24 Dec 2026).
  */
 export const TWENTY_MINUTE_CUES: Cue[] = [
   { at: 0, text: 'The test: the highest power you can hold evenly for the whole 20 minutes.' },
   { at: 20, text: 'The trainer has let go. Set the power yourself, with your gears.', road: 'Set the power yourself, and keep it even from the start.' },
+  { at: 75, text: 'If your FTP is right, the power you can hold is about 102 to 108% of it.' },
   { at: 600, text: 'Halfway. Keep the power where it is.' },
   { at: -60, text: 'Last minute. Hold it to the end.' },
 ];

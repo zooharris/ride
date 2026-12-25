@@ -3,7 +3,7 @@ import { asPlacedThen } from '../data/uppervilleMove';
 import { db, getSetting, loadProfile, setSetting } from '../data/db';
 import { walkBand } from '../engine/foot';
 import type { ActivityEdit, DayNote, Equipment, PlannedWorkout, Profile, Ride, Wellness, Workout } from '../engine/types';
-import { LIBRARY } from '../library/workouts';
+import { LIBRARY, libraryById } from '../library/workouts';
 import { readyMadeSessions } from '../library/sessions';
 import { newId } from '../engine/workout';
 import { dayPossessive, setFirstDay } from './derived';
@@ -153,7 +153,7 @@ export function allWorkouts(mine: Workout[]): Workout[] {
 
 export function findWorkout(mine: Workout[], id: string): Workout | undefined {
   // A session the rider's equipment does not allow (shown under "Everything, gym included") is still found.
-  return mine.find((w) => w.id === id) ?? LIBRARY.find((w) => w.id === id) ?? readyMade().find((w) => w.id === id) ?? readyMade(EVERY_EQUIPMENT).find((w) => w.id === id);
+  return mine.find((w) => w.id === id) ?? libraryById(id) ?? readyMade().find((w) => w.id === id) ?? readyMade(EVERY_EQUIPMENT).find((w) => w.id === id);
 }
 const EVERY_EQUIPMENT: Equipment[] = ['bodyweight', 'dumbbells', 'bench', 'kettlebell', 'band', 'barbell', 'pullup-bar', 'dip-bars', 'treadmill', 'outdoor-walk'];
 

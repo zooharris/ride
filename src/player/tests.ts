@@ -389,7 +389,7 @@ function twentyMinFrom(watts: Array<number | undefined>, hr: Array<number | unde
   };
 }
 
-/** The shares of FTP the two 20-minute tests in the Library are written at: what a trainer would have held. */
+/** The shares of FTP the two 20-minute tests were written at until 24 Dec 2026, when a trainer still held them. The range they give now is a guide that nothing has ever held. */
 const TWENTY_SHARES = [1, 1.025];
 
 /**

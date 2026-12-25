@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { GUIDE_RIDES } from './guide';
-import { trainsOf, type System } from './trains';
+import { onOffSets, trainsOf, type System } from './trains';
+import { contribution } from '../engine/contribution';
+import { doesJob } from '../engine/shop';
+import { hardReason } from '../engine/rideReason';
 import { flattenSteps, workoutStats } from '../engine/workout';
 import { rideVersion } from '../engine/ranges';
 import type { Workout, WorkoutStep } from '../engine/types';
@@ -154,5 +157,18 @@ describe('a set of short efforts and short rests counts whole, and says so (24 D
     expect(vo2('lib-vo2-30-30')).toMatchObject({ amount: 1200, rests: 600 });
     expect(vo2('c-vo2-10x1')).toEqual({ sys: 'vo2', amount: 600, counts: true });   // two easy minutes after each minute: the rests are not counted
     expect(vo2('b2-2040')).toBeUndefined();
+  });
+  it('and a plan counts it the same way: whole, as VO2max, with none of it anaerobic; and says so (the owner, 24 Dec 2026)', async () => {
+    const { LIBRARY, libraryById } = await import('./workouts');
+    const rides = LIBRARY.filter((w) => w.kind === 'ride' && onOffSets(flattenSteps(w.blocks)).length);
+    expect(rides.map((w) => w.name).sort()).toEqual(['Buzzard Rock', 'Chandon', 'Compton Peak', 'Devil’s Marbleyard', 'Edinburg Gap, level 1', 'Edinburg Gap, level 2', 'Edinburg Gap, level 3', 'Edinburg Gap, level 4', 'Mary’s Rock', 'Natural Chimneys', 'Wolf Trap']);
+    for (const w of rides) {
+      const c = contribution(w), page = trainsOf(w).parts.find((p) => p.sys === 'vo2')!;
+      expect(c.at.vo2, w.name).toBeCloseTo(page.amount / 60, 6);
+      expect([c.at.anaerobic, c.dominant, w.family], w.name).toEqual([0, 'vo2', 'vo2max']);
+      expect(doesJob(w, 'vo2'), w.name).toBe(true);
+    }
+    expect(hardReason(libraryById('b2-tabata')!, { vo2: 14 }, 'power')).toBe('VO2max work: this week asks for about 14 minutes above your FTP, and this ride has 12 minutes, counting the short rests.');
+    expect(hardReason(libraryById('lib-vo2-5x3')!, { vo2: 14 }, 'power')).toMatch(/this ride has 15 minutes\.$/);
   });
 });

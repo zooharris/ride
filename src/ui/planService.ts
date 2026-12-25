@@ -1,5 +1,7 @@
 import { rideLoad, fixedNumbers } from '../engine/metrics';
 import { asPlacedThen, CLARKES_GAP, gaveOldUpperville, UPPERVILLE } from '../data/uppervilleMove';
+import { idNow, nameNow, RETIRED_RIDES } from '../library/formerly';
+import { libraryById } from '../library/workouts';
 import { BREATH_TABLE, type BreathPowerTable } from '../player/breathControl';
 import { canSendByBreath, shapedForSend } from '../library/breathSend';
 import { basisFor, defaultWhere, hasTwoVersions, onGarmin, REMEMBERED, remembering, rideOn, sendDefault, setRemembered, type SendChoice } from '../library/sendWhere';
@@ -578,6 +580,28 @@ export async function keepEasyDaysEasy(): Promise<number> {
   return n;
 }
 
+/** Still to do, today or later, and holding a Library ride that has been retired. */
+const holdsRetired = (p: PlannedWorkout, t: string): boolean => idNow(p.workoutId) !== p.workoutId && p.date >= t && p.status !== 'completed' && !p.activityId;
+
+/**
+ * 24 Dec 2026: Fort Hunt became a ride of twenty minutes. Each entry still to come that holds the old one is pointed at
+ * Reston, the same thirty minutes: the plan's and the rider's own alike, since both chose thirty easy minutes. Everything
+ * else about the entry stays, its copy on the Garmin included. The new Fort Hunt has an id of its own, so one added since
+ * is never touched. Looked for at every start and done by the device, as keepEasyDaysEasy is.
+ */
+export async function keepRetiredRides(): Promise<number> {
+  const t = today();
+  let n = 0;
+  for (const { id } of (await db.planned.where('workoutId').anyOf(Object.keys(RETIRED_RIDES)).toArray()).filter((p) => holdsRetired(p, t))) {
+    await deviceMade('planned', [id], () => db.transaction('rw', db.planned, async () => {
+      const now = await db.planned.get(id);
+      if (now && holdsRetired(now, t)) { await db.planned.update(id, { workoutId: idNow(now.workoutId) }); n++; }
+    }));
+  }
+  if (n) notify();
+  return n;
+}
+
 /**
  * Batch 6, B2.6: Part B briefly let a plan add a workout to the Library when
  * nothing there was close enough (ids "lib-gen-…"). B2 stopped that. Every
@@ -1116,7 +1140,9 @@ export const changeSig = (c: Change) => `${c.date}|${c.kind}|${c.before ?? ''}>$
 /** Suggestions the rider turned down; each is forgotten once its day has passed. */
 export async function rejectedSigs(): Promise<Set<string>> {
   const t = today();
-  return new Set((await getSetting<string[]>('replanRejected', [])).filter((s) => s.slice(0, 10) >= t));
+  // One turned down under a ride's former name is still turned down.
+  const now = (s: string) => { const [, day, before, after] = /^([^|]*\|[^|]*\|)([^>]*)>(.*)$/.exec(s) ?? []; return day == null ? s : `${day}${nameNow(before, libraryById)}>${nameNow(after, libraryById)}`; };
+  return new Set((await getSetting<string[]>('replanRejected', [])).filter((s) => s.slice(0, 10) >= t).map(now));
 }
 
 /** Turn suggestions down: they disappear and are not offered again. A different suggestion for the same day still can be. */

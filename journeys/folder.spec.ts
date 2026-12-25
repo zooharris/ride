@@ -268,7 +268,12 @@ test('on iPhone and iPad, a folder that fails its check leaves a device in step 
   // Still in step: a round writes to the folder it had, and nothing to Dropbox.
   await standInSet(page, 'standin-readonly', null);
   await page.waitForTimeout(5_000);   // longer than the round a few seconds after a change
+  await standInSet(page, 'standin-log', '[]');
   await ways.getByRole('button', { name: 'Sync now' }).click();
+  // The round itself is waited for (25 Dec 2026). "Last combined" is on the page from the round before, so it says nothing of
+  // this one, and the page was reloaded below while this one was still writing: Apple's engine then now and then never drew it.
+  await expect.poll(async () => (await standIn(page)).log, { timeout: 30_000 }).toContain('write:icloud');
+  await expect(ways.getByRole('button', { name: 'Sync now' })).toBeEnabled({ timeout: 30_000 });
   await expect(ways).not.toContainText('no longer has access to your Antogo folder');
   await expect(ways).toContainText('Last combined');
   now = await standIn(page);

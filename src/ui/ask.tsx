@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
+import { useDialog } from './useDialog';
 
 /**
  * The app's own yes-or-no question (27 Nov 2026), in place of the browser's confirm(). A web page opened from an
@@ -34,18 +35,13 @@ export function AskHost() {
   const ok = useRef<HTMLButtonElement>(null);
   useEffect(() => { show = setQ; next(); return () => { show = undefined; }; }, []);
   const answer = (yes: boolean) => { const was = open; open = null; setQ(null); was?.done(yes); next(); };
-  useEffect(() => {
-    if (!q) return;
-    ok.current?.focus();
-    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); answer(false); } };
-    addEventListener('keydown', key, true);
-    return () => removeEventListener('keydown', key, true);
-  }, [q]);
+  const box = useDialog(() => answer(false), !!q);
+  useEffect(() => { if (q) ok.current?.focus(); }, [q]);
   if (!q) return null;
   const [head, ...rest] = q.text.split(/\n\n+/);
   return (
     <div class="ask-veil" onClick={(e) => { if (e.target === e.currentTarget) answer(false); }}>
-      <div class="ask" role="alertdialog" aria-modal="true" aria-labelledby="ask-head" data-words={q.text}>
+      <div class="ask" ref={box} role="alertdialog" aria-modal="true" aria-labelledby="ask-head" data-words={q.text}>
         <h2 id="ask-head">{head}</h2>
         {rest.map((p, i) => <p key={i}>{p}</p>)}
         <div class="ask-btns">

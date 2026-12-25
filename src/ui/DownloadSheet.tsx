@@ -14,6 +14,7 @@ import type { AppData } from './store';
 import { toast } from './Toast';
 import { knownFtp } from '../engine/known';
 import { fixSig } from '../engine/corrections';
+import { useDialog } from './useDialog';
 
 /**
  * Download one workout or one finished activity, at any time (12 Nov 2026). A small sheet: the format and, for a
@@ -24,9 +25,10 @@ import { fixSig } from '../engine/corrections';
 const SEG: Record<SendBasis, string> = { power: 'Power', hr: 'Heart rate', breath: 'Breathing' };
 
 function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: preact.ComponentChildren }) {
+  const box = useDialog(onClose);
   return (
     <div class="modal-bg" onClick={onClose}>
-      <div class="modal" style="max-width:520px" role="dialog" aria-label={title} onClick={(e) => e.stopPropagation()}>
+      <div class="modal" style="max-width:520px" ref={box} role="dialog" aria-label={title} onClick={(e) => e.stopPropagation()}>
         <h2 style="margin:0 0 10px">{title}</h2>
         {children}
       </div>

@@ -4,7 +4,7 @@ import { plural } from '../../engine/plural';
 import { HEALTH_SAVE, saveSession } from '../../health';
 import { appHealth } from '../../shell';
 import { thisDevice } from '../../shell';
-import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import { brShown } from '../../engine/breathThresholds';
 import type { Profile, Workout, PlannedWorkout } from '../../engine/types';
 import { cadenceBeside, clock, workoutStats } from '../../engine/workout';
@@ -50,6 +50,7 @@ import {
   answerBreath, answerHr, carryOnWithout, clearRide, refreshRide, nudgeBreath, currentRide, endRide, lapNow, pauseRide, resumeRide, setRideEffort, setRideFreeWatts, setRideLevel, setRideMode, setRideScale, skipStep, stopTest, subscribeRide, type ActiveRide,
 } from '../rideController';
 import { ask } from '../ask';
+import { useDialog } from '../useDialog';
 
 export function useRide(): ActiveRide | undefined {
   const [, set] = useState(0);
@@ -83,6 +84,8 @@ function useRideKeys(): void {
   useEffect(() => {
     const onKey = (ev: KeyboardEvent) => {
       if ((ev.target as HTMLElement)?.closest?.('input, textarea')) return;
+      // A browser's own shortcut (Command and L, Command and +) is not one of the ride's, and a question on the screen is answered first.
+      if (ev.metaKey || ev.ctrlKey || ev.altKey || document.querySelector('.ask')) return;
       const r = currentRide();
       if (!r || r.engine.phase === 'finished') return;
       if (ev.key === ' ') { ev.preventDefault(); if (r.engine.phase === 'paused') resumeRide(); else pauseRide(); }
@@ -607,19 +610,13 @@ const MODE_WORD: Record<TrainerMode, string> = { erg: 'ERG', resistance: 'Resist
 
 function KeysHelp() {
   const [open, setOpen] = useState(false);
-  // Before it is drawn, so Esc closes it from the moment it is seen.
-  useLayoutEffect(() => {
-    if (!open) return;
-    const onKey = (ev: KeyboardEvent) => { if (ev.key === 'Escape') setOpen(false); };
-    addEventListener('keydown', onKey);
-    return () => removeEventListener('keydown', onKey);
-  }, [open]);
+  const box = useDialog(() => setOpen(false), open, 'menu');
   return (
     <div class="menu rd-keys-help">
       <button class="icon-btn" aria-label="Keyboard keys" title="Keyboard keys" aria-expanded={open} onClick={() => setOpen(!open)}><span style="font-weight:700;font-size:14px">⌨</span></button>
       {open && <>
         <div class="menu-bg" onClick={() => setOpen(false)} />
-        <div class="menu-list pl-menu rd-keys">
+        <div class="menu-list pl-menu rd-keys" ref={box}>
           <div class="menu-title">Keys</div>
           <div><kbd>Space</kbd> Pause or resume</div>
           <div><kbd>+</kbd> <kbd>−</kbd> Workout intensity, resistance level or watts</div>

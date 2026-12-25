@@ -51,6 +51,7 @@ import { isUnknown } from '../../engine/known';
 import { gateWords, StcSteps } from '../StcTest';
 import { proposes, usePracticeSetup, useStcGate } from '../stcService';
 import { easyWatts, effortWatts } from '../../player/stcTest';
+import { useDialog } from '../useDialog';
 
 /** The connected sensors, redrawn as readings arrive and once a second so a sensor that falls silent shows it. */
 export function useSensors(): { sensors: SensorState[]; now: number } {
@@ -308,6 +309,7 @@ function PreRide({ workout: given, planned, profile, sim, bt, mine, history, his
   const [phone] = useState(phoneScreen);
   const pad = usePadUpright();
   const [sheet, setSheet] = useState(false);
+  const sheetBox = useDialog(() => setSheet(false), sheet);
   if (phone || pad) {
     const all = flattenSteps(drawn.blocks);
     const ladder = ridePowerZones(shownProfile);
@@ -417,7 +419,7 @@ function PreRide({ workout: given, planned, profile, sim, bt, mine, history, his
           </div>
         </main>
         {sheet && (
-          <div class="pp-sheet" role="dialog" aria-label="The workout">
+          <div class="pp-sheet" ref={sheetBox} role="dialog" aria-label="The workout">
             <div class="pp-sheet-head"><div class="pp-title"><h1>{workout.name}</h1><p>{when}</p></div><button class="btn" onClick={() => setSheet(false)}>Close</button></div>
             <div class="pp-sheet-body">
               {prepared.by === 'ai' && <p class="faint small">The cues on this ride were written for you by your AI.</p>}
@@ -769,12 +771,7 @@ function Ready({ sensors, sources, profile, sim, bt, allSet, open, setOpen }: { 
   }, [open]);
   const done = () => setOpen(null);
   // Escape closes the list, as it does every other (24 Dec 2026).
-  useEffect(() => {
-    if (!open) return;
-    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.preventDefault(); setOpen(null); } };
-    addEventListener('keydown', key);
-    return () => removeEventListener('keydown', key);
-  }, [open]);
+  const pickBox = useDialog(done, !!open, 'menu');
   const pickOption = async (slot: Slot, id: string, connected: boolean) => {
     done();
     if (!connected && !(await connectSaved(id))) return;
@@ -839,7 +836,7 @@ function Ready({ sensors, sources, profile, sim, bt, allSet, open, setOpen }: { 
         </button>
         {isOpen && <>
           <div class="menu-bg" onClick={done} />
-          <div class="pl-pick" role="menu" style={at ? `left:${at.left}px;${at.top != null ? `top:${at.top}px` : `bottom:${at.bottom}px`};max-height:${at.maxHeight}px` : 'visibility:hidden'}>
+          <div class="pl-pick" ref={pickBox} role="menu" aria-label={`${SLOT_CAPTION[slot]} from`} style={at ? `left:${at.left}px;${at.top != null ? `top:${at.top}px` : `bottom:${at.bottom}px`};max-height:${at.maxHeight}px` : 'visibility:hidden'}>
             <div class="pl-pick-title">{SLOT_CAPTION[slot]} from</div>
             {opts.map((o) => (
               <button key={o.id} role="menuitemradio" aria-checked={o.selected} class="pl-pick-it" onClick={() => void pickOption(slot, o.id, o.connected)}>
@@ -983,6 +980,7 @@ function ScrollMore({ class: cls, children, label }: { class: string; children: 
 function Blocked({ b, alternatives = [] }: { b: { head: string; text: string; action?: [string, () => void] }; alternatives?: Workout[] }) {
   const [open, setOpen] = useState(false);
   const btn = useRef<HTMLButtonElement>(null);
+  const altBox = useDialog(() => setOpen(false), open, 'menu');
   const [at, setAt] = useState<{ left: number; top: number } | null>(null);
   useLayoutEffect(() => {
     if (!open || !btn.current) { setAt(null); return; }
@@ -1004,7 +1002,7 @@ function Blocked({ b, alternatives = [] }: { b: { head: string; text: string; ac
             <div class="pl-bl-btn"><button ref={btn} class="btn" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}>Choose a heart-rate workout <span aria-hidden="true">▾</span></button></div>
             {open && <>
               <div class="menu-bg" onClick={() => setOpen(false)} />
-              <div class="pl-pick pl-alt-menu" role="menu" style={at ? `left:${at.left}px;top:${at.top}px;max-height:${innerHeight - at.top - 8}px` : 'visibility:hidden'}>
+              <div class="pl-pick pl-alt-menu" ref={altBox} role="menu" aria-label="Heart-rate workouts" style={at ? `left:${at.left}px;top:${at.top}px;max-height:${innerHeight - at.top - 8}px` : 'visibility:hidden'}>
                 
                 {alternatives.map((a) => (
                   <a key={a.id} class="pl-alt-row pl-alt-thumbrow" href={`#/play/workout/${a.id}`}>

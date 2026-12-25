@@ -12,6 +12,7 @@ import type { ProgressCoachState } from './ProgressCoach';
 import { useWidth } from './useWidth';
 import { How } from './lab/Scope';
 import { SOURCE_CHANGED, SOURCE_MARK, sourceChangedWords } from '../engine/sourceMarks';
+import { useDialog } from './useDialog';
 
 /**
  * A Progress chart opened large (12 Nov 2026, large charts, Part A). One measure, with up to three others laid
@@ -140,15 +141,11 @@ export function LargeView({ measures: M, coachMeasures, target, pageFrom, pageTo
   const stacked = v.stacked;
 
   // Escape closes; focus moves into the view and back to what opened it.
-  const box = useRef<HTMLDivElement>(null);
+  const box = useDialog(onClose);
   useEffect(() => {
-    const opener = document.activeElement as HTMLElement | null;
     box.current?.querySelector<HTMLElement>('.lv-close')?.focus();
-    const key = (e: KeyboardEvent) => { if (e.key === 'Escape' && !(e.target as HTMLElement)?.closest?.('.lv-more-list')) { e.preventDefault(); onClose(); } };
-    document.addEventListener('keydown', key);
     document.body.classList.add('lv-open');
-    return () => { document.removeEventListener('keydown', key); document.body.classList.remove('lv-open'); opener?.focus?.(); };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    return () => document.body.classList.remove('lv-open');
   }, []);
 
   const pickRange = (rk: LargeRange) => {
@@ -290,6 +287,7 @@ function valueAt(def: MeasureDef, values: Values, d: string): number | undefined
 
 function LayOver({ M, view, over, from, to, onChange }: { M: Measures; view: MeasureDef; over: string[]; from: string; to: string; onChange: (o: string[]) => void }) {
   const [more, setMore] = useState(false);
+  const moreBox = useDialog(() => setMore(false), more, 'menu');
   const sugg = suggestionsFor(M, view.id, from, to);
   const full = over.length >= 3;
   const toggle = (id: string) => onChange(over.includes(id) ? over.filter((x) => x !== id) : full ? over : [...over, id]);
@@ -310,7 +308,7 @@ function LayOver({ M, view, over, from, to, onChange }: { M: Measures; view: Mea
       <div class="lv-more">
         <button class={`chip sm${more ? ' on' : ''}`} aria-expanded={more} onClick={() => setMore(!more)}>More…</button>
         {more && (
-          <div class="lv-more-list panel" role="dialog" aria-label="More measures to overlay" onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); setMore(false); } }}>
+          <div class="lv-more-list panel" ref={moreBox} role="dialog" aria-label="More measures to overlay">
             {MEASURE_GROUPS.map((g) => {
               const items = list.filter((d) => d.group === g);
               if (!items.length) return null;

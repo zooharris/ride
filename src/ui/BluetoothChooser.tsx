@@ -2,6 +2,7 @@ import { useEffect, useState } from 'preact/hooks';
 import { appBluetooth, appKind, thisDevice, type FoundDevice } from '../shell';
 import { chooserBus, type BluetoothProblem } from '../player/ble/chooserBus';
 import { APP_SHORT_NAME } from '../appName';
+import { useDialog } from './useDialog';
 
 /**
  * The installed app's own list for choosing a Bluetooth device (23 Nov 2026). In a browser, the browser shows this
@@ -14,12 +15,7 @@ export function BluetoothChooser() {
   // iPhone and iPad: why a search could not start, said in words with what to do.
   const [problem, setProblem] = useState<BluetoothProblem | null>(null);
   useEffect(() => { appBluetooth.watch((list) => setFound(list)); chooserBus.watchProblems(setProblem); }, []);
-  useEffect(() => {
-    if (!found) return;
-    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') pick(''); };
-    window.addEventListener('keydown', key);
-    return () => window.removeEventListener('keydown', key);
-  }, [found]);
+  const box = useDialog(() => pick(''), !!found && !problem);
   if (problem) return <BluetoothProblemSheet problem={problem} onClose={() => setProblem(null)} />;
   if (!found) return null;
   function pick(id: string) { setFound(null); void appBluetooth.choose(id); }
@@ -27,7 +23,7 @@ export function BluetoothChooser() {
   const named = (d: FoundDevice) => (d.name && !/^Unknown or Unsupported Device/i.test(d.name) ? d.name : 'A device with no name');
   return (
     <div class="bt-back" onClick={() => pick('')}>
-      <div class="bt-sheet panel" role="dialog" aria-modal="true" aria-label="Choose a device" onClick={(e) => e.stopPropagation()}>
+      <div class="bt-sheet panel" ref={box} role="dialog" aria-modal="true" aria-label="Choose a device" onClick={(e) => e.stopPropagation()}>
         <h2 style="margin:0 0 4px">Choose a device</h2>
         <p class="small muted" style="margin:0 0 12px">Devices found nearby that the box you clicked can use. Wake yours if it isn't here: pedal a few strokes, or put the sensor on.</p>
         {found.length > 0
@@ -44,6 +40,7 @@ export function BluetoothChooser() {
 
 /** Bluetooth can't be used right now (iPhone and iPad): what is wrong and how to put it right. */
 function BluetoothProblemSheet({ problem, onClose }: { problem: BluetoothProblem; onClose: () => void }) {
+  const box = useDialog(onClose);
   const ios = appKind() === 'ios';
   const [head, text] = problem === 'denied'
     ? [`${APP_SHORT_NAME} isn't allowed to use Bluetooth`, ios
@@ -54,7 +51,7 @@ function BluetoothProblemSheet({ problem, onClose }: { problem: BluetoothProblem
       : ['Bluetooth isn\'t available here', `${thisDevice().replace(/^t/, 'T')} has no Bluetooth that ${APP_SHORT_NAME} can use.`];
   return (
     <div class="bt-back" onClick={onClose}>
-      <div class="bt-sheet panel" role="dialog" aria-modal="true" aria-label={head} onClick={(e) => e.stopPropagation()}>
+      <div class="bt-sheet panel" ref={box} role="dialog" aria-modal="true" aria-label={head} onClick={(e) => e.stopPropagation()}>
         <h2 style="margin:0 0 6px">{head}</h2>
         <p class="small" style="margin:0 0 4px">{text}</p>
         <div class="row" style="margin-top:14px;justify-content:flex-end"><button class="btn primary" onClick={onClose}>OK</button></div>

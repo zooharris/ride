@@ -352,6 +352,8 @@ p { margin: 0; }
 .chart svg { display: block; width: 100%; height: auto; }
 
 /* modal */
+/* A dialog takes focus itself as it opens, so that a screen reader reads it; the mark is for what is inside it. */
+[role="dialog"][tabindex="-1"]:focus, [role="alertdialog"][tabindex="-1"]:focus { outline: none; }
 .modal-bg { position: fixed; inset: 0; background: rgba(0,0,0,.55); z-index: 20; display: flex; align-items: flex-end; justify-content: center; }
 .modal { background: var(--bg-2); border-top: 1px solid var(--line); border-radius: 16px 16px 0 0; width: 100%; max-width: 720px; max-height: 86dvh; overflow: auto; padding: 18px 16px calc(18px + var(--safe-b)); }
 @media (min-width: 700px) { .modal-bg { align-items: center; } .modal { border-radius: 14px; border: 1px solid var(--line); } }

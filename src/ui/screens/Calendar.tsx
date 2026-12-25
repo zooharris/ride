@@ -30,6 +30,7 @@ import { Icon } from '../icons';
 import { getSetting, setSetting } from '../../data/db';
 import { ActivityPicture } from '../Thumbs';
 import { WeekNote } from '../MonthGrid';
+import { useDialog } from '../useDialog';
 
 /** The name in a month cell: the part before any colon ("Mobility"), whole, on as many lines as it takes (24 Dec 2026: "Bluemont Junc…" had room under it). The full name is the cell's title. */
 const shortName = (name: string): string => name.split(':')[0].trim();
@@ -72,6 +73,7 @@ export function Calendar({ data, params }: { data: AppData; params?: URLSearchPa
   const [changing, setChanging] = useState<PlannedWorkout | null>(null);
   // A month cell with more than one session to change: choose which first.
   const [choosing, setChoosing] = useState<string | null>(null);
+  const chooseBox = useDialog(() => setChoosing(null), !!choosing);
   // Recovery weeks of every plan, to shade them on the month view.
   const [recoveryWeeks, setRecoveryWeeks] = useState<Set<string>>(new Set());
   // The plans' outdoor weekdays, for the version each two-version ride goes in when sent (10 Nov 2026 evening).
@@ -220,7 +222,7 @@ export function Calendar({ data, params }: { data: AppData; params?: URLSearchPa
 
       {choosing && (
         <div class="modal-bg" onClick={() => setChoosing(null)}>
-          <div class="modal" onClick={(e) => e.stopPropagation()} style="max-width:480px" role="dialog" aria-label={`Sessions on ${fmtDate(choosing)}`}>
+          <div class="modal" onClick={(e) => e.stopPropagation()} style="max-width:480px" ref={chooseBox} role="dialog" aria-label={`Sessions on ${fmtDate(choosing)}`}>
             <div class="row between" style="margin-bottom:12px"><h2>{fmtDate(choosing)}</h2><button class="btn sm quiet" onClick={() => setChoosing(null)}>Cancel</button></div>
             <p class="muted small" style="margin:0 0 10px">Which session do you want to move, replace or remove?</p>
             <div class="stack">

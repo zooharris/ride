@@ -19,6 +19,7 @@ import { useMine } from './favorites';
 import { replaceList } from './stcService';
 import { isProposed, PLAN_STC_MOST } from '../engine/stcRule';
 import { packWords } from '../engine/units';
+import { useDialog } from './useDialog';
 
 /**
  * Move a session to another day and say so. If the day already has a session of
@@ -69,6 +70,7 @@ export function ChangeSheet({ data, planned, onClose, onDone, startWith }: {
   const [busy, setBusy] = useState(false);
   const w = findWorkout(data.mine, planned.workoutId);
   const basis = data.profile?.basis ?? 'power';
+  const box = useDialog(onClose, mode === 'menu');
 
   async function move(to: string) {
     if (busy || !to || to === planned.date) return;
@@ -93,7 +95,7 @@ export function ChangeSheet({ data, planned, onClose, onDone, startWith }: {
 
   return (
     <div class="modal-bg" onClick={onClose}>
-      <div class="modal" onClick={(e) => e.stopPropagation()} style="max-width:480px" role="dialog" aria-label={`Change ${w?.name ?? 'this session'}`}>
+      <div class="modal" onClick={(e) => e.stopPropagation()} style="max-width:480px" ref={box} role="dialog" aria-label={`Change ${w?.name ?? 'this session'}`}>
         <div class="row between" style="margin-bottom:6px"><h2>{w?.name ?? 'This session'}</h2><button class="btn sm quiet" onClick={onClose}>Cancel</button></div>
         <p class="muted small" style="margin:0 0 14px">{fmtDate(planned.date)}{planned.planId ? ' · from your plan' : ''}{planned.status === 'sent' ? ' · sent' : ''}{planned.status === 'missed' ? ' · missed' : ''}</p>
         <div class="stack">
@@ -122,6 +124,7 @@ export function ChangeSheet({ data, planned, onClose, onDone, startWith }: {
 
 /** Choose a workout of any kind from the library and My Workouts. */
 export function WorkoutPicker({ data, title, onPick, onClose, onBack, startKind, replacing }: { data: AppData; title: string; onPick: (w: Workout) => void; onClose: () => void; onBack?: () => void; startKind?: 'ride' | 'strength' | 'mobility' | 'walk' | 'run'; /** In place of a session on the calendar: the list then proposes only what replaceList allows. */ replacing?: PlannedWorkout }) {
+  const box = useDialog(onClose);
   const [kind, setKind] = useState<'ride' | 'strength' | 'mobility' | 'walk' | 'run'>(startKind ?? 'ride');
   const kinds = ['ride', 'strength', 'mobility', 'walk', 'run'] as const;
   // The Library's filters, so a shorter ride is a length filter away (Batch 10 C). Kept while the sheet is open.
@@ -135,7 +138,7 @@ export function WorkoutPicker({ data, title, onPick, onClose, onBack, startKind,
   const list = applyFilters(roadOnly ? offered.filter((w) => w.source === 'mine' || !forTrainerOnly(w)) : offered, f, kind, mine, data.profile);
   return (
     <div class="modal-bg" onClick={onClose}>
-      <div class="modal" onClick={(e) => e.stopPropagation()} role="dialog" aria-label={title}>
+      <div class="modal" onClick={(e) => e.stopPropagation()} ref={box} role="dialog" aria-label={title}>
         <div class="row between" style="margin-bottom:12px">
           <div class="row" style="gap:4px;min-width:0">{onBack && <button class="btn sm quiet" style="margin-left:-8px" onClick={onBack} aria-label="Back">‹</button>}<h2>{title}</h2></div>
           <button class="btn sm quiet" onClick={onClose}>Cancel</button>

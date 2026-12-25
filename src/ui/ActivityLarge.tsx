@@ -13,6 +13,7 @@ import { clock } from '../engine/workout';
 import { coachConfig } from './coachConfig';
 import { askPart, lastPartAnswer, partAllowed, type PartAnswer } from './partCoach';
 import type { Profile } from '../engine/types';
+import { useDialog } from './useDialog';
 
 /**
  * One chart of a recording opened large (13 Nov 2026), on the pattern of the large Progress charts: the measure
@@ -119,15 +120,11 @@ export function ActivityLarge({ name, samples: rawSamples, panels, open, xOf, fm
   const showZones = !!zoneSet?.length && show.zones;
   const zoneColour = (n: number) => (view.key === 've' ? breathZoneVar(n) : ZONE_VAR[Math.min(6, n - 1)]);
 
-  const box = useRef<HTMLDivElement>(null);
+  const box = useDialog(onClose);
   useEffect(() => {
-    const opener = document.activeElement as HTMLElement | null;
     box.current?.querySelector<HTMLElement>('.lv-close')?.focus();
-    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.preventDefault(); onClose(); } };
-    document.addEventListener('keydown', key);
     document.body.classList.add('lv-open');
-    return () => { document.removeEventListener('keydown', key); document.body.classList.remove('lv-open'); opener?.focus?.(); };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    return () => document.body.classList.remove('lv-open');
   }, []);
 
   const [wrap, wrapW] = useWidth<HTMLDivElement>(900);

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import type { Equipment, Exercise } from '../engine/types';
 import { picturesFor } from '../art/pictures';
 import { ExThumb } from './ExercisePictures';
+import { useDialog } from './useDialog';
 
 /**
  * Adding exercises and stretches to a session (13 Nov 2026): chips that add with a
@@ -48,17 +49,13 @@ export function equipmentText(eq: Equipment[] | undefined): string {
 export function ExerciseSheet({ ex, count = 0, addLabel, onAdd, onClose }: { ex: Exercise; count?: number; addLabel?: string; onAdd?: () => void; onClose: () => void }) {
   const p = picturesFor(ex.name);
   const closeRef = useRef<HTMLButtonElement>(null);
-  useEffect(() => {
-    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); onClose(); } };
-    window.addEventListener('keydown', key, true);
-    closeRef.current?.focus();
-    return () => window.removeEventListener('keydown', key, true);
-  }, [onClose]);
+  const box = useDialog(onClose);
+  useEffect(() => { closeRef.current?.focus(); }, []);
   const usual = usualText(ex);
   const eq = equipmentText(ex.equipment);
   return (
     <div class="modal-bg" onClick={(e) => { e.stopPropagation(); onClose(); }}>
-      <div class="modal ex-sheet" onClick={(e) => e.stopPropagation()} style="max-width:560px" role="dialog" aria-modal="true" aria-label={ex.name}>
+      <div class="modal ex-sheet" onClick={(e) => e.stopPropagation()} style="max-width:560px" ref={box} role="dialog" aria-modal="true" aria-label={ex.name}>
         <div class="row between" style="margin-bottom:12px;gap:12px;align-items:flex-start"><h2 style="margin:0">{ex.name}</h2><button ref={closeRef} class="btn sm quiet" onClick={onClose}>Close</button></div>
         {p.a && (
           <div class={p.b ? 'ex-big two' : 'ex-big'}>

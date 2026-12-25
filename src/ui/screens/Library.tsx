@@ -29,6 +29,7 @@ import { STC_MINUTES, UNTIL } from '../StcTest';
 import { oneLoadName } from '../activityNumbers';
 import { metricNames, midSentence } from '../../engine/metrics';
 import { readQuery, useUrlSync } from '../router';
+import { useDialog } from '../useDialog';
 
 type Tab = 'ride' | 'strength' | 'mobility' | 'walk' | 'run';
 const TABS: Array<[Tab, string]> = [['ride', 'Rides'], ['strength', 'Strength'], ['mobility', 'Mobility'], ['walk', 'Walks'], ['run', 'Runs']];
@@ -97,6 +98,7 @@ function Card({ w, basis, profile, onPick, f, have }: { w: Workout; basis: 'powe
   const hi = (k: Filters['sort']) => (sortIn(f, 'ride') === k ? ' sorted-by' : '');
   const t = tagsOf(w);
   const [menu, setMenu] = useState(false);
+  const menuBox = useDialog(() => setMenu(false), menu, 'menu');
   const add = async (date: string, day: string) => {
     setMenu(false);
     const r = await scheduleWorkout(w, date, basis);
@@ -119,7 +121,7 @@ function Card({ w, basis, profile, onPick, f, have }: { w: Workout; basis: 'powe
           <button class="btn sm" aria-haspopup="menu" aria-expanded={menu} onClick={() => setMenu(!menu)}>Schedule <span aria-hidden="true">▾</span></button>
           {menu && <>
             <div class="menu-bg" onClick={() => setMenu(false)} />
-            <div class="menu-list" role="menu">
+            <div class="menu-list" ref={menuBox} role="menu" aria-label={`Schedule ${w.name}`}>
               <button role="menuitem" onClick={() => void add(today(), "today's")}>Today</button>
               <button role="menuitem" onClick={() => void add(addDays(today(), 1), "tomorrow's")}>Tomorrow</button>
               <button role="menuitem" onClick={() => { setMenu(false); onPick(); }}>Pick a date…</button>
@@ -155,9 +157,10 @@ function SessionCard({ w, onAdd, profile, f, have }: { w: Workout; onAdd: () => 
 export function AddToDate({ w, basis, onClose }: { w: Workout; basis: 'power' | 'hr'; onClose: () => void }) {
   const [date, setDate] = useState(today());
   const [done, setDone] = useState(false);
+  const box = useDialog(onClose);
   return (
     <div class="modal-bg" onClick={onClose}>
-      <div class="modal" onClick={(e) => e.stopPropagation()} style="max-width:460px">
+      <div class="modal" onClick={(e) => e.stopPropagation()} style="max-width:460px" ref={box} role="dialog" aria-label={`Add ${w.name} to a date`}>
         <div class="row between" style="margin-bottom:12px"><h2>Add to a date</h2><button class="btn sm quiet" onClick={onClose}>Close</button></div>
         <p class="small" style="margin:0 0 12px"><b>{w.name}</b> <span class="muted">· {KIND_LABEL[w.kind]}{w.minutes ? ` · ${w.minutes} min` : ''}</span></p>
         {done ? (

@@ -17,6 +17,7 @@ import { DevicesQuestion } from './ui/DevicesQuestion';
 import { UpdateSheets } from './ui/Metrics';
 import { watchSides } from './safeSides';
 import { AskHost } from './ui/ask';
+import { nameFields } from './ui/fieldNames';
 import { startGarmin } from './sync/garminAuto';
 
 // New versions are checked for on every launch, every 15 minutes while open, and whenever the app
@@ -60,3 +61,4 @@ setAppKind(appKind, appDevice);
 // The day's read is worked out before each round through the folder, so the bike computer can read it (5 Dec 2026).
 setBeforeRound(refreshDayReads);
 render(<><App />{appBluetooth.can() && <BluetoothChooser />}<DevicesQuestion /><UpdateSheets /><AskHost /></>, document.getElementById('app')!);
+nameFields();

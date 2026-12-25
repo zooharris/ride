@@ -6,7 +6,7 @@ import { Fragment } from 'preact';
 import type { AppData } from '../store';
 import { alreadyText, findWorkout, getCurrentEquipment, notify, scheduleWorkout } from '../store';
 import type { Equipment, Exercise, SessionKind, Workout } from '../../engine/types';
-import { EXERCISES, lightLoad, type Pattern } from '../../library/strength';
+import { EXERCISES, isHold, lightLoad, type Pattern } from '../../library/strength';
 import { MOBILITY, type Target } from '../../library/mobility';
 import { db } from '../../data/db';
 import { newId } from '../../engine/workout';
@@ -99,7 +99,7 @@ export function SessionBuilder({ data, kind, id, copyId }: { data: AppData; kind
 
   // What can be added, in the chips' order: strength by movement for the equipment chosen, stretches by target.
   const addItems: AddItem[] = kind === 'strength'
-    ? pool.map((e) => ({ name: e.name, group: PATTERN_LABEL[e.pattern], make: () => ({ name: e.name, sets: 3, reps: /carry/i.test(e.name) ? undefined : `${e.reps ?? '8–10'}${e.unilateral ? ' per side' : ''}`, holdSeconds: /carry/i.test(e.name) ? 40 : undefined, load: e.loadable ? 'Leave 2 reps in reserve' : lightLoad(e), cue: e.cue, why: e.why, equipment: e.equipment }) }))
+    ? pool.map((e) => ({ name: e.name, group: PATTERN_LABEL[e.pattern], make: () => ({ name: e.name, sets: 3, reps: isHold(e) ? undefined : `${e.reps ?? '8–10'}${e.unilateral ? ' per side' : ''}`, holdSeconds: isHold(e) ? Math.min(40, e.holdUpTo ?? 40) : undefined, load: e.loadable ? 'Leave 2 reps in reserve' : lightLoad(e), cue: e.cue, why: e.why, equipment: e.equipment }) }))
     : kind === 'mobility'
       ? MOBILITY.map((m) => ({ name: m.name, group: TARGET_LABEL[m.target], make: () => ({ name: m.name, holdSeconds: m.holdSeconds, reps: m.perSide ? 'each side' : undefined, cue: m.cue, why: m.why, equipment: m.equipment }) }))
       : [];

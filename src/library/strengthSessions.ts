@@ -1,5 +1,5 @@
 import type { Equipment, Exercise, StrengthDose, StrengthFocus, StrengthQuality, Workout } from '../engine/types';
-import { EXERCISES, firstFirst, lightLoad, type ExerciseDef } from './strength';
+import { EXERCISES, firstFirst, isHold, lightLoad, type ExerciseDef } from './strength';
 import { STRENGTH_D1 } from './strengthD1';
 import { STRENGTH_D2 } from './strengthD2';
 import { STRENGTH_R1 } from './strengthR1';
@@ -137,7 +137,7 @@ const DOSE: Record<StrengthQuality, Record<StrengthDose, Scheme>> = {
     foundation: { sets: 3, trunkSets: 2, reps: '10–12', load: 'Moderate: leave 2–3 reps in reserve; learn the movement first', hold: 30 },
     build:      { sets: 4, trunkSets: 3, reps: '6–8', load: 'Heavier: leave 1–2 reps in reserve on the last set', hold: 40 },
     maintain:   { sets: 2, trunkSets: 2, reps: '8', load: 'Build weights, fewer sets: keeps what was built', hold: 40 },
-    light:      { sets: 2, trunkSets: 2, reps: '10', load: 'Light and quick; maintenance, not a stimulus', hold: 30 },
+    light:      { sets: 2, trunkSets: 2, reps: '10', load: 'Light and quick; enough to keep the movements familiar', hold: 30 },
   },
   power: {
     foundation: { sets: 3, trunkSets: 2, reps: '8', load: 'Moderate weight, up fast, down under control', hold: 30 },
@@ -164,7 +164,6 @@ const DOSE_MINUTES: Record<StrengthDose, number> = { foundation: 40, build: 45, 
 const DOSE_EFFORT: Record<StrengthDose, number> = { foundation: 6, build: 7, maintain: 5, light: 4 };
 export const DOSE_WORDS: Record<StrengthDose, string> = { foundation: 'Foundation', build: 'Build', maintain: 'Maintain', light: 'Light' };
 
-const isHold = (d: ExerciseDef) => /plank|dead bug|bird dog|pallof|wall sit|hollow|carry/i.test(d.name);
 const accessory = (d: ExerciseDef) => d.pattern === 'trunk' || d.pattern === 'hip' || d.pattern === 'rotate' || d.pattern === 'carry' || d.pattern === 'arms';
 
 /** "Build: 4 × 6–8": the level and the main sets, for the card and the calendar. */
@@ -177,6 +176,9 @@ export function doseMinutes(def: Pick<StrengthSessionDef, 'ids'>, dose: Strength
   return Math.round(DOSE_MINUTES[dose] * Math.max(4, def.ids.length) / 6);
 }
 
+/** Done slowly whatever the session is for: their own instructions say so (24 Dec 2026; a power session told the rider to do both fast). */
+const NEVER_FAST = new Set(['kb-get-up', 'kb-halo']);
+
 const def = (id: string) => EXERCISES.find((e) => e.id === id)!;
 
 /** The session as a Library workout at a level: its exercises with sets, reps and load, its length and load estimate. */
@@ -185,11 +187,11 @@ export function strengthWorkout(d: StrengthSessionDef, dose: StrengthDose, estim
   const exercises: Exercise[] = d.ids.map((id) => {
     const e = def(id);
     const hold = isHold(e);
-    const fast = d.fast?.includes(id) || (d.quality === 'power' && (e.first || e.qualities[0] === 'power'));
+    const fast = !NEVER_FAST.has(id) && (d.fast?.includes(id) || (d.quality === 'power' && (e.first || e.qualities[0] === 'power')));
     const reps = hold ? undefined : `${e.reps ?? s.reps}${e.unilateral ? ' per side' : ''}${fast ? ', fast' : ''}`;
     return {
-      name: e.name, sets: accessory(e) ? s.trunkSets : s.sets, reps, holdSeconds: hold ? s.hold : undefined,
-      load: e.loadable ? s.load : lightLoad(e), cue: e.cue, why: e.why, equipment: e.equipment,
+      name: e.name, sets: accessory(e) ? s.trunkSets : s.sets, reps, holdSeconds: hold ? Math.min(s.hold, e.holdUpTo ?? s.hold) : undefined,
+      load: e.loadable ? s.load : lightLoad(e, fast), cue: e.cue, why: e.why, equipment: e.equipment,
     };
   });
   const minutes = doseMinutes(d, dose);

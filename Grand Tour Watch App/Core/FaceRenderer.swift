@@ -114,13 +114,15 @@ struct FaceRenderer {
             cell(pen, item(.left, now), 54, 114.2, 128.5, 42)
             if slots.contains(.right) { cell(pen, item(.right, now), 146, 114.2, 128.5, 42) }
             if face == .christmas {
-                // The countdown dial keeps a cream floor in every color, so its lettering is always dark.
-                var small = self
-                small.inset = !dimmed
+                // The countdown dial is a quiet sunken floor in the dial's own color, lettered like the rest of the face.
                 let days = Holiday.daysToChristmas(now, calendar)
-                small.say(pen, days == 0 ? "MERRY" : days == 1 ? "DAY TO" : "DAYS TO", 100, 163.6, 6, room: 34)
-                small.say(pen, days == 0 ? "25" : String(days), 100, 181, days > 99 ? 15 : 19, .bold, room: 38)
-                small.say(pen, "CHRISTMAS", 100, 189.8, 5.4, room: 34)
+                if days == 0 {
+                    say(pen, "MERRY", 100, 171, 8.4, .bold, room: 40)
+                    say(pen, "CHRISTMAS", 100, 180.4, 5.6, room: 40)
+                } else {
+                    say(pen, String(days), 100, 176.4, 20, .bold, room: 36)
+                    say(pen, days == 1 ? "DAY" : "DAYS", 100, 185.6, 5.8, room: 26)
+                }
             } else {
                 // The year, one numeral to a panel.
                 let year = String(calendar.component(.year, from: now))

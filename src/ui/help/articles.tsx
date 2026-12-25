@@ -15,6 +15,7 @@ import { Shot, type ShotName } from './Shot';
 import { NewsList, WHATS_NEW } from './whatsNew';
 import { metricNames } from '../../engine/metrics';
 import { INTERVALS_IS, INTERVALS_STANDING } from '../intervalsWords';
+import { garminKeyWords, keyWords } from '../dataWords';
 
 /**
  * Help's articles (26 Nov 2026). Help is a set of short pages, one task or one screen each, grouped into a few
@@ -200,7 +201,7 @@ export const ARTICLES: Article[] = [
           <Step title="Find your athlete ID and API key">Both are in Intervals.icu's Settings, in the Developer section near the bottom. The athlete ID identifies your account and starts with the letter i. The API key is a long code that lets {APP_SHORT_NAME} read and write there for you.</Step>
           <Step title={`Enter them in ${APP_SHORT_NAME}`} shot="settings-intervals" alt="Settings, Connections">On a new installation, choose Intervals.icu on the first screen. Otherwise, open Settings, Connections, Intervals.icu. Enter the ID and the key, and then press Connect.</Step>
         </Steps>
-        <Note>The key is kept on {thisDevice()} and is sent only to Intervals.icu.</Note>
+        <Note>{keyWords('Intervals.icu')}</Note>
       </>
     ),
   },
@@ -598,7 +599,7 @@ export const ARTICLES: Article[] = [
           <Step title="Press Back up everything" shot="restore" alt="Back up everything, and Restore">Save the file anywhere you like, such as iCloud Drive, OneDrive, Google Drive, Dropbox or the device itself.</Step>
           <Step title="To restore, press Restore from a backup">Before anything changes, the app shows when the backup was made, how old it is and what it holds.</Step>
         </Steps>
-        <Note kind="warn" title="The file contains your keys">Anyone who has the file can read the keys for the services you connected. Keep it somewhere as safe as the place you keep your passwords.</Note>
+        <Note kind="warn" title="The file contains your keys">The file is not encrypted, and anyone who has it can read the keys for the services you connected. Keep it somewhere as safe as the place you keep your passwords, or press <b>Back up without keys</b> in place of Back up everything. After you restore a backup without keys on a new device, you enter them again.</Note>
         <p>What a restore does depends on whether the device shares its data with your other devices:</p>
         <Flow label="What restoring a backup does" steps={[
           { kind: 'ask', title: 'Is this device kept in step with your others?', paths: [
@@ -668,8 +669,8 @@ export const ARTICLES: Article[] = [
           <Step title="Paste the key and save">{inApp() ? 'The page also has a test that uses the key to ask Garmin for an answer.' : 'A browser can keep the key for you to copy again, but only the apps can use it to fetch your data.'}</Step>
         </Steps>
         <Note title="Where the key is kept">{inApp()
-          ? <>The key is kept in {thisDevice()}'s own password store. The app never puts it in a backup or in your Antogo folder, and sends it only to Garmin. You need to enter it once on each device.</>
-          : <>In a browser, the key is kept with the app's data, and <b>Back up everything</b> includes it, so keep the backup file as safe as a password. The apps for the Mac, iPhone and iPad keep the key in the device's own password store, and never put it in a backup. The key is never in your Antogo folder.</>}</Note>
+          ? <>{garminKeyWords(thisDevice())} You need to enter it once on each device.</>
+          : <>{keyWords('Garmin')} The apps for the Mac, iPhone and iPad keep the key in the device's own password store, and never put it in a backup.</>}</Note>
       </>
     ),
   },

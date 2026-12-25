@@ -6,6 +6,7 @@ import { coachKey, FAILURES_SETTING, KEY_SETTING, MODEL_SETTING, PROVIDER_SETTIN
 import { fmtDate } from '../derived';
 import { HEALTH_READ } from '../../health';
 import { ask } from '../ask';
+import { keyWords } from '../dataWords';
 import { PageHead } from '../PageHead';
 import { notify } from '../store';
 import { toast } from '../Toast';
@@ -76,7 +77,7 @@ export function CoachPage() {
       <p class="cx-lead">Optional. Add a key from the AI provider you choose, and a coach reads your training and advises you. Without a key, everything else in Antogo works in full. {savedKey ? <Pill kind="on">Key saved</Pill> : <Pill>No key</Pill>}</p>
       <div class="cx-two">
         <Card title="What the coach does"><Ticks items={['Its view of each day, on Today, and answers to your questions', 'If you turn it on, it judges your plan and suggests changes, saying why', 'Nothing changes on your plan until you accept it']} /></Card>
-        <Card title="How it works"><Ticks items={['Your device sends your training straight to the provider, under your own account. Antogo, the company, never receives it.', 'The key stays on this device; each of your devices needs its own to ask.', 'It costs a few cents a day with the provider.']} /></Card>
+        <Card title="How it works"><Ticks items={['Your device sends your training straight to the provider, under your own account. Antogo, the company, never receives it.', `${keyWords('the provider')} Each of your devices needs a key of its own to ask.`, 'It costs a few cents a day with the provider.']} /></Card>
       </div>
       <section class="cx-card">
         <h2>Provider and key</h2>

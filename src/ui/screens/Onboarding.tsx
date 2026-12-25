@@ -12,8 +12,9 @@ import { COPYRIGHT, TAGLINE } from '../../appName';
 import { settleNumbers, numberDiffs } from '../../sync/serviceNumbers';
 import { applyAthleteNumbers, fetchRides, testConnection, type AthleteNumbers, type IntervalsCredentials } from '../../sync/intervals';
 import { syncAll } from '../../sync/syncService';
-import { backupSummaryOf, fetchAutoBackup, restoreBackup, restoreBackupFile } from '../../data/backup';
+import { backupSummaryOf, enterAgainWords, fetchAutoBackup, restoreBackup, restoreBackupFile } from '../../data/backup';
 import { INTERVALS_STANDING } from '../intervalsWords';
+import { keyWords } from '../dataWords';
 import { DEVICE_CHOICE, DEVICES_ASK } from '../../data/devicesync';
 import { backupMade } from '../../data/restoreWords';
 import { deviceWords } from '../../data/deviceWords';
@@ -184,7 +185,8 @@ export function Onboarding() {
       setWorking(null);
       if (!await ask(`${backupMade(sum.exportedAt)}\n\nIt holds ${sum.words}.\n\nRestore it? Everything in it is brought onto ${thisDevice()} as it was then, and ${APP_SHORT_NAME} opens with it.\n\nYour other devices are not changed. If ${APP_SHORT_NAME} finds its saved copy from them, it asks what to do, and if you keep this device in step, the newer version of each thing is kept.`)) { input.value = ''; return; }
       setWorking('Restoring. With a long history this can take a minute or two. Keep this page open.');
-      await restoreBackupFile(f, 'device');
+      const again = enterAgainWords(await restoreBackupFile(f, 'device'));
+      if (again) { setWorking(null); await ask(again, { ok: 'Continue', cancel: 'Close' }); }
       // If a saved copy from the rider's other devices turns up, the choice is asked at once.
       if (!(await getSetting<string | null>(DEVICE_CHOICE, null))) await setSetting(DEVICES_ASK, true);
       notify();
@@ -341,7 +343,7 @@ export function Onboarding() {
               <li>Go to <b>intervals.icu</b> and sign up (free).</li>
               <li>In Intervals.icu, open <b>Settings</b> and connect the maker of your bike computer or watch (Garmin, Wahoo, Coros, Suunto and others), letting it import your activities and wellness (sleep, HRV, resting heart rate). Then tick <b>Upload planned workouts</b> for it on the same page: that is how sessions from this app reach your device. If you use an Oura ring or Strava, connect them there too.</li>
               <li>Give it a little while to pull your history. If you know your FTP and threshold heart rate, you can set them in its cycling sport settings; if you don't, this app finds them with a test.</li>
-              <li>Still in Settings, scroll to <b>Developer</b>. Copy your <b>athlete ID</b> (it starts with i) and press the button to make an <b>API key</b>. Paste both here. The key stays on this device; the app sends it only to Intervals.icu.</li>
+              <li>Still in Settings, scroll to <b>Developer</b>. Copy your <b>athlete ID</b> (it starts with i) and press the button to make an <b>API key</b>. Paste both here. </li>
             </ol>
           </details>
           {err && <div class="msg err" style="margin-bottom:12px">{err}</div>}
@@ -349,6 +351,7 @@ export function Onboarding() {
             <div class="field"><label for="ob-aid">Athlete ID</label><input id="ob-aid" placeholder="i123456" value={creds.athleteId} onInput={(e) => setCreds({ ...creds, athleteId: (e.target as HTMLInputElement).value })} autofocus /></div>
             <div class="field"><label for="ob-key">API key</label><input id="ob-key" type="password" autocomplete="off" value={creds.apiKey} onInput={(e) => setCreds({ ...creds, apiKey: (e.target as HTMLInputElement).value })} /></div>
           </div>
+          <p class="faint small" style="margin:10px 0 0">{keyWords('Intervals.icu')}</p>
           <button class="btn primary block" style="margin-top:22px" onClick={connect} disabled={busy || !creds.athleteId || !creds.apiKey}>{busy ? 'Connecting…' : 'Connect'}</button>
           <button class="btn quiet block" style="margin-top:8px" onClick={() => { setErr(null); setStep('welcome'); }}>Back</button>
         </div>

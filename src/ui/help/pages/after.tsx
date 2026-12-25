@@ -885,7 +885,7 @@ export const AFTER_PAGES: Article[] = [
           ['Run the check', 'You see what the key can read. Copy the results gives you a summary without the key.'],
         ]} />
         <p>An activity that is already here is not added again, but it gains its original file. When a daily reading also arrives another way, Garmin’s own copy is used unless you choose otherwise in Settings, Connections, Sources. Garmin may update its own figures from the last week, because steps, for example, grow through the day. An activity brought in this way says “From Garmin” among its numbers. If Garmin refuses the key, the page says so.</p>
-        <Note title="Where the key is kept">The apps keep it in your device’s own password store, and in no backup. A browser keeps it in the app’s data, and Back up everything includes it there. It goes only to Garmin.</Note>
+        <Note title="Where the key is kept">The apps keep it in your device’s own password store, and in no backup. A browser keeps it with the app’s data and does not encrypt it, and a backup file made there with Back up everything contains it in plain text. It goes only to Garmin.</Note>
       </>
     ),
   }),
@@ -1067,7 +1067,7 @@ export const AFTER_PAGES: Article[] = [
         <Sec>Looking inside a backup</Sec>
         <p>A backup is a .zip file. If you open it, each activity’s original file is inside, exactly as it was recorded. Your recordings are therefore never locked inside {APP_SHORT_NAME}, even in a backup.</p>
         <p>Backups made in earlier versions were a single .json file. They still restore.</p>
-        <Note kind="warn" title="A backup can hold your keys">The file includes the keys for services you have connected, so keep it where you keep passwords. An export never contains a key.</Note>
+        <Note kind="warn" title="A backup can hold your keys">A file made with <b>Back up everything</b> includes the keys for the services you have connected, in plain text, so keep it where you keep passwords. One made with <b>Back up without keys</b> does not. An export never contains a key.</Note>
       </>
     ),
   }),

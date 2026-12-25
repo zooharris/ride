@@ -4,6 +4,7 @@ import { family, fixedNumbers, metricNames, midSentence } from '../../../engine/
 import { inApp } from '../../../shell';
 import type { Article } from '../articles';
 import { Note, Sec, Step, Steps, Table } from '../parts';
+import { keyWords } from '../../dataWords';
 
 /**
  * The pages of "Connect Intervals.icu", "Your first week", "Ride a workout outdoors", "Send a session to your device",
@@ -50,7 +51,7 @@ const SETUP_PAGES: Article[] = [
         <Steps>
           <Step title="Copy the ID and the key">At intervals.icu, open Settings and scroll to the Developer section. Your athlete ID is shown there and starts with the letter i. A button makes the API key.</Step>
           <Step title={`Open the connection in ${APP_SHORT_NAME}`}>On a new installation, choose <b>Intervals.icu</b> on the first screen. On one already set up, open Settings, Connections, Intervals.icu.</Step>
-          <Step title="Paste both and press Connect">The key stays on this device and is sent only to Intervals.icu.</Step>
+          <Step title="Paste both and press Connect">{keyWords('Intervals.icu')}</Step>
         </Steps>
         <Sec>Check your numbers</Sec>
         <p>On a new installation, the next screen shows the numbers that Intervals.icu holds: your FTP, threshold heart rate, maximum heart rate and weight. Correct any that are out of date. For a number you do not know, press <b>I don’t know</b>. The same screen asks for your name, what you ride with, your hours a week, and whether you want miles or kilometers. Then press <b>Start and pull my rides</b>.</p>
@@ -681,7 +682,7 @@ const SETTINGS_PAGES: Article[] = [
         <p class="h-lead"><b>Back up everything</b> saves all that is yours in {APP_SHORT_NAME} in one file. The two restore buttons bring it back in different ways.</p>
         <Sec>What the file holds</Sec>
         <p>It holds your plans, calendar, workouts, settings, favorites, day notes, effort ratings and conversations with the coach. It also holds the ride player’s preferences, recordings still on this device, and what {APP_SHORT_NAME} has learned about you, such as the watts that hold each heart-rate or breathing zone. Every activity, its original file, and every day of readings on the device are included.</p>
-        <Note kind="warn" title="Keep the file safe">It contains your API keys, so store it where you keep passwords. {inApp() ? 'Your Garmin key is not in it. The app keeps that key in the device’s own password store.' : 'In a browser, that includes your Garmin key if you saved one. A backup made in the Mac, iPhone or iPad app never contains the Garmin key, because those apps keep it in the device’s own password store.'}</Note>
+        <Note kind="warn" title="Keep the file safe">It contains your API keys in plain text, so store it where you keep passwords. <b>Back up without keys</b> makes the same file without them; after you restore it on a new device, you enter your keys again in Settings, Connections. {inApp() ? 'Your Garmin key is not in it. The app keeps that key in the device’s own password store.' : 'In a browser, that includes your Garmin key if you saved one. A backup made in the Mac, iPhone or iPad app never contains the Garmin key, because those apps keep it in the device’s own password store.'}</Note>
         <Sec>What each button does</Sec>
         <Table head={['Button', 'What it does']} rows={[
           ['Restore from a backup, on a device that stands alone', 'The backup replaces what is on the device. No other device changes.'],

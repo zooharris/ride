@@ -18,7 +18,7 @@ import { ThresholdSummary } from '../ThresholdStatus';
 import { startChangeOver } from '../../sync/syncService';
 import { askToKeep, keepSafeState, type KeepSafe } from '../../data/keepSafe';
 import { importBatches, mergeFileCopies, undoImport, watchImport, type ImportBatch } from '../../import/importer';
-import { backupSummaryOf, downloadBackup, keptWords, restoreBackupFile, type RestoreMode } from '../../data/backup';
+import { backupSummaryOf, downloadBackup, enterAgainWords, keptWords, restoreBackupFile, type RestoreMode } from '../../data/backup';
 import { ADDED_WORDS, backupMade } from '../../data/restoreWords';
 import { deviceStanding, deviceVia, type DeviceVia } from '../../data/devicesync';
 import { folderState, type FolderState } from '../../data/folderSync';
@@ -201,6 +201,8 @@ export function Settings({ data }: { data: AppData }) {
       notify();
       const kept = keptWords(r.kept);
       if (kept) await ask(kept, { ok: 'Continue', cancel: 'Close' });
+      const again = enterAgainWords(r);
+      if (again) await ask(again, { ok: 'Continue', cancel: 'Close' });
       setMsg({ ok: true, text: mode === 'add' ? 'The backup has been combined with what you have. Reloading.' : `Restored ${plural(r.workouts, 'workout')} and ${plural(r.planned, 'planned session')}. Reloading.` });
       // The restored record opens on Today, as it always has.
       setTimeout(() => { location.hash = '/today'; location.reload(); }, 800);
@@ -338,9 +340,10 @@ export function Settings({ data }: { data: AppData }) {
       </section>
 
       <Fold title="Backup and restore" startOpen={readQuery().get('open') === 'backup' || readQuery().get('open') === 'devices'} summary={lastBackup ? `Last file backup ${new Date(lastBackup).toLocaleDateString()}` : 'A file copy of everything'}>
-        <p class="muted small" style="margin:4px 0 8px">A file copy of everything, for moving {APP_SHORT_NAME} to another device or keeping it safe: plans, calendar, workouts, settings, favorites, what the app has learned about you (such as the watts that hold each heart-rate zone), notes and efforts, ride recordings still on this device, and your whole history with each activity's original file. It is a .zip you can open to see them. Unlike what is kept in step between your devices, the file includes your API keys, so keep it where you keep passwords. {lastBackup ? `Last file backup ${new Date(lastBackup).toLocaleDateString()}.` : ''}</p>
+        <p class="muted small" style="margin:4px 0 8px">A file copy of everything, for moving {APP_SHORT_NAME} to another device or keeping it safe: plans, calendar, workouts, settings, favorites, what the app has learned about you (such as the watts that hold each heart-rate zone), notes and efforts, ride recordings still on this device, and your whole history with each activity's original file. It is a .zip you can open to see them. Unlike what is kept in step between your devices, the file includes your API keys in plain text, so keep it where you keep passwords. <b>Back up without keys</b> leaves them out: after restoring that file on another device, you enter them again there. {lastBackup ? `Last file backup ${new Date(lastBackup).toLocaleDateString()}.` : ''}</p>
         <div class="row wrap">
           <button class="btn" onClick={() => downloadBackup().then(() => getSetting<string | null>('lastBackup', null).then(setLastBackup))}>Back up everything</button>
+          <button class="btn" onClick={() => downloadBackup({ keys: false }).then(() => getSetting<string | null>('lastBackup', null).then(setLastBackup))}>Back up without keys</button>
           <label class="btn" style="position:relative;overflow:hidden">Restore from a backup<input type="file" aria-label="Restore from a backup" accept="application/zip,.zip,application/json,.json" style="position:absolute;inset:0;opacity:0;cursor:pointer" onChange={(e) => restore(e)} /></label>
         </div>
         <p class="muted small" style="margin:8px 0 0">{(via === 'folder' ? !!folder.joined : connected && standing === 'sync')

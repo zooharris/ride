@@ -12,6 +12,7 @@ import { PageHead } from '../PageHead';
 import { notify } from '../store';
 import { toast } from '../Toast';
 import { INTERVALS_STANDING } from '../intervalsWords';
+import { keyWords } from '../dataWords';
 import { Card, Crumbs, HUB, Pill, Step, Ticks } from './parts';
 
 /**
@@ -74,7 +75,7 @@ export function IntervalsPage() {
       <p class="cx-lead">If you use Intervals.icu, Antogo receives whatever your bike computer or watch sends there, and Antogo can send workouts to your Intervals.icu account. Intervals.icu is {INTERVALS_STANDING}; what it passes on to other platforms is set in your account there. {connected ? <Pill kind="on">Connected{name ? ` as ${name}` : ''}</Pill> : <Pill>Not connected</Pill>}</p>
       <div class="cx-two">
         <Card title="What this brings in"><Ticks items={['The rides and activities your devices send to Intervals.icu', 'The sleep and recovery readings it holds, such as HRV and resting heart rate', 'Your FTP, heart rates, zones and weight: Antogo asks you before it takes one that differs from yours']} /></Card>
-        <Card title="How it works"><Ticks items={['Your device asks Intervals.icu directly. Nothing passes through Antogo, the company.', 'The API key stays on this device; it is never in your Antogo folder.', 'A reading that came straight from the maker is preferred to its copy here: see Sources.']} /></Card>
+        <Card title="How it works"><Ticks items={['Your device asks Intervals.icu directly. Nothing passes through Antogo, the company.', keyWords('Intervals.icu'), 'A reading that came straight from the maker is preferred to its copy here: see Sources.']} /></Card>
       </div>
       <section class="cx-card" style="padding-bottom:6px">
         <h2>{connected ? 'Connected' : 'Connect in three steps'}</h2>

@@ -305,7 +305,8 @@ export function rideVersion(w: Workout, where: Where, ftp = 0): Workout {
   if (setWatts(own)) blocks = withWatts(mapSteps(own.blocks, (s) => (s.allOut || s.intensityHigh ? ranged(s, 'trainer', true) : { ...rangedAlways(s), single: true })), ftp, 'trainer');
   else {
     const typed = own.source === 'mine';
-    blocks = mapSteps(where === 'outdoor' && own.road ? own.road : own.blocks, (s) => ranged(s, where, typed));
+    // The effort a test measures has no target, so the range it is written with is only a guide, the same on the road.
+    blocks = mapSteps(where === 'outdoor' && own.road ? own.road : own.blocks, (s) => (s.intensityHigh && isMeasured(own, s) ? { ...s, mid: middleOf(s), guide: true } : ranged(s, where, typed)));
     if (where === 'outdoor' && !own.road) blocks = mapSteps(joinBlocks(blocks, where), roadCues);
     blocks = withWatts(blocks, ftp, where);
   }

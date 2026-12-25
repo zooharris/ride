@@ -1,0 +1,48 @@
+/*
+ * Room for a finger (25 Dec 2026). Where the pointer is a finger (iPhone, iPad), a control drawn smaller than 44 by 44 answers
+ * to a press anywhere in the 44 by 44 around its middle. Nothing is drawn: the control looks as it did, and the empty space
+ * beside it is what is used. :where() gives these rules no weight of their own, so a control placed by another rule stays
+ * where it was put.
+ */
+@media (pointer: coarse) {
+  :where(.btn, .icon-btn, .chip, .ochip, .ph-back, .star-btn, .lnk, .lb-pin, .pc-big, .pc-i, .pc-ask, .plain-link, .link-btn, .th-go, .pp-link, .cal-add, .sort-link,
+    .fold-head, .lb-jump, .in-see, .in-rel a, .h-crumbs a, .help-link, .hv-mini button, .rd-row, .seg:not(.wrap, .zn-zones, .stc-from > .seg, .ex-dates > .seg) > button, .send-item, 
+    .goal-kind, .bt-item, .rk-groups > button, .test-info, .insert-here-btn, .lc-acts a, .rp-dots button, .pl-switch, summary) { position: relative; }
+  .btn::before, .icon-btn::before, .chip::before, .ochip::before, .ph-back::before, .star-btn::before, .lnk::before, .lb-pin::before, .pc-big::before, .pc-i::before, .pc-ask::before,
+  .plain-link::before, .link-btn::before, .th-go::before, .pp-link::before, .cal-add::before, .sort-link::before, .fold-head::before, .lb-jump::before, .in-see::before, .in-rel a::before,
+  .h-crumbs a::before, .seg:not(.wrap, .zn-zones, .stc-from > .seg, .ex-dates > .seg) > button::before, .rk-groups > button::before, .test-info::before, .insert-here-btn::before, .lc-acts a::before, .rp-dots button::before, .pl-switch::before,
+  details:not(.planned-fold) > summary::before, .planned-fold > summary::after {
+    content: ''; position: absolute; left: 50%; top: 50%; width: max(100%, 44px); height: max(100%, 44px); transform: translate(-50%, -50%);
+  }
+  /* A row of choices joined together: each keeps its own width, and all reach above and below. The frame no longer cuts them
+     off, so the end ones are rounded to it themselves. */
+  .seg:not(.wrap, .zn-zones, .stc-from > .seg, .ex-dates > .seg) { overflow: visible; }
+  .seg:not(.wrap, .zn-zones, .stc-from > .seg, .ex-dates > .seg) > button::before { width: 100%; }
+  .seg:not(.wrap, .zn-zones, .stc-from > .seg, .ex-dates > .seg) > button:first-child { border-radius: 7px 0 0 7px; }
+  .seg:not(.wrap, .zn-zones, .stc-from > .seg, .ex-dates > .seg) > button:last-child { border-radius: 0 7px 7px 0; }
+  .seg:not(.wrap, .zn-zones, .stc-from > .seg, .ex-dates > .seg) > button:only-child { border-radius: 7px; }
+  /* The chosen one's outline runs straight and is cut by the round corner, as it is where the frame does the cutting: drawn as four
+     lines of the background, which the corner cuts, and not as a shadow, which would follow the curve. */
+  .seg:not(.wrap, .zn-zones, .stc-from > .seg, .ex-dates > .seg) > button.on:is(:first-child, :last-child) {
+    --e: linear-gradient(color-mix(in srgb, var(--accent) 45%, transparent) 0 0); box-shadow: none;
+    background-image: var(--e), var(--e), var(--e), var(--e); background-repeat: no-repeat;
+    background-size: 100% 1px, 100% 1px, 1px calc(100% - 2px), 1px calc(100% - 2px); background-position: 0 0, 0 100%, 0 50%, 100% 50%;
+  }
+  /* Send and its arrow, side by side. */
+  .split > .btn::before { width: 100%; }
+  /* Ten numbers in a row, and the small chips of a week, close together: each reaches as far as it can without covering its neighbor. */
+  .effort-chips .chip::before, .rd-effort .chip::before { width: 100%; }
+  .chips .chip.sm::before { height: calc(100% + 12px); }
+  .week-never .chip.sm::before { width: 100%; height: calc(100% + 4px); }
+  .row > .row > .btn.sm.quiet::before, .ph-actions > .row > *::before, .sort-link.sort-dir::before { width: 100%; }
+  /* Buttons inside a line of text, which wraps: Remove must not reach over Move. */
+  p .btn.sm::before { width: 100%; height: 100%; }
+  .page-head .seg.range > button::before { height: calc(100% + 8px); }
+  /* The pages' names at the foot of the ride: downward only, as the ride's own buttons stand just above them. */
+  .rp-dots button::before { top: 0; height: calc(100% + min(16px, var(--safe-b))); transform: translateX(-50%); }
+  /* Help and Settings at the top of a phone, 9 points apart: each takes the side that is free, and the edge of the screen. */
+  .topbar .help-link::before { content: ''; position: absolute; top: -12px; bottom: -12px; left: -23px; right: -1px; }
+  .topbar .help-link + .help-link::before { left: -8px; right: -16px; }
+  /* Boxes to type in, the rows of a menu and the lines of Help's index stay the height they are drawn: room for a finger there
+     would be seen, so it is proposed and not made. */
+}

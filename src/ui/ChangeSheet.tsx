@@ -8,17 +8,19 @@ import { WorkoutProfile } from './Profile';
 import { clock, forTrainerOnly } from '../engine/workout';
 import { planSays, plansNow } from '../library/sendWhere';
 import { today } from '../engine/load';
+import { db } from '../data/db';
 import { fmtDate, quickMoveDays, quickMoveLabel } from './derived';
 import { PURPOSE_LABEL, tagsOf } from '../library/tags';
 import type { PlannedWorkout, Workout } from '../engine/types';
 import { KIND_LABEL, KindDot } from './screens/Plan';
-import { movePlanned, pruneOrphanWorkouts, putBack, removePlanned, replacePlanned, undoable } from './planService';
+import { movePlanned, pruneOrphanWorkouts, putBack, removePlanned, replacePlanned, undoable, undoRemoval } from './planService';
 import { toast } from './Toast';
 import { applyFilters, FilterBar, SortLine, useFilters } from './LibraryFilters';
 import { useMine } from './favorites';
 import { replaceList } from './stcService';
 import { isProposed, PLAN_STC_MOST } from '../engine/stcRule';
 import { packWords } from '../engine/units';
+import { useDialog } from './useDialog';
 
 /**
  * Move a session to another day and say so. If the day already has a session of
@@ -39,6 +41,15 @@ export async function moveSession(data: AppData, p: PlannedWorkout, date: string
 const undoAction = (before: PlannedWorkout, changed: 'moved' | 'replaced') => undoable(before, changed)
   ? { label: 'Undo', run: async () => { toast(await putBack(before, changed) ? { ok: true, text: before.icuEventId || before.status === 'sent' ? 'Undone. Send it again when you are ready.' : 'Undone.' } : { ok: false, text: 'Not undone: this session has changed since.' }); } }
   : undefined;
+
+/** Take a session off the calendar, once the rider has said yes, and say so with Undo. Returns false when they said no. */
+export async function removeSession(data: AppData, p: PlannedWorkout): Promise<boolean> {
+  const w = findWorkout(data.mine, p.workoutId), name = w?.name ?? 'the session';
+  const before = (await db.planned.get(p.id)) ?? p;
+  if (!await removePlanned(p.id, data.mine)) return false;
+  toast({ ok: true, text: `Removed ${name} from ${fmtDate(p.date)}.`, action: { label: 'Undo', run: async () => { toast(await undoRemoval(before, w) ? { ok: true, text: before.icuEventId && before.status !== 'completed' ? 'Undone. Send it again when you are ready.' : 'Undone.' } : { ok: false, text: 'Not undone: this session has changed since.' }); } } });
+  return true;
+}
 
 /** Replace a session with another workout and say so. Returns false when that workout is already on that day. */
 export async function replaceSession(data: AppData, p: PlannedWorkout, nw: Workout, basis: 'power' | 'hr'): Promise<boolean> {
@@ -69,6 +80,7 @@ export function ChangeSheet({ data, planned, onClose, onDone, startWith }: {
   const [busy, setBusy] = useState(false);
   const w = findWorkout(data.mine, planned.workoutId);
   const basis = data.profile?.basis ?? 'power';
+  const box = useDialog(onClose, mode === 'menu');
 
   async function move(to: string) {
     if (busy || !to || to === planned.date) return;
@@ -86,14 +98,14 @@ export function ChangeSheet({ data, planned, onClose, onDone, startWith }: {
   }
   async function remove() {
     onClose();
-    if (await removePlanned(planned.id, data.mine)) onDone?.('removed', planned);
+    if (await removeSession(data, planned)) onDone?.('removed', planned);
   }
 
   if (mode === 'replace') return <WorkoutPicker data={data} title={`Replace ${w?.name ?? 'this session'}`} onPick={replace} onClose={onClose} onBack={startWith === 'replace' ? undefined : () => setMode('menu')} startKind={w?.kind === 'other' ? 'ride' : w?.kind} replacing={planned} />;
 
   return (
     <div class="modal-bg" onClick={onClose}>
-      <div class="modal" onClick={(e) => e.stopPropagation()} style="max-width:480px" role="dialog" aria-label={`Change ${w?.name ?? 'this session'}`}>
+      <div class="modal" onClick={(e) => e.stopPropagation()} style="max-width:480px" ref={box} role="dialog" aria-label={`Change ${w?.name ?? 'this session'}`}>
         <div class="row between" style="margin-bottom:6px"><h2>{w?.name ?? 'This session'}</h2><button class="btn sm quiet" onClick={onClose}>Cancel</button></div>
         <p class="muted small" style="margin:0 0 14px">{fmtDate(planned.date)}{planned.planId ? ' · from your plan' : ''}{planned.status === 'sent' ? ' · sent' : ''}{planned.status === 'missed' ? ' · missed' : ''}</p>
         <div class="stack">
@@ -122,6 +134,7 @@ export function ChangeSheet({ data, planned, onClose, onDone, startWith }: {
 
 /** Choose a workout of any kind from the library and My Workouts. */
 export function WorkoutPicker({ data, title, onPick, onClose, onBack, startKind, replacing }: { data: AppData; title: string; onPick: (w: Workout) => void; onClose: () => void; onBack?: () => void; startKind?: 'ride' | 'strength' | 'mobility' | 'walk' | 'run'; /** In place of a session on the calendar: the list then proposes only what replaceList allows. */ replacing?: PlannedWorkout }) {
+  const box = useDialog(onClose);
   const [kind, setKind] = useState<'ride' | 'strength' | 'mobility' | 'walk' | 'run'>(startKind ?? 'ride');
   const kinds = ['ride', 'strength', 'mobility', 'walk', 'run'] as const;
   // The Library's filters, so a shorter ride is a length filter away (Batch 10 C). Kept while the sheet is open.
@@ -135,7 +148,7 @@ export function WorkoutPicker({ data, title, onPick, onClose, onBack, startKind,
   const list = applyFilters(roadOnly ? offered.filter((w) => w.source === 'mine' || !forTrainerOnly(w)) : offered, f, kind, mine, data.profile);
   return (
     <div class="modal-bg" onClick={onClose}>
-      <div class="modal" onClick={(e) => e.stopPropagation()} role="dialog" aria-label={title}>
+      <div class="modal" onClick={(e) => e.stopPropagation()} ref={box} role="dialog" aria-label={title}>
         <div class="row between" style="margin-bottom:12px">
           <div class="row" style="gap:4px;min-width:0">{onBack && <button class="btn sm quiet" style="margin-left:-8px" onClick={onBack} aria-label="Back">‹</button>}<h2>{title}</h2></div>
           <button class="btn sm quiet" onClick={onClose}>Cancel</button>

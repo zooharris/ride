@@ -1,5 +1,6 @@
 import { DRIFT_SKIP, DRIFT_STEADY_MIN, hrDrift } from './drift';
-import { effectivePower, insideStop, ridePower, weightedPower, type Stops } from './ridePower';
+import { meanMaxPower } from './progress';
+import { effectivePower, insideStop, ridePower, weightedPower, withoutSpikes, type Stops } from './ridePower';
 import { family, NAMES, midSentence } from './metrics';
 export { hrDrift };
 import type { Basis, Profile, Ride, SessionKind, Workout } from './types';
@@ -8,6 +9,7 @@ import { veAtPower, type BreathNormal, type VeAtPower } from './breathOffset';
 import { breathingOf } from './breathFreeze';
 import { analyseRide, stepReadout, type RideLap } from './analysis';
 import { judgeSession, type SessionVerdict } from './sessionVerdict';
+import { rideFtp } from './known';
 import { footHrZones, footLthr, rideHrZones, ridePowerZones, zoneAt } from './zones';
 import { addDays } from './load';
 
@@ -27,8 +29,9 @@ import { addDays } from './load';
  * 3 (4 Nov 2026, Part A9): a planned test is marked, so its drift and its steps are not read.
  * 4 (22 Dec 2026, Build 1): Antogo's Effective figures beside the conventional ones; the words use the family that leads.
  * 5 (24 Dec 2026): coasting counts in each step's average, so what the coach is told of the last 12 weeks is read once more.
+ * 6 (24 Dec 2026): zones and intensity as the activity's page has them, against its own day's thresholds; the best efforts are read.
  */
-export const READ_VERSION = 5;
+export const READ_VERSION = 6;
 /** How far back activities are read. */
 export const READ_DAYS = 84;
 /** The steady part of a ride starts after the warm-up. */
@@ -69,6 +72,8 @@ export interface ActivityRead {
   fade?: number;
   /** Heart rate drifting up against power from the first half of the steady part to the second, in percent (positive = drifted up). */
   drift?: number;
+  /** Its best 1, 5 and 20 minutes, where they were hard for the rider (HARD): [seconds, watts]. */
+  best?: Array<[number, number]>;
   /** Seconds and mean heart rate in each band of FTP (as FTP was when read), after minute 10. */
   hrAtPower?: HrAtPower[];
   /** Median ventilation in each band of FTP, frozen stretches left out. */
@@ -110,6 +115,16 @@ export interface ReadContext {
   session?: { workout: Workout; basis: Basis; byBreath?: boolean };
   laps?: RideLap[];
   effort?: number;
+}
+
+/**
+ * Whether a ride's drift can be read as tiredness (24 Dec 2026). It compares the ride's two halves, so it means something
+ * only on a steady ride: intervals after an easy first half read as 11.6% of drift, and brought a lighter day the next
+ * morning. Steady: no steps of hard work, and under a fifth of the ride in zone 3 or above.
+ */
+export function driftMeans(r: Pick<ActivityRead, 'drift' | 'planned' | 'powerZones' | 'hrZones'>): boolean {
+  const z = r.powerZones ?? r.hrZones ?? [], all = z.reduce((a, b) => a + b, 0), hard = z.slice(2).reduce((a, b) => a + b, 0);
+  return r.drift != null && !r.planned?.steps.length && !(all && hard >= all * 0.2);
 }
 
 /** A measure with the readings made while the timer was stopped taken out (engine/ownNumbers, ridingSeconds: the same rule). */
@@ -181,6 +196,14 @@ export function readAgrees(read: ActivityRead, r: Ride): boolean {
   return read.normalizedPower === Math.round(r.normalizedPower) && read.effectivePower === (r.effectivePower ? Math.round(r.effectivePower) : undefined) && (read.ftpOfDay ?? 0) === (r.ftpAtRide ?? 0);
 }
 
+/**
+ * How hard a ride's best effort of a length must be, as a share of the FTP of its day, to be worth saying (24 Dec 2026):
+ * about where such an effort is a hard one for any rider. Time in zones leaves out what is short, so a test of five
+ * minutes all-out read as forty minutes of easy riding.
+ */
+const HARD: Array<[number, number]> = [[60, 1.4], [300, 1.1], [1200, 0.95]];
+const hardEfforts = (best: number[], ftp: number): Array<[number, number]> => HARD.map(([s, least], i): [number, number, number] => [s, best[i], least]).filter(([, w, least]) => w >= least * ftp).map(([s, w]) => [s, w]);
+
 /** One activity's read. `s` is whatever recording there is; without one, only the activity's own numbers are used. */
 export function readActivity(r: Ride, s: Streams | undefined, ctx: ReadContext): ActivityRead {
   const p = ctx.profile;
@@ -202,10 +225,10 @@ export function readActivity(r: Ride, s: Streams | undefined, ctx: ReadContext):
 
   // Heart-rate zones: the bike table on a ride, the foot table for everything else.
   const hrLadder = onFoot ? footHrZones(p) : rideHrZones(p);
-  const hrThreshold = onFoot ? footLthr(p) : p.lthr;
+  const hrThreshold = r.lthrAtRide || (onFoot ? footLthr(p) : p.lthr);
   const hz = time.length && hrThreshold > 0 ? zoneTime(time, hr, (v) => zoneAt(v, hrThreshold, hrLadder), hrLadder.length) : undefined;
-  const pLadder = ridePowerZones(p);
-  const pz = time.length && !onFoot && p.ftp > 0 ? zoneTime(time, watts, (v) => zoneAt(v, p.ftp, pLadder), pLadder.length) : undefined;
+  const pLadder = ridePowerZones(p), zoneFtp = rideFtp(r, p);
+  const pz = time.length && !onFoot && zoneFtp > 0 ? zoneTime(time, watts, (v) => zoneAt(v, zoneFtp, pLadder), pLadder.length) : undefined;
   if (hz || pz) {
     out.zoneSource = 'recording';
     if (hz) { out.hrZones = hz; out.hrTable = onFoot ? 'foot' : 'bike'; }
@@ -233,20 +256,23 @@ export function readActivity(r: Ride, s: Streams | undefined, ctx: ReadContext):
   // Power.
   if (!onFoot) {
     // Against the FTP of the activity's day, as its page shows it (22 Dec 2026): the coach was told a share of today's.
-    const dayFtp = r.ftpAtRide || p.ftp;
+    const dayFtp = rideFtp(r, p);
     const got = s && watts && time.length ? powerOf(s, watts) : {};
     // The figures the activity's page shows, where it has them; otherwise from this recording. (Until 22 Dec 2026 the coach
     // could be told others: a recording fetched for its reading can differ a little from what the ride was scored on.)
     const npv = r.normalizedPower || got.weighted, ep = r.normalizedPower ? r.effectivePower : got.effective;
     if (npv) {
       out.normalizedPower = Math.round(npv);
-      if (dayFtp > 0) out.intensityFactor = Math.round((npv / dayFtp) * 100) / 100;
+      // The page's own figure where it has one: worked out again from the whole watt, a race's 1.03 came to 1.02 beside it.
+      if (dayFtp > 0) out.intensityFactor = r.intensityFactor ?? Math.round((npv / dayFtp) * 100) / 100;
       if (ep) {
         out.effectivePower = Math.round(ep);
-        if (dayFtp > 0) out.effectiveIntensity = Math.round((ep / dayFtp) * 100) / 100;
+        if (dayFtp > 0) out.effectiveIntensity = r.effectiveIntensity ?? Math.round((ep / dayFtp) * 100) / 100;
       }
     } else if (r.intensityFactor) out.intensityFactor = r.intensityFactor;
     if (watts && time.length) {
+      const best = dayFtp > 0 ? hardEfforts(meanMaxPower(time, withoutSpikes(time, watts, dayFtp).watts, HARD.map(([s]) => s)), dayFtp) : [];
+      if (best.length) out.best = best;
       const fade = powerFade(time, watts);
       if (fade != null) out.fade = fade;
       const drift = hrDrift(time, watts, hr);
@@ -391,6 +417,7 @@ export function readWords(read: ActivityRead, ctx: WordsContext): string[] {
   // Its load by name: an activity with one load for both families is simply "load" under Antogo's metrics.
   const loadName = own ? midSentence(names.load) : family() === 'effective' ? 'load' : midSentence(names.load);
   if (power) bits.push(`${midSentence(names.power)} ${power} W${intensity ? ` (${midSentence(names.intensity)} ${intensity.toFixed(2)} of FTP)` : ''}`);
+  if (read.best?.length) { const l = read.best.map(([s, w]) => `${w} W for ${s / 60} ${s === 60 ? 'minute' : 'minutes'}`); bits.push(`its hardest efforts were ${l.length > 1 ? `${l.slice(0, -1).join(', ')} and ${l[l.length - 1]}` : l[0]}`.replace('efforts were', l.length > 1 ? 'efforts were' : 'effort was')); }
   if (read.averageHr) bits.push(`average heart rate ${read.averageHr} bpm${read.peakHr ? `, peak ${read.peakHr} bpm` : ''}`);
   const vs = hrVsNormal(read, ctx.reads);
   if (vs && Math.abs(vs.beats) >= 1) bits.push(`heart rate at ${vs.from} to ${vs.to} W averaged ${Math.abs(Math.round(vs.beats))} bpm ${vs.beats > 0 ? 'above' : 'below'} the rider's usual for that power over the previous 8 weeks`);
@@ -410,7 +437,10 @@ export function readWords(read: ActivityRead, ctx: WordsContext): string[] {
     }
   }
   if (read.effort) bits.push(`effort ${read.effort}/10`);
-  if (!read.has.streams && !read.zoneSource) bits.push('no recording beyond its duration and load');
+  if (!read.has.streams && !read.zoneSource) {
+    const known = ['duration', ...(load != null ? ['load'] : []), ...(read.averageHr ? ['average heart rate'] : [])];
+    bits.push(`no recording beyond its ${known.length > 2 ? `${known.slice(0, -1).join(', ')} and ${known[known.length - 1]}` : known.join(' and ')}`);
+  }
   out.push(`${minutesWords(read.seconds)} ${KIND_WORD[read.kind]}${load != null ? `, ${loadName} ${load}` : ''}${bits.length ? `: ${bits.join('; ')}` : ''}.`);
   if (read.planned) {
     const pl = read.planned;

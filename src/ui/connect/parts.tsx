@@ -40,7 +40,7 @@ export function Pill({ kind = 'off', children }: { kind?: 'on' | 'off' | 'acc' |
 
 /** The "i" beside a name: opens a short explanation in place, and closes it again. */
 export function Info({ label, open, onToggle }: { label: string; open: boolean; onToggle: () => void }) {
-  return <button type="button" class={`cx-i${open ? ' on' : ''}`} aria-label={`What is ${label.replace(/^Your /, 'your ')}?`} aria-expanded={open} onClick={onToggle}>i</button>;
+  return <button type="button" class={`cx-i${open ? ' on' : ''}`} aria-label={`What is ${label.replace(/^Your /, 'your ')}?`} aria-expanded={open} onClick={onToggle} onKeyDown={(e) => { if (open && e.key === 'Escape') { e.preventDefault(); onToggle(); } }}>i</button>;
 }
 export function Explain({ title, children }: { title: string; children: ComponentChildren }) {
   return <div class="cx-pop" role="note"><b>{title}</b><span>{children}</span></div>;

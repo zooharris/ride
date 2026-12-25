@@ -1,6 +1,6 @@
 import { hasRidePower, holdsBoth, metricNames, midSentence } from '../../engine/metrics';
 import { plural } from '../../engine/plural';
-import { loadWaits, NOT_KNOWN, knownFtp } from '../../engine/known';
+import { FTP_NOT_KNOWN_THEN, loadWaits, knownFtp, rideFtp } from '../../engine/known';
 import { isPracticeRide, PRACTICE_RIDE, PRACTICE_SAYS } from '../../engine/practice';
 import { fullNameTip } from '../glossary';
 import { routePoints } from '../routePoints';
@@ -18,9 +18,10 @@ import type { AppData } from '../store';
 import { doneHistory, findWorkout, notify } from '../store';
 import { clock } from '../../engine/workout';
 import { distance, fmtDate, shortDay, weekStart } from '../derived';
-import { scoreRide } from '../../engine/compliance';
+import { scoreDone } from '../../engine/review';
 import type { Ride } from '../../engine/types';
 import { riddenWhere, versionFor } from '../../library/sendWhere';
+import { zeroSeconds } from '../../engine/progress';
 import { useEffect, useMemo, useState } from 'preact/hooks';
 import { db, getSetting, setSetting, STREAMS_VERSION, type StreamSet } from '../../data/db';
 import { credentials, plannedSeconds, shownName, unmatchRecording } from '../../sync/syncService';
@@ -30,14 +31,15 @@ import { keepableRecording, keepVeloiqInstead, undoWindowOpen } from '../../play
 import { ActivityWhatYouDid, PlannedList, WhatYouDid } from '../DoneRecord';
 import { StepsTable } from '../StepsTable';
 import { toast } from '../Toast';
-import { go, goBack, readQuery, useUrlSync } from '../router';
+import { isLogId, plannedOfLog } from '../handLog';
+import { go, goBack, readQuery, replaceRoute, useUrlSync } from '../router';
 import { DownloadActivity } from '../DownloadSheet';
 import { fetchActivityFile, fetchStreams, nameLaps, sessionLapNames, sportOf } from '../../sync/intervals';
 import { breathingOf } from '../../engine/breathFreeze';
 import { cachedStreamsUsable, fillBreathing, FIRST_BREATHING_KEY, hasBreathing, noteBreathingDate } from '../../player/breathRead';
 import { StatusPill } from '../StatusMark';
 import { analyseRide, type Analysis, type RideLap } from '../../engine/analysis';
-import { ActivityCharts, resample } from '../ActivityCharts';
+import { ActivityCharts, anyChart, resample } from '../ActivityCharts';
 import type { LargeExtras } from '../ActivityLarge';
 import { whatStays } from '../deleteWords';
 import { breathBands, lapMarks, playerAligned, targetBands, zoneBands, type TargetMeasure } from '../../engine/activityParts';
@@ -66,7 +68,7 @@ import { FULL_IN_STRIP } from '../numberGroups';
 import { TwoRecordings } from '../TwoRecordings';
 import { activityWords, onReadsBuilt, readOne, readsInput } from '../reads';
 import { fahrenheit, miles, weightSystem } from '../../engine/units';
-import { activityNumbers, isIndoor, KIND_NOUN, loadNameOf, loadWords, oneLoadName } from '../activityNumbers';
+import { activityNumbers, isIndoor, KIND_NOUN, loadNameOf, loadNotKnown, loadShown, loadWords, oneLoadName } from '../activityNumbers';
 import { layStcOn, wholeRecordingOf } from '../../sync/ownService';
 import { stcForRide } from '../../engine/thresholdCtx';
 import { correctRecording, fixSig } from '../../engine/corrections';
@@ -77,6 +79,10 @@ import { ask } from '../ask';
 
 export function Rides({ data, id }: { data: AppData; id?: string }) {
   const profile = data.profile!;
+  // An entry made from a session logged by hand has no recording: its page is the session's own.
+  const logged = id && isLogId(id) ? data.planned.find((p) => p.id === plannedOfLog(id)) : undefined;
+  useEffect(() => { if (logged) replaceRoute(`workout/${logged.workoutId}?from=rides&date=${logged.date}`); }, [logged?.id]);
+  if (logged) return <Skeleton />;
   if (id) {
     const r = data.ridesAll.find((x) => x.id === id);
     if (!r) return <Empty title="That activity is not synced." action={<a class="btn sm" href="#/rides">All activities</a>}>It may have been deleted on another device, or it has not reached this one yet.</Empty>;
@@ -146,19 +152,19 @@ function RideList({ data, mph }: { data: AppData; mph: (ms?: number) => string }
                 {rides.map((r) => {
                   const p = data.planned.find((x) => x.activityId === r.id);
                   const w = p ? findWorkout(data.mine, p.workoutId) : undefined;
-                  const c = w && w.kind === 'ride' ? scoreRide(versionFor(w, riddenWhere(r, p)), r) : undefined;
+                  const c = r.log ? undefined : scoreDone(w, r, p);
                   const zones = r.powerZoneSeconds?.length ? r.powerZoneSeconds : r.hrZoneSeconds;
                   return (
                     <a class="cal-item act" key={r.id} href={`#/rides/${r.id}`} style={c ? `--edge:${verdictColor(c.verdict)}` : ''}>
                       <ActivityPicture ride={r} w={w} profile={profile} height={56} width={96} />
                       <div class="t">
                         <b>{shownName(r.name, w)}{r.sport !== 'ride' ? <span class="faint" style="font-weight:400"> · {KIND_LABEL[r.sport]}</span> : null}</b>
-                        <RowLines groups={[[fmtDate(r.date, { weekday: 'short', month: 'short', day: 'numeric' }), arrivedEmpty(r) ? 'detail missing' : clock(r.seconds)], [r.distanceM ? distance(r.distanceM, profile) : '', r.sport === 'ride' ? mph(r.averageSpeedMs) : '']].map((g) => g.filter(Boolean).map((s) => s!.replace(/ /g, '\u00a0')).join(' · '))} />
+                        <RowLines groups={[[fmtDate(r.date, { weekday: 'short', month: 'short', day: 'numeric' }), arrivedEmpty(r) ? 'detail missing' : clock(r.seconds)], [r.log ? 'logged by hand' : '', r.distanceM ? distance(r.distanceM, profile) : '', r.sport === 'ride' ? mph(r.averageSpeedMs) : '']].map((g) => g.filter(Boolean).map((s) => s!.replace(/ /g, '\u00a0')).join(' · '))} />
                       </div>
                       {zones && zones.some((z) => z > 0) && <ZoneStrip seconds={zones} power={!!r.powerZoneSeconds?.length} />}
                       <div class="act-load">
-                        <div class="num" style="font-size:18px;line-height:22px" title={loadTitle(r)}>{isPracticeRide(r) ? PRACTICE_RIDE : r.notTraining ? 'not training' : <>{r.tssBasis === 'estimate' ? '≈ ' : ''}{rideLoad(r) ?? (r.tssBasis === 'waiting' ? <span class="small muted">{NOT_KNOWN}</span> : '–')}<span class="faint small" style="font-weight:400"><span class="wide-only"> {midSentence(loadNameOf(r))}</span><span class="narrow-only"> load</span></span></>}</div>
-                        {c && <div class="small" style="color:var(--ink-2)"><span class="sw-dot" style={`background:${verdictColor(c.verdict)}`} /> {w?.test ? 'Done' : verdictLabel(c.verdict)}</div>}
+                        <div class="num" style="font-size:18px;line-height:22px" title={loadTitle(r, !!knownFtp(profile))}>{isPracticeRide(r) ? PRACTICE_RIDE : r.notTraining ? 'not training' : loadNotKnown(r) ? <span class="small muted">{loadNotKnown(r)}</span> : <>{loadShown(r) ?? '–'}<span class="faint small" style="font-weight:400"><span class="wide-only"> {midSentence(loadNameOf(r))}</span><span class="narrow-only"> load</span></span></>}</div>
+                        {c && <div class="small" style="color:var(--ink-2)"><span class="sw-dot" style={`background:${verdictColor(c.verdict)}`} /> {c.brief}</div>}
                         {!c && p?.status === 'completed' && <div style="margin-top:3px"><StatusPill status="done" /></div>}
                       </div>
                     </a>
@@ -209,7 +215,7 @@ function RideDetail({ ride: r, data }: { ride: Ride; data: AppData }) {
   const profile = data.profile!;
   const p = data.planned.find((x) => x.activityId === r.id);
   const w = p ? findWorkout(data.mine, p.workoutId) : undefined;
-  const c = w && w.kind === 'ride' ? scoreRide(versionFor(w, riddenWhere(r, p)), r) : undefined;
+  const c = scoreDone(w, r, p);
   // The recording as it was made; `streams` below is what the page shows: the same with the rider's corrections laid over
   // (the part kept, a measure left out). The recording itself is never changed.
   const [rawStreams, setStreams] = useState<StreamSet | null | undefined>(undefined);
@@ -316,10 +322,15 @@ function RideDetail({ ride: r, data }: { ride: Ride; data: AppData }) {
   const breathStop = shown?.frozenAt != null ? { at: shown.frozenAt, garmin: !data.edits.find((e) => e.id === r.id)?.breathSensor } : undefined;
   const hasRoute = routePoints(samples).length > 1;
   const [hover, setHover] = useState<number | null>(null);
+  // The seconds at zero the distribution has no bar for (24 Dec 2026).
+  const coasted = useMemo(() => (streams?.watts?.length ? zeroSeconds(streams.time, streams.watts, streams.pauses) : 0), [streams]);
+  // The charts' threshold lines are the ones this activity is scored with (24 Dec 2026): the rider's figures of today stood on
+  // every ride, whatever the FTP was then, and stayed when the rider corrected the one for this ride.
+  const chartProfile = useMemo(() => (r.sport === 'ride' ? { ...profile, ftp: rideFtp(r, profile), lthr: recLthr ?? r.lthrAtRide ?? profile.lthr } : { ...profile, ...(r.lthrAtRide ? { footLthr: r.lthrAtRide } : {}) }), [profile, r, recLthr]);
   // The chart opened large (22 Nov 2026, brief Part C): laps and steps, the planned target, zones as of the ride.
   const largeExtras = useMemo<LargeExtras | undefined>(() => {
     if (!shown) return undefined;
-    const dayProfile = { ...profile, ftp: r.ftpAtRide ?? profile.ftp, lthr: recLthr ?? (r.sport === 'ride' ? r.lthrAtRide : undefined) ?? profile.lthr };
+    const dayProfile = { ...profile, ftp: rideFtp(r, profile), lthr: recLthr ?? (r.sport === 'ride' ? r.lthrAtRide : undefined) ?? profile.lthr };
     // The measure the target was set in: breathing when ridden or sent by breathing, else the basis the session was planned on.
     const measure: TargetMeasure = (p?.rodeByBreath || p?.sentBreath) && breathZones(profile) ? 've' : (p?.basis ?? basis) === 'hr' ? 'hr' : 'watts';
     const has = measure === 'watts' ? !!shown.watts?.length : measure === 'hr' ? !!shown.heartrate?.length : !!shown.ve?.some((v) => v > 0);
@@ -332,7 +343,7 @@ function RideDetail({ ride: r, data }: { ride: Ride; data: AppData }) {
     const lapAnalysis = aligned && aligned.aligned === 'laps' ? aligned : undefined;
     return {
       id: r.id,
-      raw: { time: shown.time, watts: shown.watts, heartrate: shown.heartrate, distance: shown.distance, altitude: shown.altitude, ve: shown.ve, pauses: shown.pauses },
+      raw: { time: shown.time, watts: shown.watts, heartrate: shown.heartrate, distance: shown.distance, altitude: shown.altitude, ve: shown.ve, cadence: shown.cadence, pauses: shown.pauses },
       page: { power: rideWatts(r), avgWatts: r.averagePower, avgHr: r.averageHr, wattsPerBeat: rideWattsPerBeat(r), drift: testKind ? undefined : r.decoupling },
       laps: lapMarks({ laps: laps ?? undefined, analysis: lapAnalysis, names: lapNames?.matched ? lapNames.names : undefined }),
       target,
@@ -367,7 +378,7 @@ function RideDetail({ ride: r, data }: { ride: Ride; data: AppData }) {
     const home = p.plannedFor ?? p.date;
     const past = home < today() ? ' (missed, as its day has passed)' : '';
     const where = p.plannedFor ? ` on ${shortDay(p.plannedFor)}` : '';
-    if (!await ask(`Was this ${clock(r.seconds)} ${r.name} recording a different workout, not ${w.name}?\n\n${w.name} goes back to to-do${where}${past}. The recording stays as a separate activity and still counts toward your training load. The app will not match it to this session again.`)) return;
+    if (!await ask(`Was this ${clock(r.seconds)} ${r.name} recording a different workout, not ${w.name}?\n\n${w.name} goes back to to-do${where}${past}. The recording stays as a separate activity and still counts toward your training load. The app will not match it to this session again.`, { ok: 'It was a different workout' })) return;
     setBusy(true);
     await unmatchRecording(p.id);
     notify();
@@ -376,7 +387,7 @@ function RideDetail({ ride: r, data }: { ride: Ride; data: AppData }) {
   };
   const undoLogged = async () => {
     if (!p || !w) return;
-    if (!await ask(`Mark ${w.name} as not done?\n\nIts record here is removed, and the activity the app created for it in Intervals.icu is deleted. It goes back to to-do.`)) return;
+    if (!await ask(`Mark ${w.name} as not done?\n\nIts record here is removed, and the activity the app created for it in Intervals.icu is deleted. It goes back to to-do.`, { ok: 'Mark as not done' })) return;
     setBusy(true);
     await undoHandLog(p);
     notify();
@@ -391,7 +402,7 @@ function RideDetail({ ride: r, data }: { ride: Ride; data: AppData }) {
   const onService = connected && r.source !== 'file';
   const deleteIt = async () => {
     const also = p && w ? `\n\n${w.name} goes back to to-do${p.plannedFor ? ` on ${shortDay(p.plannedFor)}` : ''}${(p.plannedFor ?? p.date) < today() ? ' (missed, as its day has passed)' : ''}.` : '';
-    if (!await ask(`Delete ${r.name} (${fmtDate(r.date)}, ${clock(r.seconds)})?\n\nIt is deleted from ${onService ? 'this app, and from Intervals.icu' : 'this app'}. Your other devices kept in step remove it too. To bring it back, add its file again with Add files.${also}\n\n${await whatStays(r)}`)) return;
+    if (!await ask(`Delete ${r.name} (${fmtDate(r.date)}, ${clock(r.seconds)})?\n\nIt is deleted from ${onService ? 'this app, and from Intervals.icu' : 'this app'}. Your other devices kept in step remove it too. To bring it back, add its file again with Add files.${also}\n\n${await whatStays(r)}`, { ok: 'Delete' })) return;
     setBusy(true);
     try {
       await deleteRecording(r.id);
@@ -418,16 +429,16 @@ function RideDetail({ ride: r, data }: { ride: Ride; data: AppData }) {
         <div class="panel hub" style="margin-top:14px;border-color:var(--good)">
           <b style="color:var(--good)">Done</b> <span class="muted">against {planLink}</span>
           {p.plannedFor && <p class="faint small" style="margin-top:2px">planned for {shortDay(p.plannedFor)}</p>}
-          <p class="muted small" style="margin-top:4px">{doneAgainst(r.seconds, plannedSecs, handLogged ? 'logged' : 'recorded')}{rideLoad(r) != null ? `, ${midSentence(holdsBoth(r) ? metricNames().load : oneLoadName())} ${rideLoad(r)}` : ''}{w.estimatedTss != null ? ` (about ${w.estimatedTss} planned)` : ''}{r.averageHr ? `, average heart rate ${Math.round(r.averageHr)} bpm` : ''}.</p>
+          <p class="muted small" style="margin-top:4px">{doneAgainst(r.seconds, plannedSecs, handLogged ? 'logged' : 'recorded')}{rideLoad(r) != null ? `, ${midSentence(holdsBoth(r) ? metricNames().load : oneLoadName())} ${loadShown(r)}` : ''}{w.estimatedTss != null ? ` (about ${w.estimatedTss} planned)` : ''}{r.averageHr ? `, average heart rate ${Math.round(r.averageHr)} bpm` : ''}.</p>
           {shortRec && !handLogged && <p class="small" style="margin-top:6px;color:var(--warn)">This recording is much shorter than the session ({lengths(r.seconds, plannedSecs).join(' of ')}). If it was something else, say so under Correct this activity, below.</p>}
           {hubActions}
         </div>
       )}
       {c && w && p && (
         <div class="panel hub" style={`margin-top:14px;border-color:${verdictColor(c.verdict)}`}>
-          <b style={`color:${verdictColor(c.verdict)}`}>{w.test ? 'Done' : verdictLabel(c.verdict)}</b> <span class="muted">against {planLink}</span>
+          <b style={`color:${verdictColor(c.verdict)}`}>{c.label}</b> <span class="muted">against {planLink}</span>
           {p.plannedFor && <p class="faint small" style="margin-top:2px">planned for {shortDay(p.plannedFor)}</p>}
-          <p class="muted small" style="margin-top:4px">{w.test === 'ramp' && rampTop != null ? `Ramp test: ridden to ${rampTop} W.` : w.test === 'ramp' && streams?.watts?.length ? '' : c.reason}{analysis && !w.test ? ` ${analysis.summary}` : ''}</p>
+          <p class="muted small" style="margin-top:4px">{w.test === 'ramp' && rampTop != null ? `Ramp test: ridden to ${rampTop} W.` : w.test === 'ramp' && streams?.watts?.length ? '' : c.reason}{analysis && !w.test && (c.durationRatio <= 1.25 || analysis.aligned === 'laps') ? ` ${analysis.summary}` : ''}</p>
           {shortRec && <p class="small" style="margin-top:6px;color:var(--warn)">This recording is much shorter than the ride ({lengths(r.seconds, plannedSecs).join(' of ')}). If it was something else, say so under Correct this activity, below.</p>}
           {hubActions}
         </div>
@@ -461,7 +472,8 @@ function RideDetail({ ride: r, data }: { ride: Ride; data: AppData }) {
 
       {showRecording && streams === undefined && <section class="section" aria-busy="true"><div class="stack" style="gap:10px"><Skeleton h={12} w={160} /><Skeleton h={320} r={12} /><Skeleton h={140} r={12} /></div></section>}
       {showRecording && streams === null && <section class="section"><div class="empty small">{streamErr === NO_DETAIL ? NO_DETAIL : streamErr ? `Could not load the recording: ${streamErr}` : r.source === 'file' ? 'The second-by-second recording of this activity is not on this device.' : 'Connect Intervals.icu to see the recording: the route, and power, heart rate, cadence, speed and elevation through the activity.'}</div></section>}
-      {showRecording && streams && samples.length > 1 && (
+      {showRecording && streams && samples.length > 1 && !hasRoute && !anyChart(samples, r.sport) && <section class="section"><div class="empty small">This recording holds its time and nothing a chart could show: no heart rate, power, cadence or speed.</div></section>}
+      {showRecording && streams && samples.length > 1 && (hasRoute || anyChart(samples, r.sport)) && (
         <>
           <section class="section">
             <h2>The recording</h2>
@@ -469,7 +481,7 @@ function RideDetail({ ride: r, data }: { ride: Ride; data: AppData }) {
             <How>{hasRoute ? 'The white marker on the map follows the charts; moving along the route, or tapping it, moves the charts. Green dot: start. Red: finish. ' : ''}{targets ? 'Shaded steps are what was planned; the lines are what you rode.' : r.sport === 'ride' ? 'Rides done from a plan show the planned steps under the lines, in their zone colors.' : ''} Each lane is one measure over the ride, on its own scale. Run a pointer or finger along a lane to read every measure at that moment. The mark at the top right of a lane opens it large, where other measures can be overlaid.</How>
             <div class={`rec-layout${hasRoute ? ' with-map' : ''}`}>
               {hasRoute && <div class="rec-map"><RouteMap samples={samples} hover={hover} onHover={setHover} height="100%" /></div>}
-              <div class="rec-charts"><ActivityCharts name={r.name} samples={samples} targets={targets} profile={profile} hover={hover} onHover={setHover} kind={r.sport} indoor={isIndoor(r)} hasMap={hasRoute} breathStop={breathStop} extras={largeExtras} /></div>
+              <div class="rec-charts"><ActivityCharts name={r.name} samples={samples} targets={targets} profile={chartProfile} hover={hover} onHover={setHover} kind={r.sport} indoor={isIndoor(r)} hasMap={hasRoute} breathStop={breathStop} extras={largeExtras} /></div>
             </div>
           </section>
         </>
@@ -527,8 +539,8 @@ function RideDetail({ ride: r, data }: { ride: Ride; data: AppData }) {
       {isRide && streams?.watts?.length ? (
         <section class="section">
           <h2>Power distribution</h2>
-          <How>Minutes spent in each 25-watt band{r.ftpAtRide || knownFtp(profile) ? ', colored by zone' : ''}. A steady endurance ride is one tall hump; intervals show two.</How>
-          <div class="panel"><PowerDistribution streams={streams} ftp={r.ftpAtRide ?? profile.ftp} powerZones={ridePowerZones(profile)} /></div>
+          <How>Minutes spent in each 25-watt band{rideFtp(r, profile) ? ', colored by zone' : ''}. A steady endurance ride is one tall hump; intervals show two.{coasted >= 60 ? ` The ${clock(coasted)} at zero watts, when you were not pedaling, are left out.` : ''}</How>
+          <div class="panel"><PowerDistribution streams={streams} ftp={rideFtp(r, profile)} powerZones={ridePowerZones(profile)} /></div>
         </section>
       ) : null}
       {streams?.intervals?.length ? (
@@ -536,7 +548,7 @@ function RideDetail({ ride: r, data }: { ride: Ride; data: AppData }) {
           <h2>{r.sport === 'strength' || r.sport === 'mobility' ? 'Sets and rests' : isRide ? 'Laps and intervals' : 'Laps'}</h2>
           <p class="faint small" style="margin:4px 0 10px">{r.sport === 'strength' ? 'Each set ended on the lap button; rests were timed. In order, with heart rate.' : r.sport === 'mobility' ? 'Each stretch or hold, and each move into position, in order, with heart rate.' : playerLaps ? 'Each step you rode, and any lap you pressed, in order.' : isRide && r.source !== 'file' ? 'The laps you pressed and the efforts Intervals.icu found, in order.' : 'The laps in the recording, in order.'}</p>
           {lapNames && !lapNames.matched && w && <p class="faint small" style="margin:-4px 0 10px">The laps don't line up with the {plural(lapSteps!.length, 'step')} of {w.name} (a lap press missed or extra), so they're numbered rather than named.</p>}
-          <div class="panel" style="overflow-x:auto"><LapsTable names={lapNames?.names} intervals={streams.intervals} watts={streams.watts} heartrate={streams.heartrate} pauses={streams.pauses} ftp={r.ftpAtRide ?? profile.ftp} lthr={r.lthrAtRide ?? (isRide ? profile.lthr : footLthr(profile))} hrZones={isRide ? rideHrZones(profile) : footHrZones(profile)} powerZones={ridePowerZones(profile)} heartRateOnly={!isRide} distance={r.sport === 'run' ? streams.distance : undefined} time={streams.time} imperial={miles(profile)} /></div>
+          <div class="panel" style="overflow-x:auto"><LapsTable names={lapNames?.names} intervals={streams.intervals} watts={streams.watts} heartrate={streams.heartrate} pauses={streams.pauses} ftp={rideFtp(r, profile)} lthr={r.lthrAtRide ?? (isRide ? profile.lthr : footLthr(profile))} hrZones={isRide ? rideHrZones(profile) : footHrZones(profile)} powerZones={ridePowerZones(profile)} heartRateOnly={!isRide} distance={r.sport === 'run' ? streams.distance : undefined} time={streams.time} imperial={miles(profile)} /></div>
         </section>
       ) : null}
       <section class="section">
@@ -598,10 +610,7 @@ function StrapDetails({ activityId }: { activityId: string }) {
 }
 
 function verdictColor(v: string): string {
-  return { nailed: 'var(--good)', done: 'var(--z2)', partial: 'var(--warn)', overcooked: 'var(--z5)', missed: 'var(--bad)' }[v] ?? 'var(--ink-3)';
-}
-function verdictLabel(v: string): string {
-  return { nailed: 'Nailed it', done: 'Close to plan', partial: 'Partial', overcooked: 'Over-cooked', missed: 'Missed' }[v] ?? v;
+  return { nailed: 'var(--good)', done: 'var(--z2)', partial: 'var(--warn)', overcooked: 'var(--z5)', longer: 'var(--warn)', easier: 'var(--warn)', missed: 'var(--bad)' }[v] ?? 'var(--ink-3)';
 }
 
 /**
@@ -633,17 +642,18 @@ function recordedAs(r: Ride): string | null {
 }
 
 /** Where an activity's training load came from, for the hover text on the list. */
-function loadTitle(r: Ride): string {
+function loadTitle(r: Ride, ftpKnownNow = false): string {
   if (isPracticeRide(r)) return PRACTICE_SAYS;
   if (r.notTraining === 'drive') return 'Not training: at car speed with no power. Counts 0.';
   if (r.notTraining === 'trivial') return 'Not training: under five minutes. Counts 0.';
   if (rideUncounted(r) != null) return `Left out of training load at your request (it would be ${rideUncounted(r)}).`;
   switch (r.tssBasis) {
     case 'power': return `${holdsBoth(r) ? metricNames().load : oneLoadName()}, from power.`;
-    case 'heart-rate': return 'Load from heart rate (no power recorded).';
+    case 'heart-rate': return !hasRidePower(r) ? 'Load from heart rate (no power recorded).' : r.scoreByDay && !r.ftpAtRide ? 'Load from heart rate: your FTP on this date is not known.' : 'Load from heart rate: power was recorded for only part of it.';
     case 'intervals': return 'Load as Intervals.icu scored it.';
+    case 'log': return 'From what you logged by hand: no device recorded this session.';
     case 'effort': return 'Load from your effort rating.';
-    case 'waiting': return `${loadWaits({ power: hasRidePower(r) })}.`;
+    case 'waiting': return `${ftpKnownNow && r.scoreByDay && hasRidePower(r) ? FTP_NOT_KNOWN_THEN : loadWaits({ power: hasRidePower(r) })}.`;
     case 'estimate': return 'Worked out from the time alone: no power and no heart rate were recorded.';
     default: return 'Training load.';
   }
@@ -701,7 +711,7 @@ function MatchByHand({ ride: r, data }: { ride: Ride; data: AppData }) {
     if (!chosen) return;
     const kindNote = chosen.w.kind !== r.sport ? ` It will count as ${KIND_LABEL[chosen.w.kind].toLowerCase()}.` : '';
     const moves = chosen.p.date !== r.date ? ` It moves to ${shortDay(r.date)}, the day you did it.` : '';
-    if (!await ask(`Match this ${clock(r.seconds)} ${r.name} recording to ${chosen.w.name} (${fmtDate(chosen.p.date)})?\n\nThat session is marked done with it.${moves}${kindNote} You can undo it with This was a different workout.`)) return;
+    if (!await ask(`Match this ${clock(r.seconds)} ${r.name} recording to ${chosen.w.name} (${fmtDate(chosen.p.date)})?\n\nThat session is marked done with it.${moves}${kindNote} You can undo it with This was a different workout.`, { ok: 'Match' })) return;
     setBusy(true);
     try { await matchByHand(chosen.p, chosen.w, r); notify(); toast({ ok: true, text: `Matched to ${chosen.w.name}.` }); }
     catch (e) { toast({ ok: false, text: `Not matched: ${(e as Error).message}` }); }
@@ -731,7 +741,7 @@ function AboutActivity({ data, streamsReady, ride: r, replaced, breathSensor }: 
   const [keepable, setKeepable] = useState<string | undefined>();
   useEffect(() => { void keepableRecording(r, replaced).then((x) => setKeepable(x?.id)); }, [r.id, replaced?.playerActivityId, replaced?.recordingId]);
   const keepOurs = async () => {
-    if (!await ask(`Keep Antogo's recording of ${replaced!.name} instead?\n\nAntogo's is saved to Intervals.icu and completes the session. This recording from your device stays in its own app and Intervals.icu, left out of training load so the ride counts once.`)) return;
+    if (!await ask(`Keep Antogo's recording of ${replaced!.name} instead?\n\nAntogo's is saved to Intervals.icu and completes the session. This recording from your device stays in its own app and Intervals.icu, left out of training load so the ride counts once.`, { ok: `Keep Antogo's` })) return;
     setBusy(true);
     const res = await keepVeloiqInstead(keepable!, r.id);
     setBusy(false);

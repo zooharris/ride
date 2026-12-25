@@ -1,17 +1,18 @@
+import { sixties } from '../../engine/sixty';
 import { drawn, shown } from '../../player/shown';
 import { metricNames, midSentence, rideLoad } from '../../engine/metrics';
 import { useEffect, useMemo, useState } from 'preact/hooks';
 import { addDays } from '../../engine/load';
 import { dailyLoad, rollingDays, weekStarts, weekStreak, weeklyZones } from '../../engine/progress';
-import { RECORD_EFFORTS, zoneMix } from '../../engine/progressMore';
+import { MIX_RIDES, RECORD_EFFORTS, zoneMix, zoneRides } from '../../engine/progressMore';
 import { CLIMB, carried, climbSeconds, wkgSplit } from '../../engine/weightPower';
 import { morningsAfter } from '../../engine/mornings';
 import { workoutStats } from '../../engine/workout';
 import { ladderTops, rideHrZones, ridePowerZones, zoneAt, zoneEdges } from '../../engine/zones';
 import { hasPowerHistory } from '../../engine/hrRecords';
-import { knownFtp } from '../../engine/known';
+import { knownFtp, rideFtp } from '../../engine/known';
 import { fmtValue, inRange } from '../../engine/measures';
-import { PERIOD_LABEL, readings } from '../../engine/lab';
+import { PERIOD_SPAN, readings } from '../../engine/lab';
 import { findWorkout } from '../store';
 import { workoutLinks } from '../../engine/compareRides';
 import type { Family } from '../../engine/types';
@@ -22,7 +23,7 @@ import { fitAxisLabels } from '../axisLabels';
 import { dayNumbers } from '../screens/Progress';
 import { ChartShell, Kv, Legend, Pill, Scope, type Rule, type Series } from './Scope';
 import { SOURCE_CHANGED, SOURCE_MARK, sourceChangedWords } from '../../engine/sourceMarks';
-import { C, HZC, KIND_C, KIND_NAME, ZC, type Kind } from './look';
+import { C, ZC, KIND_C, KIND_NAME, type Kind } from './look';
 import { KIND_MINUTES, KIND_SHARE, dayKindName, sessionKind } from '../../engine/labMore';
 import { BIN_N, BIN_W, RUN_SMOOTH, hrAtPower, sumBins, sumPh } from '../../engine/rideDetail';
 import { ZoneCheck } from './ZoneCheck';
@@ -30,9 +31,10 @@ import { ZoneEffort } from './ZoneEffort';
 import type { Ride } from '../../engine/types';
 import type { LabChart } from './types';
 import type { LabData } from './useLab';
-import { Mini, dayN, dayTicks, hm, longDay, plural, sample, sg, short } from './util';
+import { Mini, dayN, dayTicks, hm, longDay, plural, sample, sg, short, shortIn } from './util';
+import { asText } from '../textColor';
 
-const periodWords = (L: LabData) => (L.period === 'custom' ? 'these dates' : L.period === 'plan' ? 'this plan' : L.period === 'all' ? 'all your history' : `these ${PERIOD_LABEL[L.period]}`);
+const periodWords = (L: LabData) => (L.period === 'custom' ? 'these dates' : L.period === 'plan' ? 'this plan' : L.period === 'all' ? 'all your history' : `these ${PERIOD_SPAN[L.period]}`);
 const ZONE_NAMES = ['Recovery', 'Endurance', 'Tempo', 'Threshold', 'VO2max', 'Anaerobic', 'Sprint'];
 
 // ---------- time in zones: every week above, the chosen weeks against the plan below ----------
@@ -72,7 +74,7 @@ function ZonesPage({ L }: { L: LabData }) {
   const ladder = basis === 'power' ? ridePowerZones(L.profile) : basis === 'hr' ? rideHrZones(L.profile)
     : [{ n: 1, name: 'Below the first threshold', low: 0.3, high: bNow.v1 / ftp0 }, { n: 2, name: 'Between the two', low: bNow.v1 / ftp0, high: bNow.v2 / ftp0 }, { n: 3, name: 'Above the second', low: bNow.v2 / ftp0, high: Infinity }];
   const nz = Math.min(7, ladder.length);
-  const zc = basis === 'breath' ? [C.end, C.thr, C.sprint] : nz > 5 ? ZC : HZC;
+  const zc = basis === 'breath' ? [C.end, C.thr, C.sprint] : ZC;
   const zname = (z: number) => (basis === 'breath' ? ladder[z].name : `Zone ${z + 1} · ${ZONE_NAMES[z]}`);
   const [at, setAt] = useState<number | null>(null);
   // The week the measured weeks end at, kept by its date; none chosen means the newest week. It was kept as a place in
@@ -141,7 +143,7 @@ function ZonesPage({ L }: { L: LabData }) {
   }, [L.data.planned, L.data.mine, first, last, weeks.length]);
   const plannedWeeks = planned[7];
   const plannedAll = planned.slice(0, 7).reduce((a, b) => a + b, 0);
-  const mix = zoneMix(weeks);
+  const mixRides = zoneRides(L.rides, weekStart(L.from), L.to), mix = zoneMix(weeks, mixRides);
   const sideMax = Math.max(1, ...done.slice(0, nz));
   const h1 = (s: number) => (s / 3600).toFixed(1);
   const ftp = knownFtp(L.profile);
@@ -153,7 +155,7 @@ function ZonesPage({ L }: { L: LabData }) {
   const gapPts = gap ? gap.youPct - gap.planPct : 0;
   const shareMax = Math.max(1, ...kinds.flatMap((k) => [k.youPct, k.planPct]));
   const move = (e: PointerEvent) => { const box = (e.currentTarget as SVGElement).getBoundingClientRect(); const k = Math.floor(((e.clientX - box.left) / box.width * W - padL) / cw); setAt(k >= 0 && k < weeks.length ? k : null); };
-  const chosenLabel = chosen.length ? `${plural(chosen.length, 'week')} · ${short(chosen[0].start)} to ${short(addDays(chosen[chosen.length - 1].start, 6))}` : '';
+  const chosenLabel = chosen.length ? `${plural(chosen.length, 'week')} · ${shortIn(chosen[0].start, L.t)} to ${shortIn(addDays(chosen[chosen.length - 1].start, 6), L.t)}` : '';
 
   // 3 · Are my zones right? (28 Nov 2026) Power zones against heart-rate zones on the same seconds, over the weeks measured,
   // with the zones as they are set now.
@@ -171,7 +173,7 @@ function ZonesPage({ L }: { L: LabData }) {
   // riding by the zones as they are set now. A new FTP changes the zones, not the body, so recent riding still answers.
   const [zBack, setZBack] = useState<4 | 12 | 26 | 52>(12);
   const z0 = addDays(L.t, -(zBack * 7 - 1)), z1 = L.t;
-  const zLabel = `the last ${zBack === 26 ? '6 months' : zBack === 52 ? 'year' : `${zBack} weeks`} · ${short(z0)} to ${short(z1)}`;
+  const zLabel = `the last ${zBack === 26 ? '6 months' : zBack === 52 ? 'year' : `${zBack} weeks`} · ${shortIn(z0, L.t)} to ${shortIn(z1, L.t)}`;
   const steady = useMemo(() => L.curves.filter((c) => c.date >= z0 && c.date <= z1 && c.steady?.length).flatMap((c) => c.steady!.map(([watts, hr, at, len], i) => ({ watts, hr, at, len, trace: c.sth?.[i], id: c.id, date: c.date }))), [L.curves, z0, z1]);
   const steadyRides = useMemo(() => new Set(steady.map((p) => p.id)).size, [steady]);
   const ridingSec = useMemo(() => L.curves.filter((c) => c.date >= z0 && c.date <= z1).reduce((t, c) => t + (c.bins ?? []).reduce((x, y) => x + y, 0), 0), [L.curves, z0, z1]);
@@ -188,7 +190,7 @@ function ZonesPage({ L }: { L: LabData }) {
     if (basis === 'breath') return [];
     return L.rides.filter((r) => r.sport === 'ride' && r.date >= a0 && r.date <= b0).map((r) => {
       const secs = (basis === 'power' ? r.powerZoneSeconds : r.hrZoneSeconds)?.[zs] ?? 0;
-      const c = curveOf.get(r.id), f = r.ftpAtRide || ftp0;
+      const c = curveOf.get(r.id), f = rideFtp(r, { ftp: ftp0 });
       let stretch: number | undefined, watts: number | undefined, hr: number | undefined;
       if (basis === 'power' && c) {
         if (sameTops(c.zt)) stretch = c.zrun?.[zs] || undefined;
@@ -207,7 +209,7 @@ function ZonesPage({ L }: { L: LabData }) {
     <ChartShell
       context={<>Zones · every week of {periodWords(L)}, by {basis === 'power' ? 'power' : basis === 'hr' ? 'heart rate' : 'breathing'}; the weeks measured against your plan, your zones against each other, and the rides behind each zone</>}
       lead={gap && Math.abs(gapPts) >= SHARE_GAP ? <>{gapPts < 0 ? 'Less' : 'More'} {gap.name.toLowerCase()} work than your calendar asked: <b style={`color:${gap.color}`}>{Math.abs(gapPts).toFixed(1)} points {gapPts < 0 ? 'short' : 'over'}</b> in the chosen weeks.</>
-        : mix && basis !== 'breath' ? <><b style={`color:${C.end}`}>{mix.easy}%</b> of your riding was easy, {mix.mid}% in zone 3 and <b style={`color:${C.vo2}`}>{mix.hard}%</b> at zone 4 and above, on {mix.hoursPerWeek} hours a week.{mix.polarized ? ' That is a polarized mix: mostly easy, some hard, little in between.' : ''}</> : <>No riding time in zones in {periodWords(L)}.</>}
+        : mix && basis !== 'breath' ? <><b style={`color:${C.end}`}>{mix.easy}%</b> of your riding was easy, {mix.mid}% in zone 3 and <b style={`color:color-mix(in srgb, ${C.vo2} 95%, var(--ink))`}>{mix.hard}%</b> at zone 4 and above, {mixRides < MIX_RIDES ? `from ${plural(mixRides, 'ride')} so far` : `on ${mix.hoursPerWeek} hours a week`}.{mix.polarized ? ' That is a polarized mix: mostly easy, some hard, little in between.' : ''}</> : <>No riding time in zones in {periodWords(L)}.</>}
       readout={w ? <>
         <div class="lc-when">Week of {short(w.start)}</div>
         <div class="lc-big">{hm(w.seconds.reduce((a, b) => a + b, 0) / 3600)} <small>in zones</small></div>
@@ -240,7 +242,7 @@ function ZonesPage({ L }: { L: LabData }) {
                   {plannedAll > 0 && <u style={`left:${k.planPct / shareMax * 100}%`} />}
                 </span>
                 <b>{k.youPct.toFixed(0)}% <small>{h1(k.you)} h</small></b>
-                {plannedAll > 0 && <><b class="plan">{k.planPct.toFixed(0)}% <small>{h1(k.plan)} h</small></b><b style={far ? `color:${C.vo2}` : ''}>{sg(diff, 1)} <small>points</small></b></>}
+                {plannedAll > 0 && <><b class="plan">{k.planPct.toFixed(0)}% <small>{h1(k.plan)} h</small></b><b style={far ? `color:${asText(C.vo2)}` : ''}>{sg(diff, 1)} <small>points</small></b></>}
               </div>); })}
           </div>
           {plannedAll > 0
@@ -255,7 +257,7 @@ function ZonesPage({ L }: { L: LabData }) {
 
         <div class="lc-deep lc-vs">
           <div class="lc-zhead">
-            <h3 class="lc-sub">4 · What made up this time <em>{chosenLabel}</em></h3>
+            <h3 class="lc-sub">{hasPower ? 4 : 3} · What made up this time <em>{chosenLabel}</em></h3>
             <div class="seg lc-seg zn-zones" role="radiogroup" aria-label="Zone">{Array.from({ length: nz }, (_, z) => <button key={z} role="radio" aria-checked={zs === z} class={zs === z ? 'on' : ''} onClick={() => setZsel(z)}><i class="sc-key" style={`background:${zc[z]}`} />{basis === 'breath' ? ladder[z].name : `Zone ${z + 1}`}</button>)}</div>
           </div>
           <div class="zn-cards">
@@ -315,7 +317,7 @@ function ZonesPage({ L }: { L: LabData }) {
           <text class="sc-lab sc-halo" x={padL + 5} y={Y(1) - 7} style="fill:var(--ink);font-weight:600">{basis === 'power' ? `FTP${ftp ? ` · ${ftp} W` : ''}` : basis === 'hr' ? `Threshold${L.profile.lthr ? ` · ${L.profile.lthr} bpm` : ''}` : `FTP${ftp ? ` · ${ftp} W` : ''}`}</text>
           {nz > 2 && <>{!fine && <line x1={padL} x2={padL + pw} y1={Y(top(1))} y2={Y(top(1))} stroke={C.white} stroke-width="1" opacity="0.7" />}<text class="sc-lab sc-halo" x={padL + 5} y={Y(top(1)) - 6}>{basis === 'breath' ? `Second threshold · ${Math.round(bNow.v2)} W` : 'Top of endurance'}</text></>}
           <rect x={padL + first * cw} width={Math.max(2, (last - first + 1) * cw)} y={padT - 3} height={ph + 6} rx="5" fill="none" stroke={C.gold} stroke-width="1.8" />
-          <text class="sc-lab" x={Math.min(padL + pw - 4, padL + (last + 1) * cw)} y={padT - 9} text-anchor="end" style={`fill:${C.gold};font-weight:600`}>{chosenLabel}</text>
+          <text class="sc-lab" x={Math.min(padL + pw - 4, padL + (last + 1) * cw)} y={padT - 9} text-anchor="end" style={`fill:${asText(C.gold)};font-weight:600`}>{chosenLabel}</text>
           {weeks.map((wk, k) => k % Math.max(1, Math.ceil(weeks.length / Math.max(3, Math.floor(pw / 62)))) === 0 && <text key={k} class="sc-num" x={padL + (k + 0.5) * cw} y={H - 6} text-anchor="middle">{short(wk.start)}</text>)}
           {at != null && <rect x={padL + at * cw} width={cw} y={padT} height={ph} fill="none" stroke="var(--ink-3)" stroke-width="1" stroke-dasharray="3 3" />}
         </svg>
@@ -418,7 +420,7 @@ function YearPage({ L }: { L: LabData }) {
   return (
     <ChartShell
       context={<>The year in days · the 365 days to today</>}
-      lead={<>You trained on <b>{active}</b> of the last 365 days, and have gone <b>{plural(streak, 'week')}</b> in a row without a blank one.{common ? <> Most of your days were <b style={`color:${KIND_C[common.k]}`}>{KIND_NAME[common.k].toLowerCase()}</b>.</> : null}</>}
+      lead={<>You trained on <b>{active}</b> of the last 365 days, and have gone <b>{plural(streak, 'week')}</b> in a row without a blank one.{common ? <> Most of your days were <b style={`color:${asText(KIND_C[common.k])}`}>{KIND_NAME[common.k].toLowerCase()}</b>.</> : null}</>}
       readout={d ? <>
         <div class="lc-when">{longDay(d.date)}{at == null ? ' · today' : ''}</div>
         <div class="lc-big" style="font-size:22px;line-height:1.2">{d.names.length ? d.names[0] : 'A blank day'}</div>
@@ -631,7 +633,7 @@ function WeightPage({ L }: { L: LabData }) {
   const [climbI, setClimbI] = useState(1);
   const climb = CLIMBS[climbI];
   const tNow = nowKg && ftpNow ? climbSeconds(ftpNow, nowKg, climb.km, climb.grade) : undefined, tTry = nowKg && ftpNow ? climbSeconds(ftpNow, kgTry, climb.km, climb.grade) : undefined;
-  const clock = (sec: number) => `${Math.floor(sec / 60)}:${String(Math.round(sec % 60)).padStart(2, '0')}`;
+  const clock = (sec: number) => { const [m, s] = sixties(sec); return `${m}:${String(s).padStart(2, '0')}`; };
   const show = (kg: number) => `${(kg / toKg).toFixed(1)} ${unit}`;
   const imperialDist = L.imperial;
   const climbName = (c: { km: number; grade: number }) => `${imperialDist ? `${(c.km / 1.609).toFixed(1)} mi` : `${c.km} km`} at ${c.grade}%`;

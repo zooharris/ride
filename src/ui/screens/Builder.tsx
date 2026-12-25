@@ -4,12 +4,12 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import type { AppData } from '../store';
 import { alreadyText, findWorkout, notify, scheduleWorkout } from '../store';
 import { WorkoutProfile, ZONE_VAR } from '../Profile';
-import { clock, newId, stepIntensity, stepTargets, workoutStats } from '../../engine/workout';
+import { clock, newId, stepIntensity, stepTargets, stepZone, workoutStats } from '../../engine/workout';
 import { kindOf, rideVersion } from '../../engine/ranges';
-import { powerZone, ridePowerZones } from '../../engine/zones';
+import { ridePowerZones } from '../../engine/zones';
 import type { Family, Workout, WorkoutBlock, WorkoutStep } from '../../engine/types';
 import { db } from '../../data/db';
-import { go, goBack } from '../router';
+import { go, goBack, leaveFreely } from '../router';
 import { deleteWorkoutEverywhere } from '../planService';
 import { today } from '../../engine/load';
 import { FAMILY_LABEL } from '../../library/workouts';
@@ -18,7 +18,9 @@ import { toast } from '../Toast';
 import { NumberBox } from '../NumberBox';
 import { knownFtp } from '../../engine/known';
 import { TrainsLine } from '../RideTrains';
-import { ask } from '../ask';
+import { missingWords } from '../builderWords';
+import { ask, useUnsaved } from '../ask';
+import { onWash } from '../textColor';
 
 /** A row in the editor: either a single step or a repeated set of steps. */
 interface StepRow { minutes: number; pct: number; pctHigh?: number; label: string; cadence?: number; /** The step's target as it was stored, for a step opened from a saved workout or a Library ride. */ was?: Pick<WorkoutStep, 'intensity' | 'intensityHigh' | 'mid' | 'noFloor' | 'allOut'> }
@@ -51,6 +53,8 @@ export function fromBlocks(blocks: WorkoutBlock[]): Row[] {
 }
 
 /** The steps being edited as a ride, for the picture of it. */
+/** The zone a row's bar is drawn in, by the bar's own steps. */
+export const rowZone = (r: StepRow, ftp: number): number => stepZone(rideVersion({ ...MINE, blocks: toBlocks([{ ...r, id: 'row', kind: 'step' }]) }, 'trainer', ftp).blocks[0] as WorkoutStep);
 const MINE: Workout = { id: 'building', name: '', kind: 'ride', family: 'endurance', purpose: '', phases: ['any'], bases: ['power'], setting: 'any', blocks: [], source: 'mine' };
 
 const FAMILIES: Family[] = ['recovery', 'endurance', 'tempo', 'sweetspot', 'threshold', 'vo2max', 'anaerobic', 'test'];
@@ -81,13 +85,12 @@ export function Builder({ data, id, copyId }: { data: AppData; id?: string; copy
   const initial = useRef({ name, purpose, family, rows: JSON.stringify(rows) });
   const dirty = name !== initial.current.name || purpose !== initial.current.purpose || family !== initial.current.family || JSON.stringify(rows) !== initial.current.rows;
   async function reset() {
-    if (dirty && !await ask('Reset the builder to where it started? Your edits here will be lost.')) return;
+    if (dirty && !await ask('Reset the builder to where it started? Your edits here will be lost.', { ok: 'Reset', cancel: 'Keep editing' })) return;
     setName(initial.current.name); setPurpose(initial.current.purpose); setFamily(initial.current.family); setRows(JSON.parse(initial.current.rows));
   }
-  async function cancel() {
-    if (dirty && !saved && !await ask('Leave without saving? Your edits here will be lost.')) return;
-    goBack('library');
-  }
+  // Leaving asks, by this button and by every other way off the page (useUnsaved).
+  useUnsaved(dirty && !saved);
+  const cancel = () => goBack('library');
 
   const blocks = toBlocks(rows);
   const stats = workoutStats(blocks);
@@ -109,7 +112,8 @@ export function Builder({ data, id, copyId }: { data: AppData; id?: string; copy
   const addSet = () => setRows([...rows, { id: newId(), kind: 'repeat', times: 3, label: 'Set', steps: [{ id: newId(), minutes: 5, pct: 100, label: '' }, { id: newId(), minutes: 3, pct: 50, label: 'Easy' }] }]);
 
   async function save(then?: 'today' | 'library') {
-    if (!name.trim()) return;
+    const missing = missingWords('workout', name, rows.length ? undefined : 'a step');
+    if (missing) { toast({ ok: false, text: missing }); return; }
     const w: Workout = {
       id: existing?.id ?? `mine-${newId()}`, name: name.trim(), family: fam, purpose: purpose.trim() || `Built in the app: ${clock(stats.seconds)}.`,
       phases: ['any'], bases: stats.dominantZone >= 5 ? ['power'] : ['power', 'hr'], blocks, source: 'mine', setting: 'any', kind: 'ride',
@@ -119,20 +123,22 @@ export function Builder({ data, id, copyId }: { data: AppData; id?: string; copy
     notify();
     setSaved(w.id);
     toast({ ok: true, text: `Saved “${w.name}” to My Workouts.${added === 'already' ? ` ${alreadyText(w.name, today())}` : ''}` });
+    leaveFreely();
     if (then === 'today') go('today');
     if (then === 'library') goBack('library');
   }
 
-  const pctField = (value: number | undefined, on: (v: number | undefined) => void, placeholder = '') => (
-    <input type="number" min="0" max="250" value={value ?? ''} placeholder={placeholder} title="0 in the low box means no minimum" onInput={(e) => { const raw = (e.target as HTMLInputElement).value; on(raw === '' ? undefined : Math.max(0, Number(raw) || 0)); }} style="width:64px" />
+  const pctField = (value: number | undefined, on: (v: number | undefined) => void, placeholder = '', name = 'Percent of FTP') => (
+    <input type="number" min="0" max="250" value={value ?? ''} placeholder={placeholder} title="0 in the low box means no minimum" aria-label={name} onInput={(e) => { const raw = (e.target as HTMLInputElement).value; on(raw === '' ? undefined : Math.max(0, Number(raw) || 0)); }} style="width:64px" />
   );
   const minField = (value: number, on: (v: number) => void) => (
-    <NumberBox decimals value={value} onValue={(v) => on(v ?? 0)} style="width:64px" />
+    <NumberBox decimals value={value} onValue={(v) => on(v ?? 0)} style="width:64px" ariaLabel="Minutes" />
   );
   const labelField = (value: string, on: (v: string) => void) => (
-    <input value={value} placeholder="step name, e.g. Warm-up" onInput={(e) => on((e.target as HTMLInputElement).value)} style="flex:1;min-width:90px" />
+    <input value={value} placeholder="step name, e.g. Warm-up" aria-label="Step name" onInput={(e) => on((e.target as HTMLInputElement).value)} style="flex:1;min-width:90px" />
   );
-  const zoneDot = (pct: number) => <span class="z" style={`background:${ZONE_VAR[powerZone(pct / 100, zones) - 1]};display:inline-block;width:10px;height:10px;border-radius:2px;flex:0 0 10px`} />;
+  // The color of the bar drawn for it above: the zone its middle is in (25 Dec 2026: the foot of its range was used, and 88 to 93% was green beside a gold bar).
+  const zoneDot = (r: StepRow) => <span class="z" style={`background:${ZONE_VAR[rowZone(r, profile.ftp) - 1]};display:inline-block;width:10px;height:10px;border-radius:2px;flex:0 0 10px`} />;
 
   return (
     <div>
@@ -140,7 +146,7 @@ export function Builder({ data, id, copyId }: { data: AppData; id?: string; copy
 
       <div class="panel" style="padding:14px 16px 12px">
         <div class="row between" style="margin-bottom:8px">
-          <span class="tag" style={`--c:${familyColor(fam)}`}>{FAMILY_LABEL[fam]}</span>
+          <span class="tag" style={`--c:${familyColor(fam)};--w:${onWash(familyColor(fam))}`}>{FAMILY_LABEL[fam]}</span>
           <span class="faint small">{knownFtp(profile) ? `intensity as % of FTP ${profile.ftp} W` : 'intensity as % of FTP (yours is not known yet)'}</span>
         </div>
         <WorkoutProfile blocks={rideVersion({ ...MINE, blocks }, 'trainer', profile.ftp).blocks} height={88} targets={{ profile, basis: profile.basis, touch: true }} />
@@ -167,9 +173,9 @@ export function Builder({ data, id, copyId }: { data: AppData; id?: string; copy
             <div class="panel" key={r.id} style="padding:10px 12px">
               {r.kind === 'step' ? (
                 <div class="row wrap" style="gap:8px">
-                  {zoneDot(r.pct)}
+                  {zoneDot(r)}
                   {minField(r.minutes, (v) => update(i, { minutes: v }))}<span class="faint small">min</span>
-                  {pctField(r.pct, (v) => update(i, { pct: v ?? 50 }))}<span class="faint small">to</span>{pctField(r.pctHigh, (v) => update(i, { pctHigh: v }), '–')}<span class="faint small">%</span>
+                  {pctField(r.pct, (v) => update(i, { pct: v ?? 50 }))}<span class="faint small">to</span>{pctField(r.pctHigh, (v) => update(i, { pctHigh: v }), '–', 'Percent of FTP, high end')}<span class="faint small">%</span>
                   {labelField(r.label, (v) => update(i, { label: v }))}
                   <span class="num small muted" style="min-width:72px;text-align:right">{knownFtp(profile) ? `${stepTargets(toBlocks([r])[0] as WorkoutStep, profile).watts} W` : ''}</span>
                   <RowButtons onUp={() => move(i, -1)} onDown={() => move(i, 1)} onRemove={() => remove(i)} />
@@ -178,16 +184,16 @@ export function Builder({ data, id, copyId }: { data: AppData; id?: string; copy
                 <div>
                   <div class="row wrap" style="gap:8px;margin-bottom:8px">
                     <span class="faint small">Repeat</span>
-                    <input type="number" min="1" max="30" value={r.times} onInput={(e) => update(i, { times: Number((e.target as HTMLInputElement).value) || 1 })} style="width:56px" /><span class="faint small">×</span>
+                    <input type="number" min="1" max="30" value={r.times} aria-label="Times to repeat the set" onInput={(e) => update(i, { times: Number((e.target as HTMLInputElement).value) || 1 })} style="width:56px" /><span class="faint small">×</span>
                     {labelField(r.label, (v) => update(i, { label: v }))}
                     <RowButtons onUp={() => move(i, -1)} onDown={() => move(i, 1)} onRemove={() => remove(i)} />
                   </div>
                   <div class="stack" style="padding-left:14px;border-left:2px solid var(--line-2)">
                     {r.steps.map((s, j) => (
                       <div class="row wrap" key={s.id} style="gap:8px">
-                        {zoneDot(s.pct)}
+                        {zoneDot(s)}
                         {minField(s.minutes, (v) => updateSub(i, j, { minutes: v }))}<span class="faint small">min</span>
-                        {pctField(s.pct, (v) => updateSub(i, j, { pct: v ?? 50 } as never))}<span class="faint small">to</span>{pctField(s.pctHigh, (v) => updateSub(i, j, { pctHigh: v } as never), '–')}<span class="faint small">%</span>
+                        {pctField(s.pct, (v) => updateSub(i, j, { pct: v ?? 50 } as never))}<span class="faint small">to</span>{pctField(s.pctHigh, (v) => updateSub(i, j, { pctHigh: v } as never), '–', 'Percent of FTP, high end')}<span class="faint small">%</span>
                         {labelField(s.label, (v) => updateSub(i, j, { label: v } as never))}
                         <button class="btn sm quiet" aria-label="Remove step" onClick={() => update(i, { steps: r.steps.filter((_, k) => k !== j) } as never)}>×</button>
                       </div>
@@ -213,11 +219,11 @@ export function Builder({ data, id, copyId }: { data: AppData; id?: string; copy
       </section>
 
       <div class="row wrap" style="margin-top:22px;gap:8px">
-        <button class="btn primary" onClick={() => save('library')} disabled={!name.trim() || rows.length === 0}>Save to My Workouts</button>
-        <button class="btn" onClick={() => save('today')} disabled={!name.trim() || rows.length === 0}>Save and ride today</button>
+        <button class="btn primary" onClick={() => save('library')}>Save to My Workouts</button>
+        <button class="btn" onClick={() => save('today')}>Save and ride today</button>
         <button class="btn quiet" onClick={reset} disabled={!dirty}>Reset</button>
         <button class="btn quiet" onClick={cancel}>Cancel</button>
-        {existing && <button class="btn danger" onClick={async () => { if (await deleteWorkoutEverywhere(existing)) go('library'); }}>Delete</button>}
+        {existing && <button class="btn danger" onClick={async () => { if (await deleteWorkoutEverywhere(existing)) { leaveFreely(); go('library'); } }}>Delete</button>}
       </div>
     </div>
   );

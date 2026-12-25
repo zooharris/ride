@@ -3,7 +3,14 @@ import { fullNameTip } from './glossary';
 import type { Workout } from '../engine/types';
 import { LIBRARY } from '../library/workouts';
 import { amountWords, SKILL_NAME, SYSTEM, trainsOf } from '../library/trains';
+import { BY_HARDNESS } from '../library/tags';
 import { workoutStats, clock } from '../engine/workout';
+
+/** What the order of a family's levels means: one ride that grows, or different rides from the easiest to the hardest to finish, or by their load. */
+export const familyOrder = (seriesId: string, levels: Workout[]): string =>
+  levels.slice(1).every((x) => x.levelChange) ? `The same ride at ${levels.length} levels; each asks a little more than the one before.`
+    : BY_HARDNESS.has(seriesId) ? `${levels.length} rides of the same kind, from the easiest to finish to the hardest. Longer efforts without a break and more minutes of effort make a ride harder to finish.`
+      : `${levels.length} rides of the same kind, in order of how much work they add up to.`;
 
 /**
  * A ride's page (12 Nov 2026, brief B2): what it trains, measured from its steps, in one line; why its efforts come in the order they do; and its family, every level with what it changes.
@@ -28,7 +35,7 @@ export function RideTrains({ w }: { w: Workout }) {
       {levels.length > 1 && (
         <section class="section">
           <h2>Its family</h2>
-          <p class="faint small" style="margin:4px 0 8px">{seriesId!.startsWith('g-') ? <>The same ride at {levels.length} levels; each asks a little more than the one before.</> : <>{levels.length} rides of the same kind, in order of how much work they add up to.</>}</p>
+          <p class="faint small" style="margin:4px 0 8px">{familyOrder(seriesId!, levels)}</p>
           <ol class="fam" role="list">
             {levels.map((x) => {
               const s = workoutStats(x.blocks);

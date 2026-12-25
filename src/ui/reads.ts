@@ -1,5 +1,5 @@
 import { needsEffective } from '../engine/metrics';
-import { cachedRecording, corrected } from '../sync/ownService';
+import { cachedRecording, corrected, recordingOf } from '../sync/ownService';
 import { db, getSetting } from '../data/db';
 import { readActivity, readAgrees, readWords, READ_DAYS, READ_VERSION, type ActivityRead, type Streams } from '../engine/reads';
 import type { BreathNormal } from '../engine/breathOffset';
@@ -52,7 +52,7 @@ function sessionMap(input: ReadsInput): Map<string, PlannedWorkout> {
 /** Reads that are missing or out of date for these activities. */
 export function readsToDo(rides: Ride[], have: Map<string, ActivityRead>, sessionOf: (id: string) => string | undefined, profile: Profile, from: string): Ride[] {
   // A ride still waiting for its Effective figures is read once it has them, so it is read only once.
-  return rides.filter((r) => r.date >= from && !r.notTraining && !needsEffective(r)).filter((r) => {
+  return rides.filter((r) => r.date >= from && !r.notTraining && !r.log && !needsEffective(r)).filter((r) => {
     const h = have.get(r.id);
     if (!h) return true;
     if (h.v !== READ_VERSION) return true;
@@ -81,7 +81,8 @@ async function run(input: ReadsInput, only?: string): Promise<number> {
     // it is read from its own numbers and tried again on a later pass. Only being offline stops the pass.
     let s: Streams | undefined;
     let retry = false;
-    const full = await cachedRecording(r.id);
+    // An activity that came as a file is read from its file, as its page is: the data service never had it (25 Dec 2026).
+    const full = (await cachedRecording(r.id)) ?? (r.source === 'file' ? await recordingOf(r.id).catch(() => undefined) : undefined);
     try {
       s = full?.time?.length ? { time: full.time, watts: full.watts, heartrate: full.heartrate, ve: full.ve, br: full.br, tv: full.tv, ...(full.pauses ? { pauses: full.pauses } : {}) }
         : c ? await corrected(r.id, await fetchPowerStream(c, r.id)) : undefined;

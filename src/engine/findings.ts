@@ -23,6 +23,11 @@ export interface PlanFindings {
   lines: Finding[];
   /** The first two limiters, when they are on record. */
   limiters?: Limiter[];
+  /**
+   * Some recent activities were still being read or worked out when the plan was built (25 Dec 2026): in the first minutes after
+   * they arrive, or longer on a slow device. What the plan rests on is then kept as it was, but not compared (ON_RECORDINGS).
+   */
+  settling?: true;
   /** Worked out afterwards from the rider's history, for a plan built before plans kept their findings. */
   afterwards?: boolean;
 }
@@ -64,11 +69,18 @@ function tenth(x: number, y: number): boolean {
   return Math.abs(x - y) >= big * 0.1 - 1e-9;
 }
 
-/** The lines that have moved since the plan's list, by key, with the plan's line. */
+/** The lines that rest on what is worked out from the recordings, which goes on in the background after rides arrive. */
+const ON_RECORDINGS: FindingKey[] = ['decoupling', 'efficiencyTrend', 'powerProfile', 'ftpStatus', 'afterHardRide', 'rampRate'];
+
+/**
+ * The lines that have moved since the plan's list, by key, with the plan's line. Where the plan was built before Antogo had
+ * worked out every ride, a line that rests on them can differ for that alone, which says nothing of the rider: not said.
+ */
 export function changedSince(saved: PlanFindings, now: PlanFindings): Map<FindingKey, Finding> {
   const out = new Map<FindingKey, Finding>();
   for (const n of now.lines) {
     const b = saved.lines.find((x) => x.key === n.key);
+    if (saved.settling && ON_RECORDINGS.includes(n.key)) continue;
     if (b && moved(b, n)) out.set(n.key, b);
   }
   return out;
@@ -116,6 +128,16 @@ const PAST: Array<[RegExp, string]> = [
   [/so a test early on sets the numbers the plan is built on/g, 'so a test early on set the numbers the plan was built on'],
   [/Your FTP is not known yet/g, 'Your FTP was not known yet'],
   [/There are no rides yet to show whether the FTP in use is right/g, 'There were no rides yet to show whether the FTP in use was right'],
+  [/None of your rides has power on record/g, 'None of your rides had power on record'],
+  [/^Only one ride has power on record so far, which is too few/g, 'Only one ride had power on record, which was too few'],
+  [/^Only (\d+) rides have power on record so far, which is too few/g, 'Only $1 rides had power on record, which was too few'],
+  [/is still reading your rides/g, 'was still reading your rides'],
+  [/and none read so far shows whether the FTP in use is still right/g, 'and none read by then showed whether the FTP in use was still right'],
+  [/There is no ride with power in the last three months whose best efforts can be read/g, 'There was no ride with power in the three months before whose best efforts could be read'],
+  [/Your rides with power are too short/g, 'Your rides with power were too short'],
+  [/What holds you back is judged from/g, 'What held you back was judged from'],
+  [/No ride in the last six weeks holds an effort of five minutes or more close to your FTP, so nothing recent shows whether the FTP in use is still right/g, 'No ride in the six weeks before held an effort of five minutes or more close to your FTP, so nothing recent showed whether the FTP in use was still right'],
+  [/You have ridden close to your FTP in the last six weeks, so no test is needed yet/g, 'You had ridden close to your FTP in the six weeks before, so no test was needed then'],
   [/There are no hard efforts in the last six weeks, so nothing recent shows whether the FTP in use is still right\./g, 'There were no hard efforts in the six weeks before, so nothing recent showed whether the FTP in use was still right.'],
   [/estimate from recent rides is about/g, 'estimate from recent rides was about'],
   [/Recent hard rides estimate FTP nearer/g, 'Recent hard rides estimated FTP nearer'],

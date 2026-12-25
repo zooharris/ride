@@ -173,7 +173,7 @@ export function readyMadeSessions(equipment: Equipment[]): Workout[] {
   // show them only when the rider's week has runs on.
   const runWhere = eq.includes('treadmill') && !eq.includes('outdoor-walk') ? 'treadmill' : 'outdoor';
   const run = (id: string, w: Workout) => out.push(fix(w, id));
-  run('lib-run-easy-30', generateRun({ kind: 'easy', minutes: 30, where: runWhere, reason: 'Thirty easy minutes on foot: aerobic work with the impact cycling lacks, at a heart rate low enough to run again in two days.' }));
+  run('lib-run-easy-30', generateRun({ kind: 'easy', minutes: 30, where: runWhere, reason: 'Thirty easy minutes on foot: aerobic work with the impact cycling lacks, at a low heart rate, so that your legs recover quickly.' }));
   run('lib-run-easy-45', generateRun({ kind: 'easy', minutes: 45, where: runWhere, reason: 'Forty-five easy minutes: the same aerobic work as an hour of zone 2 riding, with the running muscles and tendons doing it.' }));
   run('lib-run-long-60', generateRun({ kind: 'long', minutes: 60, where: runWhere, reason: 'An hour at an easy heart rate, two or more days clear of the long ride: time on feet without adding much fatigue.' }));
   run('lib-run-strides-35', generateRun({ kind: 'strides', minutes: 35, where: runWhere, reason: 'An easy run with six short strides near the end: quick, relaxed turnover that keeps running form sharp.' }));

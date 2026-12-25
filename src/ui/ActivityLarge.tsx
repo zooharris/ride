@@ -7,12 +7,15 @@ import { getSetting, setSetting } from '../data/db';
 import { deliver } from '../export/deliver';
 import { safeName } from '../export/names';
 import { useWidth } from './useWidth';
+import { niceTicks } from './lab/Scope';
 import { indexAt, namesThatFit, partNumbers, partZones, readyQuestions, smoothedAt, SMOOTHING, type LapMark, type PartNumbers, type Smoothing, type TargetBands, type ZoneBand } from '../engine/activityParts';
 import { breathZoneVar, ZONE_VAR } from './Profile';
 import { clock } from '../engine/workout';
 import { coachConfig } from './coachConfig';
 import { askPart, lastPartAnswer, partAllowed, type PartAnswer } from './partCoach';
 import type { Profile } from '../engine/types';
+import { useDialog } from './useDialog';
+import { asText } from './textColor';
 
 /**
  * One chart of a recording opened large (13 Nov 2026), on the pattern of the large Progress charts: the measure
@@ -36,6 +39,13 @@ const num = (c: Channel, v: number) => (c.digits ? v.toFixed(c.digits) : `${Math
 /** Samples needed where both measures have a value before anything is said about them together. */
 export const MIN_SAMPLES = 30;
 
+/** The lowest and highest reading of a recording between two of its seconds; undefined with none there. */
+export function lowHigh(time: number[], v: Array<number | null | undefined>, from: number, to: number): { low: number; high: number } | undefined {
+  let low = Infinity, high = -Infinity;
+  for (let i = 0; i < time.length; i++) { const x = v[i]; if (time[i] < from || time[i] > to || x == null || !isFinite(x)) continue; if (x < low) low = x; if (x > high) high = x; }
+  return high >= low ? { low, high } : undefined;
+}
+
 /** Low, high and average of a measure over part of the recording. */
 export function partSummary(samples: Sample[], get: (p: Sample) => number | undefined, lo: number, hi: number): { low: number; high: number; avg: number; n: number } | undefined {
   let low = Infinity, high = -Infinity, s = 0, n = 0;
@@ -50,7 +60,7 @@ export function partSummary(samples: Sample[], get: (p: Sample) => number | unde
  */
 export interface LargeExtras {
   id: string;
-  raw?: { time: number[]; watts?: Array<number | null>; heartrate?: Array<number | null>; distance?: Array<number | null>; altitude?: Array<number | null>; ve?: Array<number | null>; pauses?: Array<[number, number]> };
+  raw?: { time: number[]; watts?: Array<number | null>; heartrate?: Array<number | null>; distance?: Array<number | null>; altitude?: Array<number | null>; ve?: Array<number | null>; cadence?: Array<number | null>; pauses?: Array<[number, number]> };
   /** The activity's own figures as its page shows them: what is said here of the whole activity. */
   page?: { power?: number; avgWatts?: number; avgHr?: number; wattsPerBeat?: number; drift?: number };
   laps?: LapMark[];
@@ -119,15 +129,11 @@ export function ActivityLarge({ name, samples: rawSamples, panels, open, xOf, fm
   const showZones = !!zoneSet?.length && show.zones;
   const zoneColour = (n: number) => (view.key === 've' ? breathZoneVar(n) : ZONE_VAR[Math.min(6, n - 1)]);
 
-  const box = useRef<HTMLDivElement>(null);
+  const box = useDialog(onClose);
   useEffect(() => {
-    const opener = document.activeElement as HTMLElement | null;
     box.current?.querySelector<HTMLElement>('.lv-close')?.focus();
-    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.preventDefault(); onClose(); } };
-    document.addEventListener('keydown', key);
     document.body.classList.add('lv-open');
-    return () => { document.removeEventListener('keydown', key); document.body.classList.remove('lv-open'); opener?.focus?.(); };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    return () => document.body.classList.remove('lv-open');
   }, []);
 
   const [wrap, wrapW] = useWidth<HTMLDivElement>(900);
@@ -171,7 +177,7 @@ export function ActivityLarge({ name, samples: rawSamples, panels, open, xOf, fm
   })();
   const clampY = (l: number, y: number) => Math.max(laneTop(l), Math.min(laneTop(l) + laneH, y));
   const path = (i: number) => { let d = '', prev = false; for (let k = lo; k <= hi; k++) { const v = defs[i].get(samples[k]); if (v == null || !isFinite(v)) { prev = false; continue; } d += `${prev ? 'L' : 'M'}${X(k).toFixed(1)},${Y(i, v).toFixed(1)}`; prev = true; } return d; };
-  const ticks = (i: number) => { const s = scales[i]; return [s.a + (s.b - s.a) * 0.1, (s.a + s.b) / 2, s.b - (s.b - s.a) * 0.1]; };
+  const ticks = (i: number) => { const s = scales[i]; return niceTicks(s.a, s.b, 3); };
   const svg = useRef<SVGSVGElement>(null);
   const pick = (clientX: number) => {
     const r = svg.current!.getBoundingClientRect();
@@ -204,6 +210,15 @@ export function ActivityLarge({ name, samples: rawSamples, panels, open, xOf, fm
   const zoneTime = useMemo(() => (showZones && raw ? partZones(raw, view.key === 'hr' ? raw.heartrate : view.key === 've' ? raw.ve : raw.watts, t0, t1, zoneSet!) : undefined), [showZones, raw, view.key, t0, t1, zoneSet]);
   const zoneTotal = zoneTime ? Math.max(1, zoneTime.reduce((a, b) => a + b, 0)) : 1;
   // More numbers for the part (C5), the same way; for the whole activity, the figures on its page.
+  // Low and high are the recording's own (24 Dec 2026): the drawn line averages some seconds into each point, so its highest
+  // point, 275 W, stood in the table as recorded for a ride whose highest second was 304 W.
+  const ends = useMemo(() => {
+    if (!raw) return {};
+    const watts = raw.watts && (smooth ? smoothedAt(raw.time, raw.time, raw.watts, smooth) : raw.watts);
+    const of: Record<string, Array<number | null | undefined> | undefined> = { watts, hr: raw.heartrate, cad: raw.cadence };
+    return Object.fromEntries(Object.entries(of).map(([k, v]) => [k, v && lowHigh(raw.time, v, t0, t1)]));
+  }, [raw, smooth, t0, t1]);
+  const lowOf = (i: number) => (ends[defs[i].key] ?? sums[i]!).low, highOf = (i: number) => (ends[defs[i].key] ?? sums[i]!).high;
   const more = useMemo((): PartNumbers => {
     const part = raw ? partNumbers(raw, t0, t1, { test: extras?.test }) : {}, page = whole ? extras?.page : undefined;
     return page ? { ...part, avgWatts: page.avgWatts ?? part.avgWatts, avgHr: page.avgHr ?? part.avgHr, wattsPerBeat: page.wattsPerBeat ?? part.wattsPerBeat, driftPct: page.drift ?? part.driftPct } : part;
@@ -222,7 +237,7 @@ export function ActivityLarge({ name, samples: rawSamples, panels, open, xOf, fm
   ].filter((x): x is [string, string] => !!x);
   const partWords = whole ? 'the whole activity' : lapOn != null ? `the lap ${laps![lapOn].name}, ${fmtX(x0)} to ${fmtX(x1)}` : `${fmtX(x0)} to ${fmtX(x1)}`;
   const coachLines = [
-    ...defs.map((d, i) => { const sm = sums[i]; return sm ? `${d.title}${d.key === 'watts' && smooth ? ` (${smooth}-second power for low and high)` : ''}: low ${num(d, sm.low)} ${d.unit}, high ${num(d, sm.high)} ${d.unit}, average ${num(d, avgOf(d.key, sm.avg)!)} ${d.unit}` : `${d.title}: no values`; }),
+    ...defs.map((d, i) => { const sm = sums[i]; return sm ? `${d.title}${d.key === 'watts' && smooth ? ` (${smooth}-second power for low and high)` : ''}: low ${num(d, lowOf(i))} ${d.unit}, high ${num(d, highOf(i))} ${d.unit}, average ${num(d, avgOf(d.key, sm.avg)!)} ${d.unit}` : `${d.title}: no values`; }),
     ...moreRows.map(([k, v]) => `${k}: ${v}`),
     ...(zoneTime ? [`Time in ${view.title.toLowerCase()} zones: ${zoneSet!.map((z, k) => (zoneTime[k] >= 1 ? `Z${z.n} ${z.name} ${clock(Math.round(zoneTime[k]))}` : '')).filter(Boolean).join(', ')}`] : []),
     ...(showTarget ? targetWords(targetOk!, samples, ts, lo, hi, channels) : []),
@@ -286,7 +301,7 @@ export function ActivityLarge({ name, samples: rawSamples, panels, open, xOf, fm
               </div>
             )}
             {showLaps && <LapStrip laps={laps!} idx={lapIdx} lo={lo} hi={hi} X={X} padL={padL} plotW={plotW} width={W} on={lapOn} onPick={pickLap} />}
-            <svg ref={svg} class="lv-svg" width={W} height={H} viewBox={`0 0 ${W} ${H}`} tabIndex={0} role="img" style="touch-action:pan-y"
+            <svg ref={svg} class="lv-svg" width={W} height={H} viewBox={`0 0 ${W} ${H}`} tabindex={0} role="img" style="touch-action:pan-y"
               aria-label={`${view.title}${defs.length > 1 ? ` with ${defs.slice(1).map((d) => d.title.toLowerCase()).join(', ')}` : ''}. Arrow keys move the pointer.`}
               onPointerMove={(e) => pick(e.clientX)} onPointerDown={(e) => pick(e.clientX)}
               onKeyDown={(e) => { if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); setAt(Math.max(lo, Math.min(hi, at + (e.key === 'ArrowLeft' ? -1 : 1)))); } }}>
@@ -299,11 +314,11 @@ export function ActivityLarge({ name, samples: rawSamples, panels, open, xOf, fm
                   {showLaps && lapIdx.map(([a], k) => (a > lo && a <= hi ? <line key={`l${k}`} x1={X(a)} x2={X(a)} y1={laneTop(l)} y2={laneTop(l) + laneH} stroke="var(--ink-3)" stroke-opacity="0.55" stroke-width="0.8" /> : null))}
                   {ids.filter((i) => stacked || i === 0).map((i) => ticks(i).map((tv, k) => <g key={`${i}-${k}`}>
                     <line x1={padL} x2={padL + plotW} y1={Y(i, tv)} y2={Y(i, tv)} stroke="var(--line)" stroke-dasharray="2 4" />
-                    <text x={padL - 5} y={Y(i, tv) + 3} text-anchor="end" font-size="10" fill={COLORS[i]}>{num(defs[i], tv)}</text>
+                    <text x={padL - 5} y={Y(i, tv) + 3} text-anchor="end" font-size="10" fill={asText(COLORS[i])}>{num(defs[i], tv)}</text>
                   </g>))}
-                  {together && ids.filter((i) => i > 0).map((i) => ticks(i).map((tv, k) => <text key={`r${i}-${k}`} x={padL + plotW + 5 + (i - 1) * col} y={Y(i, tv) + 3} font-size="10" fill={COLORS[i]}>{num(defs[i], tv)}</text>))}
+                  {together && ids.filter((i) => i > 0).map((i) => ticks(i).map((tv, k) => <text key={`r${i}-${k}`} x={padL + plotW + 5 + (i - 1) * col} y={Y(i, tv) + 3} font-size="10" fill={asText(COLORS[i])}>{num(defs[i], tv)}</text>))}
                   {ids.map((i) => <path key={defs[i].key} d={path(i)} fill="none" stroke={COLORS[i]} stroke-width={i === 0 ? 2 : 1.6} stroke-dasharray={DASH[i]} stroke-linejoin="round" />)}
-                  {stacked && <text x={padL + 6} y={laneTop(l) + 13} font-size="11" font-weight="600" fill={COLORS[ids[0]]} stroke="var(--bg-2)" stroke-width="4" stroke-linejoin="round" paint-order="stroke">{defs[ids[0]].title} ({defs[ids[0]].unit})</text>}
+                  {stacked && <text x={padL + 6} y={laneTop(l) + 13} font-size="11" font-weight="600" fill={asText(COLORS[ids[0]])} stroke="var(--bg-2)" stroke-width="4" stroke-linejoin="round" paint-order="stroke">{defs[ids[0]].title} ({defs[ids[0]].unit})</text>}
                   <line x1={X(at)} x2={X(at)} y1={laneTop(l)} y2={laneTop(l) + laneH} stroke="var(--ink-2)" />
                   {ids.map((i) => { const v = defs[i].get(samples[at]); return v == null || !isFinite(v) ? null : <circle key={`p${i}`} cx={X(at)} cy={Y(i, v)} r="3.6" fill={COLORS[i]} stroke="var(--bg-2)" stroke-width="1.5" />; })}
                 </g>
@@ -318,9 +333,9 @@ export function ActivityLarge({ name, samples: rawSamples, panels, open, xOf, fm
               <h3>{whole ? 'Over the whole activity' : 'Over this part'}</h3>
               <table class="lv-t small">
                 <thead><tr><th /><th class="r">Low</th><th class="r">High</th><th class="r">Average</th></tr></thead>
-                <tbody>{defs.map((d, i) => { const s = sums[i]; const avg = avgOf(d.key, s?.avg); return <tr key={d.key}><td><LineKey i={i} /> {d.title} <span class="faint">({d.unit})</span></td>{s ? <><td class="r">{num(d, s.low)}</td><td class="r">{num(d, s.high)}</td><td class="r">{avg != null ? num(d, avg) : '–'}</td></> : <td class="r faint" colSpan={3}>no values</td>}</tr>; })}</tbody>
+                <tbody>{defs.map((d, i) => { const s = sums[i]; const avg = avgOf(d.key, s?.avg); return <tr key={d.key}><td><LineKey i={i} /> {d.title} <span class="faint">({d.unit})</span></td>{s ? <><td class="r">{num(d, lowOf(i))}</td><td class="r">{num(d, highOf(i))}</td><td class="r">{avg != null ? num(d, avg) : '–'}</td></> : <td class="r faint" colSpan={3}>no values</td>}</tr>; })}</tbody>
               </table>
-              {canSmooth && defs.some((d) => d.key === 'watts') && <p class="faint small lv-foot">Power's low and high are {smooth ? `from ${smooth}-second power` : 'as recorded'}; its average is always from the recording.</p>}
+              {canSmooth && defs.some((d) => d.key === 'watts') && <p class="faint small lv-foot">Power's low and high are {smooth ? `from ${smooth}-second power` : 'as recorded'}; its average is always from the recording. Each point of the line is the average of a few seconds, so the line can stop short of them.</p>}
             </section>
             {showZones && zoneTime && (
               <section class="lv-p">
@@ -411,7 +426,7 @@ function PartStrip({ samples, get, lo, hi, width, onChange }: { samples: Sample[
     const f = Math.max(0, Math.min(last - span, lo + k)); onChange(f, f + span);
   };
   return (
-    <svg ref={svg} class="lv-strip" width={width} height={H} viewBox={`0 0 ${width} ${H}`} tabIndex={0} role="slider" aria-label="The whole activity: drag the window to move along it, pull its ends to look at one part, or use the arrow keys"
+    <svg ref={svg} class="lv-strip" width={width} height={H} viewBox={`0 0 ${width} ${H}`} tabindex={0} role="slider" aria-label="The whole activity: drag the window to move along it, pull its ends to look at one part, or use the arrow keys"
       aria-valuetext={`from ${Math.round((lo / Math.max(1, last)) * 100)}% to ${Math.round((hi / Math.max(1, last)) * 100)}% of the activity`} onPointerDown={down} onPointerMove={move} onPointerUp={() => { drag.current = null; }} onKeyDown={keys}>
       <rect x={padL} y={1} width={plotW} height={H - 2} fill="var(--soft)" rx="3" />
       <path d={d} fill="none" stroke={COLORS[0]} stroke-width="1.2" opacity="0.8" />

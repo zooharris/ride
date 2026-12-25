@@ -7,8 +7,8 @@
  * carried, and is only ever a suggestion.
  */
 
-/** How an entry got there, said on the page beside it. 'stc': an STC test, the one source that verifies an FTP. 'rides': raised by the rider's rides, with their yes. */
-export type EntrySource = 'test' | 'settings' | 'service' | 'activities' | 'device' | 'typed' | 'start' | 'stc' | 'rides';
+/** How an entry got there, said on the page beside it. 'stc': an STC test, the one source that verifies an FTP. 'rides': raised by the rider's rides, with their yes. 'after': what the history had, carrying on after a stretch that took the device's figure. */
+export type EntrySource = 'test' | 'settings' | 'service' | 'activities' | 'device' | 'typed' | 'start' | 'stc' | 'rides' | 'after';
 
 export interface ThresholdEntry {
   /** The first day it applies, YYYY-MM-DD. One entry a day. */
@@ -148,20 +148,24 @@ export function earlierSeed(h: ThresholdHistory, seed: ThresholdHistory): Thresh
 }
 
 /** A device's figure over a stretch, where it differs from the history's for some of that stretch (A5). */
-export interface Suggestion extends Period { /** The history's figures over the stretch, in order, for saying what would change. */ antogo: number[] }
+export interface Suggestion extends Period {
+  /** The history's figures over the stretch, in order, for saying what would change. */ antogo: number[];
+  /** The stretch begins before the history does (24 Dec 2026): the day the history begins. Until then its rides use this figure already. */ begins?: string;
+  /** The day the device's next figure began: this one held until the day before it, for all any file says. */ until?: string;
+}
 
 export function suggestions(h: ThresholdHistory | undefined | null, device: Period[], today: string): Suggestion[] {
   const out: Suggestion[] = [];
   const first = firstEntry(h);
-  for (const p of device) {
-    // A stretch wholly older than the history's first entry: those rides already use the figure in their own files.
-    if (first && p.to && p.to < first.from) continue;
+  device.forEach((p, k) => {
+    // The last ride with this figure and the first with the next are days apart: nothing says the change came sooner.
+    const until = device[k + 1]?.from;
     const end = p.to ?? today;
     const inForce = [entryOn(h, p.from)?.value, ...sorted(h).filter((e) => e.from > p.from && e.from <= end).map((e) => e.value)];
     const values = inForce.filter((v, i) => i === 0 || v !== inForce[i - 1]);
-    if (values.every((v) => v === p.value)) continue;
-    out.push({ ...p, antogo: values.filter((v): v is number => v != null) });
-  }
+    if (values.every((v) => v === p.value)) return;
+    out.push({ ...p, antogo: values.filter((v): v is number => v != null), ...(first && p.from < first.from ? { begins: first.from } : {}), ...(until ? { until } : {}) });
+  });
   return out;
 }
 
@@ -169,16 +173,26 @@ export function suggestions(h: ThresholdHistory | undefined | null, device: Peri
  * "Use the device's for this period": the stretch takes the device's figure, and the history carries on after it as it
  * was. Entries inside the stretch are replaced. For the stretch that still holds, everything from its first day on is.
  */
-export function usePeriod(h: ThresholdHistory | undefined | null, p: Period, at = new Date().toISOString()): ThresholdHistory {
+export function usePeriod(h: ThresholdHistory | undefined | null, p: Period & { until?: string }, at = new Date().toISOString(), device: Period[] = []): ThresholdHistory {
+  // It holds until the device's next figure where one follows, so no day between the two is left with a figure of its own.
+  if (p.to && p.until && p.until > p.to) p = { ...p, to: dayBefore(p.until) };
   const after = p.to ? dayAfter(p.to) : undefined;
-  const resume = after ? entryOn(h, after) : undefined;
+  const resume = after ? entryOn(h, after) : undefined, first = firstEntry(h);
   let out: ThresholdHistory = h ?? EMPTY_HISTORY;
   for (const e of sorted(h)) if (e.from >= p.from && (!p.to || e.from <= p.to)) out = withoutEntry(out, e.from, at);
   out = withEntry(out, { from: p.from, value: p.value, source: 'device', at });
   // What was in force the day after carries on from that day (unless an entry already starts there).
-  if (after && resume && !sorted(out).some((e) => e.from === after) && resume.value !== p.value) out = withEntry(out, { from: after, value: resume.value, source: resume.source, note: resume.note, at });
-  if (after && !resume && !sorted(out).some((e) => e.from >= after)) { /* nothing was in force before or after: the device's figure simply carries on */ }
+  if (after && resume && !sorted(out).some((e) => e.from === after) && resume.value !== p.value) out = withEntry(out, resume.source === 'stc' || resume.source === 'test' ? { ...resume, from: after, ...(resume.source === 'stc' ? { tested: resume.tested ?? resume.from } : {}), at } : { from: after, value: resume.value, source: 'after', at });
+  // Before the history began, the rides after this stretch use the device's own later figures. An entry here would carry on
+  // over them, so each of those becomes an entry as well, up to where the history began: what they use does not change.
+  if (after && !resume) for (const d of device) if (d.from >= after && (!first || d.from < first.from)) out = withEntry(out, { from: d.from, value: d.value, source: 'device', at });
   return out;
+}
+
+/** The device's figures from before the history begins, put into it: each stretch an entry, up to the history's own first. The rides that carry them use them already. */
+export function deviceBefore(h: ThresholdHistory | undefined | null, device: Period[], at = new Date().toISOString()): ThresholdHistory {
+  const first = firstEntry(h);
+  return device.filter((d) => !first || d.from < first.from).reduce((out, d) => withEntry(out, { from: d.from, value: d.value, source: 'device', at }), h ?? EMPTY_HISTORY);
 }
 
 /** Which figure scores rides: Antogo's history (the default), or the one the device had set that day. */
@@ -199,9 +213,10 @@ export interface Used { value: number; why: Why }
  * The FTP an activity is scored with (Part B). `own` is the rider's correction for that activity alone; `device` the
  * FTP its own file carried; `now` the FTP in Settings, used only while there is no history at all.
  */
-export function ftpFor(day: string, o: { history?: ThresholdHistory | null; scoring?: FtpScoring; device?: number; own?: number; now?: number }): Used | undefined {
+export function ftpFor(day: string, o: { history?: ThresholdHistory | null; scoring?: FtpScoring; device?: number; own?: number; now?: number; /** Only an FTP known for the day itself: nothing from a later day stands in (24 Dec 2026). */ ofDay?: boolean }): Used | undefined {
   if (o.own) return { value: o.own, why: { kind: 'you' } };
-  const inForce = entryOn(o.history, day), first = firstEntry(o.history);
+  const inForce = entryOn(o.history, day), first = o.ofDay ? undefined : firstEntry(o.history);
+  if (o.ofDay) o = { ...o, now: undefined };
   const fromHistory = (): Used | undefined => inForce ? { value: inForce.value, why: { kind: 'history', entry: inForce } } : undefined;
   if (o.scoring === 'device') {
     if (o.device) return { value: o.device, why: { kind: 'device' } };
@@ -222,10 +237,10 @@ export function lthrFor(day: string, o: { history?: ThresholdHistory | null; own
 }
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-/** "7 Nov", with the year when it is not this one. */
+/** "Nov 7", with the year when it is not this one. */
 export function dayWords(d: string, today?: string): string {
   const [y, m, day] = d.split('-').map(Number);
-  return `${day} ${MONTHS[m - 1]}${today && today.slice(0, 4) === String(y) ? '' : ` ${y}`}`;
+  return `${MONTHS[m - 1]} ${day}${today && today.slice(0, 4) === String(y) ? '' : `, ${y}`}`;
 }
 
 /** A number the rider took from a practice ride, whose note says so (TestResults, takeStcTest): it is a made-up rider's, so it is never called verified, nor a test of theirs (24 Dec 2026). */
@@ -242,8 +257,9 @@ export function sourceWords(e: Pick<ThresholdEntry, 'source' | 'note'>, app = 'A
     case 'service': return 'from Intervals.icu';
     case 'activities': return 'filled in from your activities';
     case 'device': return 'from your device';
+    case 'after': return 'as before the stretch that took your device’s figure';
     case 'start': return 'your setting when this list began';
-    default: return 'typed by you';
+    default: return 'entered by you';
   }
 }
 
@@ -255,13 +271,13 @@ export function usedWords(u: Used, unit: 'W' | 'bpm', today: string, app = 'Anto
     case 'you': return `${v} · set by you for this ${what}`;
     case 'device': return `${v} · your device's setting that day`;
     case 'device-before': return `${v} · your device's setting that day (older than ${app}'s history)`;
-    case 'history': { const e = u.why.entry; const how = fromPractice(e) ? FROM_PRACTICE : e.source === 'stc' ? 'verified by your STC test' : e.source === 'test' ? (e.note ?? 'a test') : e.source === 'typed' ? 'typed by you' : sourceWords(e, app); return `${v} · ${app}'s history (${how}, ${dayWords(e.from, today)})`; }
+    case 'history': { const e = u.why.entry; const how = fromPractice(e) ? FROM_PRACTICE : e.source === 'stc' ? 'verified by your STC test' : e.source === 'test' ? (e.note ?? 'a test') : sourceWords(e, app); return `${v} · ${app}'s history (${how}, ${dayWords(e.from, today)})`; }
     case 'first': return `${v} · ${app}'s history: its first entry (${dayWords(u.why.entry.from, today)}), as this ${what} is older`;
     default: return `${v} · your setting now`;
   }
 }
 
-/** A stretch in words: "from 3 June 2026 to 6 November 2026", or "since 7 November 2026". */
+/** A stretch in words: "from June 3, 2026 to November 6, 2026", or "since November 7, 2026". */
 export function periodWords(p: Pick<Period, 'from' | 'to'>, fmt: (d: string) => string): string {
   return p.to ? (p.to === p.from ? `on ${fmt(p.from)}` : `from ${fmt(p.from)} to ${fmt(p.to)}`) : `since ${fmt(p.from)}`;
 }
@@ -273,22 +289,17 @@ const n = (k: number, one: string, many: string) => `${k} ${k === 1 ? one : many
 
 /**
  * What the summary of files brought in says about the FTP settings they carry (Part E): what was found, in periods,
- * and plainly how they will be used under the rider's setting, before anything is scored.
+ * and plainly how each new ride was scored under the rider's setting.
  */
-export function importFtpWords(found: { periods: Period[]; byDevice: number; byHistory: number; byFirst: number }, scoring: FtpScoring, history: ThresholdHistory | undefined | null, app = 'Antogo'): { found: string; used: string } {
-  const said = `Your files say your FTP was ${list(found.periods.map((p) => `${p.value} W from ${monthYear(p.from)}`))}.`;
-  const first = firstEntry(history);
-  const rides = found.byDevice + found.byHistory + found.byFirst;
-  if (!rides) return { found: said, used: 'None of the new activities is a ride, so nothing is scored with them.' };
-  if (scoring === 'device') {
-    const rest = found.byHistory + found.byFirst;
-    return { found: said, used: `Your setting is to score rides with the FTP your device had set that day. ${n(found.byDevice, 'new ride carries', 'new rides carry')} one in ${found.byDevice === 1 ? 'its' : 'their'} file and will use it.${rest ? ` The other ${rest} will use ${app}'s FTP history.` : ''}` };
-  }
-  if (!first) return { found: said, used: `Your setting is to score rides with ${app}'s FTP history, which has no entries yet. ${n(found.byDevice, 'new ride', 'new rides')} will use the figure from ${found.byDevice === 1 ? 'its' : 'their'} own file${found.byHistory + found.byFirst ? `, and the other ${found.byHistory + found.byFirst} your FTP in Settings` : ''}.` };
+export function importFtpWords(found: { periods: Period[]; byDevice: number; byHistory: number; unknown: number; differ: number }, scoring: FtpScoring, history: ThresholdHistory | undefined | null, app = 'Antogo'): { found?: string; used: string } {
+  const said = found.periods.length ? `Your files say your FTP was ${list(found.periods.map((p) => `${p.value} W from ${monthYear(p.from)}`))}.` : undefined;
+  const first = firstEntry(history), rides = found.byDevice + found.byHistory;
+  if (!rides && !found.unknown) return { found: said, used: 'None of the new activities is a ride with power, so nothing is scored with them.' };
+  const setting = scoring === 'device' ? 'Your setting is to score rides with the FTP your device had set that day.' : `Your setting is to score rides with ${app}'s FTP history${first ? `, which begins on ${dayWords(first.from)}` : ''}.`;
   const parts = [
-    found.byHistory ? `${n(found.byHistory, 'new ride is', 'new rides are')} from ${dayWords(first.from)} or later, where ${app}'s history begins, and will use the history` : '',
-    found.byDevice ? `${n(found.byDevice, 'is', 'are')} older than that and will use the figure from ${found.byDevice === 1 ? 'its' : 'their'} own file` : '',
-    found.byFirst ? `${n(found.byFirst, 'older one whose file carries none', 'older ones whose files carry none')} will use the history's first entry (${first.value} W)` : '',
+    found.byDevice ? `${n(found.byDevice, 'new ride was', 'new rides were')} scored with the FTP from ${found.byDevice === 1 ? 'its' : 'their'} own file${scoring === 'device' ? '' : ', as the history does not reach back that far'}.` : '',
+    found.byHistory ? `${n(found.byHistory, `${found.byDevice ? 'other' : 'new ride'} was`, `${found.byDevice ? 'others' : 'new rides'} were`)} scored with the history.` : '',
+    found.differ ? `${found.differ === rides && rides === 1 ? 'Its file has' : `${found.differ === 1 ? 'The file of one of them has' : `The files of ${found.differ} of them have`}`} another figure than the one used. If your device had it right, use it from your FTP history.` : '',
   ].filter(Boolean);
-  return { found: said, used: `Your setting is to score rides with ${app}'s FTP history. ${parts.join('; ')}.` };
+  return { found: said, used: [setting, ...parts].join(' ') };
 }

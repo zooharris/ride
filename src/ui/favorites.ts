@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'preact/hooks';
 import type { PlannedWorkout, Workout } from '../engine/types';
 import { getSetting, setSetting } from '../data/db';
 import { addDays, today } from '../engine/load';
+import { idNow } from '../library/formerly';
 
 /**
  * The rider's favourite workouts and what they did recently (9 Nov 2026, "the Library grows up",
@@ -24,7 +25,7 @@ const notify = () => listeners.forEach((l) => l());
 
 async function load(): Promise<void> {
   const v = await getSetting<string[] | null>(KEY, null).catch(() => null);
-  const next = new Set(v ?? []);
+  const next = new Set((v ?? []).map(idNow));   // a star on a ride since retired is on the one with its steps
   const changed = next.size !== favorites.size || [...next].some((x) => !favorites.has(x));
   favorites = next;
   loaded = true;

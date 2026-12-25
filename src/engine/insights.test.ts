@@ -80,15 +80,29 @@ describe('Am I getting fitter?', () => {
   });
   it('clear, with power: fitness up beyond its usual movement and a higher best 20 minutes', () => {
     const r = rides(140, { power: true, grow: 4 });
-    const a = fitter(facts(r, { curves: [w(240, addDays(T, -60)), w(252, addDays(T, -10))] }));
+    const a = fitter(facts(r, { curves: [w(246, addDays(T, -60)), w(258, addDays(T, -10))] }));
     expect(a.strength).toBe('clear');
     expect(a.answer).toMatch(/^Yes/);
     expect(a.supporting.map((p) => p.id)).toEqual(['fitness', 'best20']);
     expect(a.contra).toEqual([]);
     expect(a.supporting[1].see).toEqual({ chart: 'power', label: 'the power curve' });
   });
+  it('one all-out test against six weeks without one says nothing of the rider (fault 27)', () => {
+    // An FTP of 250: the earlier best was a steady ride, the later one a test.
+    const a = fitter(facts(rides(140, { power: true }), { curves: [w(226, addDays(T, -60)), w(268, addDays(T, -10))] }));
+    expect([...a.supporting, ...a.contra].map((p) => p.id)).not.toContain('best20');
+    expect(a.answer).not.toMatch(/point up|Yes/);
+  });
+  it('a point of fitness in six weeks is what a rider’s own weeks do, and an answer that is not clear promises nothing', () => {
+    const r = rides(140, { power: true }).filter((_, i) => i % 11 !== 0);
+    const a = fitter(facts(r)), fit = [...a.supporting, ...a.contra].find((p) => p.id === 'fitness');
+    if (fit) expect(fit.text).toMatch(/moves about [\d.]+ in a week, and over six weeks such moves add up to about [\d.]+|the figure starts from nothing there/);
+    const up = fitter(facts(rides(140, { power: true, grow: 4 })));
+    expect(up.strength).toBe('likely');
+    expect(up.act?.text).not.toMatch(/is working/);
+  });
   it('mixed: fitness up but the best 20 minutes down by more than a meter’s accuracy', () => {
-    const a = fitter(facts(rides(140, { power: true, grow: 4 }), { curves: [w(260, addDays(T, -60)), w(240, addDays(T, -10))] }));
+    const a = fitter(facts(rides(140, { power: true, grow: 4 }), { curves: [w(270, addDays(T, -60)), w(250, addDays(T, -10))] }));
     expect(a.strength).toBe('mixed');
     expect(a.supporting.map((p) => p.id)).toEqual(['fitness']);
     expect(a.contra.map((p) => p.id)).toEqual(['best20']);

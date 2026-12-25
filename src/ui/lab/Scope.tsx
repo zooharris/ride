@@ -5,6 +5,7 @@ import { useWidth } from '../useWidth';
 import { fitAxisLabels } from '../axisLabels';
 import { deliver } from '../../export/deliver';
 import { safeName } from '../../export/names';
+import { asText, onBand, onWash } from '../textColor';
 
 /**
  * The Lab's plotting surface (27 Nov 2026), in the look of a measuring instrument: a ruled plot with tick marks and
@@ -119,7 +120,7 @@ export function niceTicks(lo: number, hi: number, n = 4): number[] {
   for (let v = Math.ceil(lo / step - 1e-9) * step; v <= hi + step * 1e-6; v += step) out.push(Math.round(v / step) * step);
   return out;
 }
-const plain = (v: number) => (Math.abs(v) >= 100 || Number.isInteger(v) ? Math.round(v).toLocaleString() : Math.abs(v) >= 10 ? v.toFixed(1).replace(/\.0$/, '') : v.toFixed(2).replace(/0$/, '').replace(/\.0$/, '')).replace(/^-/, '−');
+const plain = (v0: number) => { const v = Math.abs(v0) < 0.005 ? 0 : v0; return (Math.abs(v) >= 100 || Number.isInteger(v) ? Math.round(v).toLocaleString() : Math.abs(v) >= 10 ? v.toFixed(1).replace(/\.0$/, '') : v.toFixed(2).replace(/0$/, '').replace(/\.0$/, '')).replace(/^-/, '−'); };
 
 export function Scope(p: ScopeProps) {
   const [ref, W] = useWidth<HTMLDivElement>(720);
@@ -212,11 +213,11 @@ export function Scope(p: ScopeProps) {
         <rect class="sc-frame" x={padL} y={padT} width={pw} height={ph} />
         {p.yUnit && <text class="sc-unit" x={padL - 7} y={p.title ? padT - 8 : 10} text-anchor="end">{p.yUnit}</text>}
         {right && p.y2Unit && <text class="sc-unit" x={padL + pw + 7} y={p.title ? padT - 8 : 10}>{p.y2Unit}</text>}
-        {(p.marks ?? []).map((m, k) => <g key={`mk${k}`}><rect x={X(m.x0)} width={Math.max(1, X(m.x1) - X(m.x0))} y={padT} height={ph} fill="var(--lc-gold)" opacity="0.09" />{m.label && X(m.x1) - X(m.x0) > 14 && <text class="sc-lab" x={(X(m.x0) + X(m.x1)) / 2} y={padT + ph - 5} text-anchor="middle" style="fill:var(--lc-gold);font-weight:600">{m.label}</text>}</g>)}
+        {(p.marks ?? []).map((m, k) => <g key={`mk${k}`}><rect x={X(m.x0)} width={Math.max(1, X(m.x1) - X(m.x0))} y={padT} height={ph} fill="var(--lc-gold)" opacity="0.09" />{m.label && X(m.x1) - X(m.x0) > 14 && <text class="sc-lab" x={(X(m.x0) + X(m.x1)) / 2} y={padT + ph - 5} text-anchor="middle" style="fill:var(--lc-gold-t);font-weight:600">{m.label}</text>}</g>)}
         {p.mark && <rect class="sc-mark" x={X(p.mark[0])} width={Math.max(2, X(p.mark[1]) - X(p.mark[0]))} y={padT} height={ph} />}
-        {(p.bands ?? []).map((b, k) => <g key={`b${k}`}><rect x={padL} width={pw} y={Y(b.y1, b.axis)} height={Math.max(0, Y(b.y0, b.axis) - Y(b.y1, b.axis))} fill={b.color} opacity={b.opacity ?? 0.1} />{b.label && Y(b.y0, b.axis) - Y(b.y1, b.axis) > 13 && <text class="sc-lab sc-bandl" x={b.labelAt === 'left' ? padL + 6 : padL + pw - 6} y={Y(b.y1, b.axis) + 12} text-anchor={b.labelAt === 'left' ? 'start' : 'end'} style={`fill:${b.color}`}>{b.label}</text>}</g>)}
+        {(p.bands ?? []).map((b, k) => <g key={`b${k}`}><rect x={padL} width={pw} y={Y(b.y1, b.axis)} height={Math.max(0, Y(b.y0, b.axis) - Y(b.y1, b.axis))} fill={b.color} opacity={b.opacity ?? 0.1} />{b.label && Y(b.y0, b.axis) - Y(b.y1, b.axis) > 13 && <text class="sc-lab sc-bandl" x={b.labelAt === 'left' ? padL + 6 : padL + pw - 6} y={Y(b.y1, b.axis) + 12} text-anchor={b.labelAt === 'left' ? 'start' : 'end'} style={`fill:${asText(b.color)}`}>{b.label}</text>}</g>)}
         {(p.ribbons ?? []).map((r, k) => { const pts = r.pts.filter(([x]) => x >= p.x0 && x <= p.x1); if (pts.length < 2) return null; const d = pts.map(([x, , hi], i) => `${i ? 'L' : 'M'}${X(x).toFixed(1)},${Y(hi, r.axis).toFixed(1)}`).join('') + [...pts].reverse().map(([x, lo]) => `L${X(x).toFixed(1)},${Y(lo, r.axis).toFixed(1)}`).join('') + 'Z'; return <path key={`rb${k}`} d={d} fill={r.color} opacity={r.opacity ?? 0.12} />; })}
-        {(p.strip ?? []).map((q, k) => { const a = X(Math.max(p.x0, q.x0)), b = X(Math.min(p.x1, q.x1)); return b - a > 4 ? <g key={`st${k}`}><rect x={a + 1} width={b - a - 2} y={6} height={18} rx="4" fill={q.color} opacity="0.2" /><rect x={a + 1} width={b - a - 2} y={22} height={2} fill={q.color} />{(b - a > q.label.length * 5.6 || (q.short && b - a > q.short.length * 5.6)) && <text class="sc-strip" x={(a + b) / 2} y={18.5} text-anchor="middle" style={`fill:${q.color}`}>{b - a > q.label.length * 5.6 ? q.label : q.short}</text>}</g> : null; })}
+        {(p.strip ?? []).map((q, k) => { const a = X(Math.max(p.x0, q.x0)), b = X(Math.min(p.x1, q.x1)); return b - a > 4 ? <g key={`st${k}`}><rect x={a + 1} width={b - a - 2} y={6} height={18} rx="4" fill={q.color} opacity="0.2" /><rect x={a + 1} width={b - a - 2} y={22} height={2} fill={q.color} />{(b - a > q.label.length * 5.6 || (q.short && b - a > q.short.length * 5.6)) && <text class="sc-strip" x={(a + b) / 2} y={18.5} text-anchor="middle" style={`fill:${onBand(q.color)}`}>{b - a > q.label.length * 5.6 ? q.label : q.short}</text>}</g> : null; })}
         {p.stack && p.stack.xs.map((x, k) => {
           let base = 0;
           const bw = Math.max(1.5, X(p.x0 + p.stack!.barW) - X(p.x0));
@@ -352,5 +353,5 @@ export function Kv({ rows }: { rows: Array<{ name: ComponentChildren; value: Com
 
 /** The coloured pill at the head of a readout: one word and its colour. */
 export function Pill({ color, children }: { color: string; children: ComponentChildren }) {
-  return <span class="lc-pill" style={`color:${color};background:color-mix(in srgb, ${color} 16%, transparent);border-color:color-mix(in srgb, ${color} 45%, transparent)`}>{children}</span>;
+  return <span class="lc-pill" style={`color:${onWash(color)};background:color-mix(in srgb, ${color} 16%, transparent);border-color:color-mix(in srgb, ${color} 45%, transparent)`}>{children}</span>;
 }

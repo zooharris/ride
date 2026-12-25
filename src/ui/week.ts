@@ -1,9 +1,11 @@
+import { hoursShort } from '../engine/sixty';
 import { plannedLoad, rideLoad } from '../engine/metrics';
 import type { Fitness, PlannedWorkout, Profile, Ride, SessionKind, Workout } from '../engine/types';
 import { addDays, carryForward } from '../engine/load';
 import { shown, shownLoad } from '../player/shown';
 import { rideOn } from '../library/sendWhere';
 import { findWorkout } from './store';
+import { scoreDone } from '../engine/review';
 
 /** The planned load of a session: a ride's from its steps, in the version its day is ridden in when the calendar entry is given; anything else's from its estimate. */
 export const plannedTss = (w: Workout, entry?: PlannedWorkout): number => plannedLoad(entry ? rideOn(entry, w) : w);
@@ -32,6 +34,8 @@ export interface WeekSummary {
   ofPlanMinutes: number;
   sessionsPlanned: number;
   sessionsDone: number;
+  /** Of those done, how many were cut short (24 Dec 2026). */
+  sessionsShort?: number;
   /** Done and planned TSS by kind, for the stacked bar. */
   byKind: Record<SessionKind, { done: number; planned: number }>;
 }
@@ -55,7 +59,7 @@ export function weekSummary(ws: string, planned: PlannedWorkout[], rides: Ride[]
   const end = addDays(ws, 6);
   const byKind = Object.fromEntries(KINDS.map((k) => [k, { done: 0, planned: 0 }])) as WeekSummary['byKind'];
   const days: WeekSummary['days'] = [];
-  let pT = 0, dT = 0, pM = 0, dM = 0, sP = 0, sD = 0, oT = 0, oM = 0;
+  let pT = 0, dT = 0, pM = 0, dM = 0, sP = 0, sD = 0, oT = 0, oM = 0, sS = 0;
   const weekRides = rides.filter((r) => r.date >= ws && r.date <= end);
   const planWeek = planned.some((p) => p.planId && p.date >= ws && p.date <= end);
   for (let i = 0; i < 7; i++) {
@@ -70,7 +74,7 @@ export function weekSummary(ws: string, planned: PlannedWorkout[], rides: Ride[]
       sessions.push({ kind: w.kind, minutes: rec ? Math.round(rec.seconds / 60) : (p.loggedSeconds ? Math.round(p.loggedSeconds / 60) : minutes), tss: rec ? rideLoad(rec) ?? 0 : tss, status: p.status, name: w.name });
       if (!extra) { pT += tss; pM += minutes; sP++; byKind[w.kind].planned += tss; }
       if (p.status === 'completed') {
-        if (!extra) { sD++; oT += rec ? rideLoad(rec) ?? 0 : tss; oM += rec ? rec.seconds / 60 : p.loggedSeconds ? p.loggedSeconds / 60 : minutes; }
+        if (!extra) { sD++; if (rec && scoreDone(w, rec, p)?.verdict === 'partial') sS++; oT += rec ? rideLoad(rec) ?? 0 : tss; oM += rec ? rec.seconds / 60 : p.loggedSeconds ? p.loggedSeconds / 60 : minutes; }
         if (!rec) { dT += tss; dM += p.loggedSeconds ? p.loggedSeconds / 60 : minutes; byKind[w.kind].done += tss; }
       }
     }
@@ -82,12 +86,11 @@ export function weekSummary(ws: string, planned: PlannedWorkout[], rides: Ride[]
     }
     days.push({ date, sessions });
   }
-  return { start: ws, days, plannedTss: Math.round(pT), doneTss: Math.round(dT), plannedMinutes: Math.round(pM), doneMinutes: Math.round(dM), ofPlanTss: Math.round(oT), ofPlanMinutes: Math.round(oM), sessionsPlanned: sP, sessionsDone: sD, byKind };
+  return { start: ws, days, plannedTss: Math.round(pT), doneTss: Math.round(dT), plannedMinutes: Math.round(pM), doneMinutes: Math.round(dM), ofPlanTss: Math.round(oT), ofPlanMinutes: Math.round(oM), sessionsPlanned: sP, sessionsDone: sD, ...(sS ? { sessionsShort: sS } : {}), byKind };
 }
 
 export function hoursLabel(minutes: number): string {
-  const h = Math.floor(minutes / 60), m = Math.round(minutes % 60);
-  return h ? `${h}h${m ? String(m).padStart(2, '0') : ''}` : `${m}m`;
+  return hoursShort(minutes / 60, 'm');
 }
 
 /**

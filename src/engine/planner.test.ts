@@ -191,7 +191,7 @@ describe('planner', () => {
     expect(plan.decisions.length).toBeGreaterThanOrEqual(3);
     const thin = generatePlan(req({ availability: { hours: [1.5, 0, 1, 0, 1, 0, 1.5], outdoor: [], noBike: [], equipment: [], pins: [] } }));
     expect(thin.verdict).toBe('short');
-    expect(thin.advice).toMatch(/available hours are the ceiling/);
+    expect(thin.advice).toMatch(/training weeks already fill .* you gave, so that takes more time in your week/);
   });
   it('handles other goal kinds', () => {
     const ftp = generatePlan(req({ goal: { kind: 'ftp', weeks: 10, targetWatts: 270 } }));

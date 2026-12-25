@@ -143,6 +143,8 @@ export interface WorkoutStep {
   watts?: [low: number, high: number];
   /** Only on a ride as shown (engine/ranges, isMeasured): the effort a test takes its number from. No target; the player lets go of the trainer, and a file leaves the step open. */
   letGo?: boolean;
+  /** Only on such an effort as shown, where the test is written with a range (the 20-minute FTP tests): it is a guide, where a rider whose FTP is right will ride, and never a target (24 Dec 2026). */
+  guide?: boolean;
   /** Only on a ride as shown (engine/ranges, withMarks): too short for heart rate to follow, so it has no target in beats per minute. */
   noBpm?: boolean;
   /** Only on a ride as shown: a test's set watts, shown as the one number the trainer holds and judged in its range. */
@@ -334,6 +336,8 @@ export interface PlannedWorkout {
   /** For sessions logged in the app (strength, mobility, walks): how it felt, 1..10. */
   rpe?: number;
   loggedSeconds?: number;
+  /** The distance the rider typed for a run logged by hand, in meters. */
+  loggedDistanceM?: number;
   /** The manual activity the app created in Intervals.icu when the session was logged by hand; the only activity an undo may delete. */
   manualActivityId?: string;
   /** Recordings the rider said were not this session ("Not this session"); never matched to it again. */
@@ -485,7 +489,9 @@ export interface Ride {
   /** Left out of training load by the rider: what `effectiveLoad` would have been, beside `uncountedTss`. */
   uncountedEffective?: number;
   /** How `tss` was arrived at: 'power', 'heart-rate', Intervals.icu's own load, or a duration estimate (no power, no heart rate). 'waiting': power or heart rate was recorded, but neither the FTP nor the threshold heart rate it would be scored against is known yet, so there is no `tss`. */
-  tssBasis?: 'power' | 'heart-rate' | 'intervals' | 'estimate' | 'effort' | 'waiting';
+  tssBasis?: 'power' | 'heart-rate' | 'intervals' | 'estimate' | 'effort' | 'log' | 'waiting';
+  /** Made from a session the rider logged by hand, not from a recording (ui/handLog): counted as training, never a record and never evidence for a threshold. Never stored. */
+  log?: boolean;
   /** Not training: a "ride" at car speed, a recording too short to mean anything, or a practice ride on a simulated trainer (engine/practice). Counts 0 and is hidden from lists. */
   notTraining?: 'drive' | 'trivial' | 'practice';
   averageCadence?: number;
@@ -500,6 +506,12 @@ export interface Ride {
   ftpAtRide?: number;
   /** The FTP set on the device the day of the activity, from its file, when the file says. */
   ftpDevice?: number;
+  /**
+   * Brought in from a file since 24 Dec 2026: scored only with an FTP known for its own day (the history's entry in force
+   * that day, or the one in its file). A ride older than the history whose file says none has no intensity, and no load
+   * from power, until the rider says what their FTP was. Rides from before keep what they were scored with.
+   */
+  scoreByDay?: boolean;
   /** The FTP the data service had on record for the activity's day. */
   ftpService?: number;
   /** Which of the two `ftpAtRide` was, before Antogo kept its own FTP history (22 Nov 2026). No longer read. */

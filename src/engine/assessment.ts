@@ -1,8 +1,11 @@
+import { APP_SHORT_NAME } from '../appName';
+import { hoursShort } from './sixty';
 import { bestsAllOut } from './cpFit';
 import type { Fitness, PlannedWorkout, Profile, Ride, Wellness } from './types';
 import { addDays, fitnessSeries, historyStart, reachesIntensity, ridingRatio } from './load';
 import { hasRidePower, loadsOf, metricNames, rideLoad, rideWattsPerBeat } from './metrics';
 import { isSteadyAerobicRide } from './progress';
+import { allRead, bestEfforts, heldNearThreshold, RECENT_DAYS, type RideBests } from './bests';
 import { canRideRamp } from './known';
 import { rideHrZones, rideLadders } from './zones';
 
@@ -48,7 +51,12 @@ export interface AssessmentInput {
   rides: Ride[];
   wellness: Wellness[];
   planned: PlannedWorkout[];
+  /** Antogo's own record of each ride's best efforts, however the ride arrived (engine/bests). */
+  record?: RideBests[];
+  /** The best efforts Intervals.icu works out, used only until Antogo has read every recent ride itself. */
   powerCurve?: PowerCurve;
+  /** Antogo is reading rides now, so an effort that is not there may still come. */
+  reading?: boolean;
 }
 
 /** Rides with power before a rider's best efforts say anything about what holds them back: a best among one or two rides is only what they happened to do. */
@@ -73,17 +81,21 @@ export function assess(inp: AssessmentInput): Assessment {
     : none(0, 'Not enough ride history yet to see how fast your fitness has been climbing.');
 
   // Hours and load, last four weeks.
+  // The 28 days to today, today among them, as Insights counts them (24 Dec 2026): it was 29 days divided by four weeks.
   // Averaged over the weeks the synced history actually covers: two days of
   // history divided by four weeks would read as a quarter of the real volume.
-  const last4 = rides.filter((r) => r.date >= addDays(today, -28));
+  const last4 = rides.filter((r) => r.date > addDays(today, -28));
   const oldest = rides.reduce((m, r) => (r.date < m ? r.date : m), today);
   const coveredDays = Math.min(28, Math.max(1, Math.round((Date.parse(today) - Date.parse(oldest)) / 864e5) + 1));
   const weeks = Math.max(1, coveredDays / 7);
   const span = coveredDays >= 28 ? 'over the last four weeks' : `over the last ${coveredDays === 1 ? 'day' : `${coveredDays} days`} (all the history so far)`;
   const hours = last4.reduce((s, r) => s + r.seconds, 0) / 3600 / weeks;
+  // What a plan is made and checked by still counts the 29th day, as every plan already placed does: on the day a rider's
+  // hours cross five a week by that one day, a placed plan would otherwise be offered a round of changes (24 Dec 2026).
+  const forPlan = rides.filter((r) => r.date >= addDays(today, -28)), planHours = forPlan.reduce((s, r) => s + r.seconds, 0) / 3600 / weeks;
   // All training (every recorded activity) over the same days, said beside the riding (22 Nov 2026): the figure the
   // plan uses is the riding alone, so the sentence says so. With no riding, over the days the other activities cover.
-  const others = allActs.filter((r) => r.date >= addDays(today, -28) && (last4.length ? r.date >= oldest : true));
+  const others = allActs.filter((r) => r.date > addDays(today, -28) && (last4.length ? r.date >= oldest : true));
   const oldestAll = others.reduce((m, r) => (r.date < m ? r.date : m), today);
   const allWeeks = last4.length ? weeks : Math.max(1, Math.min(28, Math.max(1, Math.round((Date.parse(today) - Date.parse(oldestAll)) / 864e5) + 1)) / 7);
   const trainingHours = round1(others.reduce((s, r) => s + r.seconds, 0) / 3600 / allWeeks);
@@ -94,7 +106,7 @@ export function assess(inp: AssessmentInput): Assessment {
       ? `About ${hoursWord(round1(hours))} of riding a week (${hoursWord(trainingHours)} of training in all) ${span}.`
       : `About ${hoursWord(round1(hours))} of riding a week ${span}.`)
     : others.length ? `No rides in the last four weeks (about ${hoursWord(trainingHours)} of other training a week ${allSpan}).` : 'No rides in the last four weeks.');
-  const tssWeek = Math.round(last4.reduce((s, r) => s + (rideLoad(r) ?? 0), 0) / weeks);
+  const tssWeek = Math.round(forPlan.reduce((s, r) => s + (rideLoad(r) ?? 0), 0) / weeks);
   const weeklyTss = ev(tssWeek, last4.length, 8, `${metricNames().load} of about ${tssWeek} a week from riding ${span}.`);
 
   // Longest ride, last eight weeks.
@@ -102,13 +114,16 @@ export function assess(inp: AssessmentInput): Assessment {
   const longest = last8.reduce((m, r) => Math.max(m, r.seconds), 0);
   const longestRide = ev(longest, last8.length, 4, longest ? `Longest ride in eight weeks: ${hm(longest)}.` : 'No long rides on record yet.');
 
+  // A rider with no power meter and no ride with power is told what is missing, not that more rides would show it (25 Dec 2026).
+  const byPower = inp.profile.hasPower !== false || rides.some(hasRidePower);
   // Aerobic decoupling on steady rides of two hours or more (the same rule as the Progress page; see isSteadyAerobicRide).
   const steady = last8.filter((r) => isSteadyAerobicRide(r, inp.profile.lthr, undefined, rideHrZones(inp.profile)));
   const longOnes = steady.filter((r) => r.seconds >= 7200 && r.decoupling != null);
   const dec = longOnes.length ? longOnes.reduce((s, r) => s + (r.decoupling ?? 0), 0) / longOnes.length : 0;
   const decoupling = ev(round1(dec), longOnes.length, 3, longOnes.length
     ? `Heart-rate drift on steady long rides averages ${round1(dec)}%${dec <= 5 ? ', which means that your heart rate holds steady on them' : dec <= 8 ? ', so there is some basic endurance still to build' : ', so long, easy rides will help you most'}.`
-    : 'There is no steady ride of two hours or more with heart rate and power yet, so how well you last on long rides is not known.');
+    : byPower ? 'There is no steady ride of two hours or more with heart rate and power yet, so how well you last on long rides is not known.'
+      : 'How well you last on long rides is not known. Working it out takes long, steady rides with both power and heart rate.');
 
   // Efficiency factor trend on steady endurance rides, first half of the window vs second.
   const endRides = steady.filter((r) => rideWattsPerBeat(r));
@@ -119,10 +134,11 @@ export function assess(inp: AssessmentInput): Assessment {
   const efTrend = efA && efB ? Math.round(((efB - efA) / efA) * 100) || 0 : 0;
   const efficiencyTrend = ev(efTrend, Math.min(endRides.filter((r) => r.date < mid).length, endRides.filter((r) => r.date >= mid).length), 3, efA && efB
     ? `Watts per heartbeat on endurance rides ${efTrend === 0 ? 'is level' : `${efTrend > 0 ? 'up' : 'down'} ${Math.abs(efTrend)}%`} over the last month.`
-    : 'There are not enough endurance rides yet to see whether your heart does less work for the same power.');
+    : byPower ? 'There are not enough endurance rides yet to see whether your heart does less work for the same power.' : 'Watts per heartbeat on endurance rides are not known, because none of your rides has power on record.');
 
   // Power profile from the power curve, as multiples of FTP.
-  const curve = inp.powerCurve ?? [];
+  const record = inp.record ?? [], own = bestEfforts(rides, record, today), service = inp.powerCurve ?? [];
+  const curve = own.length && (!service.length || allRead(rides, record, today)) ? own : service.length ? service : own;
   // A best at a length is one ridden at that length (24 Dec 2026): the nearest shorter one used to stand in, so a rider
   // whose longest ride was 11 minutes was given a 20-minute power. 0: not ridden yet.
   const ftpKnown = inp.profile.ftp > 0;
@@ -133,7 +149,7 @@ export function assess(inp: AssessmentInput): Assessment {
   const powerProfile = curve.length && ridden.length && withPower >= PROFILE_RIDES
     ? ev(prof, curve.length, 5, `Best efforts versus FTP: ${ridden.map(([l, x]) => `${l} ×${x.toFixed(2)}`).join(', ')}.`)
     : curve.length && !ftpKnown ? none(prof, 'Your FTP is not known yet, so your best efforts have nothing to be measured against. What holds you back is judged from your other ride data.')
-    : none(prof, 'Your best efforts at each length are not on record yet, so what holds you back is judged from your other ride data.');
+    : none(prof, `${!withPower ? 'None of your rides has power on record' : withPower < PROFILE_RIDES ? `Only ${withPower === 1 ? 'one ride has' : `${withPower} rides have`} power on record so far, which is too few to compare your best efforts` : inp.reading ? `${APP_SHORT_NAME} is still reading your rides for your best efforts` : !curve.length ? 'There is no ride with power in the last three months whose best efforts can be read' : 'Your rides with power are too short to compare your best efforts'}. What holds you back is judged from your other ride data.`);
 
   // Recovery response: readiness the day after strength days, and after long rides, against the rest.
   const hrvBase = mean(wellness.slice(-28).map((w) => w.hrv));
@@ -165,17 +181,19 @@ export function assess(inp: AssessmentInput): Assessment {
   // Is the FTP in use still right? Intervals.icu estimates FTP from hard rides; a
   // long gap without any hard effort, or an estimate drifting from the number in
   // use, is what makes a test worth its place.
-  const recentEst = rides.filter((r) => r.date >= addDays(today, -42) && r.eftp).map((r) => r.eftp!);
+  const last6 = rides.filter((r) => r.date >= addDays(today, -RECENT_DAYS)), byId = new Map(record.map((c) => [c.id, c]));
+  const recentEst = last6.filter((r) => r.eftp).map((r) => r.eftp!);
   const bestEst = recentEst.length ? Math.max(...recentEst) : 0;
-  const hardRecent = rides.filter((r) => r.date >= addDays(today, -42) && reachesIntensity(r, 'ftpCurrent', inp.profile.lthr, rideLadders(inp.profile), ratio)).length;
+  // A whole ride at a high intensity, or an effort long and hard enough inside one (24 Dec 2026): intervals average low.
+  const hardRecent = last6.filter((r) => reachesIntensity(r, 'ftpCurrent', inp.profile.lthr, rideLadders(inp.profile), ratio) || heldNearThreshold(r, byId.get(r.id), inp.profile.ftp, inp.profile.lthr)).length;
   let ftpStatus: Assessment['ftpStatus'];
   // With no FTP, only a rider by heart rate is asked this: a recent hard ride by heart rate still says that no test is due.
   if (!ftpKnown) ftpStatus = none(hardRecent > 0 ? 'fresh' : 'stale', canRideRamp(inp.profile) ? 'Your FTP is not known yet. The Ramp Test in the Library finds it, and a new plan starts with that test.' : 'Your FTP is not known yet. Finding it takes a trainer or a power meter.');
   else if (!rides.length) ftpStatus = none('stale', 'There are no rides yet to show whether the FTP in use is right.');
   else if (bestEst && bestEst >= inp.profile.ftp * 1.03) ftpStatus = ev('likely-higher', recentEst.length, 2, `Intervals.icu's estimate from recent rides is about ${Math.round(bestEst)} W against ${inp.profile.ftp} W in use; a test would likely raise the number.`);
   else if (bestEst && bestEst <= inp.profile.ftp * 0.94 && hardRecent >= 2) ftpStatus = ev('likely-lower', recentEst.length, 2, `Recent hard rides estimate FTP nearer ${Math.round(bestEst)} W than the ${inp.profile.ftp} W in use; targets may be set too high.`);
-  else if (hardRecent === 0) ftpStatus = ev('stale', 1, 1, 'There are no hard efforts in the last six weeks, so nothing recent shows whether the FTP in use is still right.');
-  else ftpStatus = ev('fresh', hardRecent, 2, 'Recent hard rides agree with the FTP in use, so no test is needed yet.');
+  else if (hardRecent === 0) ftpStatus = ev('stale', 1, 1, inp.reading ? `${APP_SHORT_NAME} is still reading your rides, and none read so far shows whether the FTP in use is still right.` : 'No ride in the last six weeks holds an effort of five minutes or more close to your FTP, so nothing recent shows whether the FTP in use is still right.');
+  else ftpStatus = ev('fresh', hardRecent, 2, 'You have ridden close to your FTP in the last six weeks, so no test is needed yet.');
 
   // Compliance over the last six weeks.
   const past = inp.planned.filter((p) => p.date >= addDays(today, -42) && p.date < today);
@@ -190,9 +208,11 @@ export function assess(inp: AssessmentInput): Assessment {
     if (prof.p1m && prof.p1m < 1.4) limiters.push('anaerobic');
     if (prof.p20m && prof.p20m < 1.02) limiters.push('threshold');
   }
-  if (weeklyHours.confidence !== 'none' && hours < 5) limiters.push('base');
+  if (forPlan.length && planHours < 5) limiters.push('base');
   const seen = limiters[0];
   const limiterFrom: Assessment['limiterFrom'] = !seen || (seen === 'base' && coveredDays < 28) ? 'none' : (seen === 'vo2max' || seen === 'anaerobic' || seen === 'threshold') && !bestsAllOut(curve, inp.profile.ftp) ? 'bests' : 'data';
+  // Nothing else on record says it either: then it is not judged at all, and the page says so once (25 Dec 2026).
+  if (limiterFrom === 'none') powerProfile.note = powerProfile.note.replace(/(?:, so w|\. W)hat holds you back is judged from your other ride data\.$/, '.');
   if (limiters.length === 0) limiters.push(decoupling.confidence === 'none' ? 'base' : 'threshold');
 
   const summary = [weeklyHours, longestRide, decoupling, efficiencyTrend, powerProfile, ftpStatus, afterStrength, afterLongRide, afterHardRide, compliance, rampRate].map((e) => e.note);
@@ -215,8 +235,4 @@ function clamp(n: number, lo: number, hi: number) { return Math.max(lo, Math.min
 function round1(n: number) { return Math.round(n * 10) / 10; }
 function round2(n: number) { return Math.round(n * 100) / 100; }
 function fmtSigned(n: number) { return (n > 0 ? '+' : '') + n; }
-export function hm(seconds: number): string {
-  const h = Math.floor(seconds / 3600);
-  const m = Math.round((seconds % 3600) / 60);
-  return h ? `${h}h${m ? String(m).padStart(2, '0') : ''}` : `${m} min`;
-}
+export const hm = (seconds: number): string => hoursShort(seconds / 3600);

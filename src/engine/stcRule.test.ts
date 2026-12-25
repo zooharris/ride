@@ -3,6 +3,7 @@ import { leastDemand, mayPropose, PLAN_STC_MOST, proposable, shownShare, withinS
 import { demandWord, stcDemand } from './stc';
 import { rideVersion, type Where } from './ranges';
 import { generatePlan, stayPut, type Plan, type PlannedSession, type PlanRequest } from './planner';
+import { contribution } from './contribution';
 import { doesJob } from './shop';
 import { forTrainerOnly } from './workout';
 import { snap } from './snap';
@@ -101,7 +102,9 @@ describe('a rider with a small STC', () => {
     let swaps = 0, same = 0, was = 0, is = 0, weeks = 0, fewer = 0;
     for (const c of some) {
       const a = build(c), b = build(c, { stc: small.stc });
-      expect(b.weeks.map((w) => [w.start, w.phase, w.targetTss])).toEqual(a.weeks.map((w) => [w.start, w.phase, w.targetTss]));
+      // A recovery or taper week fitted to what the training week before it really holds has its own load in each (planTrue, tooHeavy).
+      const eased = new Set([...a.weeks, ...b.weeks].filter((w) => w.eased).map((w) => w.start)), asked = (p: Plan) => p.weeks.map((w) => [w.start, w.phase, eased.has(w.start) || p.weeks.some((x) => eased.has(x.start) && x.phase === 'taper') && w.needs?.eventWeek ? 0 : w.targetTss]);
+      expect(asked(b)).toEqual(asked(a));
       expect(b.weeks.every((w) => !w.overStc)).toBe(true);
       for (const s of all(b)) if (s.kind === 'ride') { expect(share(s.workout, small, rideIn(c, s)), s.workout.name).toBeLessThanOrEqual(PLAN_STC_MOST); expect(NOT_PROPOSED.has(id(s)), s.workout.name).toBe(false); }
       b.weeks.forEach((w, i) => { weeks++; was += a.weeks[i].tss; is += w.tss; expect(w.tss).toBe(w.sessions.reduce((t, s) => t + s.tss, 0));
@@ -136,6 +139,23 @@ describe('a rider with a small STC', () => {
     for (const x of over) expect(doesJob(libraryById(x)!, 'vo2')).toBe(true);
     expect([...p.decisions, p.advice, ...all(p).map((s) => s.reason)].join(' ')).not.toMatch(/STC|too (much|hard)/);
   });
+  // The one exception to the limit (Help, "Why your plan does not offer some rides"): the least of them, and no ride above the limit but such ones.
+  it('and it is the least of all that would suit the day, with every other ride of the plan inside the limit', () => {
+    let seen = 0;
+    for (const ftp of [300, 350]) for (const c of cases({ hours: [5, 8], days: [4, 6], ftp, where: ['weekend', 'trainer'] }).filter((x) => x.req.goal.kind === 'vo2max' && x.req.basis === 'power')) {
+      const tiny = riderOf(ftp, 5, 0.3), p = build(c, { stc: tiny.stc });
+      for (const w of p.weeks) for (const s of w.sessions.filter((x) => x.kind === 'ride')) {
+        const at = rideIn(c, s), mine = share(s.workout, tiny, at);
+        if (!w.overStc?.includes(id(s))) { expect(mine, `${s.date} ${s.workout.name}`).toBeLessThanOrEqual(PLAN_STC_MOST); continue; }
+        seen++;
+        expect(mine, s.workout.name).toBeGreaterThan(PLAN_STC_MOST);
+        const day = c.req.availability.hours[new Date(`${s.date}T12:00:00`).getDay()] * 60;
+        const suits = LIBRARY.filter((x) => x.kind === 'ride' && x.family !== 'test' && x.family === s.workout.family && !NOT_PROPOSED.has(x.id) && x.bases.includes('power') && doesJob(x, 'vo2') && contribution(x).minutes <= day && (at === 'trainer' || !forTrainerOnly(x)));
+        expect(mine, `${s.date} ${s.workout.name}`).toBe(Math.min(...suits.map((x) => share(x, tiny, at))));
+      }
+    }
+    expect(seen).toBeGreaterThan(100);
+  }, 60_000);
 });
 
 describe('riders with a large STC', () => {

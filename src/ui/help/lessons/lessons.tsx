@@ -354,7 +354,7 @@ export const LESSONS: Lesson[] = [
         <h2 class="h-sec">The totals at the top</h2>
         <p>The first line gives the time you were moving, the distance, the ride’s load, its Effective Power and your average heart rate. Moving time leaves out the time you were stopped, and every other figure on the page is worked out from moving time as well. Effective Power is the power you would have had to hold steadily for the whole ride to place the same metabolic burden on your body. Effective Load combines how hard the ride was with how long it lasted. These two are the figures to compare from one ride to the next.</p>
         <h2 class="h-sec">The verdict against the plan</h2>
-        <p>If the ride was a planned session, a line under the totals compares the two. Nailed it means that both the time and the load were within 10% of the plan. Other verdicts say that the ride was close, harder than intended, or only partly done, and the line gives the reason. A ride that was not in your plan has no verdict. It counts toward your week all the same, and the plan takes it into account.</p>
+        <p>If the ride was a planned session, a line under the totals compares the two. “As planned” means that both the time and the load were within 10% of the plan. Otherwise the line says that the ride was close to the plan, or that it was shorter, longer, harder or easier than planned, and by how much. A ride that was not in your plan has no verdict. It counts toward your week all the same, and the plan takes it into account.</p>
         <ActivityPage />
         <h2 class="h-sec">The recording</h2>
         <p>The charts show the ride second by second: power, heart rate, cadence and speed, and breathing if you wore a breathing sensor. When the ride was a workout, the targets are drawn behind your power, so you can see at a glance where you were inside each range and where you were not. A finished step is on target when its average is inside its range. Moving a pointer or a finger across any chart reads every value at that moment, and the map, if the ride has one, shows where you were. The charts can be drawn by time or by distance.</p>
@@ -364,7 +364,7 @@ export const LESSONS: Lesson[] = [
         <ol class="h-ol">
           <li><b>Antogo’s metrics.</b> Effective Power, Effective Intensity and Effective Load, with the FTP that was used for this ride. A ride is always measured against the FTP you had on its day.</li>
           <li><b>Watts per heartbeat.</b> Effective Power divided by your average heart rate. On rides of the same kind, a figure that rises over the months means that your heart is doing less work for the same power.</li>
-          <li><b>Steadiness.</b> Effective Power divided by average power. A figure close to 1.00 means an even ride, and a higher figure means a ride with surges.</li>
+          <li><b>Steadiness.</b> Effective Power divided by average power. A figure of 1.00 means that the power was even from one minute to the next. Climbs, intervals and other changes that last for minutes raise it. Surges of a few seconds hardly do.</li>
           <li><b>Heart-rate drift.</b> How much your heart rate rose in the second half of a long, steady ride for the same power. Under 5% is a sign of good endurance fitness.</li>
           <li><b>Peak STC use.</b> The largest share of your Supra-Threshold Capacity that was in use at any moment. It appears once you have taken the STC test.</li>
           <li><b>Conventional metrics.</b> Weighted power, Intensity and Training load, for comparing with other apps.</li>

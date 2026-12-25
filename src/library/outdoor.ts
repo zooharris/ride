@@ -1,6 +1,6 @@
 import { relaxFloors } from '../engine/workout';
 import type { Family, Phase, Workout, WorkoutBlock } from '../engine/types';
-import { allOut, cool, easy, rep, span, st, TWENTY_MINUTE_CUES, z2, type Cue } from './write';
+import { allOut, cool, easy, rep, span, st, TWENTY_MINUTE_CUES, TWENTY_MINUTE_GUIDE, z2, type Cue } from './write';
 
 /**
  * Outdoor workouts, shaped for a long uninterrupted road or path:
@@ -190,7 +190,7 @@ export const OUTDOOR: Workout[] = [
 
   // Test
   trail({ id: 'trail-20min-test', name: 'FTP Retest, 20 minutes', family: 'test', test: '20min', phases: ['any'], bases: BOTH, total: 75,
-    set: { reps: 1, work: 20, at: 1.025, rest: 0, label: '20 minutes, hard and even', cues: TWENTY_MINUTE_CUES },
-    purpose: 'After the full warm-up, twenty minutes at the highest power you can hold evenly for the whole of it, on the longest stretch of road you have without crossings. New FTP is ninety-five percent of the average power. Pick a still day. On a smart trainer, the trainer lets go for the twenty minutes, and you set the power yourself with your gears.',
+    set: { reps: 1, work: 20, at: TWENTY_MINUTE_GUIDE, rest: 0, label: '20 minutes, hard and even', cues: TWENTY_MINUTE_CUES },
+    purpose: 'After the full warm-up, twenty minutes at the highest power you can hold evenly for the whole of it, on the longest stretch of road you have without crossings. New FTP is ninety-five percent of the average power, so a rider whose FTP is right averages about 102 to 108% of it: a guide for the start, not a target. Pick a still day. On a smart trainer, the trainer lets go for the twenty minutes, and you set the power yourself with your gears.',
     physiology: 'Nothing: this is a measurement, not training. It gives your FTP, which your power zones and targets are set from.' }),
 ];

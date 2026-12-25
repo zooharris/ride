@@ -5,16 +5,20 @@ import { fullNameTip } from '../glossary';
 import { metricNames, midSentence } from '../../engine/metrics';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { How } from '../lab/Scope';
+import type { DayLine } from '../../engine/review';
+import { toast } from '../Toast';
+import { useBests } from '../bests';
 import { useRecommended } from '../useRecommended';
 import { acceptRecommended } from '../judgeService';
 import type { AppData } from '../store';
 import { allWorkouts, findWorkout, setCurrentEquipment, subscribe } from '../store';
 
-import { assess, LIMITER_LABEL, type Assessment, type PowerCurve } from '../../engine/assessment';
+import { assess, LIMITER_LABEL, type Assessment } from '../../engine/assessment';
 import { changedSince, findingsOf, limiterChanged, pastTense, type Finding, type PlanFindings } from '../../engine/findings';
-import { applyPlan, buildPlan, cancelPlan, changeSig, defaultPlanName, ensureFindings, type Recommended, freshData, getActivePlan, getPlans, markChecked, planIn, planScale, overlapping, rejectChanges, renamePlan, replan, type ActivePlan } from '../planService';
+import { applyPlan, buildPlan, cancelPlan, changeSig, datedPlanName, defaultPlanName, ensureFindings, type Recommended, freshData, getActivePlan, getPlans, markChecked, planIn, planScale, overlapping, rejectChanges, renamePlan, replan, type ActivePlan } from '../planService';
 import { changeKey, type Change, type Replan } from '../../engine/adapt';
 import type { Availability, Plan as GeneratedPlan } from '../../engine/planner';
+import { judgedOn } from '../../engine/eventPriority';
 import { eventDateProblem, usualKm, type Goal } from '../../engine/goals';
 import { hoursText } from '../../engine/goals';
 import { addDays, today } from '../../engine/load';
@@ -45,7 +49,14 @@ interface Saved { goal: Goal; availability: Availability; masters: boolean }
 export function weekShape(hours: number | undefined): number[] {
   const shape = [3, 0.5, 1, 0.5, 1, 0, 3];
   const k = (hours && hours > 0 ? hours : 9) / 9;
-  return shape.map((h) => Math.round(h * k * 4) / 4);
+  const week = shape.map((h) => Math.round(h * k * 4) / 4), total = Math.round(9 * k * 4) / 4;
+  // The days are rounded one by one, which gave 8 hours in setup a week of 8½ (25 Dec 2026): the quarter hours over or
+  // short are taken from, or given to, the days that the rounding moved most.
+  for (let off = Math.round((week.reduce((a, b) => a + b, 0) - total) * 4); off !== 0; off -= Math.sign(off)) {
+    const s = Math.sign(off), day = [0, 1, 2, 3, 4, 5, 6].filter((d) => shape[d] && week[d] - s * 0.25 > 0).sort((a, b) => s * ((week[b] - shape[b] * k) - (week[a] - shape[a] * k)))[0];
+    week[day] -= s * 0.25;
+  }
+  return week;
 }
 
 const DEFAULT_GOAL: Goal = { kind: 'event', date: addDays(today(), 84), name: '', eventType: 'century', distanceKm: usualKm('century'), priority: 'A' };
@@ -58,7 +69,7 @@ export function Plan({ data }: { data: AppData }) {
   const [plan, setPlan] = useState<GeneratedPlan | null>(null);
   const [openWeek, setOpenWeek] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
-  const [curve, setCurve] = useState<PowerCurve | undefined>(undefined);
+  const bests = useBests(data);
   const [active, setActive] = useState<ActivePlan | null>(null);
   const [plans, setPlans] = useState<ActivePlan[]>([]);
   const [check, setCheck] = useState<Replan | null>(null);
@@ -85,12 +96,11 @@ export function Plan({ data }: { data: AppData }) {
 
   useEffect(() => {
     getSetting<Saved | null>('planRequest', null).then((s) => { if (s && s.availability.equipment) { setGoal(s.goal); setAv(inStep(s.availability, profile)); setMasters(s.masters); } });
-    getSetting<{ curve: PowerCurve } | null>('powerCurve', null).then((c) => setCurve(c?.curve));
     void refreshPlans();
     return subscribe(() => { void refreshPlans(); });
   }, []);
 
-  const assessment = useMemo(() => assess({ today: today(), profile, rides: data.rides, wellness: data.wellness, planned: data.planned, powerCurve: curve }), [data.rides, data.wellness, data.planned, curve, profile]);
+  const assessment = useMemo(() => assess({ today: today(), profile, rides: data.rides, wellness: data.wellness, planned: data.planned, ...bests }), [data.rides, data.wellness, data.planned, bests, profile]);
   // B4 (22 Nov 2026): the plan that covers today, and the findings it was built on (worked out once for an older plan).
   const covering = active && active.start <= today() && active.goalDate >= today() ? active : null;
   const [savedFindings, setSavedFindings] = useState<PlanFindings | undefined>(undefined);
@@ -107,7 +117,7 @@ export function Plan({ data }: { data: AppData }) {
     setPlan(p);
     if (!nameTouched) {
       const from = p.weeks[0]?.sessions[0]?.date ?? p.weeks[0]?.start ?? startDate;
-      setName(`${defaultPlanName(goal)}, ${fmtDate(from, { month: 'short', day: 'numeric' })} to ${fmtDate(p.goalDate, { month: 'short', day: 'numeric' })}`);
+      setName(datedPlanName(goal, from, p.goalDate));
     }
     setOpenWeek(1);
     setSetting('planRequest', { goal, availability: av, masters } as Saved);
@@ -141,9 +151,9 @@ export function Plan({ data }: { data: AppData }) {
 
   async function cancel(p: ActivePlan) {
     const pending = data.planned.filter((x) => x.date >= today() && x.status !== 'completed' && x.planId === p.id).length;
-    if (!await ask(`Cancel “${p.name}”? ${pending} planned session${pending === 1 ? '' : 's'} from today onward will be removed from the calendar${data.planned.some((x) => x.planId === p.id && x.icuEventId && x.status !== 'completed') ? ', from Intervals.icu and from your devices' : ''}. Sessions already done, and anything you added by hand, are kept.`)) return;
+    if (!await ask(`Cancel “${p.name}”? ${pending} planned session${pending === 1 ? '' : 's'} from today onward will be removed from the calendar${data.planned.some((x) => x.planId === p.id && x.icuEventId && x.status !== 'completed') ? ', from Intervals.icu and from your devices' : ''}. Sessions already done, and anything you added by hand, are kept.`, { ok: 'Cancel the plan', cancel: 'Keep the plan' })) return;
     setBusy(true);
-    try { await cancelPlan(data, p.id); setCheck(null); await refreshPlans(); } finally { setBusy(false); }
+    try { sayCanceled(p.name, await cancelPlan(data, p.id)); setCheck(null); await refreshPlans(); } finally { setBusy(false); }
   }
 
   async function acceptChanges(changes: Change[]) {
@@ -163,7 +173,7 @@ export function Plan({ data }: { data: AppData }) {
 
   const DEFAULT_AV = startingWeek(profile, weekShape(profile.hoursPerWeek));
   async function resetForm() {
-    if (!await ask('Reset the goal and your week to what was last saved?')) return;
+    if (!await ask('Reset the goal and your week to what was last saved?', { ok: 'Reset', cancel: 'Keep editing' })) return;
     const saved = await getSetting<Saved | null>('planRequest', null);
     if (saved && saved.availability.equipment) { setGoal(saved.goal); setAv(inStep(saved.availability, profile)); setMasters(saved.masters); }
     else { setGoal(DEFAULT_GOAL); setAv(DEFAULT_AV); setMasters(profile.masters); }
@@ -223,7 +233,7 @@ export function Plan({ data }: { data: AppData }) {
         <div class="panel"><div class="form">
           <div class="field"><label>Plan name</label><input value={name} placeholder={defaultPlanName(goal)} onInput={(e) => { setName((e.target as HTMLInputElement).value); setNameTouched(true); }} /></div>
           <div class="field"><label>Starts on</label><input type="date" value={startDate} min={today()} onInput={(e) => setStartDate((e.target as HTMLInputElement).value || today())} /></div>
-          <GoalFields goal={goal} setGoal={setGoal} profile={profile} equipment={av.equipment} starts={startDate} />
+          <GoalFields goal={goal} setGoal={(g) => { if (g.kind !== goal.kind && !nameTouched) setName(''); setGoal(g); }} profile={profile} equipment={av.equipment} starts={startDate} />
         </div></div>
       </section>
 
@@ -250,7 +260,7 @@ export function Plan({ data }: { data: AppData }) {
         <div id="plan-result">
           <section class="section">
             <div class="panel" style={`border-color:${verdictColor(plan.verdict)}`}>
-              <b style={`color:${verdictColor(plan.verdict)}`}>{verdictLabel(plan.verdict)}</b>
+              <b style={`color:${verdictColor(plan.verdict)}`}>{plan.priority === 'C' ? 'Ridden as training' : verdictLabel(plan.verdict)}</b>
               <p style="margin-top:6px;font-size:14px;line-height:1.55">{plan.advice}</p>
               <p class="muted small" style="margin-top:8px">{plan.demand.why}</p>
             </div>
@@ -259,7 +269,7 @@ export function Plan({ data }: { data: AppData }) {
           <section class="section">
             <h2 style="margin-bottom:12px">Fitness projection</h2>
             <div class="panel">
-              <Projection now={assessment.fitness.ctl} series={plan.projection} required={plan.requiredCtl} taperStart={plan.weeks.find((w) => w.phase === 'taper')?.start} goalDate={plan.goalDate} />
+              <Projection now={assessment.fitness.ctl} series={plan.projection} required={plan.requiredCtl} taperStart={judgedOn(goal, plan.weeks)} eases={plan.priority === 'B'} goalDate={plan.goalDate} />
             </div>
           </section>
 
@@ -274,7 +284,7 @@ export function Plan({ data }: { data: AppData }) {
           <section class="section">
             <h2>Why it looks like this</h2>
             <ul class="muted small" style="margin:8px 0 0;padding-left:18px;line-height:1.55">
-              {plan.decisions.map((d, i) => <li key={i} style="margin-bottom:6px">{d}</li>)}
+              {[...(plan.priorityWords ? [plan.priorityWords] : []), ...plan.decisions].map((d, i) => <li key={i} style="margin-bottom:6px">{d}</li>)}
             </ul>
           </section>
 
@@ -318,7 +328,7 @@ export function Plan({ data }: { data: AppData }) {
           <p class="small" style="margin:20px 0 0"><b>{name.trim() || defaultPlanName(goal)}</b></p>
           <div class="row" style="margin-top:8px;gap:8px">
             <button class="btn primary" style="flex:1" onClick={apply} disabled={busy || !!clash}>{busy ? 'Placing…' : 'Put it on the calendar'}</button>
-            <button class="btn quiet" onClick={() => { setPlan(null); window.scrollTo({ top: 0, behavior: 'smooth' }); }}>Discard</button>
+            <button class="btn quiet" onClick={() => { setPlan(null); setName(''); setNameTouched(false); window.scrollTo({ top: 0, behavior: 'smooth' }); }}>Discard</button>
           </div>
           <p class="faint small" style="margin-top:10px">Sessions this plan places go on the calendar from {fmtDate(planStart, { month: 'short', day: 'numeric' })}; anything you added by hand stays. The plan is re-checked as rides and wellness arrive.</p>
         </div>
@@ -330,12 +340,12 @@ export function Plan({ data }: { data: AppData }) {
   );
 }
 
-function Projection({ now, series, required, taperStart, goalDate }: { now: number; series: Fitness[]; required: number; taperStart?: string; goalDate: string }) {
+function Projection({ now, series, required, taperStart, eases, goalDate }: { now: number; series: Fitness[]; required: number; taperStart?: string; /** The start is a B event's easing, not a taper. */ eases?: boolean; goalDate: string }) {
   if (series.length < 2) return null;
   const fmt = (d: string) => new Date(d + 'T00:00:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
   const ti = taperStart ? series.findIndex((f) => f.date === taperStart) : -1;
   const markers = [];
-  if (ti > 0) markers.push({ index: ti, label: 'taper starts' });
+  if (ti > 0) markers.push({ index: ti, label: eases ? 'easing starts' : 'taper starts' });
   const last = series[series.length - 1];
   return (
     <div>
@@ -358,7 +368,7 @@ function Projection({ now, series, required, taperStart, goalDate }: { now: numb
         bands={formBands()}
         readout={(i) => { const f = series[i]; return `${fmt(f.date)}, with that day’s sessions done · fitness ${Math.round(f.ctl)} · fatigue ${Math.round(f.atl)} · form ${f.tsb > 0 ? '+' : ''}${Math.round(f.tsb)}`; }}
       />
-      <p class="faint small" style="margin-top:8px">Fitness is {Math.round(now)} today and is expected to be {Math.round(ti > 0 ? series[ti].ctl : last.ctl)}{ti > 0 ? ' when the taper starts' : ` by ${fmt(goalDate)}`}. Form is {last.tsb > 0 ? '+' : ''}{Math.round(last.tsb)} on {fmt(last.date)}. Tap or hover over the chart for any day.</p>
+      <p class="faint small" style="margin-top:8px">Fitness is {Math.round(now)} today and is expected to be {Math.round(ti > 0 ? series[ti].ctl : last.ctl)}{ti > 0 ? eases ? ' when the plan begins to ease' : ' when the taper starts' : ` by ${fmt(goalDate)}`}. Form is {last.tsb > 0 ? '+' : ''}{Math.round(last.tsb)} on {fmt(last.date)}. Tap or hover over the chart for any day.</p>
       {tooMuchWords(series) && <p class="small" style="margin-top:8px">{tooMuchWords(series)}</p>}
     </div>
   );
@@ -410,6 +420,19 @@ function ProposedRide({ w, date, rider }: { w: Workout; date: string; rider?: Pr
   );
 }
 
+/** A plan canceled, said with a way back (24 Dec 2026). */
+export function sayCanceled(name: string, done: { removed: number; undo: () => Promise<boolean> }): void {
+  toast({ ok: true, text: `Canceled “${name}”.${done.removed ? ` ${plural(done.removed, 'planned session')} came off the calendar.` : ''}`, action: { label: 'Undo', run: async () => { toast(await done.undo() ? { ok: true, text: `“${name}” is back on the calendar.` } : { ok: false, text: 'Not undone: another plan covers those days now.' }); } } });
+}
+
+/** What became of yesterday's sessions, each opening what it speaks of; and a missed test that is still open. */
+export function RecentLines({ lines }: { lines: DayLine[] }) {
+  return <>{lines.map((l) => {
+    const href = l.rideId ? `#/rides/${l.rideId}` : l.plannedId ? `#/calendar?d=${l.date}` : undefined;
+    return <div class="muted small" key={l.text} style="margin-top:3px">{l.text}{href && <> <a href={href}>{l.rideId ? 'Open the activity' : 'Open the day'}</a></>}</div>;
+  })}</>;
+}
+
 export function ReplanView({ check, rec, onAccept, onReject, busy, mine, rider }: { rider?: Profile | null; check: Replan; rec: Recommended; onAccept: (changes: Change[]) => void; onReject: (changes: Change[]) => void; busy: boolean; mine?: Workout[] }) {
   const [look, setLook] = useState<string | null>(null);
   const r = check.review;
@@ -419,13 +442,14 @@ export function ReplanView({ check, rec, onAccept, onReject, busy, mine, rider }
   const sub = (t?: string) => (t ? <span class="faint small"> · {t}</span> : null);
   const line = (c: Change) => c.note === 'moved' ? <span>{c.after}{sub(c.afterSub)} <span class="faint">· moves here from {fmtDate(c.movedFrom!, { weekday: 'long' })}</span>{c.before !== c.after && <span class="faint"> (was {c.before})</span>}</span> : c.note === 'added' ? <span><span style="color:var(--good)">+</span> {c.after}{sub(c.afterSub)}</span> : c.note === 'removed' ? <span><span style="color:var(--bad)">−</span> {c.before}{sub(c.beforeSub)}</span> : <span>{c.before}{sub(c.beforeSub)} <span class="faint">→</span> {c.after}{sub(c.afterSub)}</span>;
   // The coach's own sentence; without a coach, the app's view of today (Part E, when it has one) above the plan's own reasons.
-  const why = rec.byCoach ? (rec.reason ? [rec.reason] : []) : [...(rec.reason ? [rec.reason] : []), ...check.summary];
+  const why = rec.byCoach ? (rec.reason ? [rec.reason] : []) : [...(rec.reason ? [rec.reason] : []), ...(check.explain?.(changes.filter((c) => !rec.judged?.has(changeSig(c)))) ?? check.summary)];
   const later = check.later?.length ?? 0;
   return (
     <div style="margin-top:12px">
+      {!!check.recent?.length && <div style="margin-bottom:8px"><RecentLines lines={check.recent} /></div>}
       {(r.planned > 0 || r.lines.length > 0) && <>
-        <div class="small"><b>Last week:</b> {r.planned ? `${r.completed} of ${plural(r.planned, 'planned session')} done${r.missed ? `, ${r.missed} missed` : ''}` : 'nothing was planned'}.</div>
-        {r.lines.map((l, i) => <div class="muted small" key={i} style="margin-top:3px">{l}</div>)}
+        <div class="small"><b>Last week:</b> {r.planned ? `${r.completed} of ${plural(r.planned, 'planned session')} done${r.short ? `, ${r.short} of them cut short` : ''}${r.missed ? `, ${r.missed} missed` : ''}` : 'nothing was planned'}.</div>
+        {r.lines.filter((l) => !check.recent?.some((x) => x.text === l)).map((l, i) => <div class="muted small" key={i} style="margin-top:3px">{l}</div>)}
         <div class="hr" />
       </>}
       {changes.length > 0 && <>

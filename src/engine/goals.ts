@@ -1,3 +1,4 @@
+import { hoursShort } from './sixty';
 import { family, FIXED, fixedNumbers, metricNames, midSentence } from './metrics';
 import type { Assessment } from './assessment';
 import type { Profile } from './types';
@@ -69,7 +70,7 @@ export function demand(goal: Goal, profile: Profile, a: Assessment, recentLongRi
     const eventTss = Math.round(eventHours * IF * IF * 100);
     const requiredCtl = Math.round(Math.max(fixedNumbers().fitness.leastEvent, eventTss / e.ratio));
     const requiredLongest = Math.round(Math.min(eventHours * 0.75, 5) * 3600);
-    const why = `${goal.name || 'The event'} is about ${hoursText(eventHours)} at ${family() === 'effective' ? 'an Effective Intensity' : 'an intensity'} of ${IF.toFixed(2)}, which is ${family() === 'effective' ? 'an' : 'a'} ${midSentence(metricNames().load)} of roughly ${eventTss} in one day. With fitness of about ${requiredCtl}, that is a hard day that you finish well. With much less, the last hours are a struggle to finish. It also calls for one training ride of about ${hoursText(requiredLongest / 3600)} before the taper.`;
+    const why = `${goal.name || 'The event'} is about ${hoursText(eventHours)} at ${family() === 'effective' ? 'an Effective Intensity' : 'an intensity'} of ${IF.toFixed(2)}, which is ${family() === 'effective' ? 'an' : 'a'} ${midSentence(metricNames().load)} of roughly ${eventTss} in one day. With fitness of about ${requiredCtl}, that is a hard day that you finish well. With much less, the last hours are a struggle to finish. It also calls for one training ride of about ${hoursText(requiredLongest / 3600)} before the ${(goal.priority ?? 'A') === 'A' ? 'taper' : 'event'}.`;
     return { eventHours, eventIF: IF, eventTss, requiredCtl, requiredLongest, emphasis: e.emphasis, why };
   }
   const ctl = a.fitness.ctl, F = fixedNumbers().fitness;
@@ -87,18 +88,14 @@ export function demand(goal: Goal, profile: Profile, a: Assessment, recentLongRi
         why: 'VO2max responds to short, very hard intervals, but only on a rider fresh enough to hit them, so the plan keeps volume moderate and protects the hard days.' };
     case 'endurance':
       return { eventHours: goal.targetHours, eventIF: fixedNumbers().intensity.endurance, eventTss: Math.round(goal.targetHours * fixedNumbers().intensity.endurance ** 2 * 100), requiredCtl: Math.round(Math.max(F.leastEndurance, goal.targetHours * F.perEnduranceHour)), requiredLongest: Math.round(goal.targetHours * 0.8 * 3600), emphasis: { durability: 1, threshold: 0.4, vo2max: 0.1, anaerobic: 0, base: 1 },
-        why: `Riding ${hoursText(goal.targetHours)} comfortably is about durability: long rides that grow steadily, fueling, and a little tempo so the pace feels easy.` };
+        why: `Riding ${hoursText(goal.targetHours)} comfortably takes long, easy rides, eating and drinking on them, and a little tempo so that the pace feels easy.` };
     case 'weight':
       return { eventHours: 0, eventIF: 0, eventTss: 0, requiredCtl: 0, requiredLongest: 0, emphasis: { durability: 0.7, threshold: 0.3, vo2max: 0.1, anaerobic: 0, base: 1 },
-        why: 'Weight comes off through consistent hours, mostly easy, which burn energy without the appetite surge hard riding brings. The plan keeps one quality session a week so fitness still rises.' };
+        why: 'Weight comes off through consistent hours, mostly easy, which burn energy without the appetite surge hard riding brings.' };
     default:
       return { eventHours: 0, eventIF: 0, eventTss: 0, requiredCtl: 0, requiredLongest: 0, emphasis: { durability: 0.6, threshold: 0.6, vo2max: 0.5, anaerobic: 0.3, base: 0.7 },
         why: 'General fitness has no finish line. The plan alternates base and build blocks with recovery weeks and keeps the whole range of intensities in play.' };
   }
 }
 
-export function hoursText(h: number): string {
-  const hh = Math.floor(h);
-  const mm = Math.round((h - hh) * 60);
-  return hh ? `${hh}h${mm ? String(mm).padStart(2, '0') : ''}` : `${mm} min`;
-}
+export const hoursText = (h: number): string => hoursShort(h);

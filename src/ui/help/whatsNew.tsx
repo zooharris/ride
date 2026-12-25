@@ -2,7 +2,8 @@ import { BIKE_COMPUTER_NAME } from '../../appName';
 import { useEffect, useState } from 'preact/hooks';
 import { db, getSetting, setSetting } from '../../data/db';
 import { APP_SHORT_NAME } from '../../appName';
-import { EASY_TOP_PCT, SPRINT_SECONDS, STC_MOST } from './figures';
+import { EASE_DAYS, EASY_TOP_PCT, SPRINT_SECONDS, STC_MOST } from './figures';
+import { useDialog } from '../useDialog';
 
 /**
  * What's new (25 Nov 2026): shown once after an update, and kept in Help. The newest entry is first. Each entry says
@@ -12,6 +13,28 @@ import { EASY_TOP_PCT, SPRINT_SECONDS, STC_MOST } from './figures';
 export interface NewsEntry { id: string; date: string; items: Array<{ title: string; text: string; help?: string }> }
 
 export const WHATS_NEW: NewsEntry[] = [
+  {
+    id: '2026-12-25b', date: '25 December 2026, evening', items: [
+      { title: 'Sessions you log by hand count', text: 'A session that you mark as done without a recording now stands among your activities, with the words “logged by hand”, and counts toward your fitness and your plan. A ride counts the load that was planned for it, in proportion to the time you enter. Sessions that you logged earlier count too, so your fitness may be higher than before.', help: 'activities-sources' },
+      { title: 'Riding before your numbers are known', text: 'If you know neither your FTP nor your threshold heart rate, every ride except a fitness test can now start in the ride player, even with nothing connected. Each step says in words how hard it should feel. These rides show no target in watts or in beats per minute until one of the two numbers is known.', help: 'plan-no-ftp' },
+      { title: 'A threshold heart-rate test ridden outdoors', text: 'When a ride recorded on the day of a planned threshold heart-rate test has one hard half hour that stands out clearly from the rest, Antogo now recognizes it as the test. It shows you the result and asks before using it. If your ride is not recognized, open it, find Planned session under Correct this activity, and match it to the test yourself.', help: 'trouble-matching' },
+      { title: 'A plan describes itself correctly', text: 'What a new plan says about its rest days, and about the days you asked to keep for a certain kind of session, is now counted from the sessions that are in it. If a day could not be kept in every week, the plan says in how many weeks it was. The key of a printed plan now lists runs when the plan has any.', help: 'plan-result' },
+      { title: 'Your changes are kept', text: 'After you remove a session from the calendar, a message offers Undo for a few seconds. If you leave Settings, a workout you are building or a plan you are editing before you save it, Antogo asks first. If the page is loaded again while you are setting Antogo up, the answers you have typed are still there.', help: 'calendar-change' },
+      { title: 'Clearer answers when you press a button', text: 'Antogo no longer fills in how hard a session was. You choose a number from 1 to 10 before Mark done records it. When a backup or a restore has finished, a message now says so.' },
+      { title: 'More that you can do from the keyboard', text: 'You can now reach the large charts, the slider beneath them and the handles that trim a recording with the Tab key, and move them with the arrow keys. The Escape key closes any sheet or menu that you have opened, and returns you to the button that opened it.' },
+      { title: 'Colors that are easier to read', text: 'By day, words in green, gold, orange and the zone colors are a little darker. At night, the words on the bright boxes of the Lab’s chart of your zones are nearly black instead of white. The step numbers in Help are white by day.' },
+    ],
+  },
+  {
+    id: '2026-12-25', date: '25 December 2026', items: [
+      { title: 'An event’s priority now shapes the plan', text: `A plan tapers fully for an A event, eases only for the last ${EASE_DAYS} days before a B event, and does not ease for a C event, which you ride as hard training. Plans already on your calendar stay as they are until you edit them, and the edit page says what would change.`, help: 'plan-priority' },
+      { title: 'A plan that knows more about you', text: 'Your plan now reads the best efforts of every ride with power that you have brought in, from files as well as from Intervals.icu. When you edit a plan, the preview lists each session that goes, moves or is replaced. After you remove a plan, a message offers Undo for a few seconds.', help: 'changing-edit' },
+      { title: 'Bringing in files', text: 'Files come in on one screen, which stays open until you close it, and every ride is scored as soon as the files are read. If an import is cut short, Antogo says so the next time it opens, and how many files were read.', help: 'export-add-files' },
+      { title: 'The FTP of older rides', text: 'A ride from before your FTP history begins is no longer scored with your first FTP as if it were known. It uses the FTP in its own file, or else your heart rate. When Antogo has neither, it asks you what your FTP was then. Rides that are already here keep their scores.', help: 'export-which-ftp' },
+      { title: 'Power spikes are left out of your bests', text: 'A meter sometimes records a second or two of power that nobody rode. Antogo now leaves these out of your best efforts, your records and your power curve, and says how many seconds it left out. The recording, and the ride’s averages and load, stay as they are.', help: 'progress-records' },
+      { title: 'Rides in the Library', text: 'Some rides have a new name, level or label, so that each describes the ride’s main work. Fort Hunt is now 20 minutes, and days that held the longer one have Reston, the same 30 easy minutes. The 20-minute FTP tests show the range that a rider whose FTP is right would hold, as a guide. Heart-rate ranges are at least 8 beats wide.', help: 'library-rides' },
+    ],
+  },
   {
     id: '2026-12-24b', date: '24 December 2026, evening', items: [
       { title: '61 new rides', text: 'The Library has 61 more rides, from recovery rides of 20 minutes to a four-hour ride with something to do in each part. They are yours to choose. Plans do not use them yet. Many other rides have clearer words and cues.', help: 'library' },
@@ -283,12 +306,13 @@ export function WhatsNewSheet() {
   // The list itself stays closed until asked for (Todd, 29 Nov 2026): a long list had to be scrolled through before
   // the sheet could be dismissed. The sheet says how much changed, and the buttons are always in reach.
   const [open, setOpen] = useState(false);
-  if (!show?.length) return null;
   const close = () => { setShow(null); void setSetting(SEEN, latestNews().id); };
+  const box = useDialog(close, !!show?.length);
+  if (!show?.length) return null;
   const count = show.reduce((t, e) => t + e.items.length, 0);
   return (
     <div class="bt-back" onClick={close}>
-      <div class="bt-sheet panel" role="dialog" aria-modal="true" aria-label={`What's new in ${APP_SHORT_NAME}`} style="max-width:560px" onClick={(e) => e.stopPropagation()}>
+      <div class="bt-sheet panel" ref={box} role="dialog" aria-modal="true" aria-label={`What's new in ${APP_SHORT_NAME}`} style="max-width:560px" onClick={(e) => e.stopPropagation()}>
         <h2 style="margin:0 0 10px">What's new in {APP_SHORT_NAME}</h2>
         <p style="margin:0">{APP_SHORT_NAME} has been updated, with {count === 1 ? 'one change' : `${count} changes`} since you last opened it.</p>
         <div class="row wrap" style="margin-top:14px;justify-content:flex-end;gap:8px"><button class="btn quiet" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? 'Hide the list' : 'See what changed'}</button><button class="btn primary" onClick={close}>Got it</button></div>

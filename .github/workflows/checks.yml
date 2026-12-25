@@ -35,9 +35,16 @@ jobs:
       - run: npm ci
       - if: matrix.part == 1
         run: npm test
-      - run: npm run build
-      - run: npx playwright install --with-deps chromium webkit
-      - run: npx playwright test --shard=${{ matrix.part }}/3
+      # A unit test that fails still fails the run, but the site is built and the journeys run all the same (25 Dec 2026): one test
+      # stopped the build, so a third of the journeys never ran and the installed app, with no pages in it, failed all of its own.
+      - id: build
+        if: ${{ !cancelled() }}
+        run: npm run build
+      - id: browsers
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: npx playwright install --with-deps chromium webkit
+      - if: ${{ !cancelled() && steps.browsers.outcome == 'success' }}
+        run: npx playwright test --shard=${{ matrix.part }}/3
         env:
           CI: 'true'
       - uses: actions/upload-artifact@v4
@@ -47,7 +54,7 @@ jobs:
           path: journeys-report
           retention-days: 7
       # The installed app's journeys run even when a journey in the browser has failed, so that one run tells of both.
-      - if: matrix.part == 1 && !cancelled()
+      - if: ${{ matrix.part == 1 && !cancelled() && steps.browsers.outcome == 'success' }}
         run: xvfb-run -a npx playwright test -c playwright.shell.config.ts
         env:
           CI: 'true'

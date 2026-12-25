@@ -23,13 +23,13 @@ describe('each step’s breathing target goes in its text', () => {
   it('a range and a ceiling, in words Intervals.icu won’t read as a target', () => {
     const p = rider();
     const t = breathStepText({ kind: 'step', seconds: 900, intensity: 0.91, intensityHigh: 0.96 }, p)!;
-    expect(t).toMatch(/^breathing \d+ to \d+ litres a minute$/);
-    expect(breathStepText({ kind: 'step', seconds: 600, intensity: 0.55, noFloor: true }, p)).toMatch(/^breathing under \d+ litres a minute$/);
+    expect(t).toMatch(/^breathing \d+ to \d+ liters a minute$/);
+    expect(breathStepText({ kind: 'step', seconds: 600, intensity: 0.55, noFloor: true }, p)).toMatch(/^breathing under \d+ liters a minute$/);
     expect(t).not.toMatch(/%|bpm|\d\s*(w|m|s|h|rpm)\b/i);
   });
   it('added for a rider with zones on a ride that works by breathing; nothing otherwise', () => {
     const text = renderIntervalsText(withBreathText(ride, rider()), 'power');
-    expect(text).toMatch(/Sweet spot · breathing \d+ to \d+ litres a minute 15m 91-97%/);
+    expect(text).toMatch(/Sweet spot · breathing \d+ to \d+ liters a minute 15m 91-97%/);
     expect(renderIntervalsText(withBreathText(ride, rider({ vt2Ve: undefined })), 'power')).not.toMatch(/breathing/);
     expect(renderIntervalsText(withBreathText(powerOnly, rider()), 'power')).not.toMatch(/breathing/);
   });
@@ -60,7 +60,7 @@ describe('a third way to send: by breathing', () => {
     before.forEach((st, i) => { if (st.seconds < 120) expect(stepIntensity(after[i])).toBe(stepIntensity(st)); });
     const shaped = shapedForSend(ride, 'breath', p, t);
     expect(shaped.targets).toBe('power');
-    expect(renderIntervalsText(shaped.workout, 'power')).toMatch(/breathing \d+ to \d+ litres a minute/);
+    expect(renderIntervalsText(shaped.workout, 'power')).toMatch(/breathing \d+ to \d+ liters a minute/);
   });
   it('the words: the button, the page and the Calendar row', () => {
     expect(sendWords({ basis: 'breath' })).toBe('by breathing');
@@ -90,7 +90,7 @@ describe('the send itself', () => {
     await db.planned.put(e);
     const r = await sendPlanned({ athleteId: 'x', apiKey: 'y' }, e, ride, p, { basis: 'breath' });
     expect(r.sent.basis).toBe('breath');
-    expect(bodies[0].description).toMatch(/breathing \d+ to \d+ litres a minute/);
+    expect(bodies[0].description).toMatch(/breathing \d+ to \d+ liters a minute/);
     const after = (await db.planned.get('e1'))!;
     expect(after).toMatchObject({ status: 'sent', sentBasis: 'power', sentBreath: true });
     const again = await sendPlanned({ athleteId: 'x', apiKey: 'y' }, after, ride, p);

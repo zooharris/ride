@@ -12,10 +12,11 @@ import { go } from '../router';
 import { useWidth } from '../useWidth';
 import { BreathAcrossChart } from './BreathAcross';
 import { Scope } from './Scope';
-import { HZC, ZC } from './look';
+import { ZC } from './look';
 import type { LabData } from './useLab';
 import { BAND_BAR } from './ZoneBands';
 import { plural } from './util';
+import { asText } from '../textColor';
 
 const P_NAMES = ['Recovery', 'Endurance', 'Tempo', 'Threshold', 'VO2max', 'Anaerobic', 'Sprint'], H_NAMES = ['Recovery', 'Endurance', 'Tempo', 'Threshold', 'Above threshold'];
 /** What the Lab hands to Settings: suggested tops for one table, taken there for the rider to edit and save. */
@@ -39,7 +40,7 @@ export function BreathZones({ L }: { L: LabData }) {
       const pw = P.points.filter((p) => p.hr != null).map((p) => [p.hr!, p.watts] as [number, number]).sort((a, b) => a[0] - b[0]);
       const w = (hr?: number) => { const x = hr != null && pw.length > 1 ? at(pw, hr) : undefined; return x != null ? `${Math.round(x)} W` : undefined; };
       const v1 = hv(ve1), v2 = hv(ve2);
-      out.push({ key: 'hr', unit: 'bpm', tops: hrTopsShown(rideHrZones(L.profile), L.profile, lthr), colors: HZC, names: H_NAMES, v1, v2, ve1, ve2, other1: w(v1), other2: w(v2), rides: H.rides, minutes: H.minutes, points: H.points.length });
+      out.push({ key: 'hr', unit: 'bpm', tops: hrTopsShown(rideHrZones(L.profile), L.profile, lthr), colors: ZC, names: H_NAMES, v1, v2, ve1, ve2, other1: w(v1), other2: w(v2), rides: H.rides, minutes: H.minutes, points: H.points.length });
     }
     return out;
   }, [P, H, ftp, lthr, ve1, ve2, L.profile]);
@@ -71,7 +72,7 @@ export function BreathZones({ L }: { L: LabData }) {
     </g>; })}
   </g>); };
   const nameOf = (k: 'vt1' | 'vt2') => (k === 'vt1' ? 'first' : 'second');
-  const moved = (k: 'vt1' | 'vt2') => { const i = k === 'vt1' ? 1 : 3, v = k === 'vt1' ? B.v1 : B.v2; if (v == null) return null; const d = Math.round(v - B.tops[i]); const z = <b style={`color:${B.colors[i]}`}>zone {i + 1}</b>;
+  const moved = (k: 'vt1' | 'vt2') => { const i = k === 'vt1' ? 1 : 3, v = k === 'vt1' ? B.v1 : B.v2; if (v == null) return null; const d = Math.round(v - B.tops[i]); const z = <b style={`color:${asText(B.colors[i])}`}>zone {i + 1}</b>;
     return Math.abs(v - B.tops[i]) <= AGREE * B.tops[i] ? <>agrees with the top of {z}</> : <>puts the top of {z} {Math.abs(d)} {B.unit === 'W' ? 'W' : Math.abs(d) === 1 ? 'beat' : 'beats'} {d > 0 ? 'higher' : 'lower'} than it is set</>; };
   const m1 = moved('vt1'), m2 = moved('vt2');
   const unplaced = ([['vt1', B.ve1, B.v1], ['vt2', B.ve2, B.v2]] as const).filter((q) => q[1] && q[2] == null);

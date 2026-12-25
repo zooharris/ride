@@ -1,6 +1,6 @@
 import 'fake-indexeddb/auto';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { db, getSetting, setSetting } from './db';
+import { db, DEFAULT_PROFILE, getSetting, setSetting } from './db';
 import { backupSummary, makeBackup, restoreBackup } from './backup';
 import type { Recording } from '../player/types';
 
@@ -54,6 +54,17 @@ describe('back up everything (12 Nov 2026)', () => {
     expect((await db.recordings.toArray()).map((r) => r.id).sort()).toEqual(['here', 'r1']);
   });
 
+  it('an import can still be undone after a restore, only where all it added came from the backup (24 Dec 2026)', async () => {
+    const ride = (id: string) => ({ id, date: '2026-11-01', startTime: '2026-11-01T08:00:00', name: 'r', type: 'Ride', sport: 'ride', source: 'file', seconds: 3600 }) as never;
+    await db.profile.put({ id: 'me', ...DEFAULT_PROFILE } as never);
+    await db.rides.bulkPut([ride('a'), ride('b')]);
+    await db.imports.bulkPut([{ id: 'imp-1', at: '2026-11-02T00:00:00Z', label: 'a.fit', rides: ['a'], wellness: [] }, { id: 'imp-2', at: '2026-11-03T00:00:00Z', label: 'b.fit', rides: ['b'], wellness: [] }]);
+    const text = JSON.stringify(await makeBackup());
+    await db.delete(); await db.open();
+    await db.rides.put(ride('b'));                                  // here already, however it came
+    await restoreBackup(text);
+    expect((await db.imports.toArray()).map((x) => x.id)).toEqual(['imp-1']);
+  });
   it('a backup made before this build (no recordings, no device settings) still restores', async () => {
     const old = { app: 'Antogo Cycling', schema: 2, exportedAt: '2026-11-01T00:00:00Z', profile: { id: 'me', ftp: 230 }, settings: [{ key: 'libraryFavorites', value: ['x'] }], workouts: [], planned: [{ id: 'p', date: '2026-11-02', workoutId: 'w', basis: 'power', status: 'planned' }], tombstones: [] };
     expect(backupSummary(JSON.stringify(old)).ok).toBe(true);

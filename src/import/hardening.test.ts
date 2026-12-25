@@ -5,7 +5,7 @@ import { db } from '../data/db';
 import { setThresholdCtx } from '../engine/thresholdCtx';
 import { readFitActivity } from '../player/fitRecording';
 import { NOT_ACTIVITY, readActivityFile, type ParsedActivity } from './readers';
-import { addActivity, importBatches, importFiles, sameActivity, undoImport } from './importer';
+import { addActivity, cutShort, cutShortWords, importBatches, importFiles, sameActivity, sayCutShort, undoImport } from './importer';
 import { ownNumbers, perSecond } from '../engine/ownNumbers';
 import { POWER_ZONES, HR_ZONES } from '../engine/zones';
 import { scoreActivity } from '../sync/syncService';
@@ -180,6 +180,27 @@ describe('bringing files in, hardened', () => {
     expect(await db.wellness.get('2026-07-01')).toEqual({ date: '2026-07-01', restingHr: 50, from: { restingHr: 'unrecorded' } });
     expect(await db.wellness.get('2026-07-02')).toBeUndefined();
     expect(await importBatches()).toEqual([]);
+  });
+  it('a run the closing of the app cut short is named, once, and can be undone; bringing the same files in again ends it (fault 25)', async () => {
+    const part = { id: 'imp-1', at: '2026-12-24T10:00:00Z', label: '1514 files', rides: ['r1'], wellness: [], part: { read: 1365, of: 1514 } };
+    await db.imports.put(part);
+    expect((await cutShort())?.id).toBe('imp-1');
+    expect(cutShortWords(part, 'Antogo')).toContain('1,365 of 1,514 had been read');
+    const said: string[] = [];
+    await sayCutShort((b) => said.push(b.id)); await sayCutShort((b) => said.push(b.id));
+    expect(said).toEqual(['imp-1']);
+    expect((await cutShort())?.id).toBe('imp-1');                                  // still said where files are added
+    await importFiles([fileOf('a.fit', ride())], () => {});
+    expect(await cutShort()).toBeUndefined();
+    expect((await importBatches()).map((b) => [b.id === 'imp-1', b.part])).toEqual([[false, undefined], [true, undefined]]);
+  });
+  it('what has come in is on record while the run goes on, and a run with every file read is not called cut short', async () => {
+    let during: unknown;
+    await importFiles([fileOf('a.fit', ride())], () => { void db.imports.toArray().then((b) => { during ??= b[0]?.part; }); });
+    expect(during).toEqual({ read: 0, of: 1 });
+    await db.imports.put({ id: 'imp-2', at: '2026-12-24T10:00:00Z', label: 'x', rides: ['r1'], wellness: [], part: { read: 3, of: 3 } });
+    expect(await cutShort()).toBeUndefined();
+    expect((await db.imports.get('imp-2'))!.part).toBeUndefined();
   });
 });
 

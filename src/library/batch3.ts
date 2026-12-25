@@ -163,6 +163,13 @@ export const BATCH3: Workout[] = [
 export const ADDED_FOR_STC: ReadonlySet<string> = new Set(BATCH3.map((w) => w.id));
 
 /**
+ * Elden Street, thirty easy minutes in three cadences, was for the trainer until Fort Hunt became a ride of twenty (24 Dec
+ * 2026) and left two rides for half an hour outdoors. A plan takes it outdoors only for a day that short, so no other day's
+ * choice, and no plan already placed, is touched. A rider can ride it anywhere.
+ */
+export const OUTDOORS_ON_SHORT_DAYS = new Set(['in-recovery-30']);
+
+/**
  * The eight of them written for days every rider has: threshold, sweet spot and tempo in 45 minutes, endurance in 30. A
  * plan built from 24 Dec 2026 on may give them to any rider, on a day as short as they are (engine/shop, forDay).
  */

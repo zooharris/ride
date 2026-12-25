@@ -57,6 +57,32 @@ describe('no heart-rate zone or target passes the rider’s max heart rate, for 
     expect(hrTopsShown(rideHrZones(rider(175, 182)), rider(175, 182)).every((t) => t <= 182)).toBe(true);
   });
 });
+describe('a heart-rate range is never narrower than eight beats (24 Dec 2026)', () => {
+  it('thresholds of 120 to 200, any max or none, any effort: at least eight beats, and one that would pass the max ends there', () => {
+    for (let l = 120; l <= 200; l++) for (const m of [0, ...[1, 2, 4, 7, 8, 9, 12, 17, 25].map((d) => l + d)]) {
+      const p = rider(l, m);
+      for (let f = 0.56; f <= 1.7; f += 0.01) for (const w of [0.02, 0.06, 0.08, 0.15]) {
+        const r = hrRangeOf(f, f + w, p), free = hrRangeOf(f, f + w, rider(l, 0)), at = `${l}/${m} at ${f.toFixed(2)}+${w}: ${r.low}–${r.high}`;
+        if (r.high - r.low < 8 || (m && r.high > m)) throw new Error(at);
+        if (m && free.high > m ? r.high !== m || (free.low > m - 8 && r.low > m - 8) : r.low !== free.low || r.high !== free.high) throw new Error(`${at}, ${free.low}–${free.high} with no max`);
+      }
+    }
+  });
+  it('and so in every ride by heart rate: on screen, and in the whole percents Intervals.icu is sent', () => {
+    for (const [l, m] of [[120, 125], [145, 160], [165, 0], [165, 182], [200, 205]]) {
+      const p = rider(l, m);
+      for (const w of LIBRARY.filter((x) => x.kind === 'ride' && x.bases.includes('hr'))) for (const where of ['trainer', 'outdoor'] as const) {
+        const ride = rideVersion(w, where, p.ftp);
+        for (const s of flattenSteps(ride.blocks)) { const x = stepTargets(s, p).bpm.match(/^(\d+)–(\d+)$/); if (x) expect(Number(x[2]) - Number(x[1]), `${w.name} ${s.label} ${x[0]}`).toBeGreaterThanOrEqual(8); }
+        for (const x of renderIntervalsText(ride, 'hr', rideLadders(p)).matchAll(/ (\d+)-(\d+)% LTHR/g)) { expect(((Number(x[2]) - Number(x[1])) / 100) * l, `${w.name} ${x[0]}`).toBeGreaterThanOrEqual(8 - 1e-6); if (m) expect((Number(x[2]) / 100) * l).toBeLessThanOrEqual(m + 1e-6); }
+      }
+    }
+  });
+  it('threshold 165: tempo, sweet spot and threshold, five beats wide before', () => {
+    const p = rider(165, 190);
+    expect([[0.77, 0.85], [0.89, 0.95], [0.96, 1.02]].map(([a, b]) => { const r = hrRangeOf(a, b, p); return [r.low, r.high]; })).toEqual([[146, 154], [153, 161], [157, 165]]);
+  });
+});
 describe('a rider whose zones already fit is not touched', () => {
   it('threshold 160, max 185: the table, the targets and the tops are as they were', () => {
     const p = rider(160, 185);

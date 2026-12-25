@@ -1,3 +1,4 @@
+import { recordedOnly } from '../handLog';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { AppData } from '../store';
 import { allWorkouts, findWorkout } from '../store';
@@ -88,14 +89,18 @@ export function Export({ data }: { data: AppData }) {
   const [connected, setConnected] = useState(true);
   useEffect(() => { void credentials().then((c) => setConnected(!!c)).catch(() => {}); }, []);
   useEffect(() => { void db.recordings.toArray().then(setRecs).catch(() => {}); }, []);
+  // Those whose own file is kept here come out as full files, connected or not.
+  const [filed, setFiled] = useState<Set<string>>(new Set());
+  useEffect(() => { void db.files.where('status').equals('kept').primaryKeys().then((ks) => setFiled(new Set(ks as string[]))).catch(() => {}); }, []);
   const playerIds = useMemo(() => new Set(recs.map((r) => r.activityId).filter((x): x is string => !!x)), [recs]);
   const [lo, hi] = range === '30' ? [addDays(today(), -30), today()] : range === 'year' ? [startOfYear(), today()] : range === 'all' ? ['0000-01-01', '9999-12-31'] : [from, to];
-  const acts = useMemo(() => (notTraining ? data.ridesAll : data.rides).filter((r) => r.date >= lo && r.date <= hi).sort((a, b) => b.date.localeCompare(a.date) || b.startTime.localeCompare(a.startTime)), [data.rides, data.ridesAll, notTraining, lo, hi]);
+  const acts = useMemo(() => recordedOnly(notTraining ? data.ridesAll : data.rides).filter((r) => r.date >= lo && r.date <= hi).sort((a, b) => b.date.localeCompare(a.date) || b.startTime.localeCompare(a.startTime)), [data.rides, data.ridesAll, notTraining, lo, hi]);
   const origins = useMemo(() => new Map<string, Origin>(acts.map((r) => [r.id, originOf(r, data.edits, data.planned, playerIds)])), [acts, data.edits, data.planned, playerIds]);
   const pickedActs = acts.filter((r) => !actOff.has(r.id));
   const outside = [...new Set(pickedActs.map((r) => origins.get(r.id)!).filter((o) => !o.antogo).map((o) => o.source))].sort((a, b) => (a === UNKNOWN_SOURCE ? 1 : b === UNKNOWN_SOURCE ? -1 : a.localeCompare(b)));
   const namedOutside = outside.filter((s) => s !== UNKNOWN_SOURCE);
   const keptActs = leaveOut ? pickedActs.filter((r) => { const o = origins.get(r.id)!; return o.antogo || o.source === UNKNOWN_SOURCE; }) : pickedActs;
+  const summaries = connected ? 0 : keptActs.filter((r) => !filed.has(r.id) && !recs.some((x) => x.activityId === r.id || x.localId === r.id)).length;
   const routeless = (r: Ride) => /Virtual|Indoor|Treadmill|WeightTraining|Yoga|Workout/i.test(r.type) || !r.distanceM;
   const gpxMisses = actFormat === 'gpx' ? keptActs.filter(routeless) : [];
 
@@ -224,7 +229,7 @@ export function Export({ data }: { data: AppData }) {
             <Seg value={range} set={setRange} label="Which dates" options={[['30', 'Last 30 days'], ['year', 'This year'], ['all', 'Everything'], ['dates', 'Choose dates']]} />
             {range === 'dates' && <><label class="small muted">From <input type="date" value={from} max={to} onChange={(e) => setFrom((e.target as HTMLInputElement).value)} /></label><label class="small muted">to <input type="date" value={to} min={from} onChange={(e) => setTo((e.target as HTMLInputElement).value)} /></label></>}
           </div>
-          {!connected && <p class="small" style="margin:8px 0 0;color:var(--warn)">This device isn't connected to your account, so only rides recorded here by the ride player can be files; every other activity will be a short summary. Connect in Settings first for full files.</p>}
+          {summaries > 0 && <p class="small" style="margin:8px 0 0;color:var(--warn)">{summaries === 1 ? 'One activity has' : `${summaries.toLocaleString('en-US')} of these activities have`} no recording on this device, so {summaries === 1 ? 'it comes' : 'they come'} out as a short summary and not as a file. Connect the account {summaries === 1 ? 'it' : 'they'} came from in Settings first for full files.</p>}
           {range === 'all' && <p class="faint small" style="margin:6px 0 0">Everything on this device. To go further back, load more history in Settings first.</p>}
           {data.ridesAll.length > data.rides.length && <label class="row small muted" style="gap:8px;margin:8px 0 0;cursor:pointer"><input type="checkbox" checked={notTraining} onChange={() => setNotTraining(!notTraining)} />Include recordings that aren't training (under five minutes, or at car speed)</label>}
           <TickList items={acts} keyOf={(r) => r.id} off={actOff} setOff={setActOff} label={(r) => `${r.name}${r.sport !== 'ride' ? ` · ${KIND_LABEL[r.sport]}` : ''}`} detail={(r) => `${fmtDate(r.date, { month: 'short', day: 'numeric', year: 'numeric' })} · ${clock(r.seconds)} · ${origins.get(r.id)?.source ?? ''}`} />

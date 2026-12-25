@@ -1,3 +1,4 @@
+import { hoursSpaced } from './sixty';
 import { SOURCE_KIND_OF, sourceChangeDays } from './sourceMarks';
 import type { Fitness, Profile, Ride, Wellness } from './types';
 import { addDays, recordBegins } from './load';
@@ -284,7 +285,7 @@ export function inRange(values: Values, from: string, to: string): Array<[string
 /** Format a measure's value with its unit. */
 export function fmtValue(def: MeasureDef, v: number | undefined | null, withUnit = true): string {
   if (v == null || !isFinite(v)) return '–';
-  if (def.id === 'sleep') { const h = Math.floor(v), m = Math.round((v - h) * 60); return m === 60 ? `${h + 1} h 00` : `${h} h ${String(m).padStart(2, '0')}`; }
+  if (def.id === 'sleep') return hoursSpaced(v);
   if (def.id === 'form') { const r = Math.round(v); return r > 0 ? `+${r}` : r < 0 ? `−${-r}` : '0'; }
   const n = def.digits === 0 ? Math.round(v).toLocaleString() : v.toFixed(def.digits);
   const s = n.replace(/^-/, '−');

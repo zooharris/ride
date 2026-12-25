@@ -2,7 +2,7 @@ import 'fake-indexeddb/auto';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { db, setSetting } from './db';
 import { localDoc, mergeRemote, type SyncDoc } from './devicesync';
-import { changeSig, deletePlan, getActivePlan, getPlans, putPlan, rejectChanges, renamePlan, type ActivePlan } from '../ui/planService';
+import { changeSig, deletePlan, getActivePlan, getPlans, putPlan, rejectChanges, rejectedSigs, renamePlan, type ActivePlan } from '../ui/planService';
 import { getSetting } from './db';
 import { addDays, today } from '../engine/load';
 
@@ -116,6 +116,12 @@ describe('suggestions and reviews', () => {
     expect(kept).toContain(changeSig(tomorrow));
     expect(kept).not.toContain(changeSig(past));
     expect(changeSig({ ...tomorrow, after: 'Endurance 120' })).not.toBe(changeSig(tomorrow));
+  });
+  it('one turned down under the name Fort Hunt stays turned down as Reston, and one about the new Fort Hunt under its own', async () => {
+    const c = { date: addDays(today(), 1), kind: 'ride', before: 'Fort Hunt', after: 'Vienna', note: 'changed' };
+    await rejectChanges([c]);
+    const sigs = await rejectedSigs();
+    expect([sigs.has(changeSig({ ...c, before: 'Reston' })), sigs.has(changeSig(c)), sigs.has(changeSig({ ...c, before: 'Ashburn' }))]).toEqual([true, true, false]);
   });
 });
 

@@ -155,7 +155,7 @@ export const MIXED: Workout[] = [
       rec(4, c('lesson', 60, 'A good effort ends at the same pace it began. A fast start costs more than it gains.'), c('next', -30, 'Next: five minutes, harder again.')),
       go(5, 1.1, 'VO2max', [c('focus', 0, 'Five minutes over threshold. Breathe out hard, and do not start too fast.')]), rec(5),
       go(5, 1.1, 'VO2max', [c('focus', 0, 'The same five minutes again, on tired legs.'), c('hard', -90, 'Ninety seconds to go. Hold the power and count them down.')]), cool(5)] }),
-  ride({ id: 'd-tempo-sprints', name: 'Abingdon', subtitle: 'Tempo 3 × 12, two sprints after each', family: 'anaerobic', bases: BOTH,
+  ride({ id: 'd-tempo-sprints', name: 'Abingdon', subtitle: 'Tempo 3 × 12, two sprints after each', family: 'tempo', bases: BOTH,
     purpose: 'Three times, twelve minutes at tempo, a comfortably hard effort, that end in an all-out sprint of ten seconds. A second sprint follows after nearly three easy minutes. The first is ridden straight out of the tempo, the second from easy riding.',
     physiology: 'Your ability to sprint when you have already been riding briskly for a while, as at the end of a group ride.',
     why: 'The tempo comes first so that your legs are not quite fresh when you sprint. The second sprint, after a rest, shows you the difference.',

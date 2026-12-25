@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { startChangeOver } from '../sync/syncService';
 import { db, riderProfile } from '../data/db';
-import { knownMaxHr, knownRestingHr } from '../engine/known';
+import { ftpNotKnownForDay, knownMaxHr, knownRestingHr } from '../engine/known';
 import { numberChecks } from '../engine/numberChecks';
 import { cleanNumberText } from './NumberBox';
 import { devicePeriods, ftpScoring, readHistory } from '../data/thresholds';
@@ -47,16 +47,19 @@ export function ThresholdHistoryPanel({ kind, stamp, onChanged, open }: { kind: 
   const [draft, setDraft] = useState({ from: today(), value: '' });
   const [work, setWork] = useState<ChangeOverState>({ running: false, done: 0, total: 0 });
   const [waiting, setWaiting] = useState(0);
+  const [noFtp, setNoFtp] = useState({ n: 0, from: '' });
   const [rates, setRates] = useState<{ maxHr?: number; restingHr?: number }>({});
   const box = useRef<HTMLDetailsElement>(null);
   useEffect(() => { if (open && h !== null) box.current?.scrollIntoView({ block: 'start' }); }, [open, h === null]);
   const load = async () => {
-    const cur = await readHistory(K.key);
+    // The setting comes with the list, before anything slower is worked out: until 25 Dec 2026 the list came first, with the usual setting marked, and a press on it in that moment did nothing.
+    const [cur, by] = await Promise.all([readHistory(K.key), kind === 'ftp' ? ftpScoring() : undefined]);
+    if (by) setScoring(by);
     setH(cur);
     const p = await riderProfile();
     setRates({ maxHr: p && knownMaxHr(p), restingHr: p && knownRestingHr(p) });
-    if (kind === 'ftp') setWaiting(await waitingCount());
-    if (kind === 'ftp') { setSugg(suggestions(cur, await devicePeriods(), today())); setScoring(await ftpScoring()); }
+    if (kind === 'ftp') { setWaiting(await waitingCount()); const none = (await db.rides.toArray()).filter((r) => ftpNotKnownForDay(r, p)); setNoFtp({ n: none.length, from: none.reduce((m, r) => (!m || r.date < m ? r.date : m), '') }); }
+    if (kind === 'ftp') setSugg(suggestions(cur, await devicePeriods(), today()));
   };
   useEffect(() => { void load(); }, [stamp]);
   useEffect(() => watchChangeOver((s) => { setWork(s); if (!s.running) void load(); }), []);
@@ -78,17 +81,17 @@ export function ThresholdHistoryPanel({ kind, stamp, onChanged, open }: { kind: 
     const v = Number(draft.value);
     const bad = check(draft.from, v);
     if (bad) { toast({ ok: false, text: bad }); return; }
-    if (was == null && list.some((e) => e.from === draft.from) && !await ask(`There is already an entry from ${day(draft.from)}. Replace it?`)) return;
+    if (was == null && list.some((e) => e.from === draft.from) && !await ask(`There is already an entry from ${day(draft.from)}. Replace it?`, { ok: 'Replace' })) return;
     void act(was == null ? `Added: ${v} ${K.unit} from ${day(draft.from)}.` : `Changed to ${v} ${K.unit} from ${day(draft.from)}.`, () => (was == null ? setHistoryEntry(K.key, draft.from, v) : changeHistoryEntry(K.key, was, draft.from, v)));
   };
   const remove = async (e: ThresholdEntry) => {
-    if (!await ask(`Remove the entry "${e.value} ${K.unit} from ${day(e.from)}"?\n\nActivities from that day on are then scored with the entry before it${list.length === 1 ? ' (there is none: your setting now is used)' : ''}. You can add it again.`)) return;
+    if (!await ask(`Remove the entry "${e.value} ${K.unit} from ${day(e.from)}"?\n\nActivities from that day on are then scored with the entry before it${list.length === 1 ? ' (there is none: your setting now is used)' : ''}. You can add it again.`, { ok: 'Remove' })) return;
     void act('Removed.', () => removeHistoryEntry(K.key, e.from));
   };
   const use = async (s: Suggestion) => {
     const inside = sorted(h).filter((e) => e.from > s.from && (!s.to || e.from <= s.to)).length;
     const open = !s.to ? `\n\nThis stretch has no end yet, so every entry of ${APP_SHORT_NAME}'s from ${day(s.from)} on is replaced, and your FTP in Settings becomes ${s.value} W.` : '';
-    if (!await ask(`Use your device's ${s.value} W ${periodWords(s, day)}?\n\n${APP_SHORT_NAME}'s history takes ${s.value} W for that stretch${inside ? `, in place of the ${inside === 1 ? 'entry' : `${inside} entries`} inside it` : ''}, and carries on after it as it was.${open} The rides in it are worked out again.`)) return;
+    if (!await ask(`Use your device's ${s.value} W ${periodWords(s, day)}?\n\n${APP_SHORT_NAME}'s history takes ${s.value} W for that stretch${inside ? `, in place of the ${inside === 1 ? 'entry' : `${inside} entries`} inside it` : ''}, and carries on after it as it was.${s.begins && s.to && s.to < s.begins ? ` Your history begins later, on ${day(s.begins)}, so your device's figures between the two are added with it: they are what those rides use now.` : ''}${open} The rides in it are worked out again.`, { ok: `Use ${s.value} W` })) return;
     void act(`${s.value} W used ${periodWords(s, day)}.`, () => useDevicePeriod(s));
   };
   const choose = async (v: FtpScoring) => {
@@ -131,7 +134,7 @@ export function ThresholdHistoryPanel({ kind, stamp, onChanged, open }: { kind: 
           <div class="stack" style="gap:6px">
             {sugg.map((s) => (
               <div class="row wrap small" key={s.from} style="gap:4px 10px;align-items:center;justify-content:space-between">
-                <span>Your device had <b class="num">{s.value} W</b> {periodWords(s, day)} <span class="faint">({s.rides} ride {s.rides === 1 ? 'file' : 'files'}). {APP_SHORT_NAME}'s history has {s.antogo.length ? s.antogo.map((v) => `${v} W`).join(', then ') : 'nothing'} for that stretch.</span></span>
+                <span>Your device had <b class="num">{s.value} W</b> {periodWords(s, day)} <span class="faint">({s.rides} ride {s.rides === 1 ? 'file' : 'files'}). {s.begins ? `${APP_SHORT_NAME}'s history begins on ${day(s.begins)}${s.antogo.length ? `, with ${s.antogo.map((v) => `${v} W`).join(', then ')}` : ''}. Rides before that use your device's figure already.` : `${APP_SHORT_NAME}'s history has ${s.antogo.length ? s.antogo.map((v) => `${v} W`).join(', then ') : 'nothing'} for that stretch.`}</span></span>
                 <button class="btn sm" disabled={busy} onClick={() => use(s)}>Use the device's for this period</button>
               </div>
             ))}
@@ -147,9 +150,12 @@ export function ThresholdHistoryPanel({ kind, stamp, onChanged, open }: { kind: 
             <button role="radio" aria-checked={scoring === 'device'} class={scoring === 'device' ? 'on' : ''} disabled={busy} onClick={() => void choose('device')}>The FTP my device had set that day</button>
           </div>
           <p class="faint small" style="margin:6px 0 0">{scoring === 'antogo'
-            ? <>Each ride uses the entry above in force on its day. A ride older than the first entry{first ? ` (${day(first.from)})` : ''} uses the FTP its own file says your device had set, and the first entry if its file has none.</>
-            : <>A ride whose file carries the FTP your device had set that day uses that. A ride whose file has none uses the history above. Choose this only if you kept your device's FTP up to date.</>} Each ride's page lists the FTP it used; where it came from is under Correct this activity there.</p>
+            ? <>Each ride uses the entry above in force on its day. A ride older than the first entry{first ? ` (${day(first.from)})` : ''} uses the FTP its own file says your device had set. If its file has none, it has no intensity, and no load from power, until you add an entry for its time; one that was here before December 24, 2026 uses the first entry.</>
+            : <>A ride whose file carries the FTP your device had set that day uses that. A ride whose file has none uses the entry above in force on its day. Choose this only if you kept your device's FTP up to date.</>} Each ride's page lists the FTP it used; where it came from is under Correct this activity there.</p>
         </div>
+      )}
+      {kind === 'ftp' && noFtp.n > 0 && !work.running && (
+        <p class="small th-waiting" style="margin:10px 0 0">{noFtp.n === 1 ? 'One ride is' : `${noFtp.n.toLocaleString('en-US')} rides are`} from before your history begins, and {noFtp.n === 1 ? 'its file does' : 'their files do'} not say what your FTP was. {noFtp.n === 1 ? 'It has' : 'They have'} no intensity until there is an entry for {noFtp.n === 1 ? 'its' : 'their'} time: add one from {day(noFtp.from)}, or from when you know it.</p>
       )}
       {kind === 'ftp' && waiting > 0 && !work.running && (
         <p class="small th-waiting" style="margin:10px 0 0">{rides(waiting)} brought in from files {waiting === 1 ? 'is' : 'are'} waiting to be scored. <button class="btn sm" disabled={busy} onClick={() => void act('Scored.', async () => ({ rides: await startChangeOver() }))}>Score them now</button></p>

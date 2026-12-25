@@ -12,9 +12,10 @@ export interface SentStep { name: string; time: string; target: string }
 export interface SentGroup { times: number; name?: string; steps: SentStep[] }
 
 /** "5 minutes", "1 minute 30 seconds", "1 hour 10 minutes". */
-export function lengthWords(sec: number): string {
+export function lengthWords(length: number): string {
+  const sec = Math.round(length);
   const n = (v: number, one: string) => (v ? `${v} ${one}${v === 1 ? '' : 's'}` : '');
-  return [n(Math.floor(sec / 3600), 'hour'), n(Math.floor((sec % 3600) / 60), 'minute'), n(Math.round(sec % 60), 'second')].filter(Boolean).join(' ') || '0 seconds';
+  return [n(Math.floor(sec / 3600), 'hour'), n(Math.floor((sec % 3600) / 60), 'minute'), n(sec % 60, 'second')].filter(Boolean).join(' ') || '0 seconds';
 }
 
 export function sentGroups(w: Workout, targets: Basis, ladders: Ladders): SentGroup[] {

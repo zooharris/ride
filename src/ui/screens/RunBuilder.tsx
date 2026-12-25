@@ -7,17 +7,18 @@ import type { RunStep, Workout } from '../../engine/types';
 import { db } from '../../data/db';
 import { newId } from '../../engine/workout';
 import { runStepsTss } from '../../engine/sessions';
-import { RUN_BANDS, band, paceHint, runMinutes, runSeconds, type RunBandKey } from '../../engine/run';
+import { RUN_BANDS, band, paceHint, runMinutes, type RunBandKey } from '../../engine/run';
 import { bandBpm, bandKeyOf, bandZoneWords, recoveryBand, stepBand } from '../../engine/foot';
 import { footLthr } from '../../engine/zones';
 import { today } from '../../engine/load';
 import { fmtDate } from '../derived';
-import { go, goBack } from '../router';
+import { go, goBack, leaveFreely } from '../router';
 import { deleteWorkoutEverywhere } from '../planService';
 import { PageHead } from '../PageHead';
 import { toast } from '../Toast';
 import { miles } from '../../engine/units';
-import { ask } from '../ask';
+import { missingWords } from '../builderWords';
+import { ask, useUnsaved } from '../ask';
 
 /** A step as the builder edits it: minutes and seconds, a band by name, an optional repeat with its recovery. */
 interface Row { min: number; sec: number; band: RunBandKey; label: string; repeat: number; recMin: number; recSec: number; recBand: RunBandKey }
@@ -54,14 +55,13 @@ export function RunBuilder({ data, id, copyId }: { data: AppData; id?: string; c
   const initial = useRef(snapshot());
   const dirty = snapshot() !== initial.current;
   async function reset() {
-    if (dirty && !await ask('Reset the builder to where it started? Your edits here will be lost.')) return;
+    if (dirty && !await ask('Reset the builder to where it started? Your edits here will be lost.', { ok: 'Reset', cancel: 'Keep editing' })) return;
     const s0 = JSON.parse(initial.current) as { name: string; purpose: string; where: 'outdoor' | 'treadmill'; rows: Row[] };
     setName(s0.name); setPurpose(s0.purpose); setWhere(s0.where); setRows(s0.rows);
   }
-  async function cancel() {
-    if (dirty && !await ask('Leave without saving? Your edits here will be lost.')) return;
-    goBack('library');
-  }
+  // Leaving asks, by this button and by every other way off the page (useUnsaved).
+  useUnsaved(dirty);
+  const cancel = () => goBack('library');
 
   const steps = rows.map(toStep);
   const spec = { steps, where };
@@ -75,7 +75,8 @@ export function RunBuilder({ data, id, copyId }: { data: AppData; id?: string; c
   const bandLine = (k: RunBandKey) => { const b = band(k); const p = paceHint(k, profile.thresholdPaceSec, imperial); return `${b.label} · ${bandZoneWords(b)}${p ? ` · about ${p}` : ''}`; };
 
   async function save(then: 'date' | 'library') {
-    if (!name.trim() || !steps.length) return;
+    const missing = missingWords('run', name, steps.length ? undefined : 'a step');
+    if (missing) { toast({ ok: false, text: missing }); return; }
     const w: Workout = {
       id: existing?.id ?? `mine-${newId()}`, name: name.trim(), kind: 'run', family: steps.some((s) => s.band === 'tempo' || s.band === 'hard') ? 'tempo' : 'endurance',
       purpose: purpose.trim() || 'A run built in the app, by heart rate.',
@@ -85,6 +86,7 @@ export function RunBuilder({ data, id, copyId }: { data: AppData; id?: string; c
     await db.workouts.put(w);
     const added = then === 'date' ? await scheduleWorkout(w, date, profile.basis) : undefined;
     notify(); toast({ ok: true, text: `Saved to My Workouts.${added === 'already' ? ` ${alreadyText(w.name, date)}` : ''}` });
+    leaveFreely();
     if (then === 'date') go('calendar'); else goBack('library');
   }
 
@@ -112,7 +114,7 @@ export function RunBuilder({ data, id, copyId }: { data: AppData; id?: string; c
                 <select value={r.band} onChange={(e) => update(i, { band: (e.target as HTMLSelectElement).value as RunBandKey })} aria-label="Heart-rate band">
                   {RUN_BANDS.map((b) => <option key={b.key} value={b.key}>{bandLine(b.key)}</option>)}
                 </select>
-                <input value={r.label} placeholder="label, e.g. warm-up" onInput={(e) => update(i, { label: (e.target as HTMLInputElement).value })} style="flex:1;min-width:120px" />
+                <input value={r.label} placeholder="label, e.g. warm-up" aria-label="Step name" onInput={(e) => update(i, { label: (e.target as HTMLInputElement).value })} style="flex:1;min-width:120px" />
               </div>
               <div class="row wrap" style="gap:8px;margin-top:6px;align-items:center">
                 <span class="faint small">Repeat</span>
@@ -132,16 +134,16 @@ export function RunBuilder({ data, id, copyId }: { data: AppData; id?: string; c
           ))}
         </div>
         <button class="btn sm" style="margin-top:10px" onClick={addStep}>Add a step</button>
-        <p class="small" style="margin-top:10px"><b>{minutes} min</b> in all ({Math.round(runSeconds(spec))} s), {midSentence(oneLoadName())} about <b>{tss}</b>.</p>
+        <p class="small" style="margin-top:10px"><b>{minutes} min</b> in all, {midSentence(oneLoadName())} about <b>{tss}</b>.</p>
       </section>
 
       <div class="row wrap" style="margin-top:22px;gap:8px;align-items:center">
-        <button class="btn primary" onClick={() => save('library')} disabled={!name.trim() || !rows.length}>Save to My Workouts</button>
-        <button class="btn" onClick={() => save('date')} disabled={date < today() || !name.trim() || !rows.length}>Save and put on {date === today() ? 'today' : fmtDate(date)}</button>
+        <button class="btn primary" onClick={() => save('library')} >Save to My Workouts</button>
+        <button class="btn" onClick={() => save('date')} disabled={date < today()}>Save and put on {date === today() ? 'today' : fmtDate(date)}</button>
         <input type="date" value={date} min={today()} onInput={(e) => setDate((e.target as HTMLInputElement).value || today())} style="width:auto" aria-label="Date to put it on" />
         <button class="btn quiet" onClick={reset} disabled={!dirty}>Reset</button>
         <button class="btn quiet" onClick={cancel}>Cancel</button>
-        {existing && <button class="btn danger" onClick={async () => { if (await deleteWorkoutEverywhere(existing)) go('library'); }}>Delete</button>}
+        {existing && <button class="btn danger" onClick={async () => { if (await deleteWorkoutEverywhere(existing)) { leaveFreely(); go('library'); } }}>Delete</button>}
       </div>
     </div>
   );

@@ -16,7 +16,7 @@ import { loadRampStep } from './useRampStep';
 import { askToKeep } from '../data/keepSafe';
 import { keepInStep } from '../data/inStep';
 import { autoSync, credentials, matchHistory, onHistoryMatched, onSyncRunning, syncRunning } from '../sync/syncService';
-import { fillPlanReasons, keepEasyDaysEasy, moveSessionsToLibrary, nameRideSessions, retargetFootSessions, retireCreatedWorkouts } from './planService';
+import { fillPlanReasons, keepEasyDaysEasy, keepRetiredRides, moveSessionsToLibrary, nameRideSessions, retargetFootSessions, retireCreatedWorkouts } from './planService';
 import { Today } from './screens/Today';
 import { Calendar } from './screens/Calendar';
 import { Library } from './screens/Library';
@@ -38,6 +38,7 @@ import { BuildChooser } from './screens/BuildChooser';
 import { RunBuilder } from './screens/RunBuilder';
 import { findWorkout } from './store';
 import { buildPowerCurves, curveContext } from './powerCurves';
+import { useKeepBests } from './bests';
 import { buildReads, readsInput } from './reads';
 import { ensureJudgment } from './judgeService';
 import { Plan } from './screens/Plan';
@@ -53,8 +54,11 @@ import { watchGarminRule } from './garminWatch';
 import { Icon } from './icons';
 import { FramedLogo, Logo } from './Brand';
 import { toast, Toaster } from './Toast';
+import { AddFilesHost } from './AddFiles';
+import { cutShortWords, sayCutShort } from '../import/importer';
+import { APP_SHORT_NAME } from '../appName';
 import { UpdateBanner } from './UpdateBanner';
-import { Skeleton } from './PageHead';
+import { BarHelp, Skeleton } from './PageHead';
 import { SideBlocks, SideStatus } from './SideBlocks';
 
 const TABS = [
@@ -74,6 +78,7 @@ const TABS = [
 export function App() {
   const route = useRoute();
   const data = useAppData();
+  useKeepBests(data);
   // Merge with the rider's other devices on launch and whenever the app comes back to the front (at most once a minute),
   // then bring this device's history level with theirs.
   // The rider's record lives on this device, so the browser is asked to keep it for good (22 Nov 2026).
@@ -105,9 +110,13 @@ export function App() {
       // Once any have changed, the coach's readings that waited for them are made (Build 1, Stage 1).
       // Rides ridden for practice before they were marked as such are marked first, so they leave every total with it.
       try { await markPracticeRides(); } catch { /* tried again next time */ }
+      // An import that closing the app cut short is said once (24 Dec 2026): the rides that never came in look like none at all.
+      void sayCutShort((b) => toast({ ok: false, text: cutShortWords(b, APP_SHORT_NAME) })).catch(() => {});
       void startChangeOver().then(async (n) => { if (n && (await buildReads(readsInput(await loadAppData())))) notify(); }).catch(() => { /* tried again next time */ });
       // 23 Dec 2026: easy days a plan gave the old Upperville keep the same ride, under the name Clarke's Gap. Nothing is said: only the name changes.
       try { if (await keepEasyDaysEasy()) await keepInStep(c); } catch { /* runs again at the next start */ }
+      // 24 Dec 2026: days that hold the thirty-minute Fort Hunt keep the same ride, under the name Reston.
+      try { if (await keepRetiredRides()) await keepInStep(c); } catch { /* runs again at the next start */ }
       // Batch 6: walks and runs on the calendar move to their new targets once, after the merge, so a
       // device that already has another device's conversion does nothing.
       try {
@@ -257,11 +266,12 @@ export function App() {
       </nav>
       <header class="topbar">
         <Logo height={26} tag="beside" />
-        <a href="#/help" class="help-link" aria-label="Help"><Icon.help size={20} /></a>
+        <BarHelp />
         <a href="#/settings" class="help-link" aria-label="Settings" style="margin-left:0"><Icon.settings size={20} /></a>
       </header>
       <main class="main"><UpdateBanner />{screen}</main>
       <CoachQuestion />
+      <AddFilesHost />
       <Toaster />
     </div>
   );

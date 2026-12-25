@@ -105,6 +105,8 @@ describe('Help says what the app does (24 Dec 2026)', () => {
     const most = `${Math.round(PLAN_STC_MOST * 100)}%`, easy = `${Math.round(EASY_TOP * 100)}%`;
     for (const id of ['plan-stc-limit', 'stc-demand', 'stc', 'numbers-stc-demand']) expect(of(id), id).toContain(most);
     expect(GLOSSARY.stcDemand.long).toContain(most);
+    // The rule reads the version the day is ridden in (engine/stcRule), and Help says so (25 Dec 2026: it said "on the trainer").
+    expect(of('plan-stc-limit')).toContain('the road’s ranges on an outdoor day, and otherwise the trainer’s.');
     for (const id of ['library-ranges', 'library-easy', 'zones']) expect(of(id), id).toContain(easy);
     for (const k of RANGE_KINDS) {
       expect(points(k.kind, k.seconds, 'trainer') / 100, k.name).toBeCloseTo(widthOf(k.kind, k.seconds, 'trainer'), 6);

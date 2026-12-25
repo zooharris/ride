@@ -27,7 +27,7 @@ describe('the word check', () => {
   });
   it('finds each word on a screen, and leaves alone code names, comments and exercise wording', () => {
     const found = scan(fileURLToPath(new URL('../tools/words-sample', import.meta.url)));
-    expect(count(found).words).toEqual({ TSS: 1, Normalized: 1, NP: 1, IF: 1, 'Intensity Factor': 1, 'Training Stress': 1, 'Efficiency factor': 1, 'W′': 1, 'estimated (in a label)': 1, strap: 1 });
-    expect(found).toHaveLength(10);
+    expect(count(found).words).toEqual({ 'British spelling': 1, TSS: 1, Normalized: 1, NP: 1, IF: 1, 'Intensity Factor': 1, 'Training Stress': 1, 'Efficiency factor': 1, 'W′': 1, 'estimated (in a label)': 1, strap: 1 });
+    expect(found).toHaveLength(11);
   });
 });

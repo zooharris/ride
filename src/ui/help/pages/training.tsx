@@ -3,7 +3,7 @@ import { metricNames, midSentence } from '../../../engine/metrics';
 import type { Article } from '../articles';
 import { Facts, Note, Sec, Step, Steps, Table } from '../parts';
 import { Shot } from '../Shot';
-import { EASY_MIDDLE, EASY_RIDDEN_PCT, EASY_TOP_PCT, EXAMPLE_FTP, LEAST_ROAD, LEAST_TRAINER, points, RANGE_KINDS, REAL_RPM, REAL_STEP_POINTS, SPRINT_SECONDS, STC_MOST, SWEET_MIDDLE, wattsAt } from '../figures';
+import { EASE_DAYS, EASY_MIDDLE, EASY_RIDDEN_PCT, EASY_TOP_PCT, EXAMPLE_FTP, LEAST_ROAD, LEAST_TRAINER, points, RANGE_KINDS, REAL_RPM, REAL_STEP_POINTS, SPRINT_SECONDS, STC_MOST, SWEET_MIDDLE, wattsAt } from '../figures';
 import { COACH_KEEPS, keyWords } from '../../dataWords';
 
 /**
@@ -64,7 +64,7 @@ export const TRAINING_PAGES: Article[] = [
           ['Read about a session', 'Select the session to open its own page. The page of a strength, mobility or walking session describes everything in it.'],
         ]} />
         <Sec>Why the session is there</Sec>
-        <p>A session that your plan put on the calendar gives its reason in one sentence, such as “Threshold work: this week asks for about 40 minutes at about your FTP, and this ride has 30 minutes” or “An easy hour on foot: no bike today”. On the large card the reason stands above the workout’s own description. Under <b>Also today</b> it stands beneath each session.</p>
+        <p>A session that your plan put on the calendar gives its reason in one sentence, such as “Threshold work: this week asks for about 40 minutes at about your FTP, and this ride has 30 minutes of them” or “An easy hour on foot: no bike today”. On the large card the reason stands above the workout’s own description. Under <b>Also today</b> it stands beneath each session.</p>
         <Sec>If you did it without a device</Sec>
         <p>You can log any session on its own page, including a ride, when nothing recorded it. Enter the minutes and how hard it was, from 1 for easy to 10 for as hard as you could go. {APP_SHORT_NAME} works out the session’s load from those two answers, so that it counts toward your fitness and fatigue.</p>
       </>
@@ -207,20 +207,20 @@ export const TRAINING_PAGES: Article[] = [
 
   // ---- Plan ----------------------------------------------------------------------------------------------------------
   page('plan', P_SET, {
-    id: 'plan-goal', title: 'Choose a goal', summary: 'A plan can prepare you for an event on a date, or for one of five other goals.', related: ['plan-week', 'plan-shape'],
+    id: 'plan-goal', title: 'Choose a goal', summary: 'A plan can prepare you for an event on a date, or for one of five other goals.', related: ['plan-priority', 'plan-week', 'plan-shape'],
     body: () => (
       <>
         <p class="h-lead">The goal decides what kind of work your plan leads up to. If you already have a plan, select <b>Build a new plan</b> on the Plan page to open the form.</p>
         <Shot name="plan-new" alt="Choosing a goal" />
         <Table head={['Goal', 'What it prepares you for', 'What you enter']} rows={[
-          ['An event on a date', 'You will be ready for one particular ride. It can be a century (a ride of 100 miles), a gran fondo (a long mass-start ride), a climbing event, a time trial, a fast group ride or race, a multi-day tour, or something else.', 'Enter the date, the kind of event, the distance and, if you know it, the climbing.'],
+          ['An event on a date', 'You will be ready for one particular ride. It can be a century (a ride of 100 miles), a gran fondo (a long mass-start ride), a climbing event, a time trial, a fast group ride or race, a multi-day tour, or something else.', 'Enter the date, the kind of event, the distance and, if you know it, the climbing. Then choose its priority: A, B or C.'],
           ['Raise FTP', 'You will be able to hold more power in a steady effort.', 'Enter the FTP you want to reach.'],
           ['Raise VO2max', 'Your body will be able to use more oxygen, which gives you more power for efforts of several minutes.', 'Enter the number of weeks.'],
           ['Ride longer comfortably', 'You will be able to ride for more hours without fading.', 'Enter the length of ride you want.'],
           ['Lose weight', 'You will do steady riding that supports losing weight.', 'A target weight is optional.'],
           ['General fitness', 'You will stay fit, with no end point to reach.', 'Enter the number of weeks.'],
         ]} />
-        <p>Every goal except an event has a length of 4 to 24 weeks. For an event, {APP_SHORT_NAME} estimates how demanding the day will be and how much fitness you need for it, and plans toward that.</p>
+        <p>Every goal except an event has a length of 4 to 24 weeks. For an event, {APP_SHORT_NAME} estimates how demanding the day will be and how much fitness you need for it, and plans toward that. Its priority decides how much the plan eases before it: see <a href="#/help/plan-priority">An event’s priority: A, B or C</a>.</p>
       </>
     ),
   }),
@@ -277,7 +277,7 @@ export const TRAINING_PAGES: Article[] = [
           ['Only if needed', 'Walks and runs appear only on days when you cannot use the bike.', 'Mobility appears only after the long ride and after strength.'],
         ]} />
         <Sec>What to expect from runs</Sec>
-        <p>Runs in a plan are easy and are guided by heart rate. The plan never places one on the day before a hard ride or on the day after the long ride. You get at most two a week in the early weeks and one a week once the riding becomes hard. There are none in the last week before an event.</p>
+        <p>Runs in a plan are easy and are guided by heart rate. The plan never places one on the day before a hard ride or on the day after the long ride. You get at most two a week in the early weeks and one a week once the riding becomes hard. There are none in the last week before an A event, or in the {EASE_DAYS} days before a B event.</p>
       </>
     ),
   }),
@@ -335,9 +335,27 @@ export const TRAINING_PAGES: Article[] = [
         ]} />
         <p>Whatever holds you back most, according to your data, gets a quarter more of its own kind of work.</p>
         <Sec>Recovery weeks and the taper</Sec>
-        <p>Every third or fourth week is a recovery week, at about 60% of the usual total, so that your body can adapt to the training. Before an event the plan ends with a taper: one or two easier weeks that let you arrive fresh. In the week of the event itself, the days before it have only short, easy rides and rest.</p>
+        <p>Every third or fourth week is a recovery week, at about 60% of the usual total, so that your body can adapt to the training. Before an A event the plan ends with a taper: one or two easier weeks that let you arrive fresh. In the week of the event itself, the days before it have only short, easy rides and rest. B and C events have no taper: see <a href="#/help/plan-priority">An event’s priority: A, B or C</a>.</p>
         <Sec>The names of the weeks</Sec>
         <p>Weeks are labeled base, build, peak and taper. The labels describe how far along the plan is, from general riding to the most demanding work to the final easier days. They are not rules. An easy ride or a short run is right on any day that calls for it.</p>
+      </>
+    ),
+  }),
+  page('plan', P_HOW, {
+    id: 'plan-priority', title: 'An event’s priority: A, B or C', summary: 'The priority you give an event decides how much the plan eases before it.', related: ['plan-goal', 'plan-shape', 'changing-edit'],
+    body: () => (
+      <>
+        <p class="h-lead">Fresh legs take days or weeks of easier training. An event’s priority says how much training you are willing to give up for them.</p>
+        <Table head={['Priority', 'What the plan does before the event', 'How the plan is judged']} rows={[
+          ['A, your main goal', 'The plan builds toward it and tapers fully: one easier week, or two in a plan of ten weeks or more, and then only short, easy rides in the days before it.', 'The plan says whether your fitness is expected to reach what the event needs when the taper starts.'],
+          ['B, it matters, but not most', `Training goes on as usual until the last ${EASE_DAYS} days. Those days have rides of an hour at most.`, 'The plan says whether your fitness is expected to reach what the event needs when those days begin. You will be less fresh than for an A event.'],
+          ['C, hard training', 'Nothing eases. The event counts as one of its week’s hard days, and it takes the place of the week’s longest ride if it lasts an hour and a half or more.', 'The plan is not judged against the event.'],
+        ]} />
+        <p>Before a B or C event the recovery weeks stay where they would have been, so one can fall just before the event. Every plan ends on the day of its event. Make the day after it easy, or rest.</p>
+        <Sec>Changing the priority</Sec>
+        <p>Select <b>Edit plan</b> and choose another. <b>Preview changes</b> lists each session before anything moves. A plan made before 25 December 2026 has the full taper of an A event, whatever its priority says, until you edit it.</p>
+        <Sec>Two events in one season</Sec>
+        <p>A plan leads to one event. For two, make a second plan that starts after the first event.</p>
       </>
     ),
   }),
@@ -378,7 +396,7 @@ export const TRAINING_PAGES: Article[] = [
         <Sec>What the limit never does</Sec>
         <p>A ride that is already on your calendar is never taken off because of the limit, and neither is one you place yourself. The rides themselves are the same for every rider. If you have not taken the STC test, the limit does not apply, because {APP_SHORT_NAME} does not guess your STC.</p>
         <Sec>Ride near the middle of the range</Sec>
-        <p>The share is worked out at the middle of each range, on the trainer. At threshold this matters: the middle of the range is usually just below your FTP and uses no STC, while the top can be above it and uses STC for the whole effort. Ride threshold efforts near the middle.</p>
+        <p>The share is worked out at the middle of each range: the road’s ranges on an outdoor day, and otherwise the trainer’s. At threshold this matters: the middle is usually just below your FTP and uses no STC, while the top can be above it and uses STC throughout. Ride threshold efforts near the middle.</p>
       </>
     ),
   }),
@@ -407,7 +425,7 @@ export const TRAINING_PAGES: Article[] = [
         <p class="h-lead">Select <b>Build the plan</b> to see the result. Nothing is on your calendar yet, so you can change your answers and build it again.</p>
         <Shot name="plan" alt="The finished plan" />
         <Table head={['Part of the result', 'What it tells you']} rows={[
-          ['The verdict', 'The first line says whether the plan is on track, close to the goal or short of it, with advice. If your goal has no fitness figure to reach, the line says that instead.'],
+          ['The verdict', 'The first line says whether the plan is on track, close to the goal or short of it, with advice. If your goal has no fitness figure to reach, the line says that instead. A C event is ridden as training, so its plan is not judged against it.'],
           ['Fitness projection', 'A chart shows how your fitness should rise if you do every session. A dashed line marks the fitness your goal needs.'],
           [`Weekly ${load()}`, `Each week’s planned ${load()} is a bar, colored by its stage: base, build, peak or taper. The lower bars are recovery weeks. Today and your event are marked. Hold the pointer over a week, or tap it, to see its name and figure.`],
           ['Why it looks like this', 'The planner’s decisions are given in plain sentences.'],
@@ -546,7 +564,7 @@ export const TRAINING_PAGES: Article[] = [
         <Sec>Rename a plan</Sec>
         <p>Select <b>Rename</b> and type the new name. Nothing else about the plan changes.</p>
         <Sec>Cancel a plan</Sec>
-        <p>Select <b>Cancel plan</b>. {APP_SHORT_NAME} first tells you how many sessions will be removed, and asks you to confirm.</p>
+        <p>Select <b>Cancel plan</b>. {APP_SHORT_NAME} first tells you how many sessions will be removed, and asks you to confirm. The message that follows has <b>Undo</b> for a few seconds, which brings the plan and its sessions back.</p>
         <Table head={['Session', 'What happens to it']} rows={[
           ['Planned by the plan, and not yet done', 'The session is removed from the calendar, and from Intervals.icu and your devices if it was sent.'],
           ['Already done', 'The session stays on the calendar and in your history.'],
@@ -626,7 +644,7 @@ export const TRAINING_PAGES: Article[] = [
           ['Remove from the calendar', 'The session is taken off after you confirm.'],
         ]} />
         <Sec>Drag a session with a mouse</Sec>
-        <p>In the month or the list, drag the session to another day. The day is outlined in green when it can take the session. Days that have passed cannot. Press Esc to stop without moving it. On a phone, use <b>⋯</b>. On a planned ride’s own page, <b>Ride today</b> and <b>Tomorrow</b> move it too. After you move or replace a session, a message offers <b>Undo</b> for a few seconds.</p>
+        <p>In the month or the list, drag the session to another day. The day is outlined in green when it can take the session. Days that have passed cannot. Press Esc to stop without moving it. On a phone, use <b>⋯</b>. On a planned ride’s own page, <b>Ride today</b> and <b>Tomorrow</b> move it too. After you move, replace or remove a session, a message offers <b>Undo</b> for a few seconds.</p>
       </>
     ),
   }),
@@ -723,7 +741,7 @@ export const TRAINING_PAGES: Article[] = [
         <Sec>On a computer and on a phone</Sec>
         <p>On a computer, <b>Schedule</b> puts the ride on today, tomorrow or a date you choose, and <b>Ride now</b> starts it on the trainer. On a phone, rides are in compact rows. Open one to find the same choices.</p>
         <Sec>Where the names come from</Sec>
-        <p>Every ride is named after a real place, such as a town, a river, a mountain or a landmark. A name is easier to remember and talk about than a list of efforts. You do not need to know the place, and the name is not a clue to how hard the ride is. The description beside it says what the ride contains, and it goes to your devices with the name. Tests have plain names.</p>
+        <p>Every ride is named after a real place, such as a town, a river, a mountain or a landmark. Most are in Virginia, and a few, such as Harpers Ferry and Georgetown, are places nearby that riders from Virginia ride to. A name is easier to remember and talk about than a list of efforts. You do not need to know the place, and the name is not a clue to how hard the ride is. The description beside it says what the ride contains, and it goes to your devices with the name. Tests have plain names.</p>
       </>
     ),
   }),
@@ -883,13 +901,13 @@ export const TRAINING_PAGES: Article[] = [
     id: 'library-20min', title: 'Ride the 20-minute FTP test', summary: 'This test suggests an FTP and a threshold heart rate, indoors or on the road.', related: ['library-ramp', 'library-ramp-result'],
     body: () => (
       <>
-        <p class="h-lead">This test is in the Library as <b>FTP Test, 20 minutes</b>. It measures the average power you can hold for twenty minutes. It can be sent to your devices, so you can also ride it outdoors.</p>
-        <p>On a trainer, the trainer holds your power in the warm-up and the easy riding, and lets go for the twenty minutes, so that the test measures you. Ride the highest power you can hold evenly for the whole twenty minutes, using your gears. <b>FTP Retest, 20 minutes</b> is the same test in a longer ride for the road.</p>
+        <p class="h-lead">This test is in the Library as <b>FTP Test, 20 minutes</b>. It measures the average power you can hold for twenty minutes, on a trainer or outdoors.</p>
+        <p>The trainer holds your power in the warm-up and the easy riding, and lets go for the twenty minutes. Ride the highest power you can hold evenly for all twenty, using your gears. The range beside it, 102 to 108% of your FTP, is a guide and not a target: a rider whose FTP is right rides there. <b>FTP Retest, 20 minutes</b> is the same test in a longer ride for the road.</p>
         <Table head={['What it suggests', 'How it is worked out']} rows={[
           ['Your FTP', 'The figure is 95% of your average power over the twenty minutes, because a rider can hold a little more than their FTP for that long.'],
           ['Your threshold heart rate', 'The figure is your average heart rate over the last fifteen minutes, once your heart rate has settled.'],
         ]} />
-        <p>Each figure has its own <b>Update</b> and <b>Keep</b>, so you can take one and leave the other. The twenty minutes must be ridden in full and recorded with power. If they were not, the result says that there is no FTP to take from the test.</p>
+        <p>Each figure has its own <b>Update</b> and <b>Keep</b>, so you can take one and leave the other. If the twenty minutes were not ridden in full and recorded with power, the result says that there is no FTP to take from the test.</p>
         <Sec>Which test to choose</Sec>
         <Table head={['Test', 'When to choose it']} rows={[
           ['Ramp Test', 'Choose it when you have a smart trainer. The trainer sets the pace for you, and the test is the first step toward a Verified FTP.'],

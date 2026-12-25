@@ -2,6 +2,7 @@ import { useEffect, useState } from 'preact/hooks';
 import { appKind, thisDevice } from '../../shell';
 import { platform } from '../../player/platform';
 import { onThemeChange, resolvedTheme } from '../theme';
+import { useDialog } from '../useDialog';
 
 /**
  * A picture of the real app in Help (25 Nov 2026), in the version the rider has in front of them: the iPhone's
@@ -39,6 +40,7 @@ const ON: Record<ShotVersion, string> = { computer: 'on a computer', iphone: 'on
 export function Shot({ name, alt, caption }: { name: ShotName; alt: string; caption?: string }) {
   const v = shotVersion(), look = useLook();
   const [big, setBig] = useState(false);
+  const box = useDialog(() => setBig(false), big);
   const src = shotSrc(name, look);
   const label = `${alt}, ${ON[v]}`;
   return (
@@ -48,7 +50,7 @@ export function Shot({ name, alt, caption }: { name: ShotName; alt: string; capt
       </button>
       {caption && <figcaption>{caption}</figcaption>}
       {big && (
-        <div class="help-shot-big" role="dialog" aria-modal="true" aria-label={label} onClick={() => setBig(false)}>
+        <div class="help-shot-big" ref={box} role="dialog" aria-modal="true" aria-label={label} onClick={() => setBig(false)}>
           <img src={src} alt={label} />
           <button type="button" class="btn sm" onClick={() => setBig(false)}>Close</button>
         </div>

@@ -114,7 +114,7 @@ function StrengthCard({ w, have, onAdd, f, done }: { w: Workout; have: Equipment
     <div class="wcard" style="display:flex;flex-direction:column;gap:8px">
       <div class="row between wrap" style="gap:6px">
         <span class="faint small">Strength{w.strength ? ` · ${FOCUS_WORDS[w.strength.focus]}` : ''}{w.source === 'mine' && <> <YoursTag /></>}</span>
-        <span class="row" style="gap:8px">{missing.length > 0 && !hasNeeds(w.strength!.needs, have) && <span class="tag" style="--c:var(--z5)">Needs {missing.map((q) => EQUIPMENT_WORDS[q] ?? q).join(', ').toLowerCase().replace(/^./, (c) => c.toUpperCase())}</span>}<Star w={w} /></span>
+        <span class="row" style="gap:8px">{missing.length > 0 && !hasNeeds(w.strength!.needs, have) && <span class="tag" style="--c:var(--z5);--w:var(--z5-w)">Needs {missing.map((q) => EQUIPMENT_WORDS[q] ?? q).join(', ').toLowerCase().replace(/^./, (c) => c.toUpperCase())}</span>}<Star w={w} /></span>
       </div>
       <a href={`#/workout/${w.id}?from=library`} style="color:inherit;text-decoration:none"><h3 style="margin:0">{w.name}</h3></a>
       <p class="muted small" style="margin:0">{w.subtitle ? `${w.subtitle} · ` : ''}<span class={f?.sort === 'length' ? 'sorted-by' : ''}>about {w.minutes} min</span> · <span class={f?.sort === 'exercises' ? 'sorted-by' : ''}>{plural(ex.length, 'exercise')}</span>{f?.sort === 'tss' ? <> · <span class="sorted-by">≈ {w.estimatedTss ?? 0} {midSentence(oneLoadName())}</span></> : null}{f?.sort === 'last' && done ? <> · <span class="sorted-by">done {lastDoneWords((done.last ?? done.recent).get(libraryKey(w)))}</span></> : null}</p>

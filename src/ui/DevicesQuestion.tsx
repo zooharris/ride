@@ -6,6 +6,7 @@ import { APP_SHORT_NAME } from '../appName';
 import { thisDevice } from '../shell';
 import { deviceWords } from '../data/deviceWords';
 import { notify, subscribe } from './store';
+import { useDialog } from './useDialog';
 
 /**
  * Asked at once (25 Nov 2026): a backup file has just been restored on this device, and Antogo has found its saved
@@ -20,6 +21,8 @@ export function DevicesQuestion() {
     setWaiting(ask && !choice && st?.waiting ? st.waiting : null);
   };
   useEffect(() => { void look(); const a = onDeviceSync(() => void look()); const b = subscribe(() => void look()); return () => { a(); b(); }; }, []);
+  // Escape is "Decide later": nothing is combined.
+  const box = useDialog(() => { if (!busy) void answer(null); }, !!waiting);
   if (!waiting) return null;
   const Device = thisDevice().replace(/^t/, 'T');
   async function answer(choice: DeviceChoice | null) {
@@ -32,7 +35,7 @@ export function DevicesQuestion() {
   }
   return (
     <div class="bt-back">
-      <div class="bt-sheet panel" role="dialog" aria-modal="true" aria-label="Your other devices" style="max-width:560px">
+      <div class="bt-sheet panel" ref={box} role="dialog" aria-modal="true" aria-label="Your other devices" style="max-width:560px">
         <h2 style="margin:0 0 6px">Your other devices</h2>
         <p class="small" style="margin:0 0 10px">You restored a backup on {thisDevice()}. <b>{APP_SHORT_NAME} has also found its saved copy from your other devices</b> in your Intervals.icu account, last saved {new Date(waiting.savedAt).toLocaleString()}{waiting.device || waiting.deviceName ? ` by ${deviceWords({ id: waiting.device, name: waiting.deviceName })}` : ''}. Nothing has been combined.</p>
         <div class="stack" style="gap:14px">

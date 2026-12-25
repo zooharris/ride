@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'preact/hooks';
+import { useState } from 'preact/hooks';
 import type { Exercise } from '../engine/types';
 import { picturesFor } from '../art/pictures';
+import { useDialog } from './useDialog';
 
 /**
  * An exercise's start and finish pictures on light tiles, with "start" and
@@ -34,14 +35,10 @@ export function ExercisePictures({ name, exerciseId, cue }: { name: string; exer
 /** The pictures as large as the sheet allows, with the cue under them. Escape or a tap outside closes it. */
 export function PictureSheet({ name, exerciseId, cue, onClose }: { name: string; exerciseId?: string; cue?: string; onClose: () => void }) {
   const p = picturesFor(name, exerciseId);
-  useEffect(() => {
-    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
-    window.addEventListener('keydown', key);
-    return () => window.removeEventListener('keydown', key);
-  }, [onClose]);
+  const box = useDialog(onClose);
   return (
     <div class="modal-bg" onClick={(e) => { e.stopPropagation(); onClose(); }}>
-      <div class="modal" onClick={(e) => e.stopPropagation()} style="max-width:560px" role="dialog" aria-label={name}>
+      <div class="modal" onClick={(e) => e.stopPropagation()} style="max-width:560px" ref={box} role="dialog" aria-label={name}>
         <div class="row between" style="margin-bottom:12px;gap:12px"><h2>{name}</h2><button class="btn sm quiet" onClick={onClose}>Close</button></div>
         <div class={p.b ? 'ex-big two' : 'ex-big'}>
           {p.a && <figure><div class="ex-tile"><img src={p.a} alt={p.b ? `${name}, start` : name} width={384} height={384} /></div>{p.b && <figcaption>start</figcaption>}</figure>}

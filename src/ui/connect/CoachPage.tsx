@@ -5,7 +5,7 @@ import { modelsFor, PROVIDERS, testCoach, type ModelChoice, type Provider } from
 import { coachKey, FAILURES_SETTING, KEY_SETTING, MODEL_SETTING, PROVIDER_SETTING } from '../coachConfig';
 import { fmtDate } from '../derived';
 import { HEALTH_READ } from '../../health';
-import { ask } from '../ask';
+import { ask, useUnsaved } from '../ask';
 import { COACH_KEEPS, COACH_RECEIVES, COACH_WHEN, keyWords } from '../dataWords';
 import { PageHead } from '../PageHead';
 import { notify } from '../store';
@@ -50,6 +50,8 @@ export function CoachPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [provider, key]);
   const dirty = key !== savedKey || auto !== savedAuto || provider !== savedProvider || model !== savedModel;
+  const [saving, setSaving] = useState(false);
+  useUnsaved(dirty && !saving);   // not while Save is at work
   async function save() {
     await setSetting(KEY_SETTING, key.trim());
     await setSetting(PROVIDER_SETTING, provider);
@@ -62,7 +64,7 @@ export function CoachPage() {
     toast({ ok: true, text: 'Saved.' });
   }
   async function discard() {
-    if (!await ask('Discard the changes on this page?')) return;
+    if (!await ask('Discard the changes on this page?', { ok: 'Discard', cancel: 'Keep editing' })) return;
     setKey(savedKey); setAuto(savedAuto); setProvider(savedProvider); setModel(savedModel);
   }
   async function test() { setTesting(true); setTested(null); setTested(await testCoach({ provider, key: key.trim(), model: model.trim() })); setTesting(false); }
@@ -71,7 +73,7 @@ export function CoachPage() {
   return (
     <div class="cx">
       <PageHead back={{ label: 'Connections', href: HUB }} title="Your coach" help="connections">
-        {dirty && <button class="btn sm quiet" onClick={discard}>Discard changes</button>}<button class="btn primary sm" onClick={save} disabled={!dirty}>Save</button>
+        {dirty && <button class="btn sm quiet" onClick={discard}>Discard changes</button>}<button class="btn primary sm" onClick={() => { setSaving(true); void save().finally(() => setSaving(false)); }} disabled={!dirty}>Save</button>
       </PageHead>
       <Crumbs parts={[{ label: 'Settings', href: '#/settings' }, { label: 'Connections', href: HUB }, { label: 'Your coach' }]} />
       <p class="cx-lead">Optional. Add a key from the AI provider you choose, and a coach reads your training and advises you. Without a key, everything else in Antogo works in full. {savedKey ? <Pill kind="on">Key saved</Pill> : <Pill>No key</Pill>}</p>

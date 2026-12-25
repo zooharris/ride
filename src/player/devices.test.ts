@@ -23,6 +23,7 @@ describe('the device boxes', () => {
     expect(v('cadence')).toMatchObject({ state: 'empty', lastUsed: 'SPEEDPLAY POWER F53E' });
     expect(v('speedKmh')).toMatchObject({ state: 'empty', lastUsed: 'KICKR ROLLR 5A50' });
     expect(pillFor([], false).text).toBe('Nothing connected yet');
+    expect(pillFor([], true).ok).toBe(false);   // a ride by feel, which can start
   });
 
   it('the heart-rate list offers every heart-rate monitor used before, most recent first, not just the last one', () => {

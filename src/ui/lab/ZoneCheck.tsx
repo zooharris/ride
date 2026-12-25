@@ -11,8 +11,9 @@ import { useWidth } from '../useWidth';
 import { STEADY } from '../../engine/rideDetail';
 import { EARLY_SECONDS, GAP_BEATS, LINE_MIN, NEAR_COUNT, checkBoundaries, hrOnLine, steadyLine, type SteadyPoint } from '../../engine/zoneCheck';
 import { BandAcross } from './ZoneBands';
-import { C, HZC } from './look';
+import { C, ZC } from './look';
 import { short } from './util';
+import { asText, onBand } from '../textColor';
 
 export interface ZoneCheckProps {
   /** Every steady stretch of the weeks measured. */
@@ -84,7 +85,7 @@ export function ZoneCheck({ points, ridingSeconds, rides, boundaries, hrTops, ft
       <div class="ze-h">The exact gap at each boundary <em class="ze-sm" style="font-weight:400;font-style:normal">{label}</em></div>
       <p class="lb-note" style="margin:0">Every steady effort as a dot, and where the line through them crosses the top of each power zone. This checks the boundaries themselves, where the page above checks whole zones. </p>
       <p style="margin:0;font-weight:600">{judged.length === 0 ? <>There are not yet enough steady stretches near any boundary to judge it.</>
-        : worst ? <>{judged.length - checks.filter((c) => c.reading === 'disagree').length} of the {judged.length} boundaries judged agree. At the {worst.name.toLowerCase()} your heart settles <b style={`color:${C.vo2}`}>{plural(Math.abs(worst.gap!), 'beat')} {worst.gap! > 0 ? 'above' : 'below'}</b> the heart-rate boundary you have set.</>
+        : worst ? <>{judged.length - checks.filter((c) => c.reading === 'disagree').length} of the {judged.length} boundaries judged agree. At the {worst.name.toLowerCase()} your heart settles <b style={`color:color-mix(in srgb, ${C.vo2} 95%, var(--ink))`}>{plural(Math.abs(worst.gap!), 'beat')} {worst.gap! > 0 ? 'above' : 'below'}</b> the heart-rate boundary you have set.</>
         : <>The {judged.length === 1 ? 'boundary' : `${judged.length} boundaries`} judged {judged.length === 1 ? 'agrees' : 'agree'}: where your power zones end, your heart-rate zones end within {GAP_BEATS} beats.</>}</p>
       <p class="lb-note" style="margin:0">Judged only from steady riding, where your heart had time to settle. Short efforts are left out: the heart answers the legs a minute or two late, so a surge says nothing about where a boundary belongs.</p>
       <ol class="zc-how">
@@ -98,8 +99,8 @@ export function ZoneCheck({ points, ridingSeconds, rides, boundaries, hrTops, ft
           <div ref={ref} class="sc">
             <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Your settled heart rate against the power held, one point for each steady stretch, with your zone boundaries">
               {edges.slice(0, -1).map((lo, k) => { const hi = edges[k + 1], z = zoneAt((lo + hi) / 2); return <g key={k}>
-                <BandAcross left={padL} right={W - padL - padR + padL} y0={Y(lo)} y1={Y(hi)} color={HZC[Math.min(HZC.length - 1, z)]} first={k === 0} />
-                {Y(lo) - Y(hi) > 15 && <text class="sc-num" x={narrow ? W - padR - 5 : padL + 12} y={Y(hi) + 12} text-anchor={narrow ? 'end' : 'start'} style={`fill:${HZC[Math.min(HZC.length - 1, z)]};font-weight:600`}>Heart Z{z + 1}</text>}
+                <BandAcross left={padL} right={W - padL - padR + padL} y0={Y(lo)} y1={Y(hi)} color={ZC[Math.min(ZC.length - 1, z)]} first={k === 0} />
+                {Y(lo) - Y(hi) > 15 && <text class="sc-num" x={narrow ? W - padR - 5 : padL + 12} y={Y(hi) + 12} text-anchor={narrow ? 'end' : 'start'} style={`fill:${onBand(ZC[Math.min(ZC.length - 1, z)])};font-weight:600`}>Heart Z{z + 1}</text>}
               </g>; })}
               {top < x1 && <g><rect x={X(top)} width={Math.max(0, W - padR - X(top))} y={padT} height={H - padT - padB} fill="var(--ink-3)" opacity="0.10" />
 </g>}
@@ -135,7 +136,7 @@ export function ZoneCheck({ points, ridingSeconds, rides, boundaries, hrTops, ft
             <div class="lc-read-big">{sel.watts} W <small>at {Math.round(sel.hr)} bpm</small></div>
             {sel.id && <p><a href={`#/rides/${sel.id}`}>Open the ride</a></p>}
           </> : worst ? <>
-            <div class="zn-find">At the {worst.name.toLowerCase()} ({Math.round(worst.watts)} W) your heart settles at <b style={`color:${C.vo2}`}>{worst.settles} bpm</b>. The heart-rate boundary you have set is {Math.round(worst.set)}.</div>
+            <div class="zn-find">At the {worst.name.toLowerCase()} ({Math.round(worst.watts)} W) your heart settles at <b style={`color:${asText(C.vo2)}`}>{worst.settles} bpm</b>. The heart-rate boundary you have set is {Math.round(worst.set)}.</div>
             <p>So on a steady ride at that effort your power zones and your heart-rate zones name different zones. The two boundaries disagree by {plural(Math.abs(worst.gap!), 'beat')}. This page cannot tell you which one is misplaced; a test can.</p>
           </> : <>
             <div class="zn-find">{judged.length ? 'Your power and heart-rate boundaries agree where they could be judged.' : 'Nothing could be judged yet.'}</div>
@@ -152,7 +153,7 @@ export function ZoneCheck({ points, ridingSeconds, rides, boundaries, hrTops, ft
         {checks.map((c) => { const col = c.reading === 'disagree' ? C.vo2 : c.reading === 'agree' ? C.good : 'var(--ink-3)'; return <div class="zc-card" key={c.name}>
           <div class="zc-card-h"><b>{c.name}</b><span class="num">{Math.round(c.watts)} W</span></div>
           <div class="zc-card-n"><span>Your heart settles at <b class="num">{c.settles != null ? `${c.settles} bpm` : '–'}</b></span><span>Boundary set <b class="num">{Math.round(c.set)} bpm</b></span></div>
-          <div style={`color:${col};font-weight:600`}>{readingWords(c.reading)}{c.tentative ? ', tentative' : ''}{c.gap != null && (c.reading === 'agree' || c.reading === 'disagree') ? ` (${c.gap > 0 ? '+' : c.gap < 0 ? '−' : ''}${Math.abs(c.gap)} bpm)` : ''} <span class="zc-near">· {c.near} steady {c.near === 1 ? 'stretch' : 'stretches'} near it</span></div>
+          <div style={`color:${asText(col)};font-weight:600`}>{readingWords(c.reading)}{c.tentative ? ', tentative' : ''}{c.gap != null && (c.reading === 'agree' || c.reading === 'disagree') ? ` (${c.gap > 0 ? '+' : c.gap < 0 ? '−' : ''}${Math.abs(c.gap)} bpm)` : ''} <span class="zc-near">· {c.near} steady {c.near === 1 ? 'stretch' : 'stretches'} near it</span></div>
         </div>; })}
         <div class="zc-card"><div class="zc-card-h"><b>Zones above threshold</b><span class="num">over {Math.round(top)} W</span></div><div style="color:var(--ink-3);font-weight:600">Not judged from rides; a test is the evidence</div></div>
       </div>
@@ -161,8 +162,8 @@ export function ZoneCheck({ points, ridingSeconds, rides, boundaries, hrTops, ft
         <tbody>
           {checks.map((c) => { const col = c.reading === 'disagree' ? C.vo2 : c.reading === 'agree' ? C.good : 'var(--ink-3)'; return <tr key={c.name}>
             <td><b>{c.name}</b></td><td class="r num">{Math.round(c.watts)} W</td><td class="r num"><b>{c.settles != null ? `${c.settles} bpm` : '–'}</b></td><td class="r num">{Math.round(c.set)} bpm</td>
-            <td class="r num" style={`color:${col};font-weight:650`}>{c.gap != null ? `${c.gap > 0 ? '+' : c.gap < 0 ? '−' : ''}${Math.abs(c.gap)} bpm` : '–'}</td><td class="r num">{c.near}</td>
-            <td style={`color:${col};font-weight:600`}>{readingWords(c.reading)}{c.tentative ? ', tentative' : ''}</td>
+            <td class="r num" style={`color:${asText(col)};font-weight:650`}>{c.gap != null ? `${c.gap > 0 ? '+' : c.gap < 0 ? '−' : ''}${Math.abs(c.gap)} bpm` : '–'}</td><td class="r num">{c.near}</td>
+            <td style={`color:${asText(col)};font-weight:600`}>{readingWords(c.reading)}{c.tentative ? ', tentative' : ''}</td>
           </tr>; })}
           <tr><td><b>Zones above threshold</b></td><td class="r num">over {Math.round(top)} W</td><td class="r">–</td><td class="r">–</td><td class="r">–</td><td class="r">–</td><td style="color:var(--ink-3);font-weight:600">Not judged from rides; a test is the evidence</td></tr>
         </tbody>

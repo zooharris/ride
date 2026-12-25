@@ -60,11 +60,11 @@ describe('which FTP scores a ride (Part B)', () => {
   it('says what was used and why, as the ride page words it', () => {
     const t = '2026-11-22';
     expect(usedWords({ value: 244, why: { kind: 'device' } }, 'W', t)).toBe("244 W · your device's setting that day");
-    expect(usedWords({ value: 251, why: { kind: 'history', entry: { from: '2026-11-07', value: 251, source: 'test', note: 'Ramp Test', at: '' } } }, 'W', t)).toBe("251 W · Antogo's history (Ramp Test, 7 Nov)");
+    expect(usedWords({ value: 251, why: { kind: 'history', entry: { from: '2026-11-07', value: 251, source: 'test', note: 'Ramp Test', at: '' } } }, 'W', t)).toBe("251 W · Antogo's history (Ramp Test, Nov 7)");
     expect(usedWords({ value: 240, why: { kind: 'you' } }, 'W', t)).toBe('240 W · set by you for this ride');
-    expect(usedWords({ value: 166, why: { kind: 'history', entry: { from: '2025-09-12', value: 166, source: 'settings', at: '' } } }, 'bpm', t)).toBe("166 bpm · Antogo's history (set in Settings, 12 Sep 2025)");
+    expect(usedWords({ value: 166, why: { kind: 'history', entry: { from: '2025-09-12', value: 166, source: 'settings', at: '' } } }, 'bpm', t)).toBe("166 bpm · Antogo's history (set in Settings, Sep 12, 2025)");
     expect(sourceWords({ source: 'test', note: 'Ramp Test' })).toBe('Ramp Test in Antogo');
-    expect(['settings', 'service', 'activities', 'device', 'typed'].map((s) => sourceWords({ source: s as never }))).toEqual(['set in Settings', 'from Intervals.icu', 'filled in from your activities', 'from your device', 'typed by you']);
+    expect(['settings', 'service', 'activities', 'device', 'typed'].map((s) => sourceWords({ source: s as never }))).toEqual(['set in Settings', 'from Intervals.icu', 'filled in from your activities', 'from your device', 'entered by you']);
   });
 });
 
@@ -115,7 +115,9 @@ describe("the device's figures, as suggestions (A5)", () => {
   });
   it("offered where the device differs from the history over the stretch, with what the history has there", () => {
     const s = suggestions(history, device, '2026-11-22');
-    expect(s.map((x) => [x.value, x.antogo])).toEqual([[244, [222]], [210, [251]]]);   // the 230 W stretch is older than the history: its rides already use their files' figure
+    expect(s.map((x) => [x.value, x.antogo])).toEqual([[230, []], [244, [222]], [210, [251]]]);
+    // The 230 W stretch begins before the history does: said so, and offered with the rest (24 Dec 2026, fault 23).
+    expect(s.map((x) => [x.begins, x.until])).toEqual([['2026-03-01', '2026-06-03'], [undefined, '2026-11-08'], [undefined, undefined]]);
     expect(suggestions(H([['2024-01-01', 230]]), device.slice(0, 1), '2026-11-22')).toEqual([]);
     expect(suggestions(EMPTY_HISTORY, device, '2026-11-22')).toHaveLength(3);   // no history yet: every stretch is offered   // they agree: nothing to offer
   });
@@ -136,6 +138,28 @@ describe("the device's figures, as suggestions (A5)", () => {
     const used = usePeriod(history, { value: 210, from: '2026-11-08', rides: 2 });
     expect(sorted(used).map((e) => [e.from, e.value])).toEqual([['2026-03-01', 222], ['2026-11-07', 251], ['2026-11-08', 210]]);
     expect(entryOn(used, '2026-11-22')?.value).toBe(210);
+  });
+  it('no entry the rider never made stands between two of the device’s figures (fault 24)', () => {
+    // 228 W typed for the autumn of 2025; the device had 242 from 21 February to a last ride on 30 August, then 255 from 1 September.
+    const h = H([['2025-10-20', 228], ['2026-12-24', 255]]);
+    const dev = periodsOf([{ date: '2025-10-21', value: 228 }, { date: '2026-02-21', value: 242 }, { date: '2026-08-30', value: 242 }, { date: '2026-09-01', value: 255 }, { date: '2026-12-23', value: 255 }]);
+    const [first, second] = suggestions(h, dev, '2026-12-24');
+    const one = usePeriod(h, first);
+    // What the history had carries on where the device's next figure begins, and is not said to have been typed.
+    expect(sorted(one).map((e) => [e.from, e.value, sourceWords(e)])).toEqual([['2025-10-20', 228, 'entered by you'], ['2026-02-21', 242, 'from your device'], ['2026-09-01', 228, 'as before the stretch that took your device’s figure'], ['2026-12-24', 255, 'entered by you']]);
+    expect(sorted(usePeriod(one, second)).map((e) => [e.from, e.value])).toEqual([['2025-10-20', 228], ['2026-02-21', 242], ['2026-09-01', 255]]);
+  });
+  it('a stretch from before the history began: the device’s later figures come with it, so no other ride changes', () => {
+    const h = H([['2026-12-24', 260]]);
+    const dev = periodsOf([{ date: '2025-10-21', value: 228 }, { date: '2026-02-21', value: 242 }, { date: '2026-08-30', value: 242 }, { date: '2026-09-01', value: 255 }]);
+    const used = usePeriod(h, suggestions(h, dev, '2026-12-24')[1], undefined, dev);
+    expect(sorted(used).map((e) => [e.from, e.value])).toEqual([['2026-02-21', 242], ['2026-09-01', 255], ['2026-12-24', 260]]);
+    for (const d of ['2026-08-30', '2026-09-01', '2026-10-01']) expect(ftpFor(d, { history: used, device: d < '2026-09-01' ? 242 : 255 })!.value).toBe(ftpFor(d, { history: h, device: d < '2026-09-01' ? 242 : 255 })!.value);
+  });
+  it('a verified FTP that carries on stays verified, by its own test', () => {
+    const h = withEntry(EMPTY_HISTORY, { from: '2026-03-01', value: 250, source: 'stc', note: 'STC test' });
+    const used = usePeriod(h, { value: 244, from: '2026-06-03', to: '2026-09-30', rides: 5 });
+    expect(sorted(used)[2]).toMatchObject({ from: '2026-10-01', value: 250, source: 'stc', tested: '2026-03-01' });
   });
 });
 
@@ -162,13 +186,13 @@ describe("two devices' histories made one", () => {
 });
 
 describe('what the files brought in say about FTP (Part E)', () => {
-  const found = { periods: [{ value: 230, from: '2024-05-25', to: '2026-06-02', rides: 300 }, { value: 244, from: '2026-06-03', to: '2026-11-07', rides: 60 }, { value: 210, from: '2026-11-08', rides: 10 }], byDevice: 250, byHistory: 60, byFirst: 40 };
+  const found = { periods: [{ value: 230, from: '2024-05-25', to: '2026-06-02', rides: 300 }, { value: 244, from: '2026-06-03', to: '2026-11-07', rides: 60 }, { value: 210, from: '2026-11-08', rides: 10 }], byDevice: 250, byHistory: 60, unknown: 40, differ: 12 };
   const history = H([['2026-03-01', 222]]);
   it('what was found, in periods', () => {
     expect(importFtpWords(found, 'antogo', history).found).toBe('Your files say your FTP was 230 W from May 2024, 244 W from June 2026, then 210 W from November 2026.');
   });
-  it("how they will be used under Antogo's history, and under the device's", () => {
-    expect(importFtpWords(found, 'antogo', history).used).toBe("Your setting is to score rides with Antogo's FTP history. 60 new rides are from 1 Mar 2026 or later, where Antogo's history begins, and will use the history; 250 are older than that and will use the figure from their own file; 40 older ones whose files carry none will use the history's first entry (222 W).");
-    expect(importFtpWords(found, 'device', history).used).toBe("Your setting is to score rides with the FTP your device had set that day. 250 new rides carry one in their file and will use it. The other 100 will use Antogo's FTP history.");
+  it("what they were scored with under Antogo's history, and under the device's", () => {
+    expect(importFtpWords(found, 'antogo', history).used).toBe("Your setting is to score rides with Antogo's FTP history, which begins on Mar 1, 2026. 250 new rides were scored with the FTP from their own file, as the history does not reach back that far. 60 others were scored with the history. The files of 12 of them have another figure than the one used. If your device had it right, use it from your FTP history.");
+    expect(importFtpWords(found, 'device', history).used).toBe("Your setting is to score rides with the FTP your device had set that day. 250 new rides were scored with the FTP from their own file. 60 others were scored with the history. The files of 12 of them have another figure than the one used. If your device had it right, use it from your FTP history.");
   });
 });

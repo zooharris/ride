@@ -3,13 +3,20 @@ import { fmtDate, monthYear } from '../derived';
 
 export const dayN = (from: string, d: string) => Math.round((Date.parse(d + 'T00:00:00Z') - Date.parse(from + 'T00:00:00Z')) / 864e5);
 export const short = (d: string) => fmtDate(d, { month: 'short', day: 'numeric' });
+/** The same, with its year when that is not this one (24 Dec 2026: "Nov 11 to Nov 10" was a year). */
+export const shortIn = (d: string, today: string) => (d.slice(0, 4) === today.slice(0, 4) ? short(d) : fmtDate(d, { month: 'short', day: 'numeric', year: 'numeric' }));
 export const longDay = (d: string) => fmtDate(d, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
 export const mean = (l: number[]) => (l.length ? l.reduce((a, b) => a + b, 0) / l.length : 0);
 export const median = (l: number[]) => { const s = [...l].sort((a, b) => a - b); const m = Math.floor(s.length / 2); return s.length ? (s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2) : 0; };
 /** A signed figure with a real minus sign. */
 export const sg = (v: number, digits = 0) => { const r = Math.round(v * 10 ** digits) / 10 ** digits; return r > 0 ? `+${r.toFixed(digits)}` : r < 0 ? `−${Math.abs(r).toFixed(digits)}` : '0'; };
-export const hm = (h: number) => `${Math.floor(h)} h ${String(Math.round((h % 1) * 60)).padStart(2, '0')}`;
+export { hoursSpaced as hm } from '../../engine/sixty';
 export { plural } from '../../engine/plural';
+/** Said wherever bests are listed, when readings no rider made were left out of them (engine/ridePower, withoutSpikes). */
+export function leftOutWords(curves: Array<{ spikes?: number }>): string {
+  const rides = curves.filter((c) => c.spikes), n = rides.reduce((t, c) => t + c.spikes!, 0), one = n === 1;
+  return n ? `${one ? 'One second' : `${n} seconds`} of power in ${rides.length === 1 ? 'one ride' : `${rides.length} rides`} jumped far above everything around ${one ? 'it' : 'them'}, which a power meter does and a rider does not, and ${one ? 'is' : 'are'} left out of your bests. The recordings are unchanged.` : '';
+}
 
 /** Tick marks for a span of days: weeks for a short span, months for a longer one, then quarters, half-years and years. */
 export function dayTicks(from: string, to: string): Array<[number, string]> {

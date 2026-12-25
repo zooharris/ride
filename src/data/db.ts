@@ -61,6 +61,11 @@ export interface PowerCurve {
   /** Mean power while heart rate sat in 0.70-0.80 of threshold heart rate (as it was when read), after minute 10. */
   steadyAtHr?: { watts: number; seconds: number };
   ftpAtBuild?: number;
+  /** The FTP of the ride's own day that its late efforts, steady stretches and zone times were worked out with (24 Dec 2026). */
+  rf?: number;
+  /** Seconds of power no rider made that its bests leave out (ridePower, withoutSpikes), and the reading that looked for them. */
+  spikes?: number;
+  sv?: number;
   lthrAtBuild?: number;
   /** A planned hard session, judged against its steps (never shown). */
   verdict?: import('../engine/sessionVerdict').SessionVerdict;
@@ -262,6 +267,10 @@ for (const name of TRACKED) {
     Dexie.ignoreTransaction(() => db.tombstones.put({ id: `${name}:${String(pk)}`, at }).catch(() => {}));
   });
 }
+
+// A session logged by hand is tied to the activity made from its log only while a screen reads it (ui/handLog): the tie is never stored.
+db.planned.hook('creating', (_pk, p) => { if (p.activityId?.startsWith('hand-')) delete p.activityId; });
+db.planned.hook('updating', (mods) => (String((mods as Partial<PlannedWorkout>).activityId ?? '').startsWith('hand-') ? { activityId: undefined } : undefined));
 
 // Workouts saved before `setting` existed get the neutral value on read.
 db.workouts.hook('reading', (w) => (w ? { ...w, setting: w.setting ?? 'any', kind: w.kind ?? 'ride' } : w));

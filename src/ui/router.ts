@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 
 /**
  * Hash routing: survives refresh, works on a static host, no server config.
@@ -33,8 +33,56 @@ export function startHistory(): void {
   history.replaceState({ ...(history.state ?? {}), idx: 0 }, '', location.href);
 }
 
+/**
+ * A page with changes that are not saved asks before the rider leaves it (25 Dec 2026): a number typed in Settings was
+ * lost without a word when another page was opened. `asks` puts the question; `path` is the page's own address.
+ */
+let kept: { path: string; asks: () => Promise<boolean> } | null = null;
+/** While the question is open: the entry the address shows, and whether it is a new one. */
+let held: { idx: number; nav: Nav; scroll: number } | null = null;
+/** The address is being put back on the page the rider stayed on; `freely`: the rider has answered, or has saved. */
+let puttingBack = false, freely = false;
+const pathOf = () => location.hash.replace(/^#\/?/, '').split('?')[0];
+
+/** The page has just been saved, or everything on it replaced: leaving it asks nothing. */
+export function leaveFreely(): void { kept = null; }
+
+/** Asks before the page now showing is left, until what it returns is called. */
+export function askBeforeLeaving(asks: () => Promise<boolean>): () => void {
+  const mine = kept = { path: pathOf(), asks };
+  return () => { if (kept === mine) kept = null; };
+}
+/**
+ * The same for a screen, for as long as `unsaved` is true. In step with what is drawn (a layout effect): one that ran a moment
+ * later still asked a rider who left as soon as Save had gone gray (25 Dec 2026, in Apple's engine on GitHub's machines).
+ */
+export function useAskBeforeLeaving(unsaved: boolean, asks: () => Promise<boolean>): void {
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useLayoutEffect(() => (unsaved ? askBeforeLeaving(asks) : undefined), [unsaved]);
+}
+
+/** Whether this change of address waits for the rider's answer. */
+function waits(): boolean {
+  if (freely || (!held && (!kept || pathOf() === kept.path))) return false;
+  const idx = idxOf(history.state), from = held?.idx ?? current;
+  if (idx === undefined) history.replaceState({ ...(history.state ?? {}), idx: from + 1 }, '', location.href);
+  const at = idx ?? from + 1, first = !held;
+  held = { idx: at, nav: idx === undefined ? 'push' : at < current ? 'back' : at > current ? 'forward' : 'replace', scroll: held?.scroll ?? window.scrollY };
+  if (first) void kept!.asks().then((leave) => {
+    const to = held!; held = null;
+    if (!leave) { if (to.idx !== current) { puttingBack = true; history.go(current - to.idx); } return; }
+    kept = null;
+    scrolls.set(current, to.scroll); lastNav = to.nav; current = to.idx;
+    freely = true; dispatchEvent(new HashChangeEvent('hashchange')); freely = false;
+  });
+  return true;
+}
+
 // Registered when the module loads, so it runs before any screen hears of the change (not under the tests, which have no window).
-if (typeof window !== 'undefined') addEventListener('hashchange', () => {
+if (typeof window !== 'undefined') addEventListener('hashchange', (e) => {
+  if (puttingBack) { puttingBack = false; e.stopImmediatePropagation(); return; }
+  if (waits()) { e.stopImmediatePropagation(); return; }
+  if (freely) return;
   const idx = idxOf(history.state);
   if (idx === undefined) {
     // A new entry (a link or `go`): it sits one past the entry it was made from.
@@ -69,6 +117,7 @@ export function useRoute(): { path: string; parts: string[]; params: URLSearchPa
   useEffect(() => {
     const on = () => setRaw(read());
     addEventListener('hashchange', on);
+    on();   // an address that changed after the first drawing and before this listened: the app stood on the page before for good (25 Dec 2026)
     return () => removeEventListener('hashchange', on);
   }, []);
   const [p, q] = raw.split('?');

@@ -5,9 +5,10 @@
  * scoreboard where there is room (a Mac, an iPad, a phone on its side), in its place on an upright phone, where a
  * line says which group and record it is. Nothing here needs a switch or a month chosen first.
  */
+import { hoursFull } from '../../engine/sixty';
 import { useEffect, useMemo, useState } from 'preact/hooks';
 import { addDays } from '../../engine/load';
-import { PERIOD_LABEL } from '../../engine/lab';
+import { PERIOD_LABEL, PERIOD_SPAN } from '../../engine/lab';
 import { FAST_RIDE_M, GROUP_NAME, TOP_SPEED_SECONDS, boardRow, lineHistory, recordLines, type BoardRow, type RecordGroup, type RecordLine, type RecordUnit } from '../../engine/recordBoard';
 import { weekStart } from '../derived';
 import { useWidth } from '../useWidth';
@@ -16,11 +17,12 @@ import { Figures } from './Scope';
 import { C } from './look';
 import type { LabData } from './useLab';
 import { monthYear } from '../derived';
-import { dayN, plural, short } from './util';
+import { dayN, leftOutWords, plural, short } from './util';
+import { asText, onBand } from '../textColor';
 
 const GROUPS: RecordGroup[] = ['power', 'rides', 'weeks', 'heart'];
 const thousands = (n: number) => Math.round(n).toLocaleString('en-US');
-const hmm = (sec: number) => `${Math.floor(sec / 3600)}h${String(Math.round((sec % 3600) / 60)).padStart(2, '0')}`;
+const hmm = (sec: number) => hoursFull(sec / 3600);
 
 /** A record's value in the rider's units: the figure, and its unit apart so it can be set smaller. */
 export function recordValue(v: number, unit: RecordUnit, imperial: boolean): [string, string] {
@@ -40,7 +42,7 @@ const words = (v: number, unit: RecordUnit, imperial: boolean) => recordValue(v,
 /** A date said shortly, with its year when that is not this year. */
 const when = (d: string, t: string) => (d.slice(0, 4) === t.slice(0, 4) ? short(d) : `${short(d)}, '${d.slice(2, 4)}`);
 const inPeriod = (L: LabData) => (L.period === 'custom' ? 'These dates' : L.period === 'plan' ? 'This plan' : L.period === 'all' ? 'All time' : `Last ${PERIOD_LABEL[L.period].replace('months', 'mo').replace('weeks', 'wk').replace('year', 'yr')}`);
-const periodWords = (L: LabData) => (L.period === 'custom' ? 'these dates' : L.period === 'plan' ? 'this plan' : L.period === 'all' ? 'all your history' : `these ${PERIOD_LABEL[L.period]}`);
+const periodWords = (L: LabData) => (L.period === 'custom' ? 'these dates' : L.period === 'plan' ? 'this plan' : L.period === 'all' ? 'all your history' : `these ${PERIOD_SPAN[L.period]}`);
 const title = (l: RecordLine) => (l.group === 'power' ? `Best ${l.label.replace(' min', ' minutes').replace(' s', ' seconds')} of power` : l.group === 'heart' && l.key !== 'hmax' ? `Highest heart rate held for ${l.label.replace(' min', l.label === '1 min' ? ' minute' : ' minutes')}` : `${l.label}${l.sub ? `, ${l.sub}` : ''}`);
 const crumb = (l: RecordLine) => (l.group === 'power' ? `Best ${l.label}` : l.group === 'heart' && l.key !== 'hmax' ? `Held for ${l.label}` : `${l.label}${l.sub ? `, ${l.sub.split(',')[0]}` : ''}`);
 
@@ -74,14 +76,14 @@ export function RecordsPage({ L }: { L: LabData }) {
             <span class="rk-n">{r.line.label}{r.line.sub && <small>{r.line.sub}</small>}</span>
             <span class="rk-v"><b class="num">{rv}{ru && <em> {ru}</em>}</b><small>{when(r.record.date, L.t)}</small></span>
             <span class="rk-v">{p ? <><b class="num">{p[0]}{p[1] && <em> {p[1]}</em>}</b><small>{when(r.period!.date, L.t)}</small></> : <><b>–</b><small>none</small></>}</span>
-            <span class="rk-gap"><i><u style={`width:${fill}%;background:${set ? C.gold : C.grey}`} /></i><small style={set ? `color:${C.gold};font-weight:650` : ''}>{!r.period ? 'nothing in the period' : set ? 'a record' : top ? 'matches it' : `${Math.max(1, Math.round((1 - r.share!) * 100))}% under`}{!wide && <span aria-hidden="true"> ›</span>}</small></span>
+            <span class="rk-gap"><i><u style={`width:${fill}%;background:${set ? C.gold : C.grey}`} /></i><small style={set ? `color:${open?.line.key === r.line.key ? onBand(C.gold) : asText(C.gold)};font-weight:650` : ''}>{!r.period ? 'nothing in the period' : set ? 'a record' : top ? 'matches it' : `${Math.max(1, Math.round((1 - r.share!) * 100))}% under`}{!wide && <span aria-hidden="true"> ›</span>}</small></span>
           </button>); })}
     </div>
   );
   const rules = group === 'rides' ? <>Distance, climbing and speed count outdoor rides only. Fastest ride is the average speed of a whole ride of {L.imperial ? '20 miles' : `${Math.round(FAST_RIDE_M / 1000)} km`} or more. Top speed leaves out GPS jumps: it is the fastest you held for {TOP_SPEED_SECONDS} seconds, read from the recordings kept on this device. Indoor top speed is your trainer's figure, listed apart.</>
     : group === 'weeks' ? <>A week runs from its first day as your calendar shows it. Distance and climbing count outdoor rides only; riding time and load count every ride.</>
     : group === 'heart' ? <>The highest heart rate you held for each length of time, and the highest you reached, from rides whose recordings have been read.</>
-    : <>Your best average power for each length of effort, from every ride with a power meter.</>;
+    : <>Your best average power for each length of effort, from every ride with a power meter. {leftOutWords(L.curves)}</>;
 
   return (
     <div class="lc">
@@ -140,7 +142,7 @@ function History({ L, row }: { L: LabData; row: BoardRow }) {
   const isRec = !!b && (b.record || b.date === row.record.date);
   return (
     <div class="rk-hist">
-      <div class="rk-hh"><b>{title(line)}</b><span>record <b style={`color:${C.gold}`} class="num">{rv}{ru ? ` ${ru}` : ''}</b> · {when(row.record.date, L.t)}</span></div>
+      <div class="rk-hh"><b>{title(line)}</b><span>record <b style={`color:${asText(C.gold)}`} class="num">{rv}{ru ? ` ${ru}` : ''}</b> · {when(row.record.date, L.t)}</span></div>
       {have.length === 0 ? <p class="lb-note" style="margin:0">Nothing for this record in {periodWords(L)}. A longer period at the top shows more.</p> : <>
         <div ref={ref} class="sc">
           <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`${title(line)}: the best of each ${each}`} style="touch-action:pan-y;cursor:pointer"
@@ -157,7 +159,7 @@ function History({ L, row }: { L: LabData; row: BoardRow }) {
           </svg>
         </div>
         <div class="rk-read" aria-live="polite">
-          <div><small>{spanName(sel)}</small><span><b class="num">{b ? words(b.best, line.unit, L.imperial) : '–'}</b>{b ? <em style={isRec ? `color:${C.gold};font-weight:650` : ''}> {isRec ? (b.date === row.record.date ? 'your record' : 'a record then') : b.best >= rec ? 'matches your record' : `${Math.max(1, Math.round((1 - b.best / rec) * 100))}% under your record`}</em> : <em> nothing that {each}</em>}</span></div>
+          <div><small>{spanName(sel)}</small><span><b class="num">{b ? words(b.best, line.unit, L.imperial) : '–'}</b>{b ? <em style={isRec ? `color:${asText(C.gold)};font-weight:650` : ''}> {isRec ? (b.date === row.record.date ? 'your record' : 'a record then') : b.best >= rec ? 'matches your record' : `${Math.max(1, Math.round((1 - b.best / rec) * 100))}% under your record`}</em> : <em> nothing that {each}</em>}</span></div>
           {b?.id && <a class="lnk" href={`#/rides/${b.id}`}>Open the ride ›</a>}
         </div>
         <p class="lb-note rk-rules" style="margin:0">The best of each {each}; gold is a record when it was set. Drag or tap the chart to read a {each}. The period at the top sets how far back it goes.</p>

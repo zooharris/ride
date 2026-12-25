@@ -1,4 +1,4 @@
-import { NOT_KNOWN } from '../engine/known';
+import { ftpNotKnownForDay, NOT_KNOWN } from '../engine/known';
 import { hasRidePower, rideUncounted } from '../engine/metrics';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { ComponentChildren } from 'preact';
@@ -132,6 +132,7 @@ export function CorrectActivity({ ride: r, data, planned, workout, onDifferent, 
     // Where the figure came from is said here, for the rider who opens this; the page's Numbers list the figure alone.
     return (
       <>
+        {!u && what === 'ftp' && ftpNotKnownForDay(r, profile) && <p class="small fix-why" style="margin:0 0 6px">Not known for this date. The ride is from before your FTP history begins, and its file does not say what your FTP was.</p>}
         {u && <p class="small fix-why" style="margin:0 0 6px">{usedWords(u, unit, t, APP_SHORT_NAME)}</p>}
         <p class="faint small" style="margin:0 0 8px">{what === 'ftp' ? `Training load, intensity and time in power zones are measured against it. If the figure used for this ride is wrong, type the right one.` : `Heart-rate zones and heart-rate load are measured against it${onFoot ? ' (the one on foot, for a walk or run)' : ''}. If the figure used for this activity is wrong, type the right one.`}</p>
         <div class="row wrap" style="gap:8px;align-items:flex-end">
@@ -164,7 +165,7 @@ export function CorrectActivity({ ride: r, data, planned, workout, onDifferent, 
         {isRide && hadPower && <Item cls="fix-ftp" title="FTP used for this ride" state={used.ftp ? `${used.ftp.value} W` : NOT_KNOWN}>{thresholdBody('ftp')}</Item>}
         {hadHr && <Item cls="fix-lthr" title="Threshold heart rate used for this activity" state={used.lthr ? `${used.lthr.value} bpm` : NOT_KNOWN}>{thresholdBody('lthr')}</Item>}
         {(hadPower || hadHr) && (
-          <Item cls="fix-leave" title="Leave out the power, or the heart rate" state={[edit?.noPower ? 'power left out' : '', edit?.noHr ? 'heart rate left out' : ''].filter(Boolean).join(', ') || 'both are used'}>
+          <Item cls="fix-leave" title={isRide && hadPower && hadHr ? 'Leave out the power, or the heart rate' : isRide && hadPower ? 'Leave out the power' : 'Leave out the heart rate'} state={[edit?.noPower ? 'power left out' : '', edit?.noHr ? 'heart rate left out' : ''].filter(Boolean).join(', ') || (isRide && hadPower && hadHr ? 'both are used' : 'it is used')}>
             {isRide && hadPower && (
               <label class="row" style="gap:10px;align-items:flex-start;cursor:pointer">
                 <input type="checkbox" style="width:18px;height:18px;margin-top:2px;accent-color:var(--accent)" checked={!!edit?.noPower} disabled={busy} onChange={(e) => { const v = (e.target as HTMLInputElement).checked; void run(() => setFix(r, { noPower: v || undefined }), v ? `Power left out. The ride is scored from ${hadHr && !edit?.noHr ? 'heart rate' : 'its time alone'}.` : 'Power counted again.', () => setFix(r, { noPower: v ? undefined : true })); }} />
@@ -312,7 +313,7 @@ function TrimEditor({ ride: r, edit, busy, run, hasMap }: { hasMap: boolean; rid
         {(['from', 'to'] as const).map((which) => {
           const px = x(which === 'from' ? from : to);
           return (
-            <g key={which} class="trim-handle" tabIndex={0} role="slider" aria-label={which === 'from' ? 'Start of the part kept' : 'End of the part kept'} aria-valuemin={0} aria-valuemax={span} aria-valuenow={which === 'from' ? from : to} aria-valuetext={clock(which === 'from' ? from : to)} onKeyDown={key(which)}>
+            <g key={which} class="trim-handle" tabindex={0} role="slider" aria-label={which === 'from' ? 'Start of the part kept' : 'End of the part kept'} aria-valuemin={0} aria-valuemax={span} aria-valuenow={which === 'from' ? from : to} aria-valuetext={clock(which === 'from' ? from : to)} onKeyDown={key(which)}>
               <rect x={px - 14} y="0" width="28" height={H} fill="transparent" />
               <line x1={px} x2={px} y1="0" y2={H} />
               <rect x={px - 4} y={H / 2 - 14} width="8" height="28" rx="3" class="trim-grip" />

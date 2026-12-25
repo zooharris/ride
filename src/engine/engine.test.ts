@@ -240,7 +240,7 @@ describe('compliance', () => {
       return inFamily(family, () => scoreRide(sweetSpot, r));
     };
     for (const fam of ['conventional', 'effective'] as const) {
-      expect(f(1.51, 0.92, fam)).toMatchObject({ verdict: 'done' }); expect(f(1.51, 0.92, fam).reason).toContain('151% of the time');
+      expect(f(1.51, 0.92, fam)).toMatchObject({ verdict: 'longer', label: 'Much longer and easier than planned' }); expect(f(1.51, 0.92, fam).reason).toContain('151% of the planned time');
       for (const [t, l] of [[1.12, 1], [1, 1.12], [0.88, 1], [1, 0.88]]) expect(f(t, l, fam).verdict).toBe('done');
       for (const [t, l] of [[1.09, 1.09], [0.91, 0.91], [1.09, 0.91]]) expect(f(t, l, fam).verdict).toBe('nailed');
     }

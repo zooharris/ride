@@ -4,7 +4,7 @@ import { family, fixedNumbers, metricNames, midSentence } from '../../../engine/
 import { inApp } from '../../../shell';
 import type { Article } from '../articles';
 import { Note, Sec, Step, Steps, Table } from '../parts';
-import { keyWords, MATCHED, MATCH_CAN_BE_WRONG, NOTE_HOLDS } from '../../dataWords';
+import { DAYS_NOTE, keyWords, MATCHED, MATCH_CAN_BE_WRONG, NOTE_HOLDS } from '../../dataWords';
 
 /**
  * The pages of "Connect Intervals.icu", "Your first week", "Ride a workout outdoors", "Send a session to your device",
@@ -141,10 +141,10 @@ const WEEK_PAGES: Article[] = [
         <p>A recording completes a session only if it lasted at least five minutes and a fifth of the planned time. A watch button pressed by accident therefore completes nothing.</p>
         <Sec>The verdict on a planned ride</Sec>
         <Table head={['Verdict', 'What it means']} rows={[
-          ['Nailed it', `The time and the ${load()} were both within 10% of the plan.`],
-          ['Close to plan', `You rode at least three quarters of the planned time and 70% of the planned ${load()}.`],
-          ['Partial', `The ride fell further short of the planned time or ${load()} than that.`],
-          ['Over-cooked', `The ride took a similar time to the plan, but its ${load()} was more than 30% higher, so it was harder than intended.`],
+          ['As planned', `The time and the ${load()} were both within 10% of the plan.`],
+          ['Close to plan', `The time was within a quarter of the plan either way, and the ${load()} within 30%.`],
+          ['Shorter or longer than planned', 'The time was further from the plan than that. Below half of it, or above half as much again, the ride was much shorter or much longer.'],
+          ['Harder or easier than planned', `The ${load()} was more than 30% above or below the plan, or above or below what that much time was meant to cost.`],
         ]} />
         <p>Below the verdict, the page compares each interval with its target.</p>
       </>
@@ -414,7 +414,7 @@ const SETTINGS_PAGES: Article[] = [
           ['Distances and Weights', 'The whole app uses the units you choose.', 'Choose Miles or Kilometers, and Pounds or Kilograms.'],
           ['Week starts on', 'Each week in the Calendar and in weekly totals begins on this day.', 'Choose Monday or Sunday.'],
           ['Masters recovery', 'Your plans have more recovery, with a lighter week every third week.', 'Choose On or Off. The setting is meant for riders aged 40 and over.'],
-          ['Days you can ride', 'Rides are planned only on these days.', 'Select each day.'],
+          ['Days you can ride', DAYS_NOTE, 'Select each day, or none.'],
         ]} />
       </>
     ),
@@ -770,7 +770,7 @@ const TROUBLE_PAGES: Article[] = [
         <Sec>The session shows twice</Sec>
         <p>The names or the dates probably differ. Open the recording and check its date. Then match it by hand: under <b>Correct this activity</b>, find <b>Planned session</b>, choose the session and press <b>Match</b>. You can choose any session within a week before or after. If you did it on another day, the session moves to that day.</p>
         <Sec>A fitness test done in another app</Sec>
-        <p>A ride on the same day as a planned fitness test does not complete the test just by being on that day. If you rode the test in another app, and its recording has an ordinary name, match it by hand in the same way.</p>
+        <p>A ride on the same day as a planned fitness test does not complete the test just by being on that day. The one exception is the threshold heart-rate test: a recording from that day completes it when its half hour of hard riding stands out clearly from the rest of the ride. If you rode the test in another app, and its recording has an ordinary name, match it by hand in the same way.</p>
         <Sec>The wrong recording completed the session</Sec>
         <p>This can happen when you do an extra workout on the same day. Open the session, which opens the recording. Under <b>Correct this activity</b>, press <b>This was a different workout</b>.</p>
         <Table head={['What', 'What happens to it']} rows={[

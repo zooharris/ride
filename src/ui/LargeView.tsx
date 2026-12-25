@@ -12,6 +12,8 @@ import type { ProgressCoachState } from './ProgressCoach';
 import { useWidth } from './useWidth';
 import { How } from './lab/Scope';
 import { SOURCE_CHANGED, SOURCE_MARK, sourceChangedWords } from '../engine/sourceMarks';
+import { useDialog } from './useDialog';
+import { asText } from './textColor';
 
 /**
  * A Progress chart opened large (12 Nov 2026, large charts, Part A). One measure, with up to three others laid
@@ -97,6 +99,9 @@ export const LIST_MAX = 12;
 export const isSparse = (d: { style: string; group?: string }, n: number, days: number) => d.style === 'dots' && (n < days / 7 || (d.group !== 'Body' && n <= LIST_MAX));
 const daysBetween = (a: string, b: string) => Math.round((Date.parse(b + 'T00:00:00Z') - Date.parse(a + 'T00:00:00Z')) / 864e5);
 const short = (d: string) => fmtDate(d, { month: 'short', day: 'numeric' });
+const shortY = (d: string) => fmtDate(d, { month: 'short', day: 'numeric', year: 'numeric' });
+/** Two days, with their years when they are not both in this one. */
+const spanWords = (a: string, b: string) => { const y = String(new Date().getFullYear()), f = a.startsWith(y) && b.startsWith(y) ? short : shortY; return `${f(a)} to ${f(b)}`; };
 const longDay = (d: string) => fmtDate(d, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
 
 export function LargeView({ measures: M, coachMeasures, target, pageFrom, pageTo, pageRange, rides, hardDays, testDays, asideDays, coach, onClose }: Props) {
@@ -140,15 +145,11 @@ export function LargeView({ measures: M, coachMeasures, target, pageFrom, pageTo
   const stacked = v.stacked;
 
   // Escape closes; focus moves into the view and back to what opened it.
-  const box = useRef<HTMLDivElement>(null);
+  const box = useDialog(onClose);
   useEffect(() => {
-    const opener = document.activeElement as HTMLElement | null;
     box.current?.querySelector<HTMLElement>('.lv-close')?.focus();
-    const key = (e: KeyboardEvent) => { if (e.key === 'Escape' && !(e.target as HTMLElement)?.closest?.('.lv-more-list')) { e.preventDefault(); onClose(); } };
-    document.addEventListener('keydown', key);
     document.body.classList.add('lv-open');
-    return () => { document.removeEventListener('keydown', key); document.body.classList.remove('lv-open'); opener?.focus?.(); };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    return () => document.body.classList.remove('lv-open');
   }, []);
 
   const pickRange = (rk: LargeRange) => {
@@ -290,6 +291,7 @@ function valueAt(def: MeasureDef, values: Values, d: string): number | undefined
 
 function LayOver({ M, view, over, from, to, onChange }: { M: Measures; view: MeasureDef; over: string[]; from: string; to: string; onChange: (o: string[]) => void }) {
   const [more, setMore] = useState(false);
+  const moreBox = useDialog(() => setMore(false), more, 'menu');
   const sugg = suggestionsFor(M, view.id, from, to);
   const full = over.length >= 3;
   const toggle = (id: string) => onChange(over.includes(id) ? over.filter((x) => x !== id) : full ? over : [...over, id]);
@@ -310,7 +312,7 @@ function LayOver({ M, view, over, from, to, onChange }: { M: Measures; view: Mea
       <div class="lv-more">
         <button class={`chip sm${more ? ' on' : ''}`} aria-expanded={more} onClick={() => setMore(!more)}>More…</button>
         {more && (
-          <div class="lv-more-list panel" role="dialog" aria-label="More measures to overlay" onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); setMore(false); } }}>
+          <div class="lv-more-list panel" ref={moreBox} role="dialog" aria-label="More measures to overlay">
             {MEASURE_GROUPS.map((g) => {
               const items = list.filter((d) => d.group === g);
               if (!items.length) return null;
@@ -551,10 +553,10 @@ function Chart({ defs, vals, M, from: from0, to: to0, stacked, width, phone, mar
   // reading from the old source and the first from the new, in the lane of the measure it belongs to (15 Dec 2026).
   const changes = defs.map((d) => M.sourceChanges(d.id).filter((x) => x > from && x <= to));
   const changeWords = defs.map((d, i) => sourceChangedWords(defs.length > 1 ? d.word ?? d.name : undefined, changes[i], short)).filter(Boolean);
-  const label = `${defs[0].name}${defs.length > 1 ? ` with ${defs.slice(1).map((d) => d.name.toLowerCase()).join(', ')}` : ''}, ${short(from)} to ${short(to)}${changeWords.length ? `; ${changeWords.join('; ')}` : ''}. Arrow keys move a day, Enter selects it.`;
+  const label = `${defs[0].name}${defs.length > 1 ? ` with ${defs.slice(1).map((d) => d.name.toLowerCase()).join(', ')}` : ''}, ${spanWords(from, to)}${changeWords.length ? `; ${changeWords.join('; ')}` : ''}. Arrow keys move a day, Enter selects it.`;
 
   return (
-    <svg ref={svg} class="lv-svg" data-readings={scales[0].pts.length} data-source-marks={changes.reduce((a, c) => a + c.length, 0)} width={W} height={H} viewBox={`0 0 ${W} ${H}`} tabIndex={0} role="img" aria-label={label}
+    <svg ref={svg} class="lv-svg" data-readings={scales[0].pts.length} data-source-marks={changes.reduce((a, c) => a + c.length, 0)} width={W} height={H} viewBox={`0 0 ${W} ${H}`} tabindex={0} role="img" aria-label={label}
       onPointerMove={onMove} onPointerDown={onDown} onPointerUp={onUp} onPointerCancel={onUp} onPointerLeave={(e) => { if (e.pointerType !== 'touch') setPointer(null); }}
       onClick={(e) => { if ((e as unknown as PointerEvent).pointerType === 'touch') return; const r = svg.current!.getBoundingClientRect(); openDay(dayAt(((e.clientX - r.left) / r.width) * W)); }}
       onKeyDown={onKey} style="touch-action:pan-y;cursor:pointer">
@@ -568,10 +570,10 @@ function Chart({ defs, vals, M, from: from0, to: to0, stacked, width, phone, mar
             : <rect key={m.k + d} class={`mk-band mk-${m.k}`} x={xOf(d) - dayW / 2} y={top} width={Math.max(1.5, dayW)} height={laneH} />))}
           {ids.map((i) => (stacked || i === 0) && ticks(i).map((tv, k) => <g key={`${i}-${k}`}>
             <line x1={padL} x2={padL + plotW} y1={yOf(i, tv)} y2={yOf(i, tv)} stroke="var(--line)" stroke-dasharray="2 4" />
-            <text x={padL - 5} y={yOf(i, tv) + 3} text-anchor="end" font-size="10" fill={COLORS[i]}>{fmtValue(defs[i], tv, false)}</text>
+            <text x={padL - 5} y={yOf(i, tv) + 3} text-anchor="end" font-size="10" fill={asText(COLORS[i])}>{fmtValue(defs[i], tv, false)}</text>
           </g>))}
-          {together && ids.filter((i) => i > 0).map((i) => ticks(i).map((tv, k) => <text key={`r${i}-${k}`} x={padL + plotW + 5 + (i - 1) * col} y={yOf(i, tv) + 3} font-size="10" fill={COLORS[i]}>{fmtValue(defs[i], tv, false)}</text>))}
-           {stacked && <text x={padL} y={top - 6} font-size="11" font-weight="600" fill={COLORS[ids[0]]}>{defs[ids[0]].name}{defs[ids[0]].unit ? ` (${defs[ids[0]].unit})` : ''}</text>}
+          {together && ids.filter((i) => i > 0).map((i) => ticks(i).map((tv, k) => <text key={`r${i}-${k}`} x={padL + plotW + 5 + (i - 1) * col} y={yOf(i, tv) + 3} font-size="10" fill={asText(COLORS[i])}>{fmtValue(defs[i], tv, false)}</text>))}
+           {stacked && <text x={padL} y={top - 6} font-size="11" font-weight="600" fill={asText(COLORS[ids[0]])}>{defs[ids[0]].name}{defs[ids[0]].unit ? ` (${defs[ids[0]].unit})` : ''}</text>}
           {/* the normal band, under the measure viewed */}
           {ids.includes(0) && normal && (() => {
             const ks = [...normal.keys()].filter((k) => k >= from && k <= to).sort();
@@ -647,8 +649,8 @@ function Strip({ M, view, from, to, width, onChange }: { M: Measures; view: Meas
     }
   };
   return (
-    <svg ref={svg} class="lv-strip" width={width} height={H} viewBox={`0 0 ${width} ${H}`} tabIndex={0} role="slider" aria-label="All your history: drag the window to move the range, pull its ends to zoom, or use the arrow keys"
-      aria-valuetext={`${short(from)} to ${short(to)}`} onPointerDown={down} onPointerMove={move} onPointerUp={() => { drag.current = null; }} onKeyDown={keys}>
+    <svg ref={svg} class="lv-strip" width={width} height={H} viewBox={`0 0 ${width} ${H}`} tabindex={0} role="slider" aria-label="All your history: drag the window to move the range, pull its ends to zoom, or use the arrow keys"
+      aria-valuetext={spanWords(from, to)} onPointerDown={down} onPointerMove={move} onPointerUp={() => { drag.current = null; }} onKeyDown={keys}>
       <rect x={padL} y={1} width={plotW} height={H - 2} fill="var(--soft)" rx="3" />
       <path d={d} fill="none" stroke={COLORS[0]} stroke-width="1.2" opacity="0.8" />
       <rect class="lv-win" x={xOf(from)} y={1} width={Math.max(4, xOf(to) - xOf(from))} height={H - 2} rx="3" />

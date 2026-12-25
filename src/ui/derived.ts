@@ -53,7 +53,7 @@ function readinessOn(date: string, map: Map<string, Wellness>, tsb: number, load
 /**
  * Readiness for every day from `from` to `to` (Progress's chart), on the current calibration.
  * A day is left out until it has a normal to compare with (at least a week of HRV or sleep
- * before it) and a morning of its own.
+ * before it) and a morning of its own. A rider with no overnight readings at all has the readiness their training gives.
  */
 export function readinessSeries(wellness: Wellness[], series: Fitness[], loads: DayLoad[], from: string, to: string): Array<{ date: string; score: number; band: Readiness['band'] }> {
   const map = byDate(wellness);
@@ -63,6 +63,23 @@ export function readinessSeries(wellness: Wellness[], series: Fitness[], loads: 
     if (!map.has(d)) continue;
     const r = readinessOn(d, map, tsbOn.get(d) ?? 0, loads);
     if (r.drivers.some((x) => x.normal != null) && !r.formOnly) out.push({ date: d, score: r.score, band: r.band });
+  }
+  // A rider who has no overnight readings at all has a readiness from their training alone, which Today shows and which
+  // is worked out alike every day (24 Dec 2026). With readings on some days, a day without them is left out as before:
+  // beside the others it would be a different sum.
+  return out.length || wellness.some((w) => w.hrv || w.sleepSeconds || w.restingHr || w.avgSleepingHr || w.sleepScore) ? out : fromTraining(series, loads, from, to);
+}
+function fromTraining(series: Fitness[], loads: DayLoad[], from: string, to: string): Array<{ date: string; score: number; band: Readiness['band'] }> {
+  const out: Array<{ date: string; score: number; band: Readiness['band'] }> = [], days = [...loads].sort((a, b) => a.date.localeCompare(b.date)), trained = new Set<string>();
+  // The month of loads each day looks back on moves along with it, so years of days are gone through once.
+  let next = 0, old = 0;
+  for (const f of series) {
+    if (f.date > to) break;
+    for (; next < days.length && days[next].date <= f.date; next++) if (days[next].tss > 0) trained.add(days[next].date);
+    while (old < next && days[old].date < addDays(f.date, -27)) old++;
+    if (f.date < from) continue;
+    const r = readiness(undefined, [], f.tsb, { loadRatio: loadRatio(days.slice(old, next), f.date), trainingDays: trained.size });
+    if (r.known) out.push({ date: f.date, score: r.score, band: r.band });
   }
   return out;
 }

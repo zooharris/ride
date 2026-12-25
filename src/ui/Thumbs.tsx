@@ -16,7 +16,7 @@ import { useMapLook } from './useMapLook';
 
 /* ---------- getting an activity's picture: from this device (its recording or its own file), else once from Intervals.icu ---------- */
 
-const pictured = (r: Ride) => !r.notTraining && r.sport !== 'strength' && r.sport !== 'mobility';
+const pictured = (r: Ride) => !r.notTraining && !r.log && r.sport !== 'strength' && r.sport !== 'mobility';
 const memo = new Map<string, Thumb | null>();
 const waiting = new Map<string, Set<(t: Thumb | null) => void>>();
 /** Every box on screen, by activity: told when a picture is kept for it later (a file arriving while the list is open). */

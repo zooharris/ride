@@ -19,7 +19,7 @@ const iso = (t: number) => new Date(START + t * 1000).toISOString();
 const gpx = (o: { w?: boolean; hr?: boolean } = {}) => `<gpx><trk><type>cycling</type><trkseg>${pts.map((t, i) => `<trkpt lat="${(38 + i * 0.00007).toFixed(6)}" lon="-77"><time>${iso(t)}</time><extensions>${o.w ? '<power>180</power>' : ''}${o.hr ? '<hr>140</hr>' : ''}</extensions></trkpt>`).join('')}</trkseg></trk></gpx>`;
 const tcx = (lap: number) => `<TrainingCenterDatabase><Activity Sport="Biking"><Lap StartTime="${iso(0)}"><TotalTimeSeconds>${lap}</TotalTimeSeconds><DistanceMeters>56000</DistanceMeters><Track>${pts.map((t) => `<Trackpoint><Time>${iso(t)}</Time><HeartRateBpm><Value>140</Value></HeartRateBpm><Extensions><Watts>180</Watts></Extensions></Trackpoint>`).join('')}</Track></Lap></Activity></TrainingCenterDatabase>`;
 const bytes = (s: string) => new TextEncoder().encode(s);
-const p0 = { ...DEFAULT_PROFILE, ftp: 250, lthr: 160, id: 'me' as const };
+const p0 = { ...DEFAULT_PROFILE, ftp: 250, lthr: 160, ftpSetOn: '2020-01-01', id: 'me' as const };
 
 /** Brought in as the version before read it, and worked out by it. */
 async function before(text: string): Promise<Ride> {

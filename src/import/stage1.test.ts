@@ -154,6 +154,7 @@ const fileOf = (name: string, bytes: Uint8Array) => new File([bytes as unknown a
 
 describe('bringing files in', () => {
   it('adds a new activity with Antogo\'s numbers; the same file again is already here', async () => {
+    await db.profile.update('me', { ftpSetOn: '2024-01-01' });     // the FTP was known on the ride's day
     let r = await importFiles([fileOf('a.fit', appFit())], () => {});
     expect(r).toMatchObject({ added: 1, already: 0 });
     const [ride] = await db.rides.toArray();

@@ -186,3 +186,49 @@ test('before the ride, the ride and Ride complete each fit an upright iPad on on
   await look('Ride complete');
   expect(wrong, wrong.join('\n')).toEqual([]);
 });
+
+/** After a ride for practice, one line more (25 Dec 2026): that it counts toward nothing, said before it is saved. The page still fits. */
+test('Ride complete after a practice ride says that it counts toward nothing, and still fits every iPhone and an upright iPad', async ({ page }, info) => {
+  test.skip(!['phone-night', 'tablet-day'].includes(info.project.name), 'a phone and a tablet');
+  test.setTimeout(240_000);
+  await answers(page);
+  const noon = new Date(); noon.setHours(12, 0, 0, 0);
+  await page.clock.install({ time: noon });
+  await setUp(page, 'power');
+  await simulatedTrainer(page, 'practice');
+  await go(page, '#/play/workout/lib-ss-3x15');
+  await page.locator('.pl-dev', { hasText: /Smart trainer/i }).first().click();
+  await page.getByRole('menuitem', { name: /Simulated smart trainer/i }).click();
+  await page.getByRole('button', { name: 'Start ride' }).click();
+  await page.clock.runFor(25 * 60_000);
+  await page.getByRole('button', { name: 'End ride' }).first().click();
+  await expect(page.getByRole('button', { name: 'Save ride' }).first()).toBeVisible();
+  const wrong: string[] = [];
+  const pad = info.project.name === 'tablet-day';
+  for (const p of pad ? PADS : PHONES) for (const side of pad ? [false] : [false, true]) {
+    const room = await hold(page, p, side);
+    for (const name of pad ? [''] : ['Summary', 'Details']) {
+      const at = `${p.name} ${side ? 'on its side' : 'upright'} ${name}`;
+      if (name) {
+        await page.locator('.rp-dots button', { hasText: name }).click();
+        await page.waitForFunction((i) => { const el = document.querySelector('.rp-pages'); return !!el && Math.abs(el.scrollLeft - i * el.clientWidth) < 1; }, name === 'Summary' ? 0 : 1);
+      }
+      for (const f of await faults(page, room, side)) wrong.push(`${at}: ${f}`);
+      // The ride's drawing stays in its card, and the numbers from 1 to 10 clear of the words under them.
+      wrong.push(...(await page.evaluate(() => {
+        const out: string[] = [], box = (el: Element) => el.getBoundingClientRect();
+        for (const c of document.querySelectorAll('.rd-chartcard')) for (const el of c.querySelectorAll('*')) if (box(el).height > 0 && box(el).bottom > box(c).bottom + 1) { out.push(`the ride's drawing runs ${Math.round(box(el).bottom - box(c).bottom)}px below its card`); break; }
+        const chips = [...document.querySelectorAll('.rd-effort .chip')].map((x) => box(x).bottom), words = document.querySelector('.rd-effort-words');
+        if (words && Math.max(...chips) > box(words).top + 1) out.push(`the effort numbers lie ${Math.round(Math.max(...chips) - box(words).top)}px over the words under them`);
+        return out;
+      })).map((f) => `${at}: ${f}`));
+      const lines = page.locator(name === 'Details' ? '.rc-det .rc-kept' : name ? '.rc-sum .rc-kept' : '.rc-kept').filter({ visible: true });
+      await expect(lines).toHaveCount(1);
+      await expect(lines).toHaveText(/^A practice ride is kept on .+ when you save it, and counts toward nothing\.$/);
+      const b = await lines.boundingBox(), v = page.viewportSize()!;
+      if (!b || b.y < 0 || b.y + b.height > v.height - room.b + 1 || b.x < 0 || b.x + b.width > v.width + 1) wrong.push(`${at}: the line about practice is not on the screen (${JSON.stringify(b)})`);
+      if (shots) await page.screenshot({ path: `${shots}/practice-${at}.png`.replace(/ /g, '-') });
+    }
+  }
+  expect(wrong, wrong.join('\n')).toEqual([]);
+});

@@ -7,10 +7,13 @@ import { makeBackup, restoreBackup } from '../data/backup';
 import { localDoc, mergeRemote } from '../data/devicesync';
 import { FOOT_LTHR_HISTORY, FTP_HISTORY, FTP_SCORING, LTHR_HISTORY, setThresholdCtx } from '../engine/thresholdCtx';
 import { periodsOf, sorted } from '../engine/thresholdHistory';
-import { importFiles, finishImport } from '../import/importer';
+import { addActivity, importFiles } from '../import/importer';
+import { readActivityFile } from '../import/readers';
+import { ftpNotKnownForDay } from '../engine/known';
+import { activityNumbers } from '../ui/activityNumbers';
 import type { Profile, Ride } from '../engine/types';
 import { applyOwnTo, recordingOf, watchChangeOver } from './ownService';
-import { changeHistoryEntry, removeHistoryEntry, setFix, setFromRideOnward, setFtpScoring, setHistoryEntry, useDevicePeriod } from './records';
+import { changeHistoryEntry, removeHistoryEntry, setFix, setFromRideOnward, setFtpScoring, setHistoryEntry, useDeviceBefore, useDevicePeriod } from './records';
 import { rescorer, scoreActivity, startChangeOver } from './syncService';
 import { takeThreshold } from '../ui/testService';
 import { devicePeriods } from '../data/thresholds';
@@ -118,7 +121,7 @@ describe('each way an entry arrives (A2)', () => {
     await saveProfile({ ...profile, ftp: 270 }, { from: 'test', note: 'Ramp Test', on: '2026-09-01' });
     const last = sorted(await readHistory(FTP_HISTORY)).pop()!;
     expect([last.from, last.value]).toEqual([today(), 270]);
-    expect(last.note).toMatch(/^Ramp Test of 1 Sep/);
+    expect(last.note).toMatch(/^Ramp Test of Sep 1/);
   });
   it('the rider adds an entry in the past by hand; only the rides it affects are worked out again', async () => {
     const before = { mar: (await ride('mar')).tss, jun: (await ride('jun')).tss, aug: (await ride('aug')).tss, nov: (await ride('nov')).tss };
@@ -388,31 +391,63 @@ describe('threshold heart rate has a history too (Part D)', () => {
 
 describe('bringing in files that carry FTP settings (Part E)', () => {
   const fileOf = (name: string, bytes: Uint8Array) => new File([bytes as unknown as BlobPart], name);
-  it('the summary says what the files say, in periods, and how they will be used, before anything is scored', async () => {
+  it('every ride is scored at once, none waits for a button, and the summary says with what (fault 4)', async () => {
     await fromService('jun', '2026-06-20', 222, fit('2026-06-20'));
     await startChangeOver();                                            // the history begins 20 June 2026
     const files = [fileOf('a.fit', fit('2024-06-01', { ftp: 230 })), fileOf('b.fit', fit('2025-06-01', { ftp: 230 })), fileOf('c.fit', fit('2025-09-01')), fileOf('d.fit', fit('2026-07-01', { ftp: 244 }))];
     const res = await importFiles(files, () => {});
     expect(res.added).toBe(4);
-    expect(res.waiting).toBe(true);
-    expect(res.ftpFound).toEqual({ periods: periodsOf([{ date: '2024-06-01', value: 230 }, { date: '2025-06-01', value: 230 }, { date: '2026-07-01', value: 244 }]), byDevice: 2, byHistory: 1, byFirst: 1 });
-    // Nothing brought in has been scored yet.
-    const fresh = (await db.rides.toArray()).filter((r) => r.source === 'file');
-    expect(fresh.every((r) => r.tss == null && !r.ownNumbers)).toBe(true);
-    // The rider carries on: each is scored as the summary said it would be.
-    await finishImport(() => {});
+    expect(res.ftpFound).toEqual({ periods: periodsOf([{ date: '2024-06-01', value: 230 }, { date: '2025-06-01', value: 230 }, { date: '2026-07-01', value: 244 }]), byDevice: 2, byHistory: 1, unknown: 1, differ: 1 });
     const by = Object.fromEntries((await db.rides.toArray()).filter((r) => r.source === 'file').map((r) => [r.date, r.ftpAtRide]));
-    expect(by).toEqual({ '2024-06-01': 230, '2025-06-01': 230, '2025-09-01': 222, '2026-07-01': 222 });
+    // The ride of September 2025 is from before the history, and its file says nothing: no later FTP stands in for its own (fault 21).
+    expect(by).toEqual({ '2024-06-01': 230, '2025-06-01': 230, '2025-09-01': undefined, '2026-07-01': 222 });
     expect((await db.rides.toArray()).every((r) => r.tss != null)).toBe(true);
+    const sep = (await db.rides.toArray()).find((r) => r.date === '2025-09-01')!;
+    expect(sep).toMatchObject({ tssBasis: 'heart-rate', normalizedPower: 200 });
+    expect(sep.intensityFactor).toBeUndefined(); expect(sep.powerZoneSeconds).toBeUndefined();
+    // Once the rider says what it was, it is scored by power.
+    await setHistoryEntry(FTP_HISTORY, '2025-07-01', 235);
+    expect((await db.rides.get(sep.id))!).toMatchObject({ tssBasis: 'power', ftpAtRide: 235 });
   });
-  it('files with no FTP settings are scored at once, as before', async () => {
-    const res = await importFiles([fileOf('a.fit', fit('2026-07-01'))], () => {});
-    expect(res.waiting).toBeUndefined();
-    expect(res.ftpFound).toBeUndefined();
-    expect((await db.rides.toArray())[0]).toMatchObject({ ownNumbers: true, ftpAtRide: 250 });
+  it('one new ride whose file has the FTP the history has raises no question (fault 22)', async () => {
+    await fromService('jun', '2026-06-20', 222, fit('2026-06-20')); await startChangeOver();
+    const res = await importFiles([fileOf('a.fit', fit('2026-07-01', { ftp: 222 }))], () => {});
+    expect(res).toMatchObject({ added: 1 }); expect(res.ftpFound).toBeUndefined();
+    expect((await db.rides.toArray()).find((r) => r.source === 'file')).toMatchObject({ ftpAtRide: 222, tssBasis: 'power' });
+  });
+  it('with power alone, a ride whose FTP is not known has no load, and says why', async () => {
+    const res = await importFiles([fileOf('a.fit', fit('2026-07-01', { hr: () => 0 }))], () => {});    // the history begins 10 October
+    expect(res.ftpFound).toMatchObject({ unknown: 1, periods: [] });
+    const r = (await db.rides.toArray())[0];
+    expect(r).toMatchObject({ tssBasis: 'waiting', normalizedPower: 200 }); expect(r.tss).toBeUndefined(); expect(r.ftpAtRide).toBeUndefined();
+    expect(ftpNotKnownForDay(r, profile)).toBe(true);
+    const numbers = activityNumbers(r, profile).filter(([, v]) => v != null);
+    expect(numbers.find(([n]) => n === 'FTP used for this ride')![1]).toBe('not known for this date');
+    expect(numbers.find(([n]) => /load/i.test(n))![2]).toMatch(/FTP on this date is not known/);
+    expect(await startChangeOver()).toBe(0);                                                          // settled: not worked out again for ever
+  });
+  it('a ride already here before then keeps the FTP it was scored with', async () => {
+    await db.rides.put({ id: 'old', date: '2025-03-01', startTime: '2025-03-01T09:00:00', name: 'old', type: 'Ride', sport: 'ride', source: 'file', seconds: 3600, averagePower: 200 } as Ride);
+    await db.files.put({ id: 'old', date: '2025-03-01', status: 'kept', bytes: fit('2025-03-01'), size: 1, at: 'x' });
+    await startChangeOver();
+    expect(await ride('old')).toMatchObject({ ftpAtRide: 250, tssBasis: 'power' });
+  });
+  it('rides whose files say nothing take what the other files say, and no other ride changes', async () => {
+    await importFiles([fileOf('a.fit', fit('2026-01-10', { ftp: 228 })), fileOf('b.fit', fit('2026-02-01')), fileOf('c.fit', fit('2026-03-01', { ftp: 242 })), fileOf('d.fit', fit('2026-04-01')), fileOf('e.fit', fit('2025-12-01'))], () => {});
+    const by = async () => Object.fromEntries((await db.rides.toArray()).map((r) => [r.date, r.ftpAtRide]));
+    expect(await by()).toEqual({ '2025-12-01': undefined, '2026-01-10': 228, '2026-02-01': undefined, '2026-03-01': 242, '2026-04-01': undefined });
+    await useDeviceBefore();
+    // The ride from before any file says is still asked about.
+    expect(await by()).toEqual({ '2025-12-01': undefined, '2026-01-10': 228, '2026-02-01': 228, '2026-03-01': 242, '2026-04-01': 242 });
+    expect((await ftpHistory()).map(([d, v]) => [d, v])).toEqual([['2026-01-10', 228], ['2026-03-01', 242], ['2026-10-10', 250]]);
+  });
+  it('files are read in and the FTP asked about by the day, whatever order they come in', async () => {
+    const res = await importFiles([fileOf('b.fit', fit('2026-11-01', { ftp: 250 })), fileOf('a.fit', fit('2026-02-01', { ftp: 228 }))], () => {});
+    expect(res.ftpFound!.periods.map((x) => [x.value, x.from])).toEqual([[228, '2026-02-01'], [250, '2026-11-01']]);
   });
   it('activities left unscored (the app closed at the summary) are scored the next time it opens', async () => {
-    await importFiles([fileOf('a.fit', fit('2025-06-01', { ftp: 230 }))], () => {});
+    const parsed = await readActivityFile('a.fit', fit('2025-06-01', { ftp: 230 }));
+    await addActivity(parsed as never, fit('2025-06-01', { ftp: 230 }), profile, { defer: true });
     expect((await db.rides.toArray())[0].tss).toBeUndefined();
     setThresholdCtx(undefined);
     await startChangeOver();

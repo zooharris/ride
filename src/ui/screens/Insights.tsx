@@ -1,17 +1,18 @@
+import { judgedOn } from '../../engine/eventPriority';
 import { fullNameTip } from '../glossary';
 import { metricNames, midSentence } from '../../engine/metrics';
 import { loadsOf } from '../../engine/metrics';
-import { planIn, plannedFitness } from '../planService';
+import { builtGoal, planIn, plannedFitness } from '../planService';
 import { ProgressCoach } from '../ProgressCoach';
 import { workoutLinks } from '../../engine/compareRides';
 import { useEffect, useMemo, useState } from 'preact/hooks';
 import type { AppData } from '../store';
 import { findWorkout } from '../store';
 import { PageHead } from '../PageHead';
-import { getSetting } from '../../data/db';
-import { assess, type PowerCurve as AssessCurve } from '../../engine/assessment';
+import { assess } from '../../engine/assessment';
+import { useBests } from '../bests';
 import { addDays } from '../../engine/load';
-import { CURVE_SECONDS, bestCurve, weeklyLoad } from '../../engine/progress';
+import { weeklyLoad } from '../../engine/progress';
 import { QUESTIONS, STRENGTH_BARS, STRENGTH_SENTENCE, STRENGTH_WORD, insights, type Answer, type InsightFacts, type Piece, type QuestionId, type Strength } from '../../engine/insights';
 import { labMeta, readings } from '../../engine/lab';
 import { pounds } from '../../engine/units';
@@ -32,28 +33,25 @@ import { dayN, short } from '../lab/util';
  * cannot be answered for this rider is not a card: it is listed at the foot with the reason.
  */
 function useInsights(L: LabData) {
-  const [curve, setCurve] = useState<AssessCurve | undefined | null>(null);
-  useEffect(() => { getSetting<{ curve: AssessCurve } | null>('powerCurve', null).then((c) => setCurve(c?.curve)); }, [L.rides.length]);
+  const bests = useBests(L.data);
   return useMemo(() => {
     const { data, profile, t } = L;
-    // The power curve the plan's assessment already uses; without one, the best of the last year from the rides on this device.
-    const year = L.curves.filter((c) => c.w?.length && c.date >= addDays(t, -365));
-    const own = year.length ? bestCurve(year.map((c) => c.w)).map((watts, k) => ({ seconds: CURVE_SECONDS[k], watts })).filter((p) => p.watts > 0) : undefined;
-    const assessment = assess({ today: t, profile, rides: data.rides, wellness: data.wellness, planned: data.planned, powerCurve: curve?.length ? curve : own });
+    // The same best efforts, over the same days, as the plan and its re-check read (ui/bests).
+    const assessment = assess({ today: t, profile, rides: data.rides, wellness: data.wellness, planned: data.planned, ...bests });
     const facts: InsightFacts = {
       today: t, rides: data.rides, wellness: data.wellness, series: L.series, assessment,
       readiness: L.series.length ? readinessToday(data.wellness, L.series[L.series.length - 1], t, loadsOf(data.rides)) : undefined,
       curves: L.curves, tests: L.tests.map((x) => ({ date: x.date, vo2: x.result?.vo2maxMlKgMin, vt1: x.result?.breath?.vt1?.watts, vt2: x.result?.breath?.vt2?.watts })),
       ftpHistory: [...L.measures.values('ftp').entries()].map(([date, ftp]) => ({ date, ftp })).sort((a, b) => a.date.localeCompare(b.date)),
       ftp: knownFtp(profile) ?? undefined, lthr: profile.lthr,
-      plan: L.plan ? { goal: L.plan.goal, start: L.plan.start, goalDate: L.plan.goalDate, requiredCtl: planIn(L.plan).requiredCtl, projection: planIn(L.plan).projection ?? [], name: L.plan.name, expectedNow: plannedFitness(L.data, planIn(L.plan), t), taperStart: L.plan.weeks?.find((w) => w.phase === 'taper')?.start,
+      plan: L.plan ? { goal: builtGoal(L.plan), start: L.plan.start, goalDate: L.plan.goalDate, requiredCtl: planIn(L.plan).requiredCtl, projection: planIn(L.plan).projection ?? [], name: L.plan.name, expectedNow: plannedFitness(L.data, planIn(L.plan), t), taperStart: judgedOn(builtGoal(L.plan), L.plan.weeks),
         forecast: L.series.length ? projectFitness(L.series[L.series.length - 1], data.planned, data.mine, L.plan.goalDate, data.profile) : undefined } : null,
       planned: data.planned.filter((p) => p.planId && findWorkout(data.mine, p.workoutId)).map((p) => ({ date: p.plannedFor ?? p.date, status: p.status })),
       weekStartOf: (d) => weekStart(d), pounds: pounds(profile),
       links: workoutLinks(data.planned),
     };
     return insights(facts);
-  }, [L.data, L.series, L.curves, L.tests, L.plan, L.measures, curve]);
+  }, [L.data, L.series, L.curves, L.tests, L.plan, L.measures, bests]);
 }
 
 export function Insights({ data, parts, params }: { data: AppData; parts: string[]; params: URLSearchParams }) {
@@ -256,7 +254,7 @@ function AgainstPlan({ L }: { L: LabData }) {
       <aside class="lc-read" aria-live="polite">{wk ? <>
         <div class="lc-when">Week of {short(wk.start)}</div>
         <div class="lc-big">{Math.round(wk.doneTss)} <small>{midSentence(metricNames().load)} done</small></div>
-        <div class="lc-kv"><div><span>Asked for</span><b title={fullNameTip('load')}>{Math.round(wk.plannedTss)}</b></div><div><span>Sessions done</span><b>{wk.sessionsDone} of {wk.sessionsPlanned}</b></div></div>
+        <div class="lc-kv"><div><span>Asked for</span><b title={fullNameTip('load')}>{Math.round(wk.plannedTss)}</b></div><div><span>Sessions done</span><b>{wk.sessionsDone} of {wk.sessionsPlanned}{wk.sessionsShort ? `, ${wk.sessionsShort} cut short` : ''}</b></div></div>
       </> : <p>Run a finger across the weeks to read any one.</p>}</aside></div>
       <How>Each bar is the {midSentence(metricNames().load)} you did in a week. The stepped line is what your calendar asked for that week. A bar that reaches the line is a week done as planned.</How>
         <div class="lc-how"><b>In plain words</b><span>Bars a little under the line now and then are normal life. Bars well under it for weeks running mean the plan is asking for more than you are doing, and Check the plan will rebuild it from where you are.</span></div>

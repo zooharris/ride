@@ -70,7 +70,7 @@ export function WeekStrip({ week }: { week: WeekSummary }) {
           <div class="ws-fill" style={`width:${pct}%`} />
         </div>
         {week.sessionsPlanned > 0
-          ? <p class="small muted"><b class="num" style="color:var(--ink)">{week.ofPlanTss}</b> of {week.plannedTss} <span title={fullNameTip('load')}>{midSentence(metricNames().load)}</span> · {week.sessionsDone} of {week.sessionsPlanned} planned sessions done · {hoursLabel(week.ofPlanMinutes)} of {hoursLabel(week.plannedMinutes)}{notPlanned(week)}</p>
+          ? <p class="small muted"><b class="num" style="color:var(--ink)">{week.ofPlanTss}</b> of {week.plannedTss} <span title={fullNameTip('load')}>{midSentence(metricNames().load)}</span> · {week.sessionsDone} of {week.sessionsPlanned} planned sessions done{week.sessionsShort ? `, ${week.sessionsShort} cut short` : ''} · {hoursLabel(week.ofPlanMinutes)} of {hoursLabel(week.plannedMinutes)}{notPlanned(week)}</p>
           : <p class="small muted">This week: <b class="num" style="color:var(--ink)">{week.doneTss}</b> <span title={fullNameTip('load')}>{midSentence(metricNames().load)}</span> in {hoursLabel(week.doneMinutes)}. Nothing planned yet.</p>}
       </div>
     </section>
@@ -105,8 +105,8 @@ export function WeekBar({ week, children }: { week: WeekSummary; children?: prea
       <div class="wb-title">
         <h2>{fmtDate(week.start, { month: 'short', day: 'numeric' })} – {fmtDate(week.days[6].date, { month: 'short', day: 'numeric' })}</h2>
         <div class="wb-stats small muted">
-          <span title="Hours done of hours planned"><b class="num">{hoursLabel(week.ofPlanMinutes)}</b> of {hoursLabel(week.plannedMinutes)}</span>
-          <span title={`Done, of planned. ${fullNameTip('load')}`}><b class="num">{week.ofPlanTss}</b> of {week.plannedTss} {midSentence(metricNames().load)}{notPlanned(week)}</span>
+          {week.plannedMinutes > 0 ? <span title="Hours done of hours planned"><b class="num">{hoursLabel(week.ofPlanMinutes)}</b> of {hoursLabel(week.plannedMinutes)}</span> : <span title="Hours done"><b class="num">{hoursLabel(week.doneMinutes)}</b></span>}
+          {week.plannedTss > 0 ? <span title={`Done, of planned. ${fullNameTip('load')}`}><b class="num">{week.ofPlanTss}</b> of {week.plannedTss} {midSentence(metricNames().load)}{notPlanned(week)}</span> : <span title={fullNameTip('load')}><b class="num">{week.doneTss}</b> {midSentence(metricNames().load)}</span>}
           <KindStack week={week} width={120} />
         </div>
       </div>

@@ -3,6 +3,8 @@ import { useState } from 'preact/hooks';
 import { addDays, today } from '../engine/load';
 import { mayOf, type Availability, type AwayRange, type MaySchedule } from '../engine/planner';
 import { DEFAULT_PREFS } from '../engine/shop';
+import { PRIORITIES } from '../engine/eventPriority';
+import { PRIORITY_MEANS } from '../engine/priorityWords';
 import { eventDateProblem, usualKm, type EventType, type Goal } from '../engine/goals';
 import type { Equipment, Profile, SessionKind } from '../engine/types';
 import { toast } from './Toast';
@@ -94,7 +96,7 @@ export function GoalFields({ goal, setGoal, profile, equipment, fixedKind = fals
           <GoalBox label="Kind of event"><select value={goal.eventType} onChange={(e) => setGoal(withType(goal, (e.target as HTMLSelectElement).value as EventType))}>{EVENT_TYPES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></GoalBox>
           <GoalBox label="Distance" unit={imperial ? 'miles' : 'km'} hint={goal.distanceKm == null ? `With no distance here, the plan uses ${Math.round(imperial ? usualKm(goal.eventType) / 1.609 : usualKm(goal.eventType))}.` : undefined}><input type="number" value={goal.distanceKm != null ? Math.round(imperial ? goal.distanceKm / 1.609 : goal.distanceKm) : ''} onInput={(e) => { const v = Number((e.target as HTMLInputElement).value); setGoal({ ...goal, distanceKm: v > 0 ? (imperial ? v * 1.609 : v) : undefined }); }} /></GoalBox>
           <GoalBox label="Climbing" unit={imperial ? 'feet' : 'meters'} hint="Optional."><input type="number" value={goal.climbingM != null ? Math.round(imperial ? goal.climbingM * 3.281 : goal.climbingM) : ''} onInput={(e) => { const v = Number((e.target as HTMLInputElement).value); setGoal({ ...goal, climbingM: v > 0 ? (imperial ? v / 3.281 : v) : undefined }); }} /></GoalBox>
-          <GoalBox label="Priority" hint="Your own note of how much the event matters to you, A the most and C the least. The plan is built the same way for all three."><div class="seg">{(['A', 'B', 'C'] as const).map((p) => <button key={p} type="button" class={goal.priority === p ? 'on' : ''} onClick={() => setGoal({ ...goal, priority: p })}>{p}</button>)}</div></GoalBox>
+          <GoalBox label="Priority" hint={PRIORITIES.map((p) => <span key={p} style="display:block">{PRIORITY_MEANS[p]}</span>)}><div class="seg">{(['A', 'B', 'C'] as const).map((p) => <button key={p} type="button" class={goal.priority === p ? 'on' : ''} onClick={() => setGoal({ ...goal, priority: p })}>{p}</button>)}</div></GoalBox>
         </>}
         {goal.kind !== 'event' && setEndDate && <GoalBox label="Ends on"><input type="date" min={addDays(today(), 7)} value={endDate} onInput={(e) => setEndDate((e.target as HTMLInputElement).value || endDate!)} /></GoalBox>}
         {goal.kind !== 'event' && !setEndDate && <GoalBox label="Length" unit="weeks" hint="From 4 to 24."><input type="number" min="4" max="24" value={goal.weeks} onInput={(e) => setGoal({ ...goal, weeks: Number((e.target as HTMLInputElement).value) || 8 })} /></GoalBox>}
@@ -107,6 +109,16 @@ export function GoalFields({ goal, setGoal, profile, equipment, fixedKind = fals
   );
 }
 
+/** What a rider lifts with. "Bodyweight only" is true only while none of these is chosen (25 Dec 2026). */
+const WEIGHTS: Equipment[] = ['dumbbells', 'kettlebell', 'bench', 'band', 'barbell', 'pullup-bar', 'dip-bars'];
+/** Whether a piece of equipment shows as chosen. Sessions without equipment suit everyone, so bodyweight stays in the rider's list; it is "only" that when nothing else is. */
+export const chosen = (have: Equipment[], q: Equipment): boolean => (q === 'bodyweight' ? !have.some((e) => WEIGHTS.includes(e)) : have.includes(q));
+/** The list after a press: "Bodyweight only" clears what the rider lifts with. */
+export const toggled = (have: Equipment[], q: Equipment): Equipment[] => {
+  const next = q === 'bodyweight' ? have.filter((e) => !WEIGHTS.includes(e)) : have.includes(q) ? have.filter((e) => e !== q) : [...have, q];
+  return next.includes('bodyweight') ? next : ['bodyweight', ...next];
+};
+
 const PREF_LABEL = { prefer: 'Prefer', fine: 'Fine', needed: 'Only if needed' } as const;
 const NEVER_LABEL = { ride: 'Ride', strength: 'Strength', walk: 'Walk', run: 'Run', mobility: 'Mobility' } as const;
 
@@ -114,7 +126,7 @@ const NEVER_LABEL = { ride: 'Ride', strength: 'Strength', walk: 'Walk', run: 'Ru
 export function WeekFields({ av, setAv, masters, setMasters, profile }: { av: Availability; setAv: (a: Availability) => void; masters: boolean; setMasters: (m: boolean) => void; profile: Profile }) {
   // A day holds from 0 to 12 hours of training, as its box says.
   const setHours = (i: number, v: number) => setAv({ ...av, hours: av.hours.map((h, k) => (k === i ? Math.min(12, Math.max(0, v)) : h)) });
-  const toggleEquipment = (q: Equipment) => setAv(q === 'trainer' ? withTrainer(av, !av.equipment.includes('trainer')) : { ...av, equipment: av.equipment.includes(q) ? av.equipment.filter((e) => e !== q) : [...av.equipment, q] });
+  const toggleEquipment = (q: Equipment) => setAv(q === 'trainer' ? withTrainer(av, !av.equipment.includes('trainer')) : { ...av, equipment: toggled(av.equipment, q) });
   // A day's "Always" and "Never" for the same kind cannot both stand: choosing one clears the other.
   const setPin = (dow: number, kind: SessionKind | 'rest' | '') => setAv({ ...av, pins: [...(av.pins ?? []).filter((p) => p.dow !== dow), ...(kind ? [{ dow, kind }] : [])], never: (av.never ?? []).filter((x) => !(x.dow === dow && x.kind === kind)) });
   const may = mayOf(av);
@@ -181,7 +193,7 @@ export function WeekFields({ av, setAv, masters, setMasters, profile }: { av: Av
         <div class="field" style="margin-top:14px"><label>What you have</label>
           <div class="chips">
             {([['dumbbells', 'Dumbbells'], ['kettlebell', 'Kettlebell'], ['bench', 'Bench'], ['band', 'Bands'], ['barbell', 'Barbell'], ['pullup-bar', 'Pull-up bar'], ['dip-bars', 'Dip bars'], ['bodyweight', 'Bodyweight only'], ['trainer', 'Indoor trainer'], ['treadmill', 'Treadmill'], ['outdoor-walk', 'Somewhere to walk']] as Array<[Equipment, string]>).map(([q, l]) => (
-              <button key={q} class={`chip${av.equipment.includes(q) ? ' on' : ''}`} aria-pressed={av.equipment.includes(q)} onClick={() => toggleEquipment(q)}>{l}</button>
+              <button key={q} class={`chip${chosen(av.equipment, q) ? ' on' : ''}`} aria-pressed={chosen(av.equipment, q)} onClick={() => toggleEquipment(q)}>{l}</button>
             ))}
           </div>
           <span class="faint small">{indoorDays(av).length ? `Rides on ${dayOrder().filter((d) => indoorDays(av).includes(d)).map((d) => DAYS[d]).join(', ')} are planned for the indoor trainer, and the others for outdoors.` : 'Every ride is planned for outdoors.'}</span>

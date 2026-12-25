@@ -15,6 +15,12 @@ import { createPortal } from 'preact/compat';
 /** One evenly spaced sample of the recording, so every chart and the map share an index. */
 export interface Sample { t: number; d: number; watts?: number; hr?: number; cad?: number; speed?: number; alt?: number; temp?: number; lat?: number; lng?: number; ve?: number; br?: number; tv?: number }
 
+/** Whether a recording has anything these charts draw for its kind: the same measures as the panels below. */
+export function anyChart(samples: Sample[], kind: SessionKind): boolean {
+  const ride = kind === 'ride', foot = kind === 'walk' || kind === 'run' || kind === 'other';
+  return samples.some((s) => s.hr != null || s.temp != null || (ride && (s.watts != null || s.ve != null || s.cad != null)) || ((ride || foot) && (s.speed != null || s.alt != null)));
+}
+
 export function resample(s: StreamSet, points = 600): Sample[] {
   const n = s.time.length;
   if (n < 2) return [];
@@ -249,7 +255,7 @@ function Panel({ samples, panel, xOf, xMax, fmtX, hover, onHover, analysis, padR
         {d2 && [lo2, (lo2 + hi2) / 2, hi2].map((t, i) => <text key={`r${i}`} x={W - 2} y={Math.min(H - padB, Math.max(padT + 8, y2(t) + 3))} fill="var(--ink-3)" font-size="10" text-anchor="end">{Math.round(t)}</text>)}
         <path d={d} fill="none" stroke={panel.color} stroke-width="1.4" stroke-linejoin="round" />
         {/* Where the ride leaves a clear place; with none, on the side of its line that the ride's last part leaves free, so that the ride does not strike the words through (24 Dec 2026). */}
-        {panel.refs?.map((r, i) => <text key={r.label} x={spots[i]?.x ?? W - padR - 2} y={spots[i]?.y ?? y(r.v) + (endsAbove(present, r.v) ? 10 : -2)} fill="var(--ink-3)" font-size="10" text-anchor="end">{r.label}</text>)}
+        {panel.refs?.map((r, i) => <text key={r.label} x={spots[i]?.x ?? W - padR - 2} y={spots[i]?.y ?? y(r.v) + (endsAbove(present, r.v) ? 10 : -2)} fill="var(--ink-2)" font-size="10" text-anchor="end">{r.label}</text>)}
         {hover != null && <line x1={x(xOf(samples[hover]))} x2={x(xOf(samples[hover]))} y1={padT} y2={H - padB} stroke="var(--accent)" />}
         {hover != null && hv != null && <circle cx={x(xOf(samples[hover]))} cy={y(hv)} r="3" fill="var(--accent)" />}
       </svg>

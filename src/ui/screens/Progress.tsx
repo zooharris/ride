@@ -1,3 +1,4 @@
+import { hoursFull, hoursSpaced } from '../../engine/sixty';
 import { shownLoad } from '../../player/shown';
 import { lthrFromStreams } from '../../player/lthrTest';
 import { practiceTest } from '../../engine/practice';
@@ -37,7 +38,7 @@ import { lastPlannedDate, projectFitness, weekSummary } from '../week';
 import { aerobicPoints, bestCurve, CURVE_LABELS, dailyLoad, ftpByDay, monthlyTotals, rollingDays, rollingMean, weekStarts, weekStreak, weeklyLoad, weeklyZones, wellnessDays } from '../../engine/progress';
 import {
   BODY_GROUPS, BODY_GROUP_LABEL, BALANCE_MIN_SESSIONS, DURABILITY_MIN_RIDES, durability, enduranceBreathRate, fitnessOnDay, ftpGoal, helpful, lateKj, planDone, ramp,
-  records, sampleDays, sessionsPerWeek, sevenDayLoad, strengthBalance, valueOn, weekMean, zoneMix, type Durability,
+  records, sampleDays, sessionsPerWeek, sevenDayLoad, strengthBalance, valueOn, weekMean, zoneMix, zoneRides, type Durability,
 } from '../../engine/progressMore';
 import { breathHistory } from '../../engine/breathHistory';
 import { buildPowerCurves, curveContext } from '../powerCurves';
@@ -58,6 +59,7 @@ import { LargeView, URL_KEYS, type LargeRange, type LargeTarget } from '../Large
 import { miles, pounds } from '../../engine/units';
 import { best20MinHr, hasPowerHistory, hrRecords, type HrRecordRow } from '../../engine/hrRecords';
 import { knownFtp } from '../../engine/known';
+import { useDialog } from '../useDialog';
 
 const KINDS: Array<{ k: SessionKind; name: string; color: string }> = [
   { k: 'ride', name: 'Rides', color: 'var(--ride)' },
@@ -71,7 +73,7 @@ const KIND_NAME: Record<string, string> = { strength: 'Strength', mobility: 'Mob
 const short = (d: string) => new Date(d + 'T00:00:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
 /** A signed number with a real minus sign; ±0 for none. */
 const sg = (v: number, digits = 0) => { const r = Math.round(v * 10 ** digits) / 10 ** digits; return r > 0 ? `+${r.toFixed(digits)}` : r < 0 ? `−${Math.abs(r).toFixed(digits)}` : '±0'; };
-const hm = (h: number) => `${Math.floor(h)} h ${String(Math.round((h % 1) * 60)).padStart(2, '0')}`;
+const hm = hoursSpaced;
 const PATTERN_OF = new Map(EXERCISES.map((e) => [e.name, e.pattern as string]));
 
 /**
@@ -158,7 +160,7 @@ export function Progress({ data, params, embed }: { data: AppData; params?: URLS
     isEndurance: (r) => { const p = data.planned.find((x) => x.activityId === r.id); const w = p ? findWorkout(data.mine, p.workoutId) : undefined; return w ? (w.family === 'endurance' || w.family === 'recovery') : undefined; },
     hrZones: hrNumbers(profile).ladders?.hr,
     weightUnit: pounds(profile) ? 'lb' : 'kg', distUnit: miles(profile) ? 'mi' : 'km',
-    readiness: () => new Map(readinessSeries(data.wellness, series, loadsOf(data.rides), data.wellness.reduce((m, w) => (!m || w.date < m ? w.date : m), t), t).map((x) => [x.date, x.score])),
+    readiness: () => new Map(readinessSeries(data.wellness, series, loadsOf(data.rides), data.wellness.reduce((m, w) => (!m || w.date < m ? w.date : m), series[0]?.date ?? t), t).map((x) => [x.date, x.score])),
   });
   const measures = useMemo(() => measuresOf(data, series, curvesState.curves), [data.rides, data.wellness, series, profile, t, curvesState.curves.length, data.planned, data.mine]);
   // What the coach is told of a chart opened large is worked out from what it may have.
@@ -412,15 +414,11 @@ const CARD_TITLES: Record<string, string> = { power: 'Power curve', records: 'Re
 
 /** A card that opens larger but has nothing to lay over it (power curve, Records, Durability): the card itself, in a wide panel. */
 function BigCard({ title, onClose, children }: { title: string; onClose: () => void; children: preact.ComponentChildren }) {
-  const box = useRef<HTMLDivElement>(null);
+  const box = useDialog(onClose);
   useEffect(() => {
-    const opener = document.activeElement as HTMLElement | null;
     box.current?.querySelector<HTMLElement>('.lv-close')?.focus();
-    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.preventDefault(); onClose(); } };
-    document.addEventListener('keydown', key);
     document.body.classList.add('lv-open');
-    return () => { document.removeEventListener('keydown', key); document.body.classList.remove('lv-open'); opener?.focus?.(); };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    return () => document.body.classList.remove('lv-open');
   }, []);
   return (
     <div class="lv-bg" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
@@ -582,13 +580,13 @@ export function pageFacts({ data, from, to, range, series, curves, tests, plan, 
   const big = weeks.reduce((m, w) => (w.total > (m?.total ?? -1) ? w : m), weeks[0]);
   readouts.load = [
     `this week ${week.plannedTss > 0 ? week.ofPlanTss : week.doneTss}${week.plannedTss > 0 ? ` of ${week.plannedTss} planned` : ''}`,
-    pd.share != null ? `done vs planned ${pd.share}%` : '',
+    pd.share != null ? `${pd.share}% of the load planned in this period done` : '',
     rp != null ? `ramp ${sg(rp)} a week over the last six weeks` : '',
     big ? `biggest week ${Math.round(big.total)} (week of ${short(big.start)})` : '',
   ].filter(Boolean).join(' · ');
 
   // zones
-  const mix = zoneMix(weeklyZones(data.rides, from, to, (d) => weekStart(d)));
+  const mix = zoneMix(weeklyZones(data.rides, from, to, (d) => weekStart(d)), zoneRides(data.rides, from, to));
   readouts.zones = mix ? `zones 1–2 ${mix.easy}% · zone 3 ${mix.mid}% · zone 4 and up ${mix.hard}% · ${mix.hoursPerWeek} h riding a week${mix.polarized ? ' · polarized' : ''}` : 'no ride time in this range';
 
   // power and records
@@ -894,17 +892,22 @@ function ZonesCard({ rides, from, to, readout, coach }: { rides: Ride[]; from: s
 }
 
 /** Every ride's power curve, read once and kept: shared by the power curve, Records, Durability and Breathing. */
+const CURVES_EVERY_MS = 4000;
 export interface CurvesState { curves: PowerCurve[]; building: boolean; prog: { done: number; total: number; error?: string } | null }
 export function useCurves(data: AppData): CurvesState {
   const [curves, setCurves] = useState<PowerCurve[]>([]);
   const [prog, setProg] = useState<{ done: number; total: number; error?: string } | null>(null);
+  // What the records are worked out with: when a ride's FTP or the zones change, those it touches are read again (24 Dec 2026).
+  const madeWith = useMemo(() => `${data.rides.reduce((n, r, i) => (n * 31 + (r.ftpAtRide ?? 0) + i) % 1e9, 7)}|${data.rides.length}|${data.profile ? JSON.stringify(ridePowerZones(data.profile).map((z) => z.high)) : ''}`, [data.rides, data.profile]);
   useEffect(() => {
-    let alive = true;
-    const load = () => db.powerCurves.toArray().then((c) => alive && setCurves(c));
+    let alive = true, last = 0;
+    const load = () => { last = Date.now(); void db.powerCurves.toArray().then((c) => alive && setCurves(c)); };
     load();
-    const stop = buildPowerCurves(data.rides, (p) => { if (!alive) return; setProg(p); if (p.done % 5 === 0 || p.done === p.total) load(); }, curveContext(data.profile, data.planned, (id) => findWorkout(data.mine, id)));
+    // Every page built on these works its figures out again each time they are read, so that is every few seconds and at the
+    // end, not every few rides: with years of rides the page did little else until the last one was in.
+    const stop = buildPowerCurves(data.rides, (p) => { if (!alive) return; setProg(p); if (p.done === p.total || Date.now() - last > CURVES_EVERY_MS) load(); }, curveContext(data.profile, data.planned, (id) => findWorkout(data.mine, id)));
     return () => { alive = false; stop(); };
-  }, [data.rides.length]);
+  }, [madeWith]);
   const building = !!prog && prog.total > 0 && prog.done < prog.total && !prog.error;
   return { curves, building, prog };
 }
@@ -991,9 +994,9 @@ function DurabilityCard({ curves, from, to, range, ftp, building, coach }: { cur
   return (
     <PCard id="durability" title="Durability" coach={coach} big={shown.length ? 'card:durability' : undefined}
       readout={d.enough ? <>after <b>{kj} kJ</b> · best {eff} before <b>{d.before} W</b>, after <b>{d.after} W</b> · fade <b class={d.fadeBefore != null && d.fade! < d.fadeBefore ? 'good-t' : ''}>{d.fade}%</b>{d.fadeBefore != null ? ` (was ${d.fadeBefore}%)` : ''}</> : undefined}
-      explain={`How well your power holds late in a ride. Late begins once a ride has done the work of one hour at your FTP: for you that is ${kj} kJ. The card compares your best ${eff} power before that point with your best after it, across the range; the fade is the drop as a share of the first. The chart shows the last eight rides that went past the point with the effort to spare on both sides: the dashed outline before, the bar after. This compares the efforts you actually rode: if you never push late in a ride, the fade looks larger than it is. Tap a ride to open it.`}
+      explain={`How well your power holds late in a ride. Late begins once a ride has done the work of one hour at your FTP: for you that is ${kj} kJ. The card compares your best ${eff} power before that point with your best after it, across the range; the fade is the drop as a share of the first. The chart shows the last eight rides that went past the point with a hard effort of that length on both sides, so easy rides are left out: the dashed outline before, the bar after. This compares the efforts you actually rode: if you never push late in a ride, the fade looks larger than it is. Tap a ride to open it.`}
       aside={<div class="seg range sm"><button class={effort === 300 ? 'on' : ''} onClick={() => setEffort(300)}>5 min</button><button class={effort === 1200 ? 'on' : ''} onClick={() => setEffort(1200)}>20 min</button></div>}>
-      {!d.enough && <p class="small muted" style="margin:0 0 8px">{building ? 'Reading your rides for late efforts… ' : ''}{d.rides.length} ride{d.rides.length === 1 ? '' : 's'} in this range went past {kj} kJ with a {eff} effort to spare on both sides. {DURABILITY_MIN_RIDES} are needed for the comparison: a long ride with a hard {effort === 300 ? 'five' : 'twenty'} minutes in its first hour and again near its end counts.</p>}
+      {!d.enough && <p class="small muted" style="margin:0 0 8px">{building ? 'Reading your rides for late efforts… ' : ''}{d.rides.length} ride{d.rides.length === 1 ? '' : 's'} in this range went past {kj} kJ with a hard {eff} effort on both sides. {DURABILITY_MIN_RIDES} are needed for the comparison: a long ride with a hard {effort === 300 ? 'five' : 'twenty'} minutes in its first hour and again near its end counts.</p>}
       {shown.length > 0 && <Fill initial={170}>{(h) => <BarChart
         categories={shown.map((r) => r.date)}
         series={[{ name: 'after', color: 'var(--info)', values: shown.map((r) => r.after) }]}
@@ -1064,7 +1067,7 @@ function WellnessCard({ data, from, to, readout, coach, wide }: { data: AppData;
         return (<div class={wide ? 'pmulti three' : undefined}>
           {panel('Heart-rate variability', 'ms', 'var(--aqua)', days.map((d) => d.w?.hrv ?? null), (v) => `${Math.round(v)} ms`, each, 'hrv')}
           {panel('Resting heart rate', 'bpm', 'var(--z5)', days.map((d) => d.w?.restingHr ?? null), (v) => `${Math.round(v)} bpm`, each, 'restingHr')}
-          {panel('Sleep', 'hours', 'var(--info)', days.map((d) => (d.w?.sleepSeconds ? Math.round((d.w.sleepSeconds / 3600) * 10) / 10 : null)), (v) => `${Math.floor(v)}h${String(Math.round((v % 1) * 60)).padStart(2, '0')}`, each, 'sleep')}
+          {panel('Sleep', 'hours', 'var(--info)', days.map((d) => (d.w?.sleepSeconds ? Math.round((d.w.sleepSeconds / 3600) * 10) / 10 : null)), hoursFull, each, 'sleep')}
         </div>);
       }}</Fill>
     </PCard>

@@ -13,7 +13,7 @@ import { libraryRides, measuredStc, oneLine, putRows, settled, startAgain, table
  * The plan starts on a Monday, whatever day the journey runs: a plan depends on the day of the week it starts.
  */
 const RIDER: Answers = { power: true, hr: true, ftp: 200, lthr: 162, maxHr: 184, weightLb: 160, hours: 8 };
-const MOST = 75;
+const MOST = 75, SEVEN_WEEKS = 49;
 const monday = (() => { const d = new Date(); d.setHours(12, 0, 0, 0); while (d.getDay() !== 1) d.setDate(d.getDate() + 1); return d; })();
 /** Midday, `n` days after the plan's Monday. */
 const at = (n: number): Date => { const d = new Date(monday); d.setDate(d.getDate() + n); return d; };
@@ -35,7 +35,7 @@ async function later(page: Page, days: number): Promise<void> {
   await startAgain(page);
 }
 /** Builds a plan, and reads every ride of every week from it, as the page lists them. */
-async function build(page: Page, goal: RegExp, event?: { kind: string; miles: number }): Promise<string[]> {
+async function build(page: Page, goal: RegExp, event?: { kind: string; miles: number }, least = 20): Promise<string[]> {
   await go(page, '#/plan');
   const last = page.getByRole('button', { name: 'Discard', exact: true });
   if (await last.count()) { await last.click(); await expect(last).toHaveCount(0); }
@@ -54,10 +54,10 @@ async function build(page: Page, goal: RegExp, event?: { kind: string; miles: nu
     const all = inside.locator('.cal-item .t > b');            // none in the event's own week, when that is its first day
     out.push(...(await all.allInnerTexts()).map((t) => oneLine(t).replace(/ · [^·]*$/, '')).filter((t) => named.has(t)));
   }
-  expect(out.length, 'the rides of the plan').toBeGreaterThan(20);
+  expect(out.length, 'the rides of the plan').toBeGreaterThan(least);
   return out;
 }
-const groupRide = (page: Page) => build(page, /^An event on a date/, { kind: 'Fast group ride or race', miles: 50 });
+const groupRide = (page: Page, least?: number) => build(page, /^An event on a date/, { kind: 'Fast group ride or race', miles: 50 }, least);
 async function place(page: Page): Promise<void> {
   await page.getByRole('button', { name: 'Put it on the calendar' }).click();
   await expect(page).toHaveURL(/#\/calendar/, { timeout: 30_000 });
@@ -93,7 +93,7 @@ async function mostOfStc(page: Page, name: string, date?: string): Promise<numbe
   return Math.max(...(said![1] ?? said![2] ?? said![3]).match(/\d+/g)!.map(Number));
 }
 
-test('a rider\'s STC, measured ten days into their plan: until then nothing says STC, and from then on nothing above 75% of it is offered', async ({ page }, info) => {
+test('a rider\'s STC, measured seven weeks into their plan: until then nothing says STC, and from then on nothing above 75% of it is offered', async ({ page }, info) => {
   test.setTimeout(300_000);
   const s = await begin(page);
   const first = await groupRide(page);
@@ -102,8 +102,9 @@ test('a rider\'s STC, measured ten days into their plan: until then nothing says
   await place(page);
   const calendar = await ridesPlaced(page);
 
-  // Ten days later nothing has been ridden, and the check offers other rides for two hard days.
-  await later(page, 10);
+  // Seven weeks later nothing has been ridden, and the check offers other rides, one of them above the limit. (Until the
+  // changes of 25 Dec 2026 it did so after ten days, two of them a pair of rides that only changed places.)
+  await later(page, SEVEN_WEEKS);
   const before = await check(page);
   expect(before.length, 'rides offered with no STC measured').toBeGreaterThan(0);
   expect(await mostOfStc(page, before[0].now), 'a page with no STC measured').toBeUndefined();
@@ -123,7 +124,7 @@ test('a rider\'s STC, measured ten days into their plan: until then nothing says
   await looksRight(s, info, 'A ride above the limit, from the Library');
 
   // The Replace list of a hard day leaves the same rides out.
-  const hard = calendar.find((p) => p.date > iso(at(10)) && /^(vo2max|threshold|anaerobic|sweetspot|tempo)$/.test(rideOf.get(p.workoutId)!.family))!;
+  const hard = calendar.find((p) => p.date > iso(at(SEVEN_WEEKS)) && /^(vo2max|threshold|anaerobic|sweetspot|tempo)$/.test(rideOf.get(p.workoutId)!.family))!;
   await go(page, `#/workout/${hard.workoutId}?from=calendar&date=${hard.date}`);
   await page.getByRole('button', { name: 'Replace', exact: true }).click();
   const list = page.getByRole('dialog', { name: /^Replace / });
@@ -137,11 +138,12 @@ test('a rider\'s STC, measured ten days into their plan: until then nothing says
   await go(page, '#/plan');
   await page.getByRole('button', { name: 'Cancel plan' }).click();
   await expect(page.getByRole('button', { name: 'Cancel plan' })).toHaveCount(0);
-  await groupRide(page);
+  await groupRide(page, 12);   // the event is five weeks away by now, so it has fewer rides
   await place(page);
   const seen = new Set<string>(), above: string[] = [];
   let used = 0;
-  for (const p of await ridesPlaced(page)) {
+  // From today on: the days that the first plan had before it stay on the calendar as they were, unridden.
+  for (const p of (await ridesPlaced(page)).filter((x) => x.date >= iso(at(SEVEN_WEEKS)))) {
     const w = rideOf.get(p.workoutId)!, once = `${w.id} ${new Date(`${p.date}T12:00`).getDay() % 6 === 0}`;
     if (seen.has(once)) continue;
     seen.add(once);
@@ -160,11 +162,12 @@ test('Check the plan leaves a hard ride alone when the best one is hardly better
   const s = await begin(page);
   await groupRide(page);
   await place(page);
-  // The Thursday of the fifth week has a tempo ride, the best of its kind for that day.
-  const THURSDAY = 31, BEST = 'Difficult Run', NEARLY = 'Sperryville', WORSE = 'Cedar Lane';
+  // The Thursday of the fifth week has a threshold ride. OFFERED is the best of its kind for that day once the weeks before
+  // it have passed; NEARLY is within the four points by which a ride on the calendar stays, and WORSE is not.
+  const THURSDAY = 31, GIVEN = 'Broad Run', OFFERED = 'Signal Hill', NEARLY = 'Mill Mountain', WORSE = 'Vesuvius';
   const day = (await ridesPlaced(page)).find((p) => p.date === iso(at(THURSDAY)))!;
-  expect(rideOf.get(day.workoutId)!.name, 'the ride the plan gives that Thursday').toBe(BEST);
-  for (const n of [NEARLY, WORSE]) expect(named.get(n)!.family).toBe(named.get(BEST)!.family);
+  expect(rideOf.get(day.workoutId)!.name, 'the ride the plan gives that Thursday').toBe(GIVEN);
+  for (const n of [OFFERED, NEARLY, WORSE]) expect(named.get(n)!.family).toBe(named.get(GIVEN)!.family);
   /** The same plan, placed with another ride of the kind on that day. */
   const placedWith = async (name: string) => {
     const row = (await table<Record<string, unknown>>(page, 'planned')).find((p) => p.id === day.id)!;
@@ -176,11 +179,11 @@ test('Check the plan leaves a hard ride alone when the best one is hardly better
   expect((await check(page)).filter((o) => o.day === dayWords(THURSDAY)), `${NEARLY} stays`).toEqual([]);
   await looksRight(s, info, 'Check the plan, the ride kept');
   await placedWith(WORSE);
-  expect((await check(page)).filter((o) => o.day === dayWords(THURSDAY)), `another ride in place of ${WORSE}`).toEqual([{ day: dayWords(THURSDAY), was: WORSE, now: BEST }]);
+  expect((await check(page)).filter((o) => o.day === dayWords(THURSDAY)), `another ride in place of ${WORSE}`).toEqual([{ day: dayWords(THURSDAY), was: WORSE, now: OFFERED }]);
   await looksRight(s, info, 'Check the plan, another ride offered');
   // Accepted, it is on the calendar, and the check has nothing more to say about that day.
   await page.locator('.panel.accent .stack > div', { hasText: `${WORSE}` }).last().getByRole('button', { name: 'Accept' }).first().click();
-  await expect.poll(async () => rideOf.get((await ridesPlaced(page)).find((p) => p.date === iso(at(THURSDAY)))!.workoutId)!.name).toBe(BEST);
+  await expect.poll(async () => rideOf.get((await ridesPlaced(page)).find((p) => p.date === iso(at(THURSDAY)))!.workoutId)!.name).toBe(OFFERED);
   expect((await check(page)).filter((o) => o.day === dayWords(THURSDAY))).toEqual([]);
   expect(s.problems).toEqual([]);
 });

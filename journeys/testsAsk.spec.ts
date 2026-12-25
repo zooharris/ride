@@ -85,6 +85,9 @@ async function offeredThenPutBack(s: Session, info: TestInfo, what: 'ftp' | 'lth
   expect(s.problems).toEqual([]);
 }
 
+/** Each of these rides takes the machine about a minute: the two that repeat most of another are ridden at two sizes. */
+const TWO_SIZES = ['phone-night', 'laptop-day'];
+
 test('the ramp test: its FTP is offered, taken, and put back when the ride is discarded', async ({ page }, info) => {
   test.setTimeout(240_000);
   const s = await start(page, 'lib-ramp');
@@ -96,11 +99,14 @@ test('the ramp test: its FTP is offered, taken, and put back when the ride is di
 
 for (const [id, name] of [['lib-20min', 'the 20-minute test'], ['trail-20min-test', 'the 20-minute retest']] as const) {
   test(`${name}: the trainer lets go for the effort, and its FTP is offered, taken and put back`, async ({ page }, info) => {
+    test.skip(id === 'trail-20min-test' && !TWO_SIZES.includes(info.project.name), 'the retest is the same player with another warm-up: two sizes are enough');
     test.setTimeout(240_000);
     const s = await start(page, id);
     await toTheEffort(page);
-    await expect(page.locator('.rd-target').first()).toContainText('No target. Ride the highest power you can hold evenly for the whole 20 minutes. The trainer has let go: use your gears.');
-    await expect(page.locator('.rd-target').first()).not.toContainText(/\d+ W|holds/);
+    await expect(page.locator('.rd-target').first()).toHaveText(new RegExp(`^No target\\. Ride the highest power you can hold evenly for the whole 20 minutes\\. If your FTP is right, that is about (\\d+)–(\\d+) W\\. The trainer has let go: use your gears\\.$`));
+    // The one figure beside it is what that effort is about for the FTP in use, 102% to 108% of it (the owner's choice, 25 Dec 2026): no target, and nothing held.
+    const about = (await page.locator('.rd-target').first().innerText()).match(/about (\d+)–(\d+) W/)!.slice(1).map((n) => Number(n) / FTP);
+    expect(about[0]).toBeCloseTo(1.02, 1); expect(about[1]).toBeCloseTo(1.08, 1);
     await looksRight(s, info, 'The effort');
     await page.clock.runFor(20 * 60_000 + 5000);
     // The step after it has a target again.
@@ -126,7 +132,8 @@ test('the threshold heart-rate test: the rider sets the effort, and its heart ra
   await offeredThenPutBack(s, info, 'lthr');
 });
 
-test('a test whose number was not taken: discarding the ride asks nothing about numbers, and leaves them as they are', async ({ page }) => {
+test('a test whose number was not taken: discarding the ride asks nothing about numbers, and leaves them as they are', async ({ page }, info) => {
+  test.skip(!TWO_SIZES.includes(info.project.name), 'two sizes are enough: the question is the same at every size');
   test.setTimeout(240_000);
   const s = await start(page, 'lib-20min');
   await toTheEffort(page);

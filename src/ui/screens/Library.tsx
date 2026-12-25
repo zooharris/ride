@@ -30,6 +30,7 @@ import { oneLoadName } from '../activityNumbers';
 import { metricNames, midSentence } from '../../engine/metrics';
 import { readQuery, useUrlSync } from '../router';
 import { useDialog } from '../useDialog';
+import { onWash } from '../textColor';
 
 type Tab = 'ride' | 'strength' | 'mobility' | 'walk' | 'run';
 const TABS: Array<[Tab, string]> = [['ride', 'Rides'], ['strength', 'Strength'], ['mobility', 'Mobility'], ['walk', 'Walks'], ['run', 'Runs']];
@@ -108,7 +109,7 @@ function Card({ w, basis, profile, onPick, f, have }: { w: Workout; basis: 'powe
     <div class="wcard ride">
       <a class="wcard-main" href={`#/workout/${w.id}?from=library`}>
         <div class="row between">
-          <span class="row" style="gap:6px"><span class="tag" style={`--c:${purposeColor(t.purpose)}`}>{PURPOSE_LABEL[t.purpose]}</span>{w.trainerOnly && <TrainerOnlyTag />}{w.source === 'mine' && <YoursTag />}</span>
+          <span class="row" style="gap:6px"><span class="tag" style={`--c:${purposeColor(t.purpose)};--w:${onWash(purposeColor(t.purpose))}`}>{PURPOSE_LABEL[t.purpose]}</span>{w.trainerOnly && <TrainerOnlyTag />}{w.source === 'mine' && <YoursTag />}</span>
           <span class="row" style="gap:8px">{!w.trainerOnly && <span class="faint small" style="white-space:nowrap">{w.bases.includes('hr') ? 'power or HR' : 'power only'}</span>}<Star w={w} /></span>
         </div>
         <div class="profile"><WorkoutProfile blocks={s.w.blocks} height={56} targets={profile ? { profile, basis } : undefined} /></div>

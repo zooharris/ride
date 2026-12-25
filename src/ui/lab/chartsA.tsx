@@ -29,6 +29,7 @@ import { C, FORM_C } from './look';
 import type { LabChart } from './types';
 import type { LabData } from './useLab';
 import { Mini, dayN, dayTicks, longDay, plural, sample, sg, short } from './util';
+import { asText } from '../textColor';
 
 const periodWords = (L: LabData) => (L.period === 'custom' ? 'these dates' : L.period === 'plan' ? 'this plan' : L.period === 'all' ? 'all your history' : `these ${PERIOD_LABEL[L.period]}`);
 const formColor = (tsb: number) => FORM_C[FORM_ZONES.indexOf(formZone(tsb))];
@@ -229,7 +230,7 @@ function PowerPage({ L }: { L: LabData }) {
           { name: 'Set on', value: c.when[k] ? short(c.when[k]) : '–' },
           ...(ftp && c.now[k] ? [{ name: 'Against your FTP', value: `×${(c.now[k] / ftp).toFixed(2)}` }] : []),
         ]} />
-        {offAt != null && offAt <= -0.03 && <p><b style={`color:${C.watch}`}>Worth testing.</b> This length sits below the line your other efforts fit, which usually means you have not gone all-out at it lately.</p>}
+        {offAt != null && offAt <= -0.03 && <p><b style={`color:${asText(C.watch)}`}>Worth testing.</b> This length sits below the line your other efforts fit, which usually means you have not gone all-out at it lately.</p>}
         {!fit?.ok && c.now.length > 0 && <p>No prediction line is drawn: this period’s best 2- to 30-minute efforts do not fit one, which usually means they were not all-out.</p>}
       </>}
       legend={<>

@@ -13,6 +13,7 @@ import { ZC } from './look';
 import type { LabData } from './useLab';
 import { BAND_BAR, BandUp } from './ZoneBands';
 import { plural } from './util';
+import { asText } from '../textColor';
 
 const ZONE_NAMES = ['Recovery', 'Endurance', 'Tempo', 'Threshold', 'VO2max', 'Anaerobic', 'Sprint'];
 const HEART = 'var(--lc-hrline)', AIR = 'var(--lc-air)';
@@ -63,7 +64,7 @@ export function BreathAcrossChart({ L }: { L: LabData }) {
   const path = (pts: Array<[number, number]>) => pts.map(([x, y], i) => `${i ? 'L' : 'M'}${x.toFixed(1)},${y.toFixed(1)}`).join(' ');
   const hrPts = A.points.filter((p) => p.hr != null).map((p) => [X(p.watts), Yh(p.hr!)] as [number, number]), vePts = A.points.map((p) => [X(p.watts), Yv(p.ve)] as [number, number]);
   const p = sel != null ? A.points[sel] : undefined;
-  const say = (m: (typeof placed)[number]) => { const z = zoneOf(m.watts!, topsW, ftp); return { z, words: z.where === 'top' ? <>sits at the top of <b style={`color:${ZC[z.zone - 1]}`}>zone {z.zone}</b></> : <>falls in <b style={`color:${ZC[z.zone - 1]}`}>zone {z.zone}</b></> }; };
+  const say = (m: (typeof placed)[number]) => { const z = zoneOf(m.watts!, topsW, ftp); return { z, words: z.where === 'top' ? <>sits at the top of <b style={`color:${asText(ZC[z.zone - 1])}`}>zone {z.zone}</b></> : <>falls in <b style={`color:${asText(ZC[z.zone - 1])}`}>zone {z.zone}</b></> }; };
   const nameOf = (m: { which: 'vt1' | 'vt2' }) => (m.which === 'vt1' ? 'first' : 'second');
   const expect = placed.map((m) => { const k = m.which === 'vt1' ? 1 : 3, top = topsW[k]; if (!(top > 0)) return null; const d = Math.round(m.watts! - top); return `your ${nameOf(m)} is ${d === 0 ? 'at' : `${Math.abs(d)} W ${d > 0 ? 'above' : 'below'}`} the top of zone ${k + 1} (${Math.round(top)} W)`; }).filter(Boolean) as string[];
   const unplaced = A.marks.filter((m) => m.watts == null);
@@ -99,7 +100,7 @@ export function BreathAcrossChart({ L }: { L: LabData }) {
           </g>)}
         </svg>
       </div>
-      <p class="ba-read" aria-live="polite">{p ? <><b>At {p.watts} W:</b> {p.hr != null ? <><span style={`color:${HEART}`}>{p.hr} bpm</span>, </> : null}<span style={`color:${AIR}`}>{p.ve.toFixed(1)} L/min</span> · {plural(Math.round(p.seconds / 60), 'minute')} of steady riding in {plural(p.rides, 'ride')}</> : 'Point at a dot, or press one, to read it.'}</p>
+      <p class="ba-read" aria-live="polite">{p ? <><b>At {p.watts} W:</b> {p.hr != null ? <><span style={`color:${asText(HEART)}`}>{p.hr} bpm</span>, </> : null}<span style={`color:${asText(AIR)}`}>{p.ve.toFixed(1)} L/min</span> · {plural(Math.round(p.seconds / 60), 'minute')} of steady riding in {plural(p.rides, 'ride')}</> : 'Point at a dot, or press one, to read it.'}</p>
       {expect.length > 0 && <p class="lb-note" style="margin:0">In general the first threshold sits near the top of zone 2 and the second near the top of zone 4. Here {expect.join(', and ')}.</p>}
       {unplaced.map((m) => <p key={m.which} class="lb-note" style="margin:0">Your {nameOf(m)} threshold is set at {m.ve.toFixed(1)} L/min. Your steady riding with the breathing sensor in this period does not cross that rate of air, so it has no place on this chart.</p>)}
       {A.marks.length === 0 && <p class="lb-note" style="margin:0">No breathing thresholds are set, so none are drawn. They are set in Settings, under Thresholds and zones.</p>}

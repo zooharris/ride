@@ -19,6 +19,7 @@ import { NumberBox } from '../NumberBox';
 import { knownFtp } from '../../engine/known';
 import { TrainsLine } from '../RideTrains';
 import { ask } from '../ask';
+import { onWash } from '../textColor';
 
 /** A row in the editor: either a single step or a repeated set of steps. */
 interface StepRow { minutes: number; pct: number; pctHigh?: number; label: string; cadence?: number; /** The step's target as it was stored, for a step opened from a saved workout or a Library ride. */ was?: Pick<WorkoutStep, 'intensity' | 'intensityHigh' | 'mid' | 'noFloor' | 'allOut'> }
@@ -140,7 +141,7 @@ export function Builder({ data, id, copyId }: { data: AppData; id?: string; copy
 
       <div class="panel" style="padding:14px 16px 12px">
         <div class="row between" style="margin-bottom:8px">
-          <span class="tag" style={`--c:${familyColor(fam)}`}>{FAMILY_LABEL[fam]}</span>
+          <span class="tag" style={`--c:${familyColor(fam)};--w:${onWash(familyColor(fam))}`}>{FAMILY_LABEL[fam]}</span>
           <span class="faint small">{knownFtp(profile) ? `intensity as % of FTP ${profile.ftp} W` : 'intensity as % of FTP (yours is not known yet)'}</span>
         </div>
         <WorkoutProfile blocks={rideVersion({ ...MINE, blocks }, 'trainer', profile.ftp).blocks} height={88} targets={{ profile, basis: profile.basis, touch: true }} />

@@ -1,0 +1,32 @@
+/*
+ * Room for a finger (25 Dec 2026). Where the pointer is a finger (iPhone, iPad), a control drawn smaller than 44 by 44 answers
+ * to a press anywhere in the 44 by 44 around its middle. Nothing is drawn: the control looks as it did, and the empty space
+ * beside it is what is used. :where() gives these rules no weight of their own, so a control placed by another rule stays
+ * where it was put.
+ */
+@media (pointer: coarse) {
+  :where(.btn, .icon-btn, .chip, .ochip, .ph-back, .star-btn, .lnk, .lb-pin, .pc-big, .pc-i, .pc-ask, .plain-link, .link-btn, .th-go, .pp-link, .cal-add, .sort-link,
+    .fold-head, .lb-jump, .in-see, .in-rel a, .h-crumbs a, .hx-up, .help-link, .hv-mini button, .rd-row, .seg:not(.wrap) > button, .send-item, .goal-kind, .bt-item) { position: relative; }
+  .btn::before, .icon-btn::before, .chip::before, .ochip::before, .ph-back::before, .star-btn::before, .lnk::before, .lb-pin::before, .pc-big::before, .pc-i::before, .pc-ask::before,
+  .plain-link::before, .link-btn::before, .th-go::before, .pp-link::before, .cal-add::before, .sort-link::before, .fold-head::before, .lb-jump::before, .in-see::before, .in-rel a::before,
+  .h-crumbs a::before, .hx-up::before, .seg:not(.wrap) > button::before {
+    content: ''; position: absolute; left: 50%; top: 50%; width: max(100%, 44px); height: max(100%, 44px); transform: translate(-50%, -50%);
+  }
+  /* A row of choices joined together: each keeps its own width, and all reach above and below. The frame no longer cuts them
+     off, so the end ones are rounded to it themselves. */
+  .seg:not(.wrap) { overflow: visible; }
+  .seg:not(.wrap) > button::before { width: 100%; }
+  .seg:not(.wrap) > button:first-child { border-radius: 7px 0 0 7px; }
+  .seg:not(.wrap) > button:last-child { border-radius: 0 7px 7px 0; }
+  .seg:not(.wrap) > button:only-child { border-radius: 7px; }
+  /* Send and its arrow, side by side. */
+  .split > .btn::before { width: 100%; }
+  /* Help and Settings at the top of a phone, 9 points apart: each takes the side that is free, and the edge of the screen. */
+  .topbar .help-link::before { content: ''; position: absolute; top: -12px; bottom: -12px; left: -22px; right: -2px; }
+  .topbar .help-link + .help-link::before { left: -7px; right: -17px; }
+  /* Chips that wrap onto several lines: the lines stand far enough apart for each to have its own 44. */
+  main .chips { row-gap: 13px; }
+  /* A list of links or of parts that open, one under the other: each line is a finger high. */
+  .hx-pages a, .hx-pages .hx-secs a { min-height: 44px; box-sizing: border-box; display: flex; align-items: center; }
+  main input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), main select:not([hidden]), .modal input:not([type="checkbox"]):not([type="radio"]), .modal select:not([hidden]) { min-height: 44px; }
+}

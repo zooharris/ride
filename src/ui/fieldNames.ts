@@ -9,10 +9,10 @@ let n = 0;
 function tie(label: HTMLLabelElement): void {
   if (label.htmlFor || label.dataset.tied || label.querySelector('input, select, textarea')) return;
   const field = label.parentElement!;
-  const box = field.querySelector<HTMLElement>('input:not([type="hidden"]), select, textarea, .seg, .chips, .goal-kinds, .rpe');
+  const box = field.querySelector<HTMLElement>('input:not([type="hidden"]), select, textarea, .seg, .chips, .goal-kinds, .effort-chips');
   if (!box) return;
   label.dataset.tied = '1';
-  if ( box.hasAttribute('aria-label') || box.hasAttribute('aria-labelledby') || (box as HTMLInputElement).labels?.length) return;
+  if (box.hasAttribute('aria-label') || box.hasAttribute('aria-labelledby') || (box as HTMLInputElement).labels?.length) return;
   if (!box.matches('input, select, textarea')) { if (box.hasAttribute('role')) return; box.setAttribute('role', 'group'); }
   label.id ||= `field-name-${++n}`;
   box.setAttribute('aria-labelledby', label.id);

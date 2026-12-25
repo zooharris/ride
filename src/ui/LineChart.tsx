@@ -5,6 +5,7 @@ import { useRef, useState } from 'preact/hooks';
 import { useWidth } from './useWidth';
 import { fitAxisLabels } from './axisLabels';
 import { clearSpot, wordsBox, type Box, type Seg } from './refLabel';
+import { asText } from './textColor';
 
 /**
  * A series; null leaves a gap (a projection that starts where the history ends, say).
@@ -142,7 +143,7 @@ export function LineChart({ series, xLabels, xTick, yTitle, refLines = [], marke
         {ticks.map((t) => <g key={t}><line x1={padL} x2={W - padR} y1={y(t)} y2={y(t)} stroke="var(--grid)" stroke-dasharray="2 4" /><text x={padL - 5} y={y(t) + 3} fill="var(--ink-3)" font-size="10" text-anchor="end">{fmtStep(t, step)}</text></g>)}
         {fitAxisLabels(xTicks.map(([i, t]) => ({ x: x(i), text: String(t), anchor: i === 0 ? 'start' as const : i === n - 1 ? 'end' as const : 'middle' as const })), { min: 0, max: W, charW: 6.2 }).map((l) => <text key={xTicks[l.i][0]} x={l.x} y={H - 6} fill="var(--ink-3)" font-size="10" text-anchor={l.anchor}>{l.text}</text>)}
         <text transform={`translate(9 ${(H - padB) / 2 + padT}) rotate(-90)`} fill="var(--ink-3)" font-size="10" text-anchor="middle">{yTitle}</text>
-        {refs.map(({ r, at }) => <g key={r.label}><line x1={padL} x2={W - padR} y1={y(r.value)} y2={y(r.value)} stroke={r.color ?? 'var(--accent)'} stroke-dasharray="4 4" />{(at || !r.clear) && <text x={at?.x ?? W - padR - 2} y={at?.y ?? (y(r.value) < padT + 12 ? y(r.value) + 11 : y(r.value) - 3)} fill={r.color ?? 'var(--accent)'} font-size="10" text-anchor="end">{r.label}</text>}</g>)}
+        {refs.map(({ r, at }) => <g key={r.label}><line x1={padL} x2={W - padR} y1={y(r.value)} y2={y(r.value)} stroke={r.color ?? 'var(--accent)'} stroke-dasharray="4 4" />{(at || !r.clear) && <text x={at?.x ?? W - padR - 2} y={at?.y ?? (y(r.value) < padT + 12 ? y(r.value) + 11 : y(r.value) - 3)} fill={asText(r.color ?? 'var(--accent)')} font-size="10" text-anchor="end">{r.label}</text>}</g>)}
         {markers.filter((m) => m.quiet).map((m) => <line key={m.label} class="lv-source" x1={x(m.index)} x2={x(m.index)} y1={padT} y2={H - padB} stroke={SOURCE_MARK.stroke} stroke-width={SOURCE_MARK.width} stroke-dasharray={SOURCE_MARK.dash}><title>{m.label}</title></line>)}
         {markers.filter((m) => !m.quiet).map((m) => <g key={m.label}><line x1={x(m.index)} x2={x(m.index)} y1={padT} y2={H - padB} stroke={m.color ?? 'var(--line-2)'} stroke-dasharray="2 3" />{(() => { const w = markerWords(m); return <text x={w.x} y={w.y} text-anchor={w.anchor} fill={m.color ?? 'var(--ink-3)'} font-size="10">{m.label}</text>; })()}</g>)}
         {series.map((s) => { const yy = yOf(s); return s.kind === 'bars'
@@ -152,7 +153,7 @@ export function LineChart({ series, xLabels, xTick, yTitle, refLines = [], marke
           : <path key={s.name} d={path(s.values, yy, s.connectGaps)} fill="none" stroke={s.color} stroke-width={s.width ?? 1.8} stroke-dasharray={s.dash} stroke-opacity={s.opacity} />; })}
         {/* The bands' names, over the lines and not under them (24 Dec 2026: the lines struck "Fresh" and "Building" through). */}
         {[...bands.map((b) => ({ b, top: y(Math.min(hi, b.to)), bot: y(Math.max(lo, b.from)) })), ...series.filter((s) => s.ownBands?.length).slice(0, 1).flatMap((s) => { const yy = yOf(s); return s.ownBands!.map((b) => ({ b, top: yy(b.to), bot: yy(b.from) })); })]
-          .filter(({ top, bot }) => bot - top > 11).map(({ b, bot }) => <text key={`name-${b.label}`} class="band-name" x={W - padR - 3} y={bot - 3} fill={b.color} font-size="10" text-anchor="end" stroke="var(--bg-2)" stroke-width="3" paint-order="stroke" stroke-linejoin="round" style="pointer-events:none">{b.label}</text>)}
+          .filter(({ top, bot }) => bot - top > 11).map(({ b, bot }) => <text key={`name-${b.label}`} class="band-name" x={W - padR - 3} y={bot - 3} fill={asText(b.color)} font-size="10" text-anchor="end" stroke="var(--bg-2)" stroke-width="3" paint-order="stroke" stroke-linejoin="round" style="pointer-events:none">{b.label}</text>)}
         {h != null && <line x1={x(h)} x2={x(h)} y1={padT} y2={H - padB} stroke="var(--accent)" />}
         {h != null && series.map((s) => s.values[h] == null || s.kind === 'bars' ? null : <circle key={s.name} cx={x(h)} cy={yOf(s)(s.values[h] as number)} r="3" fill={s.color} />)}
       </svg>

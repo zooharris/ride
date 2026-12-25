@@ -118,10 +118,14 @@ export function seasonVars(season: Season, mode: Mode): SeasonVars {
   if (contrast(S.inkOnAccent, accent) < 4.5) accent = fit(accent, [S.inkOnAccent], 4.5, day ? 'light' : 'dark');
   const wash = mix(accent, 15, S.panel);
   const selInk = fit(day ? mix(lead, 46, '#000000') : mix(lead, 70, '#FFFFFF'), [wash, S.panel], 4.5, mode);
+  // The accent as words on a wash of itself (a chosen card, a note on the page), where it needs a little more.
+  const accentW = fit(accent, [mix(accent, 12, bg), mix(accent, 15, S.panel)], 4.5, mode);
   // Data colours: lines, bars, dots. 3 to 1 against what they are drawn on.
   const info = fit(day ? mix(lead, 84, '#000000') : lead, surfaces, 3, mode);
   const fat = fit(day ? mix(second, 84, '#000000') : second, surfaces, 3, mode);
   const aqua = fit(day ? mix(third, 80, '#000000') : third, surfaces, 3, mode);
+  // The same three as words, or under white words (ui/textColor.ts).
+  const words = (c: string) => fit(c, [S.panel], 4.5, mode);
   // Today and attention: used as text, so 4.5.
   const today = fit(day ? mix(third, 58, '#000000') : third, surfaces, 4.5, mode);
   // The logo takes the season. The wordmark's own ink is fixed.
@@ -131,11 +135,15 @@ export function seasonVars(season: Season, mode: Mode): SeasonVars {
   return {
     '--bg': bg,
     '--accent': accent,
+    '--accent-w': accentW,
     '--accent-ink': S.inkOnAccent,
     '--sel-ink': selInk,
     '--info': info,
     '--fat': fat,
     '--aqua': aqua,
+    '--info-t': words(info),
+    '--fat-t': words(fat),
+    '--aqua-t': words(aqua),
     '--today': today,
     '--brand-blue': info,
     '--rt-line': info,

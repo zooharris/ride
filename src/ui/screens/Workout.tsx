@@ -55,6 +55,7 @@ import { StcAbout, StcBlocked, StcSteps, UNTIL, useSimulated } from '../StcTest'
 import { proposes, usePracticeSetup, useStcGate } from '../stcService';
 import { StcDemand } from '../StcDemand';
 import { AfterSend, NothingReceives, SEND_LABEL, SendWhereLine, sentWords, useDestinations } from '../Destinations';
+import { onWash } from '../textColor';
 
 export function WorkoutScreen({ data, id, params }: { data: AppData; id: string; params: URLSearchParams }) {
   const profile = data.profile!;
@@ -120,7 +121,7 @@ export function WorkoutScreen({ data, id, params }: { data: AppData; id: string;
     <div>
       <BackLink fallback={backHref} style="margin-left:-10px;margin-bottom:8px" />
       <div class="row between" style="margin-bottom:6px">
-        <span class="row" style="gap:6px"><span class="tag" style={`--c:${purposeColor(tagsOf(w).purpose)}`}>{PURPOSE_LABEL[tagsOf(w).purpose]}</span>{w.trainerOnly && <TrainerOnlyTag />}</span>
+        <span class="row" style="gap:6px"><span class="tag" style={`--c:${purposeColor(tagsOf(w).purpose)};--w:${onWash(purposeColor(tagsOf(w).purpose))}`}>{PURPOSE_LABEL[tagsOf(w).purpose]}</span>{w.trainerOnly && <TrainerOnlyTag />}</span>
         <span class="faint small">{w.bases.length > 1 ? (breathZones(profile) ? 'Works by power, heart rate or breathing' : 'Works by power or by heart rate') : w.bases[0] === 'power' ? 'power only' : 'heart rate only'}</span>
       </div>
       <div class="row" style="gap:8px;align-items:center"><h1>{w.name}</h1><Star w={w} /></div>

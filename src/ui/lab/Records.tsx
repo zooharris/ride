@@ -17,6 +17,7 @@ import { C } from './look';
 import type { LabData } from './useLab';
 import { monthYear } from '../derived';
 import { dayN, plural, short } from './util';
+import { asText } from '../textColor';
 
 const GROUPS: RecordGroup[] = ['power', 'rides', 'weeks', 'heart'];
 const thousands = (n: number) => Math.round(n).toLocaleString('en-US');
@@ -74,7 +75,7 @@ export function RecordsPage({ L }: { L: LabData }) {
             <span class="rk-n">{r.line.label}{r.line.sub && <small>{r.line.sub}</small>}</span>
             <span class="rk-v"><b class="num">{rv}{ru && <em> {ru}</em>}</b><small>{when(r.record.date, L.t)}</small></span>
             <span class="rk-v">{p ? <><b class="num">{p[0]}{p[1] && <em> {p[1]}</em>}</b><small>{when(r.period!.date, L.t)}</small></> : <><b>–</b><small>none</small></>}</span>
-            <span class="rk-gap"><i><u style={`width:${fill}%;background:${set ? C.gold : C.grey}`} /></i><small style={set ? `color:${C.gold};font-weight:650` : ''}>{!r.period ? 'nothing in the period' : set ? 'a record' : top ? 'matches it' : `${Math.max(1, Math.round((1 - r.share!) * 100))}% under`}{!wide && <span aria-hidden="true"> ›</span>}</small></span>
+            <span class="rk-gap"><i><u style={`width:${fill}%;background:${set ? C.gold : C.grey}`} /></i><small style={set ? `color:${asText(C.gold)};font-weight:650` : ''}>{!r.period ? 'nothing in the period' : set ? 'a record' : top ? 'matches it' : `${Math.max(1, Math.round((1 - r.share!) * 100))}% under`}{!wide && <span aria-hidden="true"> ›</span>}</small></span>
           </button>); })}
     </div>
   );
@@ -140,7 +141,7 @@ function History({ L, row }: { L: LabData; row: BoardRow }) {
   const isRec = !!b && (b.record || b.date === row.record.date);
   return (
     <div class="rk-hist">
-      <div class="rk-hh"><b>{title(line)}</b><span>record <b style={`color:${C.gold}`} class="num">{rv}{ru ? ` ${ru}` : ''}</b> · {when(row.record.date, L.t)}</span></div>
+      <div class="rk-hh"><b>{title(line)}</b><span>record <b style={`color:${asText(C.gold)}`} class="num">{rv}{ru ? ` ${ru}` : ''}</b> · {when(row.record.date, L.t)}</span></div>
       {have.length === 0 ? <p class="lb-note" style="margin:0">Nothing for this record in {periodWords(L)}. A longer period at the top shows more.</p> : <>
         <div ref={ref} class="sc">
           <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`${title(line)}: the best of each ${each}`} style="touch-action:pan-y;cursor:pointer"
@@ -157,7 +158,7 @@ function History({ L, row }: { L: LabData; row: BoardRow }) {
           </svg>
         </div>
         <div class="rk-read" aria-live="polite">
-          <div><small>{spanName(sel)}</small><span><b class="num">{b ? words(b.best, line.unit, L.imperial) : '–'}</b>{b ? <em style={isRec ? `color:${C.gold};font-weight:650` : ''}> {isRec ? (b.date === row.record.date ? 'your record' : 'a record then') : b.best >= rec ? 'matches your record' : `${Math.max(1, Math.round((1 - b.best / rec) * 100))}% under your record`}</em> : <em> nothing that {each}</em>}</span></div>
+          <div><small>{spanName(sel)}</small><span><b class="num">{b ? words(b.best, line.unit, L.imperial) : '–'}</b>{b ? <em style={isRec ? `color:${asText(C.gold)};font-weight:650` : ''}> {isRec ? (b.date === row.record.date ? 'your record' : 'a record then') : b.best >= rec ? 'matches your record' : `${Math.max(1, Math.round((1 - b.best / rec) * 100))}% under your record`}</em> : <em> nothing that {each}</em>}</span></div>
           {b?.id && <a class="lnk" href={`#/rides/${b.id}`}>Open the ride ›</a>}
         </div>
         <p class="lb-note rk-rules" style="margin:0">The best of each {each}; gold is a record when it was set. Drag or tap the chart to read a {each}. The period at the top sets how far back it goes.</p>

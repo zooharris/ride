@@ -1,5 +1,6 @@
 import { OVERLAYS, type OverlayKey } from './FitnessChart';
 import { toast } from './Toast';
+import { asText } from './textColor';
 
 export const MAX_OVERLAYS = 6;
 const CORE: OverlayKey[] = ['fitness', 'fatigue', 'form'];
@@ -35,7 +36,7 @@ export function OverlayChips({ on, available, onChange }: { on: OverlayKey[]; av
         const isOn = on.includes(o.key);
         const can = available[o.key];
         return (
-          <button key={o.key} class={`ochip${isOn && can ? ' on' : ''}`} aria-pressed={isOn && can} disabled={!can} onClick={() => toggle(o.key)} style={`--c:${o.color}`}>
+          <button key={o.key} class={`ochip${isOn && can ? ' on' : ''}`} aria-pressed={isOn && can} disabled={!can} onClick={() => toggle(o.key)} style={`--c:${o.color};--c-on:${asText(o.color)}`}>
             <span class={`ochip-sw${o.bars ? ' bars' : o.dotted ? ' dotted' : ''}`} aria-hidden="true" />
             {o.label}{!can && <span class="ochip-none"> · no data in range</span>}
           </button>

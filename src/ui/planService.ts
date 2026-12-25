@@ -7,7 +7,7 @@ import { canSendByBreath, shapedForSend } from '../library/breathSend';
 import { basisFor, defaultWhere, hasTwoVersions, onGarmin, REMEMBERED, remembering, rideOn, sendDefault, setRemembered, type SendChoice } from '../library/sendWhere';
 import { rideLadders } from '../engine/zones';
 import { db, deviceMade, getSetting, setSetting, untracked, riderProfile } from '../data/db';
-import { assess } from '../engine/assessment';
+import { assess, type Limiter } from '../engine/assessment';
 import { bestsForPlan, readBests } from './bests';
 import { findingsAsOf, findingsOf, type PlanFindings } from '../engine/findings';
 import { describeSession, type CoachPlan } from '../coach/claude';
@@ -84,11 +84,12 @@ export interface ActivePlan {
    */
   findings?: PlanFindings;
   /**
-   * Whose record of best efforts `qualityScores` rest on (24 Dec 2026): Antogo's own of every ride. Absent: a plan from
-   * before, scored by what Intervals.icu had sent, or by nothing. Its first re-check takes its scores again from the own
-   * record, so that reading more of the rider's rides is no reason to change a session already placed.
+   * What held the rider back when the plan was built, strongest first (25 Dec 2026). A re-check goes by it and not by what
+   * holds the rider back today, so that reading more of the rider's rides is no reason to change a session already placed;
+   * a new plan, or an edit of this one, goes by today's. Absent: a plan from before, checked again as it always was
+   * (AS_BEFORE).
    */
-  bestsFrom?: 'own';
+  limiters?: Limiter[];
 }
 
 /** `scoring`: how the plan's rides were scored when it was built (Stage 2). Absent: by their steps, as every plan before was; it is checked again that way, so the new scoring moves none of its sessions.
@@ -318,7 +319,12 @@ export function overlapping(plans: ActivePlan[], start: string, end: string, exc
   return plans.find((p) => p.id !== exceptId && p.start <= end && p.goalDate >= start);
 }
 
-export async function buildPlan(data: AppData, goal: Goal, availability: Availability, masters: boolean, startDate?: string, endDate?: string, away?: AwayRange[], layout?: Array<{ start: string; phase: PlanPhase; budget?: number }>, keepQuality?: PlanRequestKeep, keepBudgets = false, scale: PlanScale = scaleNow()): Promise<Plan> {
+/** What holds the rider back as it was worked out before Antogo read the best efforts of every ride itself (25 Dec 2026): from what Intervals.icu sends, if anything. */
+const AS_BEFORE = 'as before';
+/** What a placed plan is checked again against. */
+const heldBackOf = (p: Pick<ActivePlan, 'limiters'>): Limiter[] | typeof AS_BEFORE => p.limiters ?? AS_BEFORE;
+
+export async function buildPlan(data: AppData, goal: Goal, availability: Availability, masters: boolean, startDate?: string, endDate?: string, away?: AwayRange[], layout?: Array<{ start: string; phase: PlanPhase; budget?: number }>, keepQuality?: PlanRequestKeep, keepBudgets = false, scale: PlanScale = scaleNow(), heldBack?: Limiter[] | typeof AS_BEFORE): Promise<Plan> {
   const profile = data.profile as Profile;
   const bests = await bestsForPlan(data);
   // Once the rider's STC is measured, the plan proposes no ride that asks too much of it (engine/stcRule).
@@ -327,7 +333,8 @@ export async function buildPlan(data: AppData, goal: Goal, availability: Availab
   // nothing waits, so nothing else is worked out on it.
   const testMinutes = Math.round(shown(findWorkout([], 'lib-ramp')!, profile).seconds / 60);   // the sentence about it only: the planner's sums are its own
   return onScale(scale, () => {
-    const assessment = assess({ today: today(), profile, rides: data.rides, wellness: data.wellness, planned: data.planned, ...bests });
+    const seen = { today: today(), profile, rides: data.rides, wellness: data.wellness, planned: data.planned }, now = assess({ ...seen, ...bests });
+    const assessment = heldBack ? { ...now, limiters: heldBack === AS_BEFORE ? assess({ ...seen, powerCurve: bests.powerCurve }).limiters : heldBack } : now;
     const longs = data.rides.filter((r) => r.sport === 'ride' && r.seconds >= 7200 && r.averageSpeedMs);
     const longRideKmh = longs.length ? (longs.reduce((s, r) => s + (r.averageSpeedMs ?? 0), 0) / longs.length) * 3.6 : undefined;
     const notBefore = startDate && startDate > today() ? startDate : today();
@@ -497,7 +504,7 @@ export async function applyPlan(data: AppData, plan: Plan, goal: Goal, availabil
   const newWeeks: PlanWeekSummary[] = plan.weeks.map((w) => ({ start: w.start, phase: w.phase, label: w.label, tss: Math.round(w.tss), budget: w.targetTss, ...(w.summary ? { summary: w.summary.replace(/^Week \d+: /, '') } : {}) }));
   const was = existingPlan && planIn(existingPlan, planScaleNow);
   const weeks = [...(was?.weeks ?? []).filter((w) => w.start < (newWeeks[0]?.start ?? '9999')), ...newWeeks];
-  const active: ActivePlan = { id: planId, metrics, ...(plan.priority ? { builtFor: plan.priority, eventMinutes: Math.round(plan.demand.eventHours * 60) } : {}), name, goal, availability, masters, away: opts.away ?? existingPlan?.away, start: existingPlan?.start ?? planStart, goalDate: plan.goalDate, requiredCtl: plan.requiredCtl, projection: mergeProjection(was?.projection, plan.projection), appliedAt: new Date().toISOString(), lastCheck: from, weeks, qualityScores: (opts.saveFindings ? undefined : existingPlan?.qualityScores) ?? plan.qualityScores, ...(existingPlan && !opts.saveFindings ? (existingPlan.bestsFrom ? { bestsFrom: existingPlan.bestsFrom } : {}) : (await readBests()).record?.length ? { bestsFrom: 'own' as const } : {}),
+  const active: ActivePlan = { id: planId, metrics, ...(plan.priority ? { builtFor: plan.priority, eventMinutes: Math.round(plan.demand.eventHours * 60) } : {}), name, goal, availability, masters, away: opts.away ?? existingPlan?.away, start: existingPlan?.start ?? planStart, goalDate: plan.goalDate, requiredCtl: plan.requiredCtl, projection: mergeProjection(was?.projection, plan.projection), appliedAt: new Date().toISOString(), lastCheck: from, weeks, qualityScores: (opts.saveFindings ? undefined : existingPlan?.qualityScores) ?? plan.qualityScores, ...(existingPlan && !opts.saveFindings ? (existingPlan.limiters ? { limiters: existingPlan.limiters } : {}) : { limiters: plan.limiters }),
     ...(opts.saveFindings ? { findings: await currentFindings(data) } : existingPlan?.findings ? { findings: existingPlan.findings } : {}) };
   await putPlan(active);
   notify();
@@ -872,10 +879,9 @@ export async function replan(data: AppData): Promise<Replan | null> {
     if (wk) (byWeek[wk] ??= []).push(w.family as SessionType);
   }
   let scores = active.qualityScores;
-  const firstOnOwn = !active.bestsFrom && !!(await readBests()).record?.length;
-  if (!scores || firstOnOwn) {
-    scores = (await buildPlan(data, builtGoal(active), active.availability, active.masters, active.start, active.goalDate, active.away, layout, undefined, false, scale)).qualityScores;
-    const next: ActivePlan = { ...active, qualityScores: scores, ...(firstOnOwn ? { bestsFrom: 'own' } : {}) };
+  if (!scores) {
+    scores = (await buildPlan(data, builtGoal(active), active.availability, active.masters, active.start, active.goalDate, active.away, layout, undefined, false, scale, heldBackOf(active))).qualityScores;
+    const next: ActivePlan = { ...active, qualityScores: scores };
     await deviceMade('plans', [active.id], () => putPlan(next));
   }
   // The steady re-check (30 Oct 2026): while fitness is on the plan's line (within 3 points), each week keeps the
@@ -884,7 +890,7 @@ export async function replan(data: AppData): Promise<Replan | null> {
     const now = fitnessOn(fitnessFromRides(data.rides), today())?.ctl ?? 0, planned = plannedFitness(data, active, today());
     return [now, planned, planned == null || Math.abs(now - planned) <= fixedNumbers().fitness.offLine] as const;
   });
-  const plan = await buildPlan(data, builtGoal(active), active.availability, active.masters, active.start, active.goalDate, active.away, layout, { scores, byWeek }, onLine, scale);
+  const plan = await buildPlan(data, builtGoal(active), active.availability, active.masters, active.start, active.goalDate, active.away, layout, { scores, byWeek }, onLine, scale, heldBackOf(active));
   const mine = data.planned.filter((p) => !p.planId || p.planId === active.id);   // this plan's sessions and hand-added ones; other plans are left alone
   const review = onScale(scale, () => reviewLastWeek(mine, workouts, data.rides));
   const rejected = await rejectedSigs();
@@ -909,7 +915,7 @@ export async function replan(data: AppData): Promise<Replan | null> {
   const explain = (shown: Change[]): string[] => {
     const slots = new Set(shown.filter((c) => c.kind === 'ride').flatMap(changeKeys));
     const after = [...ridesAhead.filter((x) => !slots.has(`${x.date}|ride`)).map((x) => secondsOf(x.w)), ...plan.weeks.flatMap((w) => w.sessions).filter((s) => s.kind === 'ride' && slots.has(`${s.date}|ride`)).map((s) => secondsOf(s.workout))];
-    return withNumbers(scale.numbers ?? 1, () => summarize({ review: shownReview, changes: shown, fitnessNow, fitnessPlanned, projected, required: active.requiredCtl * k, tapers: !!taper, fix: plan.fix, scale: k,
+    return withNumbers(scale.numbers ?? 1, () => summarize({ review: shownReview, changes: shown, fitnessNow, fitnessPlanned, projected, required: active.requiredCtl * k, tapers: !taper ? false : layout.some((w) => w.phase === 'taper') ? true : 'days', fix: plan.fix, scale: k,
       longest: [Math.max(0, ...ridesAhead.map((x) => secondsOf(x.w))), Math.max(0, ...after)] }));
   };
   return { review: shownReview, plan, changes, later, summary: explain(changes), explain, recent: await recentLines(data, active, mine, workouts), fitnessNow, fitnessPlanned, scale: k, projected };
@@ -1006,7 +1012,7 @@ export async function rebuildPlan(data: AppData, plan: ActivePlan, e: PlanEdit):
     const layout = [...(plan.weeks ?? []).filter((w) => w.start < first).map((w) => ({ start: w.start, phase: w.phase, budget: w.budget })), ...built.weeks.map((w) => ({ start: w.start, phase: w.phase, budget: w.targetTss }))];
     const byWeek: Record<string, SessionType[]> = {}, onPaper = calendarWorkouts(paper);
     for (const p of paper.planned.filter(ownToCome)) { const w = onPaper.get(p.workoutId), wk = layout.find((l) => p.date >= l.start && p.date < addDays(l.start, 7))?.start; if (wk && w?.kind === 'ride' && QUALITY_FAMILIES.has(w.family)) (byWeek[wk] ??= []).push(w.family as SessionType); }
-    const again = await buildPlan(paper, goal, e.availability, e.masters, start, built.goalDate, e.away, layout, { scores: built.qualityScores, byWeek }, true, scale);
+    const again = await buildPlan(paper, goal, e.availability, e.masters, start, built.goalDate, e.away, layout, { scores: built.qualityScores, byWeek }, true, scale, built.limiters);
     if (!onScale(scale, () => diffPlan(paper.planned.filter((p) => !p.planId || p.planId === plan.id), onPaper, again, t)).length) break;
     built = again; changes = changesOf(built);
   }
@@ -1140,9 +1146,9 @@ export const changeSig = (c: Change) => `${c.date}|${c.kind}|${c.before ?? ''}>$
 /** Suggestions the rider turned down; each is forgotten once its day has passed. */
 export async function rejectedSigs(): Promise<Set<string>> {
   const t = today();
-  // One turned down under a ride's former name is still turned down.
+  // One turned down under a ride's former name is still turned down. As it was stored it counts too: a ride since retired left its name to a new one.
   const now = (s: string) => { const [, day, before, after] = /^([^|]*\|[^|]*\|)([^>]*)>(.*)$/.exec(s) ?? []; return day == null ? s : `${day}${nameNow(before, libraryById)}>${nameNow(after, libraryById)}`; };
-  return new Set((await getSetting<string[]>('replanRejected', [])).filter((s) => s.slice(0, 10) >= t).map(now));
+  return new Set((await getSetting<string[]>('replanRejected', [])).filter((s) => s.slice(0, 10) >= t).flatMap((s) => [s, now(s)]));
 }
 
 /** Turn suggestions down: they disappear and are not offered again. A different suggestion for the same day still can be. */
@@ -1213,7 +1219,7 @@ export async function moveSessionsToLibrary(opts: { dryRun?: boolean } = {}): Pr
   for (const plan of plans) {
     try {
       const layout = await planLayout(data, plan);
-      const built = await buildPlan(data, builtGoal(plan), plan.availability, plan.masters, plan.start, plan.goalDate, plan.away, layout, undefined, false, ownScale(plan));
+      const built = await buildPlan(data, builtGoal(plan), plan.availability, plan.masters, plan.start, plan.goalDate, plan.away, layout, undefined, false, ownScale(plan), heldBackOf(plan));
       for (const w of built.weeks) if (w.needs) qualityOf.set(`${plan.id}|${w.start}`, w.needs.strength.quality);
     } catch { /* heavy, below */ }
   }
@@ -1293,7 +1299,7 @@ export async function fillPlanReasons(): Promise<number> {
     const reasons = new Map<string, string>();
     try {
       const layout = await planLayout(data, plan);
-      const built = await buildPlan(data, builtGoal(plan), plan.availability, plan.masters, plan.start, plan.goalDate, plan.away, layout, undefined, false, ownScale(plan));
+      const built = await buildPlan(data, builtGoal(plan), plan.availability, plan.masters, plan.start, plan.goalDate, plan.away, layout, undefined, false, ownScale(plan), heldBackOf(plan));
       for (const w of built.weeks) for (const s of w.sessions) reasons.set(`${s.date}|${s.workout.libraryId ?? s.workout.id}`, s.reason);
     } catch { /* fall back to the ride's own sentence below */ }
     for (const p of mine) {

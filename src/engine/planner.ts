@@ -169,6 +169,8 @@ export interface Plan {
   decisions: string[];       // the reasoning, in sentences
   /** The scores that decide each week's quality sessions, kept with the plan so a re-check holds them steady (Batch 6, C3). */
   qualityScores: QualityScores;
+  /** What the assessment it was built on says holds the rider back, strongest first. */
+  limiters: Assessment['limiters'];
   /** The family of metrics its budgets, projection and required fitness are in (Build 1, Stage 1). Absent: conventional. */
   family?: MetricFamily;
   /** How its rides were scored (Stage 2). Absent: by their steps. */
@@ -420,7 +422,9 @@ export function generatePlan(req: PlanRequest): Plan {
     };
     const fullBudget = need.budgetTss;
     const cut = sooner && addDays(weekStart, 7) > easing! ? cutParts() : undefined;
-    const { shop, shopped } = cut ?? shopFor(need, slots, fixedSessions);
+    // A C event on the Monday after this week is the day after its Sunday.
+    const eventAfter = priority === 'C' && goalDate === addDays(weekStart, 7) ? { eventAfter: { date: goalDate, long: d.eventHours * 60 >= LONG_EVENT_MINUTES } } : {};
+    const { shop, shopped } = cut ?? shopFor(need, slots, fixedSessions, eventAfter);
     let sessions = refit ? [...fixedSessions, ...shopped] : shopped;
     const testHere = shopped.find((x) => x.workout.family === 'test');
     if (testHere) { testPending = undefined; checkPending = false; testOn ??= testHere; }
@@ -488,7 +492,7 @@ export function generatePlan(req: PlanRequest): Plan {
   if (over) decisions.push(over);
   const days = Math.max(1, Math.round((Date.parse(peakPoint?.date ?? goalDate) - Date.parse(projFrom)) / 864e5));
   const { advice, fix } = buildAdvice({ v: verdict, d, projected: projectedCtl, longest: longestPlanned, form: formOnDay, goal, given: daysWithTime.reduce((t, i) => t + av.hours[i], 0), weeks, fitness: a.fitness.ctl, days, bigSlot: (bigSlots[0] ?? 0) * 60, usual: a.longestRide.confidence === 'none' ? 0 : a.longestRide.value, eases });
-  return { weeks, demand: { ...d, why: goalWhy(goal, d.why, weeks, projectedCtl > Math.round(a.fitness.ctl)) }, projection, goalDate, requiredCtl: required, ...(goal.kind === 'event' ? { priority, priorityWords: priorityWords({ priority, date: goalDate, weeks, eventMinutes: d.eventHours * 60 }) } : {}), projectedCtl, formOnDay, longestPlanned, verdict, advice, ...(fix ? { fix } : {}), decisions, qualityScores, family: family(), scoring: plannedScoring(), ...(family() === 'effective' && numbersSet() !== 1 ? { numbers: numbersSet() } : {}), ...(shortDayRides() ? { shortDays: true } : {}) };
+  return { weeks, demand: { ...d, why: goalWhy(goal, d.why, weeks, projectedCtl > Math.round(a.fitness.ctl)) }, projection, goalDate, requiredCtl: required, ...(goal.kind === 'event' ? { priority, priorityWords: priorityWords({ priority, date: goalDate, weeks, eventMinutes: d.eventHours * 60 }) } : {}), projectedCtl, formOnDay, longestPlanned, verdict, advice, ...(fix ? { fix } : {}), decisions, qualityScores, limiters: a.limiters, family: family(), scoring: plannedScoring(), ...(family() === 'effective' && numbersSet() !== 1 ? { numbers: numbersSet() } : {}), ...(shortDayRides() ? { shortDays: true } : {}) };
 }
 
 /**
@@ -732,6 +736,8 @@ function buildAdvice(o: { v: Plan['verdict']; d: Demand; projected: number; long
   const parts: string[] = [];
   let fix: string | undefined;
   const tapers = weeks.some((w) => w.phase === 'taper'), when = whenWords(eases);
+  // The weeks that the event, or the days that ease before it, cut short are not whole weeks of the plan either.
+  const shortFrom = goal.kind === 'event' ? easesFrom(goal) : undefined;
   const noTraining = !weeks.some((w) => w.phase !== 'taper' && !w.needs?.eventWeek);
   const there = alreadyThere(v, fitness, projected, d.requiredCtl, when);
   if (v === 'no-target' && goal.kind === 'event') return { advice: noTargetWords(projected, form) };
@@ -740,7 +746,7 @@ function buildAdvice(o: { v: Plan['verdict']; d: Demand; projected: number; long
     : 'There is no single number to reach for general fitness. The fitness chart shows how it is going.');
   else if (v === 'on-track') parts.push(there ?? `Your fitness is expected to reach about ${projected}${when}, and the goal needs about ${d.requiredCtl}.`);
   else {
-    const whole = weeks.filter((w) => w.phase !== 'taper' && w.phase !== 'recovery' && !w.needs?.mostlyAway && !(w === weeks[0] && w.sessions[0]?.date > w.start));
+    const whole = weeks.filter((w) => w.phase !== 'taper' && w.phase !== 'recovery' && !w.needs?.mostlyAway && !(w === weeks[0] && w.sessions[0]?.date > w.start) && !(shortFrom && addDays(w.start, 6) >= shortFrom));
     // With no week of training in the plan there is nowhere for fitness to get to: the two figures are given as they stand.
     parts.push(there ?? (goal.kind === 'event' && noTraining ? `The goal needs fitness of about ${d.requiredCtl}, and yours is ${Math.round(fitness)} today.` : `Your fitness is expected to reach about ${projected}${when}, and the goal needs about ${d.requiredCtl}.`));
     fix = closeGap({ now: fitness, projected, required: d.requiredCtl, days: o.days, event: goal.kind === 'event', freshForIt: priorityOf(goal) === 'A', trainingWeeks: weeks.filter((w) => w.phase !== 'taper' && !w.needs?.eventWeek).length, filled: whole.length ? whole.reduce((t, w) => t + w.hours, 0) / whole.length : 0, given: o.given });

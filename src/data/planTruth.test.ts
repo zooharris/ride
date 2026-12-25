@@ -148,18 +148,33 @@ describe('faults 2, 14, 15 and 16: the morning after', () => {
     expect(await on(6)).not.toMatch(/was not ridden/);
   });
 
-  it('a placed plan’s sessions are not offered a change because Antogo has begun to read the rider’s own best efforts', async () => {
-    const plan = await place(), { replan } = await service();
-    // As a plan from before is: scored with no best efforts at all.
-    const { buildPlan } = await service(), curves = await db.powerCurves.toArray(); await db.powerCurves.clear();
-    const { bestsFrom: _b, ...old } = plan, data = await load();
-    void buildPlan; await db.plans.put({ ...old, qualityScores: { ...plan.qualityScores!, limiterTopEnd: plan.qualityScores!.limiterTopEnd ? 0 : 1, threshold: plan.qualityScores!.threshold + 0.8 } }); void data;
-    await db.powerCurves.bulkPut(curves);
-    at(addDays(T, 1)); await doUntil(addDays(T, 1));
-    const r = (await replan(await load()))!;
-    expect([...r.changes, ...(r.later ?? [])]).toEqual([]);
-    expect((await (await service()).getActivePlan())!.bestsFrom).toBe('own');
+  it.each([['A', 'at the start of the taper'], ['B', 'when the plan begins to ease']] as const)('the re-check of a plan for a %s event says when its fitness is judged: %s', async (priority, when) => {
+    await place({ ...CENTURY, priority } as Goal); at(addDays(T, 1)); await doUntil(addDays(T, 1));
+    const { replan } = await service(), words = (await replan(await load()))!.summary.join(' ');
+    expect(words).toContain(`is expected to be about`); expect(words).toContain(when);
+    if (priority === 'B') expect(words).not.toMatch(/taper/);
   });
+  /** A year ridden without an all-out effort, as many riders do: every length reads as weak. */
+  const steady = [1.6, 1.4, 1.2, 1.0, 0.95, 0.93, 0.9, 0.87, 0.85, 0.82, 0.78, 0.74, 0.72];
+  const proposals = async (days: number[]) => {
+    const out: string[] = [], { replan } = await service();
+    for (const n of days) { at(addDays(T, n)); await doUntil(addDays(T, n)); const r = (await replan(await load()))!; out.push(...[...r.changes, ...(r.later ?? [])].map((c) => `${n}: ${c.date} ${c.kind} ${c.before ?? '-'} → ${c.after ?? '-'}`)); }
+    return out;
+  };
+  it.each(['a plan from before', 'a plan built now'])('%s is checked again by the weak point it was built with, not by what Antogo has read since', async (which) => {
+    const { getPlans, putPlan } = await service(), curves = await db.powerCurves.toArray(), ftp = (await db.profile.toCollection().first())!.ftp;
+    const run = async (after: typeof curves) => {
+      for (const x of await db.plans.toArray()) await db.plans.delete(x.id); await db.planned.clear(); await db.workouts.clear(); await db.rides.where('id').startsWith('did').delete();
+      at(T); await db.powerCurves.clear(); await place();
+      const { limiters, ...before } = (await getPlans())[0]; expect(limiters!.length).toBeGreaterThan(0);
+      if (which === 'a plan from before') await putPlan(before);
+      await db.powerCurves.bulkPut(after);
+      return proposals([1, 9, 17, 30]);
+    };
+    const unread = await run([]), read = await run(curves.map((c) => ({ ...c, w: steady.map((k) => Math.round(k * ftp)) })));
+    expect(read).toEqual(unread);
+    expect((await getPlans())[0].limiters === undefined).toBe(which === 'a plan from before');
+  }, 120_000);
 });
 
 describe('faults 7, 8 and 9: every sentence over the changes is about the changes shown', () => {

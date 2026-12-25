@@ -78,7 +78,8 @@ export async function libraryRides(page: Page): Promise<string[]> {
 const RANGE = /^(\d+)–(\d+) ?(W|bpm|%)?$/, CEILING = /^up to (\d+) ?(W|bpm|%)?$/;
 /** A target as a rider may be shown one: a range, or "up to". */
 export const isRange = (t: string): boolean => { const m = t.match(RANGE); return m ? Number(m[2]) > Number(m[1]) : CEILING.test(t); };
-export const widthOf = (t: string): number => { const m = t.match(RANGE); return m ? Number(m[2]) - Number(m[1]) : 0; };
+const GUIDE = /no target; about (\d+)–(\d+) W if your FTP is right$/;
+export const widthOf = (t: string): number => { const m = t.match(RANGE) ?? t.match(GUIDE); return m ? Number(m[2]) - Number(m[1]) : 0; };
 /** The longest step that may be all out, in seconds: the owner's rule, written here and not read from the app. */
 const ALL_OUT = 15;
 
@@ -92,8 +93,9 @@ export function targetFaults(where: string, lines: Line[]): string[] {
     const at = `${where}, ${l.name}`;
     if (!(l.seconds > 0)) out.push(`${at}: no length`);
     if (/all out/i.test(l.by['% of FTP'])) { if (l.seconds > ALL_OUT) out.push(`${at}: all out for ${l.seconds} seconds`); continue; }
-    // The effort a test measures: no target at all, in any column.
-    if (l.by['% of FTP'] === 'no target') { if (l.seconds < 1200 || Object.entries(l.by).some(([h, t]) => /Watts|Heart rate/.test(h) && !/no target$/.test(t))) out.push(`${at}: no target for ${l.seconds} seconds`); continue; }
+    // The effort a test measures: no target at all, in any column. Where the FTP is known, what a right one gives stands beside it as a guide, itself a range (25 Dec 2026; the owner).
+    const noTarget = (t: string) => { const m = t.match(/no target(?:; about (.+) if your FTP is right)?$/); return !!m && (!m[1] || (RANGE.test(m[1]) && isRange(m[1]))); };
+    if (l.by['% of FTP'] === 'no target') { if (l.seconds < 1200 || Object.entries(l.by).some(([h, t]) => /Watts|Heart rate/.test(h) && !noTarget(t))) out.push(`${at}: no target for ${l.seconds} seconds`); continue; }
     const byFeel = (head: string, t: string) => /Heart rate/.test(head) && t === 'by feel' && l.seconds < HR_LEAST;
     for (const [head, t] of Object.entries(l.by)) if (/% of FTP|Watts|Heart rate/.test(head) && !isRange(t) && !byFeel(head, t)) out.push(`${at}: ${head} says "${t}"`);
     if (/up to/.test(l.cells.slice(3).join()) && !Object.entries(l.by).every(([h, t]) => !/% of FTP|Watts|Heart rate/.test(h) || CEILING.test(t) || byFeel(h, t))) out.push(`${at}: "up to" in one column and not in another`);

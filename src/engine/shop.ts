@@ -63,6 +63,8 @@ export interface ShopContext {
   eventDate?: string;
   /** A C event later this week, on this day: a hard ride, or a long one, for the days around it (engine/eventPriority). */
   eventDay?: { dow: number; long: boolean };
+  /** A C event on the first day of the week after this one: this week's last day is the day before it, and is spaced from it as from one in this week. */
+  eventAfter?: { date: string; long: boolean };
   /** The longest ride the goal wants before the taper, seconds (0 when none). */
   requiredLongest: number;
   /** Quality families held from the calendar for this week (a re-check that keeps them). */
@@ -176,7 +178,13 @@ const next = (dow: number) => (dow + 1) % 7;
  */
 export interface FixedDays { before: string; sessions: PlannedSession[] }
 
-export function shopWeek(needs: WeekNeeds, slotsIn: Slot[], ctx: ShopContext, fixed?: FixedDays): ShopResult {
+/** The most that a ride on the day before a long event takes, minutes: short of a long ride (90). */
+const EVE_MOST = 85;
+
+export function shopWeek(needs: WeekNeeds, slotsGiven: Slot[], ctx: ShopContext, fixed?: FixedDays): ShopResult {
+  /** The day before the event that opens the next week. */
+  const eve = (s: Pick<Slot, 'date'>) => !!ctx.eventAfter && addDaysIso(s.date, 1) === ctx.eventAfter.date;
+  const slotsIn = ctx.eventAfter?.long ? slotsGiven.map((s) => (eve(s) ? { ...s, minutes: Math.min(s.minutes, EVE_MOST) } : s)) : slotsGiven;
   const allSlots = slotsIn.filter((s) => s.minutes > 0 && s.pin !== 'rest');
   const isFixed = (s: Slot) => !!fixed && s.date < fixed.before;
   const slots = allSlots.filter((s) => !isFixed(s));
@@ -194,6 +202,8 @@ export function shopWeek(needs: WeekNeeds, slotsIn: Slot[], ctx: ShopContext, fi
   const longDays: number[] = [];
   const hardDays: number[] = [];
   const strengthDays: number[] = [];
+  /** Whether the day after this one is hard, or long: this week's own, or the event that opens the next (25 Dec 2026: a Monday event was not seen from the Sunday). */
+  const hardNext = (s: Slot) => hardDays.includes(next(s.dow)) || (eve(s) && !ctx.eventAfter!.long), longNext = (s: Slot) => longDays.includes(next(s.dow)) || (eve(s) && ctx.eventAfter!.long);
   if (ctx.eventDay) (ctx.eventDay.long ? longDays : hardDays).push(ctx.eventDay.dow);
 
   const variety = (w: Workout) => {
@@ -296,7 +306,8 @@ export function shopWeek(needs: WeekNeeds, slotsIn: Slot[], ctx: ShopContext, fi
   const longWants = [needs.longRideSeconds, needs.secondLongRideSeconds].filter((x) => x > 0).slice(preLongs.length);
   longWants.forEach((wantSec, k0) => {
     const k = k0 + preLongs.length;
-    const s = bySize.find((x) => !rideDays.has(x.dow) && x.minutes >= 90);
+    // Not the day before an event, while another day can hold it. Before a long event that day has no room for it (EVE_MOST): the event is the long ride.
+    const s = bySize.find((x) => !rideDays.has(x.dow) && x.minutes >= 90 && !eve(x)) ?? bySize.find((x) => !rideDays.has(x.dow) && x.minutes >= 90);
     if (!s) return;
     const want = Math.min(wantSec / 60, s.minutes);
     const tempoLeft = rem.tempo + rem.sweetspot;
@@ -328,8 +339,8 @@ export function shopWeek(needs: WeekNeeds, slotsIn: Slot[], ctx: ShopContext, fi
     const a = ctx.costs;
     if (hardDays.includes(prev(s.dow))) c += 0.5 + a.afterHard * 3;
     if (longDays.includes(prev(s.dow))) c += 0.5 + a.afterLong * 3;
-    if (hardDays.includes(next(s.dow))) c += 0.5 + a.afterHard * 2;
-    if (longDays.includes(next(s.dow))) c += 3;                      // never the day before the long ride, if anything else will do
+    if (hardNext(s)) c += 0.5 + a.afterHard * 2;
+    if (longNext(s)) c += 3;                      // never the day before the long ride, if anything else will do
     if (slotsIn.find((x) => x.dow === prev(s.dow))?.pin === 'strength') c += a.afterStrength * 3;
     if (s.minutes < 90) c += 0.5;
     return c;
@@ -435,8 +446,8 @@ export function shopWeek(needs: WeekNeeds, slotsIn: Slot[], ctx: ShopContext, fi
     let c = 0;
     const a = ctx.costs;
     if (hardDays.includes(s.dow)) c += 5;
-    if (hardDays.includes(next(s.dow))) c += 1 + a.afterStrength * 3;
-    if (longDays.includes(next(s.dow))) c += 0.5 + a.afterStrength * 2;
+    if (hardNext(s)) c += 1 + a.afterStrength * 3;
+    if (longNext(s)) c += 0.5 + a.afterStrength * 2;
     if (longDays.includes(s.dow)) c += 2;
     if (rideDays.has(s.dow)) c += 1;
     if (strengthDays.includes(prev(s.dow)) || strengthDays.includes(next(s.dow))) c += 3;
@@ -499,7 +510,7 @@ export function shopWeek(needs: WeekNeeds, slotsIn: Slot[], ctx: ShopContext, fi
     if (s.pin === 'mobility' || s.pin === 'strength') continue;
     const isRest = !open(s);
     if (isRest && s.pin !== 'walk' && s.pin !== 'run' && !(ctx.prefs.walk === 'prefer' && ctx.may.walk)) continue;
-    const runOk = !isRest && footOk(s, 'run') && (s.pin === 'run' || (runs < runCap && !qualityOn(next(s.dow)) && !longDays.includes(prev(s.dow)) && !nearEvent(s)));
+    const runOk = !isRest && footOk(s, 'run') && (s.pin === 'run' || (runs < runCap && !qualityOn(next(s.dow)) && !eve(s) && !longDays.includes(prev(s.dow)) && !nearEvent(s)));
     if (runOk && (s.pin === 'run' || ctx.prefs.run !== 'needed' || s.noBike)) {
       const w = bestFoot(ctx.library.runs, Math.min(free(s), 60), variety);
       if (w) { place(s, w, 'run', footReason('run', s, w)); runs++; continue; }

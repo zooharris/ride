@@ -28,4 +28,13 @@ describe('a ride with a new name', () => {
       }
     }
   });
+  it('Fort Hunt was Reston and is a new ride: the length says which of the two a recording is, in either order', () => {
+    const plan = (pid: string, workoutId: string) => ({ id: pid, date: '2026-12-28', workoutId, basis: 'power', status: 'sent' }) as PlannedWorkout, fort = LIBRARY.find((w) => w.name === 'Fort Hunt')!.id;
+    const rec = (minutes: number) => ({ id: 'r', name: 'Fort Hunt', type: 'Ride', sport: 'ride', date: '2026-12-28', startTime: '2026-12-28T08:00:00', seconds: minutes * 60 }) as Ride;
+    for (const day of [[plan('new', fort), plan('old', 'lib-spin-30')], [plan('old', 'lib-spin-30'), plan('new', fort)]]) {
+      expect([...pairRecordings(day, [rec(30)], libraryById)].map(([p]) => p)).toEqual(['old']);
+      expect([...pairRecordings(day, [rec(20)], libraryById)].map(([p]) => p)).toEqual(['new']);
+    }
+    expect([...pairRecordings([plan('new', fort)], [rec(30)], libraryById)].map(([p]) => p)).toEqual(['new']);
+  });
 });

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { B_EASE_DAYS, B_EASE_LOAD, C_LEAST_LOAD, cutWeek, easesFrom, noHardDays, type Priority } from './eventPriority';
+import { B_EASE_DAYS, B_EASE_LOAD, C_LEAST_LOAD, cutWeek, easesFrom, LONG_EVENT_MINUTES, noHardDays, type Priority } from './eventPriority';
 import { cutNote, PRIORITY_MEANS, priorityForCoach, priorityWords, willChangeWords } from './priorityWords';
 import { generatePlan, type Plan, type PlannedSession, type PlanRequest } from './planner';
 import { diffPlan } from './adapt';
@@ -84,6 +84,32 @@ describe('the rule, on plans', () => {
       // The planner's own spacing: no hard ride the day before a long one.
       if (t.demand.eventHours >= 1.5 && c.weeks) expect(wk.sessions.filter((s) => s.date === addDays(t.goalDate, -1) && s.type !== 'long' && HARD.includes(s.workout.family) && wk.sessions.some((x) => x !== s && HARD.includes(x.workout.family))), said(c, 'C')).toEqual([]);
     }
+  });
+  it('C: an event on a Monday is seen from the Sunday before it: no hard ride that day, and none of 90 minutes before a long event (25 Dec 2026)', () => {
+    let seen = 0;
+    for (const family of ['conventional', 'effective'] as const) for (const type of EVENT_TYPES) for (const weeks of [3, 5, 8]) for (const [hours, days] of [[8, 4], [10, 5], [13, 6]]) {
+      const c: Case = { family, type, weeks, dow: 0, days, hours, masters: weeks !== 5, basis: 'power' }, r = request(c, 'C');
+      // Each day has room for a hard ride, and Sunday the most: without the event it would take the long one.
+      const p = run(c, { ...r, availability: { ...r.availability, hours: r.availability.hours.map((h, i) => (i === 0 ? 4 : i === 6 ? 3 : h ? Math.max(h, 1.25) : 0)) } }), eve = addDays(p.goalDate, -1);
+      for (const x of all(p).filter((s) => s.kind === 'ride' && s.date === eve)) {
+        seen++;
+        expect(HARD.includes(x.workout.family) && contribution(x.workout).work >= 10, `${said(c, 'C')}: ${x.workout.name}`).toBe(false);
+        if (p.demand.eventHours * 60 >= LONG_EVENT_MINUTES) expect(x.seconds / 60, said(c, 'C')).toBeLessThan(90);
+      }
+    }
+    expect(seen).toBeGreaterThan(20);
+  });
+  it('the hours the plan\'s weeks fill leave out a week that the event cut short (25 Dec 2026)', () => {
+    let said1 = 0, short = 0;
+    for (const { c, b, t } of built) for (const p of [b, t]) {
+      if (!p.fix || !/more riding each week, on top of this plan, would/.test(p.fix) || /would keep it at/.test(p.fix)) continue;
+      const from = easesFrom(goalOf(c, p.priority!))!, whole = p.weeks.filter((w) => w.phase !== 'recovery' && !(w === p.weeks[0] && w.sessions[0]?.date > w.start) && addDays(w.start, 6) < from);
+      const filled = whole.length ? whole.reduce((n, w) => n + w.hours, 0) / whole.length : 0, given = availabilityOf(c.hours, c.days, [], { walk: false, run: false }).hours.reduce((n, h) => n + h, 0);
+      short++;
+      expect(/already fill/.test(p.fix), `${said(c, p.priority!)}: ${filled} of ${given}. ${p.fix}`).toBe(filled >= given * 0.85);
+      if (/already fill/.test(p.fix)) said1++;
+    }
+    expect([short > 10, said1 > 0]).toEqual([true, true]);
   });
   it('training is not given up for them: over the plan, C holds at least the load of B, and B more than A where there is a taper to lose', () => {
     const load = (p: Plan) => all(p).reduce((x, s) => x + s.tss, 0), sum = (f: (x: (typeof built)[number]) => number) => built.filter((x) => x.c.weeks > 0).reduce((x, y) => x + f(y), 0);

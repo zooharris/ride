@@ -65,3 +65,13 @@ describe('a record made with the day’s old FTP', () => {
     expect(fromOldNumbers(ride, { ...rec, rf: undefined }, p)).toBe(false);
   });
 });
+
+it('it goes by time, not by the count of readings: a sprint of four seconds from a device that writes every 2 seconds is a sprint (25 Dec 2026)', () => {
+  const time = Array.from({ length: 300 }, (_, i) => i * 2), at = (o: Record<number, number>) => time.map((_, i) => o[i] ?? 200);
+  expect(withoutSpikes(time, at({ 100: 1200, 101: 1200 }), 255).left).toBe(0);
+  const lone = withoutSpikes(time, at({ 100: 2400 }), 255);
+  expect([lone.left, lone.watts[100]]).toEqual([2, 200]);
+  // At one a second, two such readings are two seconds, and are still left out; and a stop just after one lends it no time.
+  const each = Array.from({ length: 300 }, (_, i) => i);
+  expect(withoutSpikes(each, each.map((i) => (i === 100 || i === 101 ? 2400 : 200)), 255).left).toBe(2);
+});

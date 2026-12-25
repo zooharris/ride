@@ -18,7 +18,7 @@ const devices = async (page: Page) => { await go(page, '#/settings/connections/f
 // A number that is the rider's own and no service sets: the hours a week they have.
 const nameBox = (page: Page) => page.locator('.field:has(> label:text-is("Hours per week")) input');
 const reloads = async (page: Page, step: () => Promise<unknown>) => { await Promise.all([page.waitForEvent('load'), step()]); await expect(page.locator('main')).toBeVisible(); };
-const hasPlan = async (page: Page) => { await go(page, '#/plan'); await expect(page.getByRole('heading', { name: 'Your plans' })).toBeVisible(); };
+const hasPlan = async (page: Page, timeout = 10_000) => { await go(page, '#/plan'); await expect(page.getByRole('heading', { name: 'Your plans' })).toBeVisible({ timeout }); };
 const hasNoPlan = async (page: Page) => { await go(page, '#/plan'); await expect(page.getByText(/^As of today, /)).toBeVisible(); await expect(page.getByRole('heading', { name: 'Your plans' })).toHaveCount(0); };
 const question = (page: Page) => page.getByRole('dialog', { name: 'Your other devices' });
 
@@ -184,7 +184,8 @@ test('in step, "put everything back as it was": warned first, then the backup wi
   expect(asked[0]).toContain('cannot be undone');
   await nameIs(page, a.oldName);
   // What was added since (the plan) stays, as the warning said.
-  await hasPlan(page);
+  // Every read of the saved copy is held back 3 seconds above, and a start makes more than one: 6 to 11 seconds in all here, on the released build as on this one (25 Dec 2026).
+  await hasPlan(page, 30_000);
   await page.unroute('https://intervals.icu/**/events*');
   await syncNow(page, a.s);
   await syncNow(b.page, b.s);

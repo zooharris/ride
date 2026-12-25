@@ -115,7 +115,7 @@ export function DurabilityPage({ L }: { L: LabData }) {
                 <rect x={padL + slot * i} y={padT} width={slot} height={ph} fill="transparent" />
                 <rect x={cx - bw / 2} y={top} width={bw} height={Math.max(1, padT + ph - top)} rx={Math.min(3, bw / 3)} fill={toneOf(h.share)} opacity={on ? 1 : 0.86} stroke={on ? 'var(--ink)' : 'none'} stroke-width="1.6" />
                 {slot >= 34 && <text class="sc-num" x={cx} y={top - 6} text-anchor="middle" style="fill:var(--ink);font-weight:650">{Math.round(h.share)}%</text>}
-                {(i % every === 0) && <text class="sc-num" x={cx} y={padT + ph + 15} text-anchor="middle">{short(h.date)}</text>}
+                {(i % every === 0) && <text class="sc-num" x={Math.min(cx, W - 20)} y={padT + ph + 15} text-anchor="middle">{short(h.date)}</text>}
                 {slot >= 84 && h.ride && <text class="sc-num" x={cx} y={padT + ph + 30} text-anchor="middle" style="font-size:10px">{clip(h.ride.name, Math.floor(slot / 6.2))}</text>}
               </g>); })}
             <line x1={padL} x2={padL + pw} y1={Y(HOLDS)} y2={Y(HOLDS)} stroke="var(--ink)" stroke-width="1.3" stroke-dasharray="5 4" />

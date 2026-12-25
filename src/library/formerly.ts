@@ -13,15 +13,18 @@ const FORMER_NAMES: Record<string, string> = {
   'b2-ss-hr-1x40': 'Lake Anna',
 };
 
-/** What a ride known by this name is called now: for a change the rider turned down under the old name. */
+/** The name of a ride that is no more, which the ride in its place answers to as well. A new ride may have that name too (Fort Hunt), so length tells the two apart (pairRecordings). */
+const RETIRED_NAMES: Record<string, string> = { 'lib-spin-30': 'Fort Hunt' };
+
+/** What a ride known by this name was, or is, called now: for a change the rider turned down under the old name. */
 export function nameNow(name: string, find: (id: string) => { name: string } | undefined): string {
-  const id = Object.keys(FORMER_NAMES).find((x) => FORMER_NAMES[x] === name);
+  const was = { ...FORMER_NAMES, ...RETIRED_NAMES }, id = Object.keys(was).find((x) => was[x] === name);
   return (id && find(id)?.name) || name;
 }
 
 /** The names a recording of this workout may carry: its own, and the one it had before. */
 export function namesOf(w: { name: string } & Partial<Pick<Workout, 'id' | 'libraryId'>>): string[] {
-  const was = FORMER_NAMES[w.libraryId ?? w.id ?? ''];
+  const id = w.libraryId ?? w.id ?? '', was = FORMER_NAMES[id] ?? RETIRED_NAMES[id];
   return was ? [w.name, was] : [w.name];
 }
 

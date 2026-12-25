@@ -875,6 +875,11 @@ export function pairRecordings(planned: PlannedWorkout[], rides: Ride[], workout
   const fullNames = (w: Named) => namesOf(w).flatMap((n) => (w.subtitle ? [n, `${n} · ${w.subtitle}`] : [n]));
   const named = (r: Ride, w: Named) => fullNames(w).some((n) => sameName(r.name, n));
   const matches = new Map<string, Ride>();
+  /** Whether another session of that day answers to the recording's name and is nearer to its length (a name a retired ride left to a new one: library/formerly). */
+  const closerTo = (p: PlannedWorkout, r: Ride): boolean => {
+    const off = (x: PlannedWorkout) => { const s = plannedSeconds(workoutOf(x.workoutId)); return s ? Math.abs(s - r.seconds) : Infinity; };
+    return planned.some((q) => { const w = q !== p && q.date === p.date && !matches.has(q.id) ? workoutOf(q.workoutId) : undefined; return !!w && named(r, w) && fits(q, r) && off(q) < off(p); });
+  };
   // Every pass, Intervals.icu's own pairing included, needs a believable recording.
   // A session held by a recording that is not among these (`held`) takes only another recording of that same ride.
   const heldFrom = (p: PlannedWorkout, r: Ride) => { const h = held?.get(p.id); return !!h && !sameRide(spanOf(h), spanOf(r)); };
@@ -897,7 +902,7 @@ export function pairRecordings(planned: PlannedWorkout[], rides: Ride[], workout
     if (matches.has(p.id)) continue;
     const w = workoutOf(p.workoutId);
     const m = rides.find((r) => p.icuEventId && r.pairedEventId === p.icuEventId && fits(p, r))
-      ?? (w ? rides.find((r) => r.date === p.date && fits(p, r) && named(r, w)) : undefined);
+      ?? (w ? rides.find((r) => r.date === p.date && fits(p, r) && named(r, w) && !closerTo(p, r)) : undefined);
     if (m) { taken.add(m.id); matches.set(p.id, m); }
   }
   // A name the watch cut short (it keeps 32 characters): the recording's whole name is the

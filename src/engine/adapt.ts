@@ -5,7 +5,7 @@ import type { DayLine, WeekReview } from './review';
 import { addDays, today } from './load';
 import { hm } from './assessment';
 import { contribution } from './contribution';
-import { stopsShort } from './planWords';
+import { stopsShort, type Eases } from './planWords';
 import { sameWithin } from './snap';
 
 /**
@@ -218,7 +218,7 @@ export interface Standing {
   fitnessNow: number;
   fitnessPlanned?: number;
   /** Where the calendar as it stands takes fitness, and by when, and what the goal needs: 0 for a goal with no figure. In the family that leads. */
-  projected?: number; required: number; tapers: boolean;
+  projected?: number; required: number; tapers: Eases;
   /** What would close the gap, from the plan (planner buildAdvice). */
   fix?: string;
   /** The longest ride on the calendar from today, before and with these changes, seconds. */

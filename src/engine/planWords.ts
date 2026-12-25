@@ -130,7 +130,7 @@ export function weeksWords(weeks: Array<Pick<PlanWeek, 'start' | 'phase' | 'tss'
 export const noStrengthWords = 'No strength session fitted in the first week, because the days with time are taken by rides, are kept for rest or are too short. A strength session needs about 30 minutes on a day without a hard or long ride.';
 
 /** For a re-check's list: where the calendar takes fitness, what the goal needs, and what would change that when it is short. */
-export function stopsShort(o: { projected: number; required: number; tapers: boolean; fix?: string }): string {
+export function stopsShort(o: { projected: number; required: number; tapers: Eases; fix?: string }): string {
   const p = Math.round(o.projected), r = Math.round(o.required);
   const line = `If you do every session on your calendar, your fitness is expected to be about ${p}${whenWords(o.tapers)}, and the goal needs about ${r}.`;
   return p >= r || !o.fix ? line : `${line} ${o.fix}`;

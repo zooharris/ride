@@ -17,7 +17,7 @@ const mob = { ...generateMobility({ focus: 'after-long-ride', minutes: 12, reaso
 
 function planOf(sessions: Array<{ date: string; w: Workout }>): Plan {
   const ps: PlannedSession[] = sessions.map(({ date, w }) => ({ date, kind: w.kind, type: 'long', workout: w, seconds: 3600, tss: 50, reason: 'r' }));
-  return { weeks: [{ index: 1, start: T, phase: 'base', label: 'Base 1', targetTss: 400, tss: 400, hours: 6, sessions: ps, note: '' }], demand: {} as Plan['demand'], projection: [], goalDate: addDays(T, 60), requiredCtl: 0, projectedCtl: 0, formOnDay: 0, longestPlanned: 3 * 3600, verdict: 'no-target', advice: '', decisions: [], qualityScores: { threshold: 0, vo2max: 0, anaerobic: 0, limiterVo2: 0, limiterTopEnd: 0 } };
+  return { weeks: [{ index: 1, start: T, phase: 'base', label: 'Base 1', targetTss: 400, tss: 400, hours: 6, sessions: ps, note: '' }], demand: {} as Plan['demand'], projection: [], goalDate: addDays(T, 60), requiredCtl: 0, projectedCtl: 0, formOnDay: 0, longestPlanned: 3 * 3600, verdict: 'no-target', advice: '', decisions: [], limiters: ['threshold'], qualityScores: { threshold: 0, vo2max: 0, anaerobic: 0, limiterVo2: 0, limiterTopEnd: 0 } };
 }
 const cal = (entries: Array<{ id: string; date: string; w: Workout }>): { planned: PlannedWorkout[]; workouts: Map<string, Workout> } => ({
   planned: entries.map((e) => ({ id: e.id, date: e.date, workoutId: e.w.id, basis: 'power' as const, status: 'planned' as const, planId: 'plan' })),

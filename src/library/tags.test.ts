@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { LIBRARY, libraryById } from './workouts';
 import { readyMadeSessions } from './sessions';
 import { outdoorRating, tagsOf } from './tags';
+import { inFamily } from '../engine/metrics';
 import type { Workout } from '../engine/types';
 
 const EVERYTHING = readyMadeSessions(['bodyweight', 'dumbbells', 'bench', 'kettlebell', 'band', 'barbell', 'pullup-bar', 'dip-bars', 'treadmill', 'outdoor-walk']);
@@ -43,6 +44,15 @@ describe('Library tags (9 Nov 2026, Part A)', () => {
     expect(tagsOf(vo2).intensity).toBe('very-hard');
     expect(libraryById('in-race-sim')!.tags!.purpose).toBe('mixed');
     expect(tagsOf(libraryById('lib-spin-30')!).intensity).toBe('easy');
+  });
+
+  it('a day of short sprints with full rests is Moderate; other work in the ride, or rests too short, make it more (24 Dec 2026)', () => {
+    for (const id of ['lib-sprints', 'b2-sprint-standing', 'b2-sprint-flying', 'c-sprint-8x6', 'c-sprint-6x8', 'c-sprint-2x4x6', 'd-sprint-30', 'd-late-sprints-180']) for (const f of ['conventional', 'effective'] as const)
+      inFamily(f, () => expect(tagsOf(libraryById(id)!), id).toMatchObject({ purpose: 'anaerobic', intensity: 'moderate' }));
+    expect(tagsOf(libraryById('c-sprint-ss-70')!).intensity).toBe('hard');                                // 24 minutes of sweet spot after its sprints
+    for (const id of ['g-signal-knob-1', 'd-taper-60', 'lib-anaerobic-45', 'c-an-14x20', 'lib-vo2-5x3']) expect(tagsOf(libraryById(id)!).intensity, id).toBe('very-hard');
+    const sprints = (rest: number): Workout => ({ ...libraryById('lib-sprints')!, id: `s${rest}`, source: 'mine', tags: undefined, blocks: [{ kind: 'step', seconds: 900, intensity: 0.6 }, { kind: 'repeat', times: 8, steps: [{ kind: 'step', seconds: 15, intensity: 1.8, allOut: true }, { kind: 'step', seconds: rest, intensity: 0.5 }] }] });
+    expect([120, 45].map((r) => tagsOf(sprints(r)).intensity)).toEqual(['moderate', 'very-hard']);
   });
 
   it("a rider's own workout gets tags worked out on the spot", () => {

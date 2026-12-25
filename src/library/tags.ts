@@ -1,8 +1,8 @@
 import type { Workout, WorkoutStep } from '../engine/types';
 import { family, fixedNumbers } from '../engine/metrics';
 import { workoutSeconds, workoutStats } from '../engine/workout';
-import { middleOf, rideVersion, sameStepsOnRoad } from '../engine/ranges';
-import { trainsOf } from './trains';
+import { isEasy, middleOf, rideVersion, sameStepsOnRoad } from '../engine/ranges';
+import { bandOf, trainsOf } from './trains';
 
 /**
  * The Library's tags (9 Nov 2026, "the Library grows up", Part A). Every Library workout
@@ -143,10 +143,24 @@ export function outdoorRating(w: Workout): OutdoorRating {
   return w.road || sameStepsOnRoad(w) ? 'well' : 'adjustable';
 }
 
+/** The least easy riding after a sprint for it to be a full rest, seconds (the ride design guide: two minutes or more). */
+const FULL_REST_S = 120;
+/**
+ * The least hardness of a ride filed as sprints (the owner, 24 Dec 2026). A minute or two of sprinting in all, each sprint
+ * with a full rest after it, does not make a hard day: such a ride is Moderate, or what the rest of its work or its
+ * planned load says. One with other work above threshold, or with sprints that run into each other, is Very hard as before.
+ */
+function sprintFloor(w: Workout): Intensity | undefined {
+  const { counted } = trainsOf(w), s = flatSteps(w);
+  if (counted[0] !== 'sprint' || counted.some((x) => x === 'anaerobic' || x === 'vo2')) return undefined;
+  if (s.some((x, i) => bandOf(x) === 'sprint' && !(s[i + 1] && isEasy(s[i + 1]) && s[i + 1].seconds >= FULL_REST_S))) return undefined;
+  return counted.slice(1).reduce<Intensity>((a, x) => (x === 'sprint' ? a : atLeast(a, PURPOSE_FLOOR[x])), 'moderate');
+}
+
 function rideIntensity(w: Workout, purpose: Purpose): Intensity {
   const planned = workoutStats(w.blocks).intensityFactor, [moderate, hard, veryHard] = fixedNumbers().intensity.labels;
   const byPlan: Intensity = planned >= veryHard ? 'very-hard' : planned >= hard ? 'hard' : planned >= moderate ? 'moderate' : 'easy';
-  return atLeast(byPlan, PURPOSE_FLOOR[purpose]);
+  return atLeast(byPlan, (purpose === 'anaerobic' && sprintFloor(w)) || PURPOSE_FLOOR[purpose]);
 }
 
 function compute(w: Workout, given: Partial<WorkoutTags> = {}): StoredTags {

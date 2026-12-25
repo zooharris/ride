@@ -57,6 +57,9 @@ import { proposes, usePracticeSetup, useStcGate } from '../stcService';
 import { StcDemand } from '../StcDemand';
 import { AfterSend, NothingReceives, SEND_LABEL, SendWhereLine, sentWords, useDestinations } from '../Destinations';
 
+/** How a fitness test's recording completes it: never by its day alone, as its result is offered as the rider's own number. */
+export const testMatches = (test: NonNullable<Workout['test']>): string => `A test ridden in the ride player completes this session by itself. So does a recording brought in from your device ${test === 'lthr' ? 'if the test’s half hour of hard riding stands out clearly from the rest of the ride, or if' : 'if'} its name says that it was the test. If the session is still to do once your recording has arrived, open the recording in Activities, find Correct this activity, and match it to this session.`;
+
 export function WorkoutScreen({ data, id, params }: { data: AppData; id: string; params: URLSearchParams }) {
   const profile = data.profile!;
   const w = findWorkout(data.mine, id);
@@ -175,7 +178,7 @@ export function WorkoutScreen({ data, id, params }: { data: AppData; id: string;
       {plannedEntry && plannedEntry.status !== 'completed' && (
         <section class="section">
           <h2>Rode it without a device?</h2>
-          <p class="faint small" style="margin:4px 0 8px">A ride in the ride player, or a recording brought in from your device, completes this session by itself. Use this only when nothing recorded it.</p>
+          <p class="faint small" style="margin:4px 0 8px">{w.test ? testMatches(w.test) : 'A ride in the ride player, or a recording brought in from your device, completes this session by itself. Use this only when nothing recorded it.'}</p>
           <SessionLog planned={plannedEntry} workout={w} rider={profile} defaultMinutes={Math.round(s.seconds / 60)} units={units} miles={milesOn} history={doneHistory(data.planned, data.edits)} />
         </section>
       )}

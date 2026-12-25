@@ -381,7 +381,7 @@ export const ARTICLES: Article[] = [
         <Facts items={[
           { title: 'On your device', text: <>The {BIKE_COMPUTER_NAME} bike computer app for iPhone, or another bike computer or watch, can show each step and its range as you ride. See <A to="sending">Send a session to your device</A>.</> },
           { title: 'By feel', text: 'Each step also describes how it should feel, so you can ride the workout without any numbers.' },
-          { title: 'After the ride', text: `The recording arrives at the next sync, or when you add its file. ${APP_SHORT_NAME} then matches it to the planned session. You match a fitness test done in another app by hand, on the activity’s page, unless it has the test’s own name.` },
+          { title: 'After the ride', text: `The recording arrives at the next sync, or when you add its file. ${APP_SHORT_NAME} then matches it to the planned session. You match a fitness test done in another app by hand, on the activity’s page, unless it has the test’s own name or its recording clearly shows a threshold heart-rate test.` },
         ]} />
         <Note kind="warn">Obey traffic laws, and keep your eyes on the road rather than on a screen.</Note>
       </>

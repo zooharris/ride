@@ -97,7 +97,7 @@ export function SessionLog({ planned, workout, defaultMinutes, recording, units,
       </div>
       <button class="btn primary" style="margin-top:12px" onClick={done} disabled={busy}>{busy ? 'Saving…' : 'Mark done'}</button>
       {msg && <p class="muted small" style="margin-top:8px">{msg}</p>}
-      <p class="faint small" style="margin-top:8px">If a device recorded this, leave this alone and bring in its recording: Antogo matches it by its date.{workout.kind === 'strength' || workout.kind === 'mobility' ? ' You can correct the exercises, sets, reps and weights once it is done.' : ''}</p>
+      <p class="faint small" style="margin-top:8px">If a device recorded this, leave this alone and bring in its recording{workout.test ? '.' : ': Antogo matches it by its date.'}{workout.kind === 'strength' || workout.kind === 'mobility' ? ' You can correct the exercises, sets, reps and weights once it is done.' : ''}</p>
     </div>
   );
 }

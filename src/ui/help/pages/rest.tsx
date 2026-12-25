@@ -770,7 +770,7 @@ const TROUBLE_PAGES: Article[] = [
         <Sec>The session shows twice</Sec>
         <p>The names or the dates probably differ. Open the recording and check its date. Then match it by hand: under <b>Correct this activity</b>, find <b>Planned session</b>, choose the session and press <b>Match</b>. You can choose any session within a week before or after. If you did it on another day, the session moves to that day.</p>
         <Sec>A fitness test done in another app</Sec>
-        <p>A ride on the same day as a planned fitness test does not complete the test just by being on that day. If you rode the test in another app, and its recording has an ordinary name, match it by hand in the same way.</p>
+        <p>A ride on the same day as a planned fitness test does not complete the test just by being on that day. The one exception is the threshold heart-rate test: a recording from that day completes it when its half hour of hard riding stands out clearly from the rest of the ride. If you rode the test in another app, and its recording has an ordinary name, match it by hand in the same way.</p>
         <Sec>The wrong recording completed the session</Sec>
         <p>This can happen when you do an extra workout on the same day. Open the session, which opens the recording. Under <b>Correct this activity</b>, press <b>This was a different workout</b>.</p>
         <Table head={['What', 'What happens to it']} rows={[

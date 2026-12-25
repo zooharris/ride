@@ -34,6 +34,7 @@ describe('what is said once a restore has finished', () => {
     toastAfterReload({ ok: true, text: restoreDone({ workouts: 1, planned: 40 }) });
     expect(takeAfterReload()).toEqual({ ok: true, text: 'The restore is finished: 1 workout and 40 planned sessions are back.' });
     expect(takeAfterReload()).toBeNull();
+    expect(restoreDone({ workouts: 0, planned: 0 })).toBe('The restore is finished.');
   });
   it('and every restore that loads the page again leaves one', () => {
     for (const f of ['Settings', 'Onboarding']) expect(readFileSync(`src/ui/screens/${f}.tsx`, 'utf8')).toMatch(/toastAfterReload\(\{ ok: true, text: restoreDone\(/);

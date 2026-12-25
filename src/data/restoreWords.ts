@@ -28,4 +28,4 @@ export const backupDone = (file: string): string => `Your backup is finished. Th
 /** Said when a restore has finished and the app has opened again with what it brought (25 Dec 2026). */
 export const restoreDone = (r: { workouts: number; planned: number }, combined = false): string => (combined
   ? 'The restore is finished. The backup has been combined with what you have.'
-  : `The restore is finished: ${plural(r.workouts, 'workout')} and ${plural(r.planned, 'planned session')} are back.`);
+  : r.workouts || r.planned ? `The restore is finished: ${plural(r.workouts, 'workout')} and ${plural(r.planned, 'planned session')} are back.` : 'The restore is finished.');

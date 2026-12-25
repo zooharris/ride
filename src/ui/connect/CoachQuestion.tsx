@@ -5,6 +5,7 @@ import { thisDevice } from '../../shell';
 import { notify, subscribe } from '../store';
 import { onDeviceSync } from '../../data/devicesync';
 import { Glyph, Tile } from './parts';
+import { useDialog } from '../useDialog';
 
 /**
  * The coach's question (11 Dec 2026, board 7; brief section 5). Asked once, when both are true, whichever comes
@@ -13,12 +14,14 @@ import { Glyph, Tile } from './parts';
  */
 export function CoachQuestionSheet({ provider, onDone }: { provider: Provider; onDone: (answer?: 'yes' | 'no') => void }) {
   const name = companyName(provider);
+  // Escape leaves it unanswered: nothing is shared, and it is asked again the next time Antogo opens.
+  const box = useDialog(() => onDone());
   const first = useRef<HTMLHeadingElement>(null);
   useEffect(() => { first.current?.focus(); }, []);
   const answer = async (a: 'yes' | 'no') => { await answerHealth(a, provider); notify(); onDone(a); };
   return (
     <div class="cx-sheet-back" role="presentation">
-      <div class="cx-sheet" role="dialog" aria-modal="true" aria-labelledby="cx-q-h">
+      <div class="cx-sheet" ref={box} role="dialog" aria-modal="true" aria-labelledby="cx-q-h">
         <div class="row" style="gap:12px;align-items:center"><Tile name="coach" /><h1 id="cx-q-h" tabIndex={-1} ref={first}>Share your Apple Health readings with your coach?</h1></div>
         <p>Your coach is <b>{name}</b>, the AI provider you chose. If you say yes, these readings go from {thisDevice()} straight to {name}, under your own account, so the coach can take your recovery into account:</p>
         <div class="cx-what">{ASKED_READINGS}</div>
@@ -39,13 +42,14 @@ export function CoachQuestionSheet({ provider, onDone }: { provider: Provider; o
 /** Shown by itself, anywhere in the app, when the question is due; closed by an answer. */
 export function CoachQuestion() {
   const [due, setDue] = useState<{ provider: Provider } | null>(null);
+  const later = useRef(false);
   useEffect(() => {
     let alive = true;
-    const look = () => void healthQuestionDue().then((d) => { if (alive) setDue(d); }).catch(() => undefined);
+    const look = () => void healthQuestionDue().then((d) => { if (alive && !later.current) setDue(d); }).catch(() => undefined);
     look();
     const a = subscribe(look), b = onDeviceSync(look);
     return () => { alive = false; a(); b(); };
   }, []);
   if (!due) return null;
-  return <CoachQuestionSheet provider={due.provider} onDone={() => setDue(null)} />;
+  return <CoachQuestionSheet provider={due.provider} onDone={(a) => { if (!a) later.current = true; setDue(null); }} />;
 }

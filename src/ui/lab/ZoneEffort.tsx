@@ -15,6 +15,7 @@ import { EARLY_SECONDS, GAP_BEATS, NEAR_COUNT } from '../../engine/zoneCheck';
 import { CURVE_MIN, placeWords, zoneEfforts, type SteadyEffort, type ZoneEffort as Z } from '../../engine/zoneEffort';
 import { BandAcross } from './ZoneBands';
 import { C, ZC } from './look';
+import { asText, onBand } from '../textColor';
 
 export interface ZoneEffortProps {
   efforts: SteadyEffort[];
@@ -34,6 +35,8 @@ export interface ZoneEffortProps {
 }
 
 const HEART = 'var(--lc-sprint)';
+/** The orange as a headline's large figure: a step toward the ink, enough for 3 to 1 on the pale ground. */
+const LEAD_VO2 = `color-mix(in srgb, ${C.vo2} 95%, var(--ink))`;
 const tone = (z: Z) => (z.reading === 'match' ? C.good : z.reading === 'close' ? C.gold : z.reading === 'off' ? C.vo2 : 'var(--ink-3)');
 const mmss = (sec: number) => { const [m, s] = sixties(Math.round(sec / 10) * 10); return m ? `${m} min${s ? ` ${s} s` : ''}` : `${s} s`; };
 const beats = (n: number) => `${Math.abs(n)} ${Math.abs(n) === 1 ? 'beat' : 'beats'}`;
@@ -98,7 +101,7 @@ export function ZoneEffort({ efforts, powerTops, hrTops, ftp, ridingSeconds, lab
     <div class="lc-deep lc-vs ze">
       {head}
       <p class="hi-lead" style="margin:0">{worst
-        ? <>In {fine.length} of the {judged.length} power zones judged, your heart settles in or close to the heart-rate zone of the same number. In power zone {worst.zone} it settles <b style={`color:${C.vo2}`}>{beats(worst.outside!)} {worst.outside! < 0 ? 'short of' : 'above'} heart zone {worst.zone}</b>.</>
+        ? <>In {fine.length} of the {judged.length} power zones judged, your heart settles in or close to the heart-rate zone of the same number. In power zone {worst.zone} it settles <b style={`color:${LEAD_VO2}`}>{beats(worst.outside!)} {worst.outside! < 0 ? 'short of' : 'above'} heart zone {worst.zone}</b>.</>
         : <>In {judged.length === 1 ? 'the one power zone' : `all ${judged.length} power zones`} judged, your heart settles in{judged.some((z) => z.reading === 'close') ? ` or within ${GAP_BEATS} beats of` : ''} the heart-rate zone of the same number.</>}</p>
       <p class="lb-note" style="margin:0">Built from every steady effort in your rides, lined up at the moment each began and averaged. Short efforts are left out: the heart answers the legs a minute or two late, so a surge says nothing about your zones. <span class="num">{used.length} steady efforts from {rides} {rides === 1 ? 'ride' : 'rides'}{share ? ` · ${share}% of your riding time with power` : ''}.</span></p>
       {lookback}
@@ -112,7 +115,7 @@ export function ZoneEffort({ efforts, powerTops, hrTops, ftp, ridingSeconds, lab
               <defs><pattern id="ze-hat" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="4" height="8" fill="var(--ink-3)" opacity="0.22" /></pattern></defs>
               {edges.slice(0, -1).map((a, k) => { const b = edges[k + 1], z = Math.min(ZC.length - 1, hzAt((a + b) / 2)); return <g key={k}>
                 <BandAcross left={ax} right={W} y0={Y(a)} y1={Y(b)} color={ZC[z]} first={k === 0} />
-                {Y(a) - Y(b) > fs + 6 && <text class="sc-num" x={W - 6} y={Y(b) + fs + 3} text-anchor="end" style={`fill:${ZC[z]};font-weight:650;font-size:${fs}px`}>{narrow ? 'HZ' : 'Heart zone '}{hzAt((a + b) / 2) + 1}</text>}
+                {Y(a) - Y(b) > fs + 6 && <text class="sc-num" x={W - 6} y={Y(b) + fs + 3} text-anchor="end" style={`fill:${onBand(ZC[z])};font-weight:650;font-size:${fs}px`}>{narrow ? 'HZ' : 'Heart zone '}{hzAt((a + b) / 2) + 1}</text>}
               </g>; })}
               {yt.filter((h) => Y(h) > top + 16).map((h) => <text key={h} class="sc-num" x={ax - 5} y={Y(h) + 4} text-anchor="end">{h}</text>)}
               <text class="sc-num" x={2} y={top + 8}>bpm</text>
@@ -130,15 +133,15 @@ export function ZoneEffort({ efforts, powerTops, hrTops, ftp, ridingSeconds, lab
                   {few ? <text class="sc-num" x={x0 + sw / 2} y={Y((lo + hi) / 2)} text-anchor="middle" style="font-weight:600">{narrow ? 'Too little' : 'Too little steady riding'}</text> : <>
                     {z.curve.length > 1 && <polygon points={area} fill={HEART} opacity="0.2" />}
                     {z.curve.length > 1 && <polyline points={pts} fill="none" stroke={HEART} stroke-width={narrow ? 2.4 : 3} stroke-linejoin="round" stroke-linecap="round" />}
-                    <rect x={Math.min(lx - pw / 2, x0 + sw - pw - 2)} y={Y(z.settles!) - ph - 9} width={pw} height={ph} rx="6" fill={tone(z)} />
-                    <text x={Math.min(lx, x0 + sw - pw / 2 - 2)} y={Y(z.settles!) - ph / 2 - 9} text-anchor="middle" dominant-baseline="central" style={`font-size:${fs}px;font-weight:700;fill:#fff;font-variant-numeric:tabular-nums`}>{Math.round(z.settles!)} bpm</text>
+                    <rect x={Math.min(lx - pw / 2, x0 + sw - pw - 2)} y={Y(z.settles!) - ph - 9} width={pw} height={ph} rx="6" fill={asText(tone(z))} />
+                    <text x={Math.min(lx, x0 + sw - pw / 2 - 2)} y={Y(z.settles!) - ph / 2 - 9} text-anchor="middle" dominant-baseline="central" style={`font-size:${fs}px;font-weight:700;fill:var(--on-color);font-variant-numeric:tabular-nums`}>{Math.round(z.settles!)} bpm</text>
                   </>}
                   <rect x={x0 + 1} y={yb - h} width={Math.max(0, sw - 2)} height={h} rx="3" fill={C.end} opacity={few ? 0.4 : 1} />
-                  <text x={x0 + sw / 2} y={yb - h / 2 - (narrow || h < 40 ? 0 : 6)} text-anchor="middle" dominant-baseline="central" style={`font-size:${fs + 1}px;font-weight:650;fill:#fff`}>{narrow ? 'PZ' : 'Power zone '}{z.zone}</text>
-                  {!narrow && h >= 40 && z.watts != null && <text x={x0 + sw / 2} y={yb - h / 2 + 11} text-anchor="middle" dominant-baseline="central" style="font-size:11px;fill:#fff;opacity:.85">{Math.round(z.watts)} W on average</text>}
+                  <text x={x0 + sw / 2} y={yb - h / 2 - (narrow || h < 40 ? 0 : 6)} text-anchor="middle" dominant-baseline="central" style={`font-size:${fs + 1}px;font-weight:650;fill:var(--on-color)`}>{narrow ? 'PZ' : 'Power zone '}{z.zone}</text>
+                  {!narrow && h >= 40 && z.watts != null && <text x={x0 + sw / 2} y={yb - h / 2 + 11} text-anchor="middle" dominant-baseline="central" style="font-size:11px;fill:var(--on-color);opacity:.97">{Math.round(z.watts)} W on average</text>}
                   {!narrow && (sw < 170 ? [0, 4, 8] : [0, 2, 4, 6, 8]).filter((m) => m * 60 <= STEADY_TRACE.seconds && (m < 8 || k === n - 1)).map((m) => <text key={m} class="sc-num" x={X(k, m * 60)} y={yb + 15} text-anchor={m ? 'middle' : 'start'}>{m ? (m === 4 && sw < 170 ? '4 min' : m) : sw < 170 ? '0' : '0 min'}</text>)}
                 </g>; })}
-              {!narrow && sw * STEADY.settle / STEADY_TRACE.seconds > 20 && <><text class="sc-num" x={ax + 6} y={top + 14} style="font-weight:650;fill:var(--ink)">First {skip}:</text><text class="sc-num" x={ax + 6} y={top + 27}>settling, not counted</text></>}
+              {!narrow && sw * STEADY.settle / STEADY_TRACE.seconds > 20 && <><text class="sc-num" x={ax + 6} y={top + 14} style="font-weight:650;fill:var(--ink)">First {skip}:</text><text class="sc-num" x={ax + 6} y={top + 27} style="fill:var(--ink-2)">settling, not counted</text></>}
             </svg>
           </div>
           {narrow && <p class="lb-note" style="margin:6px 0 0">Each step is up to {span} minutes. PZ: power zone. HZ: heart-rate zone. Hatched: the first {skip}, and the zones above threshold, are not counted.</p>}
@@ -147,7 +150,7 @@ export function ZoneEffort({ efforts, powerTops, hrTops, ftp, ridingSeconds, lab
           {zones.map((z) => <div class="ze-tile" key={z.zone}>
             <div class="ze-tile-h"><b>Power zone {z.zone}</b><span class="num">{wattBand(z)}</span></div>
             {z.settles != null && <><div class="ze-big num">{Math.round(z.settles)} bpm</div><div class="ze-sm" style="margin-top:-2px">where your heart settles</div></>}
-            <div style={`color:${tone(z)};font-weight:600;font-size:13.5px`}>{verdict(z)}</div>
+            <div style={`color:${asText(tone(z))};font-weight:600;font-size:13.5px`}>{verdict(z)}</div>
             <div class="ze-sm num">Heart zone {z.zone} is {hrBand(z)}{z.settles != null ? <> · {plural(z.efforts.length, 'steady effort')}{z.settleSeconds != null && z.settleSeconds >= 30 ? ` · settles in about ${mmss(z.settleSeconds)}` : ''}</> : null}</div>
             {z.watts != null && z.settles != null && <div class="ze-sm num">Your efforts here averaged {Math.round(z.watts)} W{placeWords(z) ? `, ${placeWords(z)}` : ''}.</div>}
           </div>)}
@@ -201,11 +204,11 @@ function Panel({ z }: { z: Z }) {
       <div style="font-weight:600;font-size:14px;margin-bottom:6px">Power zone {z.zone} <span class="ze-sm" style="font-weight:400">· {plural(z.efforts.length, 'effort')}</span></div>
       <svg viewBox={`0 0 ${W} ${H}`} class="ze-panel" role="img" aria-label={`Power zone ${z.zone}: your average heart rate across ${plural(z.efforts.length, 'steady effort')}`}>
         {y2 > y1 && <BandAcross left={0} right={W} y0={y1} y1={y2} color={col} first />}
-        <text x={W - 6} y={Math.min(H - 6, Math.max(14, y1 + 14))} text-anchor="end" style={`font-size:11px;font-weight:650;fill:${col}`}>Heart zone {z.zone}</text>
+        <text x={W - 6} y={Math.min(H - 6, Math.max(14, y1 + 14))} text-anchor="end" style={`font-size:11px;font-weight:650;fill:${onBand(col)}`}>Heart zone {z.zone}</text>
         {some.map((e, i) => <polyline key={i} fill="none" stroke={HEART} stroke-width="1" opacity="0.3" points={e.trace!.map((h, k) => (h > 0 ? `${X((k + 0.5) * STEADY_TRACE.step).toFixed(1)},${Y(Math.max(lo, Math.min(hi, h))).toFixed(1)}` : '')).filter(Boolean).join(' ')} />)}
         {z.curve.length > 1 && <polyline fill="none" stroke={HEART} stroke-width="3" stroke-linecap="round" stroke-linejoin="round" points={z.curve.map((c) => `${X(c.t).toFixed(1)},${Y(c.hr).toFixed(1)}`).join(' ')} />}
       </svg>
-      <div class="ze-sm num" style="margin-top:6px">Settled between {Math.round(z.low!)} and {Math.round(z.high!)} bpm · <b style={`color:${tone(z)}`}>{z.reading}</b></div>
+      <div class="ze-sm num" style="margin-top:6px">Settled between {Math.round(z.low!)} and {Math.round(z.high!)} bpm · <b style={`color:${asText(tone(z))}`}>{z.reading}</b></div>
     </div>
   );
 }

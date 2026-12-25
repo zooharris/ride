@@ -20,6 +20,7 @@ import { knownFtp } from '../../engine/known';
 import { TrainsLine } from '../RideTrains';
 import { missingWords } from '../builderWords';
 import { ask, useUnsaved } from '../ask';
+import { onWash } from '../textColor';
 
 /** A row in the editor: either a single step or a repeated set of steps. */
 interface StepRow { minutes: number; pct: number; pctHigh?: number; label: string; cadence?: number; /** The step's target as it was stored, for a step opened from a saved workout or a Library ride. */ was?: Pick<WorkoutStep, 'intensity' | 'intensityHigh' | 'mid' | 'noFloor' | 'allOut'> }
@@ -127,14 +128,14 @@ export function Builder({ data, id, copyId }: { data: AppData; id?: string; copy
     if (then === 'library') goBack('library');
   }
 
-  const pctField = (value: number | undefined, on: (v: number | undefined) => void, placeholder = '') => (
-    <input type="number" min="0" max="250" value={value ?? ''} placeholder={placeholder} title="0 in the low box means no minimum" onInput={(e) => { const raw = (e.target as HTMLInputElement).value; on(raw === '' ? undefined : Math.max(0, Number(raw) || 0)); }} style="width:64px" />
+  const pctField = (value: number | undefined, on: (v: number | undefined) => void, placeholder = '', name = 'Percent of FTP') => (
+    <input type="number" min="0" max="250" value={value ?? ''} placeholder={placeholder} title="0 in the low box means no minimum" aria-label={name} onInput={(e) => { const raw = (e.target as HTMLInputElement).value; on(raw === '' ? undefined : Math.max(0, Number(raw) || 0)); }} style="width:64px" />
   );
   const minField = (value: number, on: (v: number) => void) => (
-    <NumberBox decimals value={value} onValue={(v) => on(v ?? 0)} style="width:64px" />
+    <NumberBox decimals value={value} onValue={(v) => on(v ?? 0)} style="width:64px" ariaLabel="Minutes" />
   );
   const labelField = (value: string, on: (v: string) => void) => (
-    <input value={value} placeholder="step name, e.g. Warm-up" onInput={(e) => on((e.target as HTMLInputElement).value)} style="flex:1;min-width:90px" />
+    <input value={value} placeholder="step name, e.g. Warm-up" aria-label="Step name" onInput={(e) => on((e.target as HTMLInputElement).value)} style="flex:1;min-width:90px" />
   );
   // The color of the bar drawn for it above: the zone its middle is in (25 Dec 2026: the foot of its range was used, and 88 to 93% was green beside a gold bar).
   const zoneDot = (r: StepRow) => <span class="z" style={`background:${ZONE_VAR[rowZone(r, profile.ftp) - 1]};display:inline-block;width:10px;height:10px;border-radius:2px;flex:0 0 10px`} />;
@@ -145,7 +146,7 @@ export function Builder({ data, id, copyId }: { data: AppData; id?: string; copy
 
       <div class="panel" style="padding:14px 16px 12px">
         <div class="row between" style="margin-bottom:8px">
-          <span class="tag" style={`--c:${familyColor(fam)}`}>{FAMILY_LABEL[fam]}</span>
+          <span class="tag" style={`--c:${familyColor(fam)};--w:${onWash(familyColor(fam))}`}>{FAMILY_LABEL[fam]}</span>
           <span class="faint small">{knownFtp(profile) ? `intensity as % of FTP ${profile.ftp} W` : 'intensity as % of FTP (yours is not known yet)'}</span>
         </div>
         <WorkoutProfile blocks={rideVersion({ ...MINE, blocks }, 'trainer', profile.ftp).blocks} height={88} targets={{ profile, basis: profile.basis, touch: true }} />
@@ -174,7 +175,7 @@ export function Builder({ data, id, copyId }: { data: AppData; id?: string; copy
                 <div class="row wrap" style="gap:8px">
                   {zoneDot(r)}
                   {minField(r.minutes, (v) => update(i, { minutes: v }))}<span class="faint small">min</span>
-                  {pctField(r.pct, (v) => update(i, { pct: v ?? 50 }))}<span class="faint small">to</span>{pctField(r.pctHigh, (v) => update(i, { pctHigh: v }), '–')}<span class="faint small">%</span>
+                  {pctField(r.pct, (v) => update(i, { pct: v ?? 50 }))}<span class="faint small">to</span>{pctField(r.pctHigh, (v) => update(i, { pctHigh: v }), '–', 'Percent of FTP, high end')}<span class="faint small">%</span>
                   {labelField(r.label, (v) => update(i, { label: v }))}
                   <span class="num small muted" style="min-width:72px;text-align:right">{knownFtp(profile) ? `${stepTargets(toBlocks([r])[0] as WorkoutStep, profile).watts} W` : ''}</span>
                   <RowButtons onUp={() => move(i, -1)} onDown={() => move(i, 1)} onRemove={() => remove(i)} />
@@ -183,7 +184,7 @@ export function Builder({ data, id, copyId }: { data: AppData; id?: string; copy
                 <div>
                   <div class="row wrap" style="gap:8px;margin-bottom:8px">
                     <span class="faint small">Repeat</span>
-                    <input type="number" min="1" max="30" value={r.times} onInput={(e) => update(i, { times: Number((e.target as HTMLInputElement).value) || 1 })} style="width:56px" /><span class="faint small">×</span>
+                    <input type="number" min="1" max="30" value={r.times} aria-label="Times to repeat the set" onInput={(e) => update(i, { times: Number((e.target as HTMLInputElement).value) || 1 })} style="width:56px" /><span class="faint small">×</span>
                     {labelField(r.label, (v) => update(i, { label: v }))}
                     <RowButtons onUp={() => move(i, -1)} onDown={() => move(i, 1)} onRemove={() => remove(i)} />
                   </div>
@@ -192,7 +193,7 @@ export function Builder({ data, id, copyId }: { data: AppData; id?: string; copy
                       <div class="row wrap" key={s.id} style="gap:8px">
                         {zoneDot(s)}
                         {minField(s.minutes, (v) => updateSub(i, j, { minutes: v }))}<span class="faint small">min</span>
-                        {pctField(s.pct, (v) => updateSub(i, j, { pct: v ?? 50 } as never))}<span class="faint small">to</span>{pctField(s.pctHigh, (v) => updateSub(i, j, { pctHigh: v } as never), '–')}<span class="faint small">%</span>
+                        {pctField(s.pct, (v) => updateSub(i, j, { pct: v ?? 50 } as never))}<span class="faint small">to</span>{pctField(s.pctHigh, (v) => updateSub(i, j, { pctHigh: v } as never), '–', 'Percent of FTP, high end')}<span class="faint small">%</span>
                         {labelField(s.label, (v) => updateSub(i, j, { label: v } as never))}
                         <button class="btn sm quiet" aria-label="Remove step" onClick={() => update(i, { steps: r.steps.filter((_, k) => k !== j) } as never)}>×</button>
                       </div>

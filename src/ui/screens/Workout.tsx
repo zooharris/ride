@@ -56,6 +56,7 @@ import { StcAbout, StcBlocked, StcSteps, UNTIL, useSimulated } from '../StcTest'
 import { proposes, usePracticeSetup, useStcGate } from '../stcService';
 import { StcDemand } from '../StcDemand';
 import { AfterSend, NothingReceives, SEND_LABEL, SendWhereLine, sentWords, useDestinations } from '../Destinations';
+import { onWash } from '../textColor';
 
 /** How a fitness test's recording completes it: never by its day alone, as its result is offered as the rider's own number. */
 export const testMatches = (test: NonNullable<Workout['test']>): string => `A test ridden in the ride player completes this session by itself. So does a recording brought in from your device ${test === 'lthr' ? 'if the test’s half hour of hard riding stands out clearly from the rest of the ride, or if' : 'if'} its name says that it was the test. If the session is still to do once your recording has arrived, open the recording in Activities, find Correct this activity, and match it to this session.`;
@@ -126,7 +127,7 @@ export function WorkoutScreen({ data, id, params }: { data: AppData; id: string;
     <div>
       <BackLink fallback={backHref} style="margin-left:-10px;margin-bottom:8px" />
       <div class="row between" style="margin-bottom:6px">
-        <span class="row" style="gap:6px"><span class="tag" style={`--c:${purposeColor(tagsOf(w).purpose)}`}>{PURPOSE_LABEL[tagsOf(w).purpose]}</span>{w.trainerOnly && <TrainerOnlyTag />}</span>
+        <span class="row" style="gap:6px"><span class="tag" style={`--c:${purposeColor(tagsOf(w).purpose)};--w:${onWash(purposeColor(tagsOf(w).purpose))}`}>{PURPOSE_LABEL[tagsOf(w).purpose]}</span>{w.trainerOnly && <TrainerOnlyTag />}</span>
         <span class="faint small">{w.bases.length > 1 ? (breathZones(profile) ? 'Works by power, heart rate or breathing' : 'Works by power or by heart rate') : w.bases[0] === 'power' ? 'power only' : 'heart rate only'}</span>
       </div>
       <div class="row" style="gap:8px;align-items:center"><h1>{w.name}</h1><Star w={w} /></div>

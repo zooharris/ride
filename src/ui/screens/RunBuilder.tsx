@@ -114,7 +114,7 @@ export function RunBuilder({ data, id, copyId }: { data: AppData; id?: string; c
                 <select value={r.band} onChange={(e) => update(i, { band: (e.target as HTMLSelectElement).value as RunBandKey })} aria-label="Heart-rate band">
                   {RUN_BANDS.map((b) => <option key={b.key} value={b.key}>{bandLine(b.key)}</option>)}
                 </select>
-                <input value={r.label} placeholder="label, e.g. warm-up" onInput={(e) => update(i, { label: (e.target as HTMLInputElement).value })} style="flex:1;min-width:120px" />
+                <input value={r.label} placeholder="label, e.g. warm-up" aria-label="Step name" onInput={(e) => update(i, { label: (e.target as HTMLInputElement).value })} style="flex:1;min-width:120px" />
               </div>
               <div class="row wrap" style="gap:8px;margin-top:6px;align-items:center">
                 <span class="faint small">Repeat</span>

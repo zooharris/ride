@@ -313,7 +313,7 @@ function TrimEditor({ ride: r, edit, busy, run, hasMap }: { hasMap: boolean; rid
         {(['from', 'to'] as const).map((which) => {
           const px = x(which === 'from' ? from : to);
           return (
-            <g key={which} class="trim-handle" tabIndex={0} role="slider" aria-label={which === 'from' ? 'Start of the part kept' : 'End of the part kept'} aria-valuemin={0} aria-valuemax={span} aria-valuenow={which === 'from' ? from : to} aria-valuetext={clock(which === 'from' ? from : to)} onKeyDown={key(which)}>
+            <g key={which} class="trim-handle" tabindex={0} role="slider" aria-label={which === 'from' ? 'Start of the part kept' : 'End of the part kept'} aria-valuemin={0} aria-valuemax={span} aria-valuenow={which === 'from' ? from : to} aria-valuetext={clock(which === 'from' ? from : to)} onKeyDown={key(which)}>
               <rect x={px - 14} y="0" width="28" height={H} fill="transparent" />
               <line x1={px} x2={px} y1="0" y2={H} />
               <rect x={px - 4} y={H / 2 - 14} width="8" height="28" rx="3" class="trim-grip" />

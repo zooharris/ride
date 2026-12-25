@@ -14,6 +14,8 @@ import { clock } from '../engine/workout';
 import { coachConfig } from './coachConfig';
 import { askPart, lastPartAnswer, partAllowed, type PartAnswer } from './partCoach';
 import type { Profile } from '../engine/types';
+import { useDialog } from './useDialog';
+import { asText } from './textColor';
 
 /**
  * One chart of a recording opened large (13 Nov 2026), on the pattern of the large Progress charts: the measure
@@ -127,15 +129,11 @@ export function ActivityLarge({ name, samples: rawSamples, panels, open, xOf, fm
   const showZones = !!zoneSet?.length && show.zones;
   const zoneColour = (n: number) => (view.key === 've' ? breathZoneVar(n) : ZONE_VAR[Math.min(6, n - 1)]);
 
-  const box = useRef<HTMLDivElement>(null);
+  const box = useDialog(onClose);
   useEffect(() => {
-    const opener = document.activeElement as HTMLElement | null;
     box.current?.querySelector<HTMLElement>('.lv-close')?.focus();
-    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.preventDefault(); onClose(); } };
-    document.addEventListener('keydown', key);
     document.body.classList.add('lv-open');
-    return () => { document.removeEventListener('keydown', key); document.body.classList.remove('lv-open'); opener?.focus?.(); };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    return () => document.body.classList.remove('lv-open');
   }, []);
 
   const [wrap, wrapW] = useWidth<HTMLDivElement>(900);
@@ -303,7 +301,7 @@ export function ActivityLarge({ name, samples: rawSamples, panels, open, xOf, fm
               </div>
             )}
             {showLaps && <LapStrip laps={laps!} idx={lapIdx} lo={lo} hi={hi} X={X} padL={padL} plotW={plotW} width={W} on={lapOn} onPick={pickLap} />}
-            <svg ref={svg} class="lv-svg" width={W} height={H} viewBox={`0 0 ${W} ${H}`} tabIndex={0} role="img" style="touch-action:pan-y"
+            <svg ref={svg} class="lv-svg" width={W} height={H} viewBox={`0 0 ${W} ${H}`} tabindex={0} role="img" style="touch-action:pan-y"
               aria-label={`${view.title}${defs.length > 1 ? ` with ${defs.slice(1).map((d) => d.title.toLowerCase()).join(', ')}` : ''}. Arrow keys move the pointer.`}
               onPointerMove={(e) => pick(e.clientX)} onPointerDown={(e) => pick(e.clientX)}
               onKeyDown={(e) => { if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); setAt(Math.max(lo, Math.min(hi, at + (e.key === 'ArrowLeft' ? -1 : 1)))); } }}>
@@ -316,11 +314,11 @@ export function ActivityLarge({ name, samples: rawSamples, panels, open, xOf, fm
                   {showLaps && lapIdx.map(([a], k) => (a > lo && a <= hi ? <line key={`l${k}`} x1={X(a)} x2={X(a)} y1={laneTop(l)} y2={laneTop(l) + laneH} stroke="var(--ink-3)" stroke-opacity="0.55" stroke-width="0.8" /> : null))}
                   {ids.filter((i) => stacked || i === 0).map((i) => ticks(i).map((tv, k) => <g key={`${i}-${k}`}>
                     <line x1={padL} x2={padL + plotW} y1={Y(i, tv)} y2={Y(i, tv)} stroke="var(--line)" stroke-dasharray="2 4" />
-                    <text x={padL - 5} y={Y(i, tv) + 3} text-anchor="end" font-size="10" fill={COLORS[i]}>{num(defs[i], tv)}</text>
+                    <text x={padL - 5} y={Y(i, tv) + 3} text-anchor="end" font-size="10" fill={asText(COLORS[i])}>{num(defs[i], tv)}</text>
                   </g>))}
-                  {together && ids.filter((i) => i > 0).map((i) => ticks(i).map((tv, k) => <text key={`r${i}-${k}`} x={padL + plotW + 5 + (i - 1) * col} y={Y(i, tv) + 3} font-size="10" fill={COLORS[i]}>{num(defs[i], tv)}</text>))}
+                  {together && ids.filter((i) => i > 0).map((i) => ticks(i).map((tv, k) => <text key={`r${i}-${k}`} x={padL + plotW + 5 + (i - 1) * col} y={Y(i, tv) + 3} font-size="10" fill={asText(COLORS[i])}>{num(defs[i], tv)}</text>))}
                   {ids.map((i) => <path key={defs[i].key} d={path(i)} fill="none" stroke={COLORS[i]} stroke-width={i === 0 ? 2 : 1.6} stroke-dasharray={DASH[i]} stroke-linejoin="round" />)}
-                  {stacked && <text x={padL + 6} y={laneTop(l) + 13} font-size="11" font-weight="600" fill={COLORS[ids[0]]} stroke="var(--bg-2)" stroke-width="4" stroke-linejoin="round" paint-order="stroke">{defs[ids[0]].title} ({defs[ids[0]].unit})</text>}
+                  {stacked && <text x={padL + 6} y={laneTop(l) + 13} font-size="11" font-weight="600" fill={asText(COLORS[ids[0]])} stroke="var(--bg-2)" stroke-width="4" stroke-linejoin="round" paint-order="stroke">{defs[ids[0]].title} ({defs[ids[0]].unit})</text>}
                   <line x1={X(at)} x2={X(at)} y1={laneTop(l)} y2={laneTop(l) + laneH} stroke="var(--ink-2)" />
                   {ids.map((i) => { const v = defs[i].get(samples[at]); return v == null || !isFinite(v) ? null : <circle key={`p${i}`} cx={X(at)} cy={Y(i, v)} r="3.6" fill={COLORS[i]} stroke="var(--bg-2)" stroke-width="1.5" />; })}
                 </g>
@@ -428,7 +426,7 @@ function PartStrip({ samples, get, lo, hi, width, onChange }: { samples: Sample[
     const f = Math.max(0, Math.min(last - span, lo + k)); onChange(f, f + span);
   };
   return (
-    <svg ref={svg} class="lv-strip" width={width} height={H} viewBox={`0 0 ${width} ${H}`} tabIndex={0} role="slider" aria-label="The whole activity: drag the window to move along it, pull its ends to look at one part, or use the arrow keys"
+    <svg ref={svg} class="lv-strip" width={width} height={H} viewBox={`0 0 ${width} ${H}`} tabindex={0} role="slider" aria-label="The whole activity: drag the window to move along it, pull its ends to look at one part, or use the arrow keys"
       aria-valuetext={`from ${Math.round((lo / Math.max(1, last)) * 100)}% to ${Math.round((hi / Math.max(1, last)) * 100)}% of the activity`} onPointerDown={down} onPointerMove={move} onPointerUp={() => { drag.current = null; }} onKeyDown={keys}>
       <rect x={padL} y={1} width={plotW} height={H - 2} fill="var(--soft)" rx="3" />
       <path d={d} fill="none" stroke={COLORS[0]} stroke-width="1.2" opacity="0.8" />

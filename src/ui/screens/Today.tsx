@@ -70,6 +70,7 @@ import { GLOSSARY, READINESS_HELP } from '../glossary';
 import type { PlannedWorkout } from '../../engine/types';
 import { playerOffered, TRAINER_ONLY_ELSEWHERE } from '../../player/platform';
 import { TwoRecordings } from '../TwoRecordings';
+import { onWash } from '../textColor';
 
 /** Change rows outside a plan (the coach's, for sessions placed by hand) have no week review of their own. */
 const NO_CHECK = { review: { from: '', to: '', planned: 0, completed: 0, missed: 0, lines: [] }, changes: [], summary: [], fitnessNow: 0 } as unknown as Replan;
@@ -295,7 +296,7 @@ export function Today({ data }: { data: AppData }) {
       {workout && plan && stats ? (
         <section class="panel accent" style="padding:18px 18px 16px">
           <div class="row between">
-            <span class="row" style="gap:8px"><span class="tag" style={`--c:${purposeColor(tagsOf(workout).purpose)}`}>{PURPOSE_LABEL[tagsOf(workout).purpose]}</span>{rideCount > 1 && <span class="faint small">Ride {rideNo(plan)} of {rideCount}</span>}</span>
+            <span class="row" style="gap:8px"><span class="tag" style={`--c:${purposeColor(tagsOf(workout).purpose)};--w:${onWash(purposeColor(tagsOf(workout).purpose))}`}>{PURPOSE_LABEL[tagsOf(workout).purpose]}</span>{rideCount > 1 && <span class="faint small">Ride {rideNo(plan)} of {rideCount}</span>}</span>
             <StatusPill status={statusOf(plan.status)} />
           </div>
           <h2 style="font-size:28px;line-height:32px;font-weight:700;letter-spacing:-0.02em;margin:12px 0 2px">{workout.name}</h2>

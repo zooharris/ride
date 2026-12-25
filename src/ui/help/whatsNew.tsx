@@ -3,6 +3,7 @@ import { useEffect, useState } from 'preact/hooks';
 import { db, getSetting, setSetting } from '../../data/db';
 import { APP_SHORT_NAME } from '../../appName';
 import { EASE_DAYS, EASY_TOP_PCT, SPRINT_SECONDS, STC_MOST } from './figures';
+import { useDialog } from '../useDialog';
 
 /**
  * What's new (25 Nov 2026): shown once after an update, and kept in Help. The newest entry is first. Each entry says
@@ -293,12 +294,13 @@ export function WhatsNewSheet() {
   // The list itself stays closed until asked for (Todd, 29 Nov 2026): a long list had to be scrolled through before
   // the sheet could be dismissed. The sheet says how much changed, and the buttons are always in reach.
   const [open, setOpen] = useState(false);
-  if (!show?.length) return null;
   const close = () => { setShow(null); void setSetting(SEEN, latestNews().id); };
+  const box = useDialog(close, !!show?.length);
+  if (!show?.length) return null;
   const count = show.reduce((t, e) => t + e.items.length, 0);
   return (
     <div class="bt-back" onClick={close}>
-      <div class="bt-sheet panel" role="dialog" aria-modal="true" aria-label={`What's new in ${APP_SHORT_NAME}`} style="max-width:560px" onClick={(e) => e.stopPropagation()}>
+      <div class="bt-sheet panel" ref={box} role="dialog" aria-modal="true" aria-label={`What's new in ${APP_SHORT_NAME}`} style="max-width:560px" onClick={(e) => e.stopPropagation()}>
         <h2 style="margin:0 0 10px">What's new in {APP_SHORT_NAME}</h2>
         <p style="margin:0">{APP_SHORT_NAME} has been updated, with {count === 1 ? 'one change' : `${count} changes`} since you last opened it.</p>
         <div class="row wrap" style="margin-top:14px;justify-content:flex-end;gap:8px"><button class="btn quiet" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? 'Hide the list' : 'See what changed'}</button><button class="btn primary" onClick={close}>Got it</button></div>

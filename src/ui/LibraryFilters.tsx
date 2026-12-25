@@ -9,6 +9,7 @@ import { FOCUS_WORDS } from '../library/strengthSessions';
 import { readQuery, useUrlSync } from './router';
 import { libraryKey } from './favorites';
 import { SYSTEMS, trainsOf, type System } from '../library/trains';
+import { useDialog } from './useDialog';
 
 /**
  * The Library's filters, shared with every place a workout is chosen from a list: the Library
@@ -295,13 +296,14 @@ const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 /** A filter menu: a button that names the current choice; the options open as a dropdown on a laptop and a sheet on a phone. */
 function Menu({ label, active, open, onOpen, onClose, title, options, value, onPick }: { label: string; active: boolean; open: boolean; onOpen: () => void; onClose: () => void; title: string; options: Array<[string, string]>; value: string; onPick: (v: string) => void }) {
+  const box = useDialog(onClose, open, 'menu');
   return (
     <div class="menu">
       <button class={`btn sm${active ? '' : ' quiet'} menu-btn`} aria-haspopup="listbox" aria-expanded={open} onClick={onOpen}>{label}<span class="caret">▾</span></button>
       {open && (
         <>
           <div class="menu-bg" onClick={onClose} />
-          <div class="menu-list" role="listbox">
+          <div class="menu-list" ref={box} role="listbox" aria-label={title}>
             <div class="menu-title">{title}</div>
             {options.map(([v, l]) => <button key={v} role="option" aria-selected={v === value} class={v === value ? 'on' : ''} onClick={() => { onPick(v); onClose(); }}><span>{l}</span>{v === value && <span class="tick">✓</span>}</button>)}
           </div>
@@ -317,6 +319,7 @@ function Menu({ label, active, open, onOpen, onClose, title, options, value, onP
  */
 export function SortLine({ kind, f, set, count, noun }: { kind: string; f: Filters; set: (next: Partial<Filters>) => void; count: number; noun: [string, string] }) {
   const [open, setOpen] = useState(false);
+  const box = useDialog(() => setOpen(false), open, 'menu');
   const sorts = sortsFor(kind);
   const key = sortIn(f, kind);
   const way = SORT_WAYS[key][f.desc ? 1 : 0];
@@ -329,7 +332,7 @@ export function SortLine({ kind, f, set, count, noun }: { kind: string; f: Filte
         {open && (
           <>
             <div class="menu-bg" onClick={() => setOpen(false)} />
-            <div class="menu-list sort-list" role="listbox" aria-label={`Sort ${noun[1]} by`}>
+            <div class="menu-list sort-list" ref={box} role="listbox" aria-label={`Sort ${noun[1]} by`}>
               <div class="menu-title">Sort {noun[1]} by</div>
               {sorts.map((k) => (
                 <button key={k} role="option" aria-selected={k === key} class={k === key ? 'on' : ''} onClick={() => { set({ sort: k, desc: k === key ? f.desc : false }); setOpen(false); }}>

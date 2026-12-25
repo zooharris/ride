@@ -26,6 +26,7 @@ import { ChartShell, Kv, Legend, Scope, type Series } from './Scope';
 import type { LabChart } from './types';
 import type { LabData } from './useLab';
 import { Mini, dayN, dayTicks, hm, longDay, mean, median, plural, sg, short, shortIn } from './util';
+import { asText } from '../textColor';
 
 const periodWords = (L: LabData) => (L.period === 'custom' ? 'these dates' : L.period === 'plan' ? 'this plan' : L.period === 'all' ? 'all your history' : `these ${PERIOD_SPAN[L.period]}`);
 
@@ -524,7 +525,7 @@ export function RepeatsPanel({ L }: { L: LabData }) {
         <div class="lc-tw" style="margin:0"><table>
           <thead><tr><th>Effort</th><th>Minutes</th><th>Power, later</th><th>Power, earlier</th><th>Heart rate, later</th><th>Heart rate, earlier</th><th>Beats saved</th><th>Rise within it</th></tr></thead>
           <tbody>{efforts.map((e) => <tr key={e.label}><td>{e.label}</td><td>{e.x0}–{e.x1}</td><td>{Math.round(e.w)} W</td><td>{e.w0 != null ? `${Math.round(e.w0)} W` : '–'}</td><td>{e.hr != null ? `${Math.round(e.hr)} bpm` : '–'}</td><td>{e.hr0 != null ? `${Math.round(e.hr0)} bpm` : '–'}</td>
-            <td style={e.hr != null && e.hr0 != null ? `color:${e.hr0 - e.hr >= 0 ? C.good : C.watch};font-weight:600` : ''}>{e.hr != null && e.hr0 != null ? sg(e.hr0 - e.hr, 1) : '–'}</td><td>{e.rise != null ? `${sg(e.rise)} bpm` : '–'}</td></tr>)}</tbody>
+            <td style={e.hr != null && e.hr0 != null ? `color:${asText(e.hr0 - e.hr >= 0 ? C.good : C.watch)};font-weight:600` : ''}>{e.hr != null && e.hr0 != null ? sg(e.hr0 - e.hr, 1) : '–'}</td><td>{e.rise != null ? `${sg(e.rise)} bpm` : '–'}</td></tr>)}</tbody>
         </table></div></div>}
       {!hasW && !hasHr && !loading && <p class="lb-note">Neither ride has a recording that could be read.</p>}
     </ChartShell></>}

@@ -11,6 +11,7 @@ import { notify } from './store';
 import { toast } from './Toast';
 import { canSend, NothingReceives, SEND_LABEL, SendWhereLine, sentWords, useDestinations } from './Destinations';
 import { nameList } from '../sync/destinations';
+import { useDialog } from './useDialog';
 
 /**
  * How a session goes to the rider's devices is chosen when it is sent (10 Nov 2026 evening brief). One design everywhere: a
@@ -78,6 +79,7 @@ export function SendButton({ w, entry, profile, plans, large, primary }: { w: Wo
   const def = sendDefault(entry, w, profile.basis, plans, !!profile.preferBreath && breathOk);
   const main = now ?? def;
   const [pick, setPick] = useState<SendChoice>(main);
+  const pop = useDialog(() => setOpen(false), open, 'menu');
   const go = async (choice: SendChoice) => { setBusy(true); setOpen(false); await doSend(entry, w, profile, choice); setBusy(false); };
   const label = busy ? 'Sending…' : sent ? 'Send again' : ride && twoWay ? `${SEND_LABEL} ${sendWords(def)}` : SEND_LABEL;
   // Where it will go, read from the rider's Intervals.icu settings (13 Nov 2026); nothing set to receive it replaces the button.
@@ -99,7 +101,7 @@ export function SendButton({ w, entry, profile, plans, large, primary }: { w: Wo
       {open && (
         <>
           <button class="send-pop-bg" aria-label="Close" onClick={() => setOpen(false)} />
-          <div class="send-pop" role="dialog" aria-label="How to send">
+          <div class="send-pop" ref={pop} role="dialog" aria-label="How to send">
             {!two ? ways.map((b) => (
               <button key={b} class={`send-item${b === main.basis ? ' on' : ''}`} disabled={b === 'breath' && !breathOk} onClick={() => void go({ basis: b })}>
                 <span>{sent ? 'Send again' : 'Send'} by {BASIS_WORD[b]}</span>
@@ -143,6 +145,7 @@ export function WeekSendButton({ items, profile, plans }: { items: Array<{ p: Pl
   const [open, setOpen] = useState(false);
   const [sheet, setSheet] = useState<Record<string, SendChoice> | null>(null);
   const [pick, setPick] = useState<SendChoice | null>(null);
+  const pop = useDialog(() => setOpen(false), open, 'menu'), sheetBox = useDialog(() => setSheet(null), !!sheet);
   const [busy, setBusy] = useState(false);
   const n = items.length;
   const choosers = items.filter(({ w }) => hasSendChoice(w));
@@ -188,7 +191,7 @@ export function WeekSendButton({ items, profile, plans }: { items: Array<{ p: Pl
       {open && (
         <>
           <button class="send-pop-bg" aria-label="Close" onClick={() => setOpen(false)} />
-          <div class="send-pop right" role="dialog" aria-label={only ? `How to send ${only.w.name}` : 'How to send the week'}>
+          <div class="send-pop right" ref={pop} role="dialog" aria-label={only ? `How to send ${only.w.name}` : 'How to send the week'}>
             {only && !hasTwoVersions(only.w) ? sendWays(only.w, profile).map((b) => (
               <button key={b} class={`send-item${b === profile.basis ? ' on' : ''}`} disabled={b === 'breath' && !okFor(only.w)} title={b === 'breath' && !okFor(only.w) ? BREATH_SEND_NEEDS : undefined} onClick={() => void send(withOnly({ basis: b }))}>
                 <span>{only.w.name} by {BASIS_WORD[b]}</span>{b === profile.basis && <span class="send-note">your default</span>}
@@ -216,7 +219,7 @@ export function WeekSendButton({ items, profile, plans }: { items: Array<{ p: Pl
       )}
       {sheet && (
         <div class="modal-bg" onClick={() => setSheet(null)}>
-          <div class="modal" style="max-width:560px" role="dialog" aria-label={`Send ${n} to your devices`} onClick={(e) => e.stopPropagation()}>
+          <div class="modal" style="max-width:560px" ref={sheetBox} role="dialog" aria-label={`Send ${n} to your devices`} onClick={(e) => e.stopPropagation()}>
             <h2 style="margin:0">Send {n} {n === 1 ? 'session' : 'sessions'} to your devices</h2>
             <p class="muted small" style="margin:4px 0 12px">Each ride starts on your default. Change any you like.</p>
             <div class="send-sheet">

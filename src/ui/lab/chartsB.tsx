@@ -32,6 +32,7 @@ import type { Ride } from '../../engine/types';
 import type { LabChart } from './types';
 import type { LabData } from './useLab';
 import { Mini, dayN, dayTicks, hm, longDay, plural, sample, sg, short, shortIn } from './util';
+import { asText } from '../textColor';
 
 const periodWords = (L: LabData) => (L.period === 'custom' ? 'these dates' : L.period === 'plan' ? 'this plan' : L.period === 'all' ? 'all your history' : `these ${PERIOD_SPAN[L.period]}`);
 const ZONE_NAMES = ['Recovery', 'Endurance', 'Tempo', 'Threshold', 'VO2max', 'Anaerobic', 'Sprint'];
@@ -208,7 +209,7 @@ function ZonesPage({ L }: { L: LabData }) {
     <ChartShell
       context={<>Zones · every week of {periodWords(L)}, by {basis === 'power' ? 'power' : basis === 'hr' ? 'heart rate' : 'breathing'}; the weeks measured against your plan, your zones against each other, and the rides behind each zone</>}
       lead={gap && Math.abs(gapPts) >= SHARE_GAP ? <>{gapPts < 0 ? 'Less' : 'More'} {gap.name.toLowerCase()} work than your calendar asked: <b style={`color:${gap.color}`}>{Math.abs(gapPts).toFixed(1)} points {gapPts < 0 ? 'short' : 'over'}</b> in the chosen weeks.</>
-        : mix && basis !== 'breath' ? <><b style={`color:${C.end}`}>{mix.easy}%</b> of your riding was easy, {mix.mid}% in zone 3 and <b style={`color:${C.vo2}`}>{mix.hard}%</b> at zone 4 and above, {mixRides < MIX_RIDES ? `from ${plural(mixRides, 'ride')} so far` : `on ${mix.hoursPerWeek} hours a week`}.{mix.polarized ? ' That is a polarized mix: mostly easy, some hard, little in between.' : ''}</> : <>No riding time in zones in {periodWords(L)}.</>}
+        : mix && basis !== 'breath' ? <><b style={`color:${C.end}`}>{mix.easy}%</b> of your riding was easy, {mix.mid}% in zone 3 and <b style={`color:color-mix(in srgb, ${C.vo2} 95%, var(--ink))`}>{mix.hard}%</b> at zone 4 and above, {mixRides < MIX_RIDES ? `from ${plural(mixRides, 'ride')} so far` : `on ${mix.hoursPerWeek} hours a week`}.{mix.polarized ? ' That is a polarized mix: mostly easy, some hard, little in between.' : ''}</> : <>No riding time in zones in {periodWords(L)}.</>}
       readout={w ? <>
         <div class="lc-when">Week of {short(w.start)}</div>
         <div class="lc-big">{hm(w.seconds.reduce((a, b) => a + b, 0) / 3600)} <small>in zones</small></div>
@@ -241,7 +242,7 @@ function ZonesPage({ L }: { L: LabData }) {
                   {plannedAll > 0 && <u style={`left:${k.planPct / shareMax * 100}%`} />}
                 </span>
                 <b>{k.youPct.toFixed(0)}% <small>{h1(k.you)} h</small></b>
-                {plannedAll > 0 && <><b class="plan">{k.planPct.toFixed(0)}% <small>{h1(k.plan)} h</small></b><b style={far ? `color:${C.vo2}` : ''}>{sg(diff, 1)} <small>points</small></b></>}
+                {plannedAll > 0 && <><b class="plan">{k.planPct.toFixed(0)}% <small>{h1(k.plan)} h</small></b><b style={far ? `color:${asText(C.vo2)}` : ''}>{sg(diff, 1)} <small>points</small></b></>}
               </div>); })}
           </div>
           {plannedAll > 0
@@ -316,7 +317,7 @@ function ZonesPage({ L }: { L: LabData }) {
           <text class="sc-lab sc-halo" x={padL + 5} y={Y(1) - 7} style="fill:var(--ink);font-weight:600">{basis === 'power' ? `FTP${ftp ? ` · ${ftp} W` : ''}` : basis === 'hr' ? `Threshold${L.profile.lthr ? ` · ${L.profile.lthr} bpm` : ''}` : `FTP${ftp ? ` · ${ftp} W` : ''}`}</text>
           {nz > 2 && <>{!fine && <line x1={padL} x2={padL + pw} y1={Y(top(1))} y2={Y(top(1))} stroke={C.white} stroke-width="1" opacity="0.7" />}<text class="sc-lab sc-halo" x={padL + 5} y={Y(top(1)) - 6}>{basis === 'breath' ? `Second threshold · ${Math.round(bNow.v2)} W` : 'Top of endurance'}</text></>}
           <rect x={padL + first * cw} width={Math.max(2, (last - first + 1) * cw)} y={padT - 3} height={ph + 6} rx="5" fill="none" stroke={C.gold} stroke-width="1.8" />
-          <text class="sc-lab" x={Math.min(padL + pw - 4, padL + (last + 1) * cw)} y={padT - 9} text-anchor="end" style={`fill:${C.gold};font-weight:600`}>{chosenLabel}</text>
+          <text class="sc-lab" x={Math.min(padL + pw - 4, padL + (last + 1) * cw)} y={padT - 9} text-anchor="end" style={`fill:${asText(C.gold)};font-weight:600`}>{chosenLabel}</text>
           {weeks.map((wk, k) => k % Math.max(1, Math.ceil(weeks.length / Math.max(3, Math.floor(pw / 62)))) === 0 && <text key={k} class="sc-num" x={padL + (k + 0.5) * cw} y={H - 6} text-anchor="middle">{short(wk.start)}</text>)}
           {at != null && <rect x={padL + at * cw} width={cw} y={padT} height={ph} fill="none" stroke="var(--ink-3)" stroke-width="1" stroke-dasharray="3 3" />}
         </svg>
@@ -419,7 +420,7 @@ function YearPage({ L }: { L: LabData }) {
   return (
     <ChartShell
       context={<>The year in days · the 365 days to today</>}
-      lead={<>You trained on <b>{active}</b> of the last 365 days, and have gone <b>{plural(streak, 'week')}</b> in a row without a blank one.{common ? <> Most of your days were <b style={`color:${KIND_C[common.k]}`}>{KIND_NAME[common.k].toLowerCase()}</b>.</> : null}</>}
+      lead={<>You trained on <b>{active}</b> of the last 365 days, and have gone <b>{plural(streak, 'week')}</b> in a row without a blank one.{common ? <> Most of your days were <b style={`color:${asText(KIND_C[common.k])}`}>{KIND_NAME[common.k].toLowerCase()}</b>.</> : null}</>}
       readout={d ? <>
         <div class="lc-when">{longDay(d.date)}{at == null ? ' · today' : ''}</div>
         <div class="lc-big" style="font-size:22px;line-height:1.2">{d.names.length ? d.names[0] : 'A blank day'}</div>

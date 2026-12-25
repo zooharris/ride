@@ -12,6 +12,7 @@ import { ChartShell, Kv, Legend } from './Scope';
 import { C } from './look';
 import type { LabData } from './useLab';
 import { longDay, mean, plural, short } from './util';
+import { asText } from '../textColor';
 
 /** What counts as hard, in words (progressMore, HARD_LATE). */
 const HARD_WORDS = `Hard means at least ${HARD_LATE[1200] * 100}% of your FTP that day for 10 or 20 minutes, ${HARD_LATE[300] * 100}% for 5 minutes, and your FTP or more for 1 minute. A ride whose late effort was below that is left out, because an easy ride home looks the same as fading.`;
@@ -96,7 +97,7 @@ export function DurabilityPage({ L }: { L: LabData }) {
           {judged && <Dial value={line.before!} label={beforeWords(L)} color={C.grey} />}
         </div>
         <div class="du-say">
-          <b>You hold <span style={`color:${toneOf(avg)}`}>{Math.round(avg)}%</span> of your fresh {len} power late in a ride{judged ? <>, against {Math.round(line.before!)}% before</> : null}.</b>
+          <b>You hold <span style={`color:${asText(toneOf(avg))}`}>{Math.round(avg)}%</span> of your fresh {len} power late in a ride{judged ? <>, against {Math.round(line.before!)}% before</> : null}.</b>
           <span>The mark on each dial is {HOLDS}%, where a rider fades very little. {plural(line.nNow, 'ride')} in this period, {line.nBefore} in the one before. {judged ? <>A change counts beyond {plural(Math.max(1, Math.round(line.beyond!)), 'point')}, so this reads as <b>{reads}</b>.</> : `${IMPROVED.minLong} are needed in each before the two are compared.`}</span>
         </div>
       </div>}
@@ -111,7 +112,7 @@ export function DurabilityPage({ L }: { L: LabData }) {
             <rect x={padL} y={padT} width={pw} height={ph} fill="none" stroke="var(--lc-edge)" />
             {yt.map((v) => <g key={v}><line x1={padL} x2={padL + pw} y1={Y(v)} y2={Y(v)} stroke="var(--lc-edge)" stroke-width="0.6" /><text class="sc-num" x={padL - 6} y={Y(v) + 3.5} text-anchor="end">{v}%</text></g>)}
             {held.map((h, i) => { const cx = padL + slot * (i + 0.5), top = Y(Math.min(hi, h.share)), on = r?.id === h.id; return (
-              <g key={h.id} class="du-bar" role="button" tabIndex={0} aria-label={`${short(h.date)}${h.ride ? `, ${h.ride.name}` : ''}: ${Math.round(h.share)}% held`} aria-pressed={on} onClick={() => setSel(h.id)} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setSel(h.id); } }}>
+              <g key={h.id} class="du-bar" role="button" tabindex={0} aria-label={`${short(h.date)}${h.ride ? `, ${h.ride.name}` : ''}: ${Math.round(h.share)}% held`} aria-pressed={on} onClick={() => setSel(h.id)} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setSel(h.id); } }}>
                 <rect x={padL + slot * i} y={padT} width={slot} height={ph} fill="transparent" />
                 <rect x={cx - bw / 2} y={top} width={bw} height={Math.max(1, padT + ph - top)} rx={Math.min(3, bw / 3)} fill={toneOf(h.share)} opacity={on ? 1 : 0.86} stroke={on ? 'var(--ink)' : 'none'} stroke-width="1.6" />
                 {slot >= 34 && <text class="sc-num" x={cx} y={top - 6} text-anchor="middle" style="fill:var(--ink);font-weight:650">{Math.round(h.share)}%</text>}
@@ -125,13 +126,13 @@ export function DurabilityPage({ L }: { L: LabData }) {
       {view === 'lengths' && (lengths.length ? <div class="du-len">
         {lengths.length > 1 && <div style="min-width:0">
           <p class="du-fade">{(() => { const lo = lengths.reduce((m, q) => (q.share < m.share ? q : m)), hi = lengths.reduce((m, q) => (q.share > m.share ? q : m)); const nm = (q: typeof lo) => (q.e === 60 ? '1 minute' : `${q.e / 60} minutes`);
-            return Math.round(hi.share) - Math.round(lo.share) < 2 ? <>You fade about the same at every length: <b style={`color:${toneOf(lo.share)}`}>{Math.round(lo.share)}%</b> to <b style={`color:${toneOf(hi.share)}`}>{Math.round(hi.share)}%</b> held.</>
-              : <>You fade most on {lo.e < hi.e ? 'shorter, harder' : 'longer'} efforts: <b style={`color:${toneOf(lo.share)}`}>{Math.round(lo.share)}%</b> held at {nm(lo)}, <b style={`color:${toneOf(hi.share)}`}>{Math.round(hi.share)}%</b> at {nm(hi)}.</>; })()}</p>
+            return Math.round(hi.share) - Math.round(lo.share) < 2 ? <>You fade about the same at every length: <b style={`color:${asText(toneOf(lo.share))}`}>{Math.round(lo.share)}%</b> to <b style={`color:${asText(toneOf(hi.share))}`}>{Math.round(hi.share)}%</b> held.</>
+              : <>You fade most on {lo.e < hi.e ? 'shorter, harder' : 'longer'} efforts: <b style={`color:${asText(toneOf(lo.share))}`}>{Math.round(lo.share)}%</b> held at {nm(lo)}, <b style={`color:${asText(toneOf(hi.share))}`}>{Math.round(hi.share)}%</b> at {nm(hi)}.</>; })()}</p>
           <Legend items={[{ name: 'Fresh', color: C.grey }, { name: 'After an hour’s work', color: C.gold }, { name: 'The fade', color: C.gold, kind: 'block' }]} />
           <FadeChart lengths={lengths} />
         </div>}
         <table class="du-table"><thead><tr><th>Length</th><th>Fresh</th><th>Late</th><th>Held</th><th>Rides</th></tr></thead>
-          <tbody>{lengths.map((q) => <tr key={q.e}><td>{q.e === 60 ? '1 minute' : `${q.e / 60} minutes`}</td><td class="num">{Math.round(q.fresh)} W</td><td class="num">{Math.round(q.late)} W</td><td class="num"><b style={`color:${toneOf(q.share)}`}>{Math.round(q.share)}%</b></td><td class="num">{q.n}</td></tr>)}</tbody></table>
+          <tbody>{lengths.map((q) => <tr key={q.e}><td>{q.e === 60 ? '1 minute' : `${q.e / 60} minutes`}</td><td class="num">{Math.round(q.fresh)} W</td><td class="num">{Math.round(q.late)} W</td><td class="num"><b style={`color:${asText(toneOf(q.share))}`}>{Math.round(q.share)}%</b></td><td class="num">{q.n}</td></tr>)}</tbody></table>
         <p class="lb-note" style="margin:0;grid-column:1/-1">Averages of the rides that made a hard effort of that length both early and late, so each length rests on its own rides. Rides are read at 1, 5, 10 and 20 minutes; a length with fewer than {DURABILITY_MIN_RIDES} such rides is left out.</p>
       </div> : <p class="lb-note" style="margin:0">A length appears here once {DURABILITY_MIN_RIDES} rides in {periodWords(L)} have a hard effort of that length both early and late.</p>)}
     </ChartShell>
@@ -157,7 +158,7 @@ function FadeChart({ lengths }: { lengths: Array<{ e: number; fresh: number; lat
         <path d={line('fresh')} fill="none" stroke={C.grey} stroke-width="2" /><path d={line('late')} fill="none" stroke={C.gold} stroke-width="2.6" />
         {lengths.map((q, i) => { const mid = (Y(q.fresh) + Y(q.late)) / 2, tall = Y(q.late) - Y(q.fresh) >= 15, end = i === lengths.length - 1, first = i === 0; return <g key={q.e}>
           <circle cx={X(i)} cy={Y(q.fresh)} r="4" fill="var(--lc-card)" stroke={C.grey} stroke-width="2" /><circle cx={X(i)} cy={Y(q.late)} r="4" fill={C.gold} />
-          <text x={X(i) + (end ? -8 : 8)} y={tall ? mid + 4 : Y(q.late) + 16} text-anchor={end ? 'end' : 'start'} style={`font-size:12px;font-weight:650;fill:${toneOf(q.share)}`}>{Math.round(q.share)}%</text>
+          <text x={X(i) + (end ? -8 : 8)} y={tall ? mid + 4 : Y(q.late) + 16} text-anchor={end ? 'end' : 'start'} style={`font-size:12px;font-weight:650;fill:${asText(toneOf(q.share))}`}>{Math.round(q.share)}%</text>
           <text class="sc-num" x={X(i)} y={H - 8} text-anchor={first ? 'start' : end ? 'end' : 'middle'}>{q.e / 60} min</text>
         </g>; })}
       </svg>

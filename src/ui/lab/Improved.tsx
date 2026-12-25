@@ -21,6 +21,7 @@ import { C } from './look';
 import type { LabData } from './useLab';
 import { dayN, plural, short } from './util';
 import { addDays } from '../../engine/load';
+import { asText, onBand } from '../textColor';
 
 const NAME: Record<LineKey, string> = { power: 'Power you can hold', cost: 'What the same work costs', last: 'How you last', repeat: 'The same thing, done again' };
 const CHIP: Record<Reading, string> = { up: 'Improved', same: 'Held', down: 'Slipped', mixed: 'Mixed', few: 'Not enough to say' };
@@ -136,7 +137,7 @@ export function ImprovedPage({ L }: { L: LabData }) {
   // each length's change, which is what decides the label (30 Nov 2026: "−4 W, counts beyond 10 W" sat beside "Slipped").
   const shownTone = (l: ImprovedLine) => tone(shown(l).reading);
   const mini = (l: ImprovedLine) => l.key === 'power' && l.lengths?.some((x) => x.reading !== 'few') ? (
-    <div class="hv-mini" role="group" aria-label="The length shown">{l.lengths.filter((x) => x.reading !== 'few').map((x) => <button key={x.seconds} type="button" class={x.seconds === (len ?? l.at) ? 'on' : ''} aria-pressed={x.seconds === (len ?? l.at)} onClick={() => { setLen(x.seconds); if (wide) setOpen('power'); }}>{lengthName(x.seconds)} <b style={x.reading === 'same' ? '' : `color:${tone(x.reading)}`}>{x.reading === 'same' ? 'same' : `${x.change! > 0 ? '+' : '−'}${Math.round(Math.abs(x.change!))} W`}</b></button>)}</div>
+    <div class="hv-mini" role="group" aria-label="The length shown">{l.lengths.filter((x) => x.reading !== 'few').map((x) => <button key={x.seconds} type="button" class={x.seconds === (len ?? l.at) ? 'on' : ''} aria-pressed={x.seconds === (len ?? l.at)} onClick={() => { setLen(x.seconds); if (wide) setOpen('power'); }}>{lengthName(x.seconds)} <b style={x.reading === 'same' ? '' : `color:${onBand(tone(x.reading))}`}>{x.reading === 'same' ? 'same' : `${x.change! > 0 ? '+' : '−'}${Math.round(Math.abs(x.change!))} W`}</b></button>)}</div>
   ) : null;
   const detail = (l: ImprovedLine) => <Detail L={L} line={l} R={R} onRepeats={showRepeats} len={lenOf(l)?.seconds ?? null} onLen={setLen} />;
   const under = (l: ImprovedLine) => `${about(l).replace(/\.$/, '')} · ${rests(l, R.comparable)}`;
@@ -147,7 +148,7 @@ export function ImprovedPage({ L }: { L: LabData }) {
       {R.lines.map((l) => { const f = figures(shown(l)), on = open?.key === l.key, m = mini(l), x = lenOf(l); return (<>
         <button key={l.key} role="listitem" class={`hv-row${on ? ' on' : ''}${m ? ' has' : ''}`} aria-pressed={on} onClick={() => setOpen(l.key)}>
           <span class={`hv-n${f ? '' : ' all'}`}>{NAME[l.key]}{f ? <small>{under(l)}</small> : <><small>{about(l)}</small><em>{rests(l, R.comparable)}</em></>}</span>
-          {f ? <><span class="hv-v"><b class="num">{f.before}</b></span><span class="hv-v"><b class="num">{f.now}</b></span><span class="hv-v"><b class="num" style={`color:${shownTone(l)}`}>{f.change}</b><small>{x ? `${lengthName(x.seconds, true)} · ` : ''}counts beyond {f.beyond}</small></span></> : null}
+          {f ? <><span class="hv-v"><b class="num">{f.before}</b></span><span class="hv-v"><b class="num">{f.now}</b></span><span class="hv-v"><b class="num" style={`color:${on ? onBand(shownTone(l)) : asText(shownTone(l))}`}>{f.change}</b><small>{x ? `${lengthName(x.seconds, true)} · ` : ''}counts beyond {f.beyond}</small></span></> : null}
           <span class="hv-c">{chip(l)}</span>
         </button>
         {m && <div key={`${l.key}-lengths`} class={`hv-under${on ? ' on' : ''}`}>{m}</div>}
@@ -160,7 +161,7 @@ export function ImprovedPage({ L }: { L: LabData }) {
         <div key={l.key} class={`hv-card${on ? ' on' : ''}`}>
           <div class="hv-top"><b>{NAME[l.key]}</b>{chip(l)}</div>
           <p class="hv-sub">{about(l)}</p>
-          {f && <div class="hv-nums"><b class="num">{f.before}</b><i>→</i><b class="num">{f.now}</b><em style={`color:${shownTone(l)}`}>{f.change}</em></div>}
+          {f && <div class="hv-nums"><b class="num">{f.before}</b><i>→</i><b class="num">{f.now}</b><em style={`color:${asText(shownTone(l))}`}>{f.change}</em></div>}
           <p class="hv-cb">{f ? `counts beyond ${f.beyond} · ` : ''}{rests(l, R.comparable)}</p>
           {mini(l)}
           {on && <div class="hv-in">{detail(l)}</div>}
@@ -269,7 +270,7 @@ function Detail({ L, line: l, R, onRepeats, len, onLen }: { L: LabData; line: Im
   const groupName = (g: (typeof groups)[number]['group']) => (g.kind === 'workout' ? findWorkout(L.data.mine, g.workoutId!)?.name ?? 'A workout from your calendar' : `${g.indoors ? 'Indoor' : 'Outdoor'} rides alike, ${short(g.rides[0].date)} to ${short(g.rides[g.rides.length - 1].date)}`);
   return (<>
     {groups.length === 0 ? <p class="lb-note" style="margin:0">Nothing was done in both periods: no workout your calendar ties to a ride in each, and no rides alike in place, length and effort.</p>
-      : <ul class="hv-groups">{groups.map((g) => <li key={g.group.key}><span><b>{groupName(g.group)}</b><small>{plural(g.nNow, 'time')} now, {g.nBefore} before</small></span><em style={`color:${Math.abs(g.change) < IMPROVED.floorRepeat ? 'var(--ink-2)' : g.change > 0 ? C.good : C.watch}`}>{Math.abs(g.change) < 0.05 ? 'the same' : `${g.change > 0 ? '+' : '−'}${r1(Math.abs(g.change))}%`}</em></li>)}</ul>}
+      : <ul class="hv-groups">{groups.map((g) => <li key={g.group.key}><span><b>{groupName(g.group)}</b><small>{plural(g.nNow, 'time')} now, {g.nBefore} before</small></span><em style={`color:${Math.abs(g.change) < IMPROVED.floorRepeat ? 'var(--ink-2)' : asText(g.change > 0 ? C.good : C.watch)}`}>{Math.abs(g.change) < 0.05 ? 'the same' : `${g.change > 0 ? '+' : '−'}${r1(Math.abs(g.change))}%`}</em></li>)}</ul>}
     <p class="hv-keynote">The change is in watts for each heartbeat: more is better.</p>
     <div class="hv-btns"><button class="btn sm quiet" onClick={onRepeats}>Every attempt, and two efforts displayed over each other</button></div>
   </>);

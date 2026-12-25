@@ -59,6 +59,7 @@ import { LargeView, URL_KEYS, type LargeRange, type LargeTarget } from '../Large
 import { miles, pounds } from '../../engine/units';
 import { best20MinHr, hasPowerHistory, hrRecords, type HrRecordRow } from '../../engine/hrRecords';
 import { knownFtp } from '../../engine/known';
+import { useDialog } from '../useDialog';
 
 const KINDS: Array<{ k: SessionKind; name: string; color: string }> = [
   { k: 'ride', name: 'Rides', color: 'var(--ride)' },
@@ -413,15 +414,11 @@ const CARD_TITLES: Record<string, string> = { power: 'Power curve', records: 'Re
 
 /** A card that opens larger but has nothing to lay over it (power curve, Records, Durability): the card itself, in a wide panel. */
 function BigCard({ title, onClose, children }: { title: string; onClose: () => void; children: preact.ComponentChildren }) {
-  const box = useRef<HTMLDivElement>(null);
+  const box = useDialog(onClose);
   useEffect(() => {
-    const opener = document.activeElement as HTMLElement | null;
     box.current?.querySelector<HTMLElement>('.lv-close')?.focus();
-    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.preventDefault(); onClose(); } };
-    document.addEventListener('keydown', key);
     document.body.classList.add('lv-open');
-    return () => { document.removeEventListener('keydown', key); document.body.classList.remove('lv-open'); opener?.focus?.(); };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    return () => document.body.classList.remove('lv-open');
   }, []);
   return (
     <div class="lv-bg" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>

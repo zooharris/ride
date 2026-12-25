@@ -5,6 +5,7 @@ import { needsEffective, type MetricFamily } from '../engine/metrics';
 import { watchChangeOver, type ChangeOverState } from '../sync/ownService';
 import { notify, subscribe } from './store';
 import { WhatsNewSheet } from './help/whatsNew';
+import { useDialog } from './useDialog';
 
 /**
  * Which metrics lead (Build 1, Stage 1, 22 Dec 2026): the setting, the sheet shown once after the update, and Today's
@@ -68,13 +69,14 @@ export async function numbersChangedDue(): Promise<boolean> {
  */
 export function UpdateSheets() {
   const [open, setOpen] = useState<boolean | null>(null);
+  const close = () => { setOpen(false); void setSetting(SEEN, true); };
+  const box = useDialog(close, !!open);
   useEffect(() => { void numbersChangedDue().catch(() => false).then(setOpen); }, []);
   if (open === null) return null;
   if (!open) return <WhatsNewSheet />;
-  const close = () => { setOpen(false); void setSetting(SEEN, true); };
   return (
     <div class="bt-back">
-      <div class="bt-sheet panel numbers-changed" role="dialog" aria-modal="true" aria-label="Your numbers have changed" style="max-width:560px">
+      <div class="bt-sheet panel numbers-changed" ref={box} role="dialog" aria-modal="true" aria-label="Your numbers have changed" style="max-width:560px">
         <h2 style="margin:0 0 10px">Your numbers have changed</h2>
         <p>Antogo now measures your rides with Effective Power, which follows your body’s response to effort more closely than the figures it used before. Effective Intensity and Effective Load are worked out from it.</p>
         <p>On an uneven ride, the new figures are usually lower than the ones you are used to. You are no less fit. The figure called Fitness will read lower, because your rides are now measured differently.</p>

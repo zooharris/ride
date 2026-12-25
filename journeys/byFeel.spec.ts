@@ -65,6 +65,7 @@ test('sessions logged by hand are activities, and count', async ({ page }, info)
   const [p] = await table<{ date: string; workoutId: string }>(page, 'planned');
   const at = `#/workout/${p.workoutId}?from=calendar&date=${p.date}`;
   await go(page, at);
+  await page.locator('.chips').getByRole('button', { name: '3', exact: true }).click();   // the rider says how hard it was: nothing is filled in for them
   await page.getByRole('button', { name: 'Mark done' }).click();
   await expect(page.locator('body')).toContainText('Done, logged by hand');
   await go(page, '#/rides');

@@ -109,3 +109,36 @@ test('an address changed the moment the app is first drawn is followed', async (
   await expect(page.locator('.stepways')).toBeVisible();
   expect(s.problems).toEqual([]);
 });
+
+/**
+ * "Leave without saving?" is for what is not saved (25 Dec 2026). A rider who left Settings as soon as it was saved was asked
+ * all the same, and until they answered, the page they had gone to did not appear: restore.spec, in Apple's engine.
+ */
+test('Settings left in the very moment it is saved asks nothing; left with a change, it asks', async ({ page }, info) => {
+  test.skip(!['laptop-day', 'iphone-apple-engine'].includes(info.project.name), 'one size in each engine is enough: nothing here depends on it');
+  const s = await setUp(page, 'new');
+  const hours = page.locator('.field:has(> label:text-is("Hours per week")) input'), save = page.getByRole('button', { name: 'Save', exact: true }), question = page.locator('.ask');
+  const change = async (to: string) => { await go(page, '#/settings'); await hours.fill(to); await hours.blur(); await expect(save).toBeEnabled(); };
+  /** Presses Save, and goes to the plan at once, or in the instant that Save has gone gray. */
+  const leave = (when: 'at once' | 'when gray') => page.evaluate((w) => {
+    const b = [...document.querySelectorAll('button')].find((x) => x.textContent === 'Save')!, away = () => { location.hash = '#/plan'; };
+    if (w === 'when gray') { const o = new MutationObserver(() => { if (b.disabled) { o.disconnect(); away(); } }); o.observe(b, { attributes: true }); }
+    b.click();
+    if (w === 'at once') setTimeout(away, 0);
+  }, when);
+  for (const [when, to] of [['when gray', '7'], ['at once', '8']] as const) {
+    await change(to);
+    await leave(when);
+    await expect(page.getByRole('button', { name: 'Build the plan' }), when).toBeVisible();
+    await expect(question).toHaveCount(0);
+    await go(page, '#/settings');
+    await expect(hours).toHaveValue(to);
+  }
+  await change('9');
+  await go(page, '#/plan');
+  await expect(question).toContainText('Leave without saving?');
+  await question.getByRole('button', { name: 'Keep editing' }).click();
+  await expect(hours).toHaveValue('9');
+  await expect(page).toHaveURL(/#\/settings/);
+  expect(s.problems).toEqual([]);
+});

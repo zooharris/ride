@@ -147,7 +147,10 @@ export function Settings({ data }: { data: AppData }) {
     taken.current = now;
   }, [data.profile]);
   const dirty = bare(p) !== bare(data.profile);
-  useUnsaved(dirty);
+  // Asked only about what the rider has changed and not saved: not while Save is at work, nor when newer numbers have arrived
+  // from elsewhere and this page is about to take them up.
+  const [saving, setSaving] = useState(false);
+  useUnsaved(dirty && !saving && bare(p) !== bare(base.current));
   async function discard() {
     if (!await ask('Discard the changes on this page?', { ok: 'Discard', cancel: 'Keep editing' })) return;
     setP(data.profile!); base.current = data.profile!; cleared.current.clear(); setMsg(null);
@@ -238,7 +241,7 @@ export function Settings({ data }: { data: AppData }) {
   return (
     <div>
       <PageHead title="Settings" help="settings">
-        {dirty && <button class="btn sm quiet" onClick={discard}>Discard changes</button>}<button class="btn primary sm" onClick={save} disabled={!dirty}>Save</button>
+        {dirty && <button class="btn sm quiet" onClick={discard}>Discard changes</button>}<button class="btn primary sm" onClick={() => { setSaving(true); void save().finally(() => setSaving(false)); }} disabled={!dirty}>Save</button>
       </PageHead>
 
       {/* Connections (11 Dec 2026): everything Antogo can connect to, on a page of its own. */}

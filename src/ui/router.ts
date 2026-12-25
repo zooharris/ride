@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 
 /**
  * Hash routing: survives refresh, works on a static host, no server config.
@@ -52,10 +52,13 @@ export function askBeforeLeaving(asks: () => Promise<boolean>): () => void {
   const mine = kept = { path: pathOf(), asks };
   return () => { if (kept === mine) kept = null; };
 }
-/** The same for a screen, for as long as `unsaved` is true. */
+/**
+ * The same for a screen, for as long as `unsaved` is true. In step with what is drawn (a layout effect): one that ran a moment
+ * later still asked a rider who left as soon as Save had gone gray (25 Dec 2026, in Apple's engine on GitHub's machines).
+ */
 export function useAskBeforeLeaving(unsaved: boolean, asks: () => Promise<boolean>): void {
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(() => (unsaved ? askBeforeLeaving(asks) : undefined), [unsaved]);
+  useLayoutEffect(() => (unsaved ? askBeforeLeaving(asks) : undefined), [unsaved]);
 }
 
 /** Whether this change of address waits for the rider's answer. */

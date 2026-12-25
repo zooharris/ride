@@ -121,12 +121,15 @@ test('today’s ride tried on the simulated trainer: labeled practice, nothing t
   await expect(page).toHaveURL(/#\/calendar/);
   await simulatedTrainer(page, 'practice');
   await whatCounts(page);
-  const before = await whatCounts(page), session = await table(page, 'planned');
+  const before = await whatCounts(page), session = await table<{ id: string }>(page, 'planned');
   expect(before['#/today']).toContain(name);
 
   const href = `#/workout/${RIDE}?from=calendar&date=${dayFrom(0)}`;
   await go(page, href);
-  await page.getByRole('link', { name: 'Ride indoors on the trainer' }).first().click();
+  // The browser on an iPhone has no Bluetooth, so a session there offers no ride on the trainer (player/platform); its player is opened by its address.
+  const offered = info.project.name !== 'iphone-apple-engine', indoors = page.getByRole('link', { name: 'Ride indoors on the trainer' });
+  if (offered) await indoors.first().click();
+  else { await expect(page.getByRole('button', { name: 'Ride today' })).toBeVisible(); await expect(indoors).toHaveCount(0); await go(page, `#/play/planned/${session[0].id}`); }
   await page.locator('.pl-dev', { hasText: /Smart trainer/i }).first().click();
   await page.getByRole('menuitem', { name: /Simulated smart trainer/i }).click();
   await page.getByRole('button', { name: 'Start ride' }).click();
@@ -145,7 +148,8 @@ test('today’s ride tried on the simulated trainer: labeled practice, nothing t
   for (const at of Object.keys(before)) expect(after[at], at).toBe(before[at]);
   expect(await table(page, 'planned')).toEqual(session);
   await go(page, href);
-  await expect(page.getByRole('link', { name: 'Ride indoors on the trainer' }).first()).toBeVisible();
+  if (offered) await expect(indoors.first()).toBeVisible();
+  else await expect(page.getByRole('button', { name: 'Ride today' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Done', exact: true })).toHaveCount(0);
   // Listed only when asked for, and then by what it is.
   await go(page, '#/rides');

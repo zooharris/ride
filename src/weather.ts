@@ -21,6 +21,11 @@ export interface Weather {
 /** How often the weather is asked for, and how old it may be before it is called out of date. */
 export const WX = { everyMin: 20, ridingEveryMin: 10, movedKm: 10, staleHours: 3 } as const;
 
+/** The place the weather is asked for: the position to two decimals of a degree, so it is off by under half a mile
+ *  (0.8 km). The exact position never goes to Apple's weather or place-name service (24 Dec). The forecast on the screen
+ *  is already kept until the rider has moved WX.movedKm, so this is far inside what it was ever good to. */
+export const weatherPlace = (lat: number, lon: number): { lat: number; lon: number } => ({ lat: Math.round(lat * 100) / 100, lon: Math.round(lon * 100) / 100 });
+
 // ── The sky the weather makes ──────────────────────────────────────────────
 
 export type Sky = 'clear' | 'partly' | 'overcast' | 'rain' | 'snow' | 'fog' | 'storm';

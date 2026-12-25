@@ -120,7 +120,7 @@ export function Welcome({ done }: { done: () => void }) {
           <div class="card">
             <div class="strong">The iPhone will ask next</div>
             <p>Choose <b>Allow While Using App</b>. Your ride keeps recording with the phone locked or in a pocket.</p>
-            <p>Your position is used to record your ride and draw the map. Rides are kept on this phone.</p>
+            <p>Your position is used to record your ride, draw the map and get the weather where you are. For the weather, Cockpit sends Apple your position to within about half a mile. Rides are kept on this phone.</p>
           </div>
           <div class="spacer" />
           <button class="btn go big" disabled={asking} onClick={() => void allow()}>{isNative ? 'Allow location and finish' : 'Finish'}</button>

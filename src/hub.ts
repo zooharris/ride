@@ -33,7 +33,7 @@ import { extOf, readWorkoutFile } from './files/workoutFiles';
 import { SETUP_DIR, readSetup, setupBody, setupPath, withSetup, type SetupFile } from './setupBackup';
 import { GUIDE, startGuide, stepGuide, type GuideState, type Phase, type Pointer, type Say } from './engine/guide';
 import { DI2_BUTTONS, DI2_DEFAULT, DI2_VOLUME_STEP, Di2Decoder, type Di2Job, type Di2Press } from './sources/di2';
-import { loadWeatherFrom, wantsFresh, type Weather } from './weather';
+import { loadWeatherFrom, wantsFresh, weatherPlace, type Weather } from './weather';
 import { AUTO_LOOK, autoLookFor } from './engine/autoLook';
 import { MEASURE_WORDS, Sources, devicesUsed, type Measure } from './engine/sources';
 import { WXR, aheadNow, hourAt, rainAlertDue, windNow, type AheadNow, type Spot } from './engine/wxRide';
@@ -668,7 +668,7 @@ export class Hub {
       let i = r.dist.findIndex((d) => d >= along);
       if (i < 0) i = r.dist.length - 1;
       try {
-        const w = pretend ?? ((await native!.weather({ lat: r.lat[i], lon: r.lon[i], brief: true })) as Weather);
+        const w = pretend ?? ((await native!.weather({ ...weatherPlace(r.lat[i], r.lon[i]), brief: true })) as Weather);
         spots.push({ inMin: Math.round((along - a.along) / pace / 60), distM: along - a.along, w });
       } catch { break; }
       if (along >= r.length) break;
@@ -683,7 +683,7 @@ export class Hub {
     if (!native && !pretend) return;
     this.wxAsking = true;
     try {
-      const w = pretend ? { ...pretend, at: Date.now() } : ((await native!.weather({ lat, lon })) as Weather);
+      const w = pretend ? { ...pretend, at: Date.now() } : ((await native!.weather(weatherPlace(lat, lon))) as Weather);
       this.weather = w; this.weatherFault = undefined;
       void this.refreshSpots();
       try { localStorage.setItem(WEATHER_KEY, JSON.stringify(w)); } catch { /* full: kept in memory */ }

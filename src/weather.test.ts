@@ -1,5 +1,6 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { WX, condWords, fromText, moonAge, moonLit, moonPath, moonWords, periodOf, skyOf, wantsFresh, type Weather } from './weather';
+import { WX, condWords, fromText, moonAge, moonLit, moonPath, moonWords, periodOf, skyOf, wantsFresh, type Weather, weatherPlace } from './weather';
 
 describe('the moon, worked out on the phone', () => {
   it('knows a new moon and a full moon', () => {
@@ -35,5 +36,19 @@ describe('the sky the weather makes', () => {
     expect(wantsFresh(w, 39.1, -77.7, 1_000_000 + 60e3)).toBe(false);
     expect(wantsFresh(w, 39.1, -77.7, 1_000_000 + (WX.everyMin + 1) * 60e3)).toBe(true);
     expect(wantsFresh(w, 39.3, -77.7, 1_000_000 + 60e3)).toBe(true);
+  });
+});
+
+describe('the place the weather is asked for', () => {
+  it('is never the exact position, and never off by more than half a mile', () => {
+    for (const [lat, lon] of [[38.957349, -77.352951], [0.004999, 0.004999], [-33.868712, 151.209321]]) {
+      const p = weatherPlace(lat, lon);
+      expect([p.lat, p.lon].every((v) => Math.abs(v * 100 - Math.round(v * 100)) < 1e-9)).toBe(true);
+      expect(Math.hypot((p.lat - lat) * 111.32, (p.lon - lon) * 111.32 * Math.cos((lat * Math.PI) / 180))).toBeLessThan(0.8);
+    }
+  });
+  it('is the only place handed to Apple', () => {
+    const hub = readFileSync(new URL('./hub.ts', import.meta.url), 'utf8');
+    expect([...hub.matchAll(/\.weather\(([^;]*)/g)].filter((m) => !m[1].includes('weatherPlace('))).toEqual([]);
   });
 });

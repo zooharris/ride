@@ -19,10 +19,9 @@ final class AppModel {
     private var shared = ""
     func shareLook() {
         let look = face.rawValue + "/" + config.color(face).rawValue
-        guard look != shared, let group = UserDefaults(suiteName: "group.cycling.antogo.grandtour") else { return }
+        guard look != shared else { return }
         shared = look
-        group.set(face.rawValue, forKey: "face")
-        group.set(config.color(face).rawValue, forKey: "color")
+        SharedLook.write(look)
         WidgetCenter.shared.reloadAllTimelines()
     }
 

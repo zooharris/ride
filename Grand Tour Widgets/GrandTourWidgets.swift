@@ -1,15 +1,12 @@
+import Security
 import SwiftUI
 import WidgetKit
 
-/// Round Grand Tour dials for Apple's X-Large face. Tapping one opens the app.
+/// One round Grand Tour dial for Apple's X-Large face. It follows the app's face and color; tapping it opens the app.
 @main
 struct GrandTourWidgets: WidgetBundle {
     var body: some Widget {
         CurrentFaceWidget()
-        NightWidget()
-        TouringWidget()
-        ClassicWidget()
-        HorizonWidget()
     }
 }
 
@@ -33,48 +30,20 @@ struct Look {
     var face = "touring"
     var color = "black"
 
-    static let group = "group.cycling.antogo.grandtour"
+    /// Read from the keychain group shared with the app; the black Touring dial if nothing is there yet.
     static func saved() -> Look {
-        guard let shared = UserDefaults(suiteName: group), let face = shared.string(forKey: "face") else { return Look() }
-        return Look(face: face, color: shared.string(forKey: "color") ?? "black")
-    }
-}
-
-struct NightWidget: Widget {
-    var body: some WidgetConfiguration {
-        dial(.night, "Grand Tour Night", "A dark dial with the time and date.")
-    }
-}
-struct TouringWidget: Widget {
-    var body: some WidgetConfiguration {
-        dial(.touring, "Touring Dial", "The black dial with hands.")
-    }
-}
-struct ClassicWidget: Widget {
-    var body: some WidgetConfiguration {
-        dial(.classic, "Classic Dial", "The silver dial with blue hands.")
-    }
-}
-struct HorizonWidget: Widget {
-    var body: some WidgetConfiguration {
-        dial(.horizon, "Horizon Dial", "The midnight blue dial with hands.")
+        let query: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: "GrandTourLook",
+                                    kSecAttrAccount as String: "look", kSecReturnData as String: true, kSecMatchLimit as String: kSecMatchLimitOne]
+        var found: CFTypeRef?
+        guard SecItemCopyMatching(query as CFDictionary, &found) == errSecSuccess, let data = found as? Data,
+              let text = String(data: data, encoding: .utf8) else { return Look() }
+        let parts = text.split(separator: "/").map(String.init)
+        guard parts.count == 2 else { return Look() }
+        return Look(face: parts[0], color: parts[1])
     }
 }
 
 enum DialKind: String { case night, touring, classic, horizon, current }
-
-@MainActor
-private func dial(_ kind: DialKind, _ name: String, _ about: String) -> some WidgetConfiguration {
-    StaticConfiguration(kind: "GrandTour." + kind.rawValue, provider: MinuteProvider()) { entry in
-        DialView(kind: kind, date: entry.date)
-            .containerBackground(Color.black, for: .widget)
-            .widgetURL(URL(string: "grandtour://" + kind.rawValue))
-    }
-    .configurationDisplayName(name)
-    .description(about)
-    .supportedFamilies([.accessoryCircular])
-    .contentMarginsDisabled()
-}
 
 struct MinuteEntry: TimelineEntry {
     let date: Date

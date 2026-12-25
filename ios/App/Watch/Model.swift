@@ -410,6 +410,8 @@ final class RideModel: ObservableObject {
     }
     /// The music page is shown unless the rider has hidden it.
     var musicShown: Bool { frame?.wp.map { $0.contains { $0.kind == "music" } } ?? true }
+    /// Whether the ride pages show that Music lies to the side (25 Dec): only while music plays.
+    var musicCue: Bool { SideCue.music(shown: musicShown, playing: music?.p) }
     var pageIndex: Int { let n = pages.count; return ((page % n) + n) % n }
     var pageKind: String { pages[pageIndex].kind }
     var currentPage: WatchPage { pages[pageIndex] }

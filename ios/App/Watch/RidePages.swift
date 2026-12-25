@@ -356,6 +356,8 @@ struct MapLayout {
     var scaleBlock: CGRect { CGRect(x: 30 * k, y: footBlock.minY - 30 - 4 * k, width: size.width * 0.42, height: 30) }
     var pointerBlock: CGRect { CGRect(x: size.width / 2 - 34 * k, y: riderY - 34 * k, width: 68 * k, height: 68 * k) }
     var dotsBlock: CGRect { CGRect(x: size.width - 26 * k, y: 140 * k, width: 26 * k, height: CGFloat(max(1, dots)) * 14 * k + 30 * k) }
+    /// The side cues' places (25 Dec): kept free of names whether or not music plays, so no name jumps when it starts.
+    var cueBlocks: [CGRect] { [true, false].map { SideCue.rect(size, k: k, left: $0).insetBy(dx: -2 * k, dy: -2 * k) } }
     var obstacles: [CGRect] { [clock, pillBlock, footBlock, pointerBlock, dotsBlock] + (scale ? [scaleBlock] : []) }
     /// The screen less its rounded corners' reach.
     var bounds: CGRect { CGRect(origin: .zero, size: size).insetBy(dx: 10 * k + 4, dy: 10 * k + 4) }
@@ -604,7 +606,7 @@ struct MapDrawing: View {
             var widths: [Int: CGFloat] = [:]
             for kind in 0...4 { if let st = MapLogic.style(kind: kind, zoom: zoom) { widths[kind] = st.width + 2 * st.edge } }
             let scene = MapNames.Scene(size: size, zoom: zoom, pointer: centre,
-                                       blocks: [lay.pillBlock, lay.footPill, lay.dotsBlock] + (lay.scale ? [lay.scaleBlock] : []),
+                                       blocks: [lay.pillBlock, lay.footPill, lay.dotsBlock] + lay.cueBlocks + (lay.scale ? [lay.scaleBlock] : []),
                                        routeAhead: ahead, ridden: m.trail.isEmpty ? [] : ridden,
                                        turnRoad: m.frame?.off == true ? nil : m.frame?.tn?.road.map(MapLogic.abbreviate), roadWidth: widths,
                                        pointsPerMetre: CGFloat(1 / mpp))

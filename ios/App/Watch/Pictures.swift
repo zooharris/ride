@@ -30,7 +30,8 @@ enum Pictures {
                           "map-soap-far", "map-soap-middle", "map-soap-near", "map-soap-far-route", "map-soap-middle-route", "map-soap-near-route",
                           "map-off", "map-back",
                           "confirmend", "waiting", "wristdown", "remote", "music", "chooser", "summary", "check",
-                          "zone1", "zone2", "zone3", "zone4", "zone5", "zone6", "zone7", "nozone", "radarlost", "wristdown-workout", "wristdown-map", "remote-paused"]
+                          "zone1", "zone2", "zone3", "zone4", "zone5", "zone6", "zone7", "nozone", "radarlost", "wristdown-workout", "wristdown-map", "remote-paused",
+                          "caroff", "key-nomusic", "map-middle-nomusic"]
 
     struct Sample: Decodable {
         struct Scene: Decodable {
@@ -97,7 +98,7 @@ enum Pictures {
             f["wk"] = ["i": 2, "n": 4, "dur": 720, "name": "Sweet spot 3 × 12", "step": "Sweet spot", "low": 232, "high": 248, "unit": "W", "left": 437, "totalLeft": 2140, "standing": "on", "next": "Recovery · 4:00", "held": false, "done": false] as [String: Any]
             f["tn"] = ["id": 3, "kind": "left", "inM": screen == "workout" ? 180 : 320, "road": turnRoad, "words": "Left onto \(turnRoad)", "near": true] as [String: Any]
             page = screen == "turn" ? "w-turn" : "w-workout"
-        case "map-middle": useScene("middle", withRoute: true); page = "w-map"
+        case "map-middle", "map-middle-nomusic": useScene("middle", withRoute: true); page = "w-map"
         case "map-near": useScene("near", withRoute: true); page = "w-map"
         case "map-far": useScene("middle", withRoute: true); page = "w-map"; m.pictureZoom = .far; m.pictureScale = true
         case "map-zoom": useScene("middle", withRoute: true); page = "w-map"; m.pictureZoom = .near; m.pictureScale = true
@@ -117,7 +118,7 @@ enum Pictures {
         case "four": page = "w-four"
         case "two": page = "w-two"
         case "one": page = "w-one"
-        case "key": page = "w-key"
+        case "key", "key-nomusic": page = "w-key"
         // The key numbers in each zone's color, and with none (25 Dec, for the edge beside the clock).
         case "zone1", "zone2", "zone3", "zone4", "zone5", "zone6", "zone7":
             let n = Int(String(screen.last!))!
@@ -128,7 +129,9 @@ enum Pictures {
         case "wristdown-map": useScene("middle", withRoute: true); page = "w-map"
         default: break
         }
-        if screen == "car" || screen == "carturn" { f["car"] = ["eta": 6, "n": 2, "lit": 5] as [String: Any] }
+        if screen == "caroff" { f["off"] = true }
+        if screen.hasSuffix("-nomusic") { f["mu"] = ["t": "Bicycle Race", "a": "Queen", "p": false, "v": 0.6, "ok": true] as [String: Any] }
+        if ["car", "carturn", "caroff"].contains(screen) { f["car"] = ["eta": 6, "n": 2, "lit": 5] as [String: Any] }
         if screen == "paused" || screen == "confirmend" || screen == "remote-paused" { f["st"] = "paused"; f["mv"] = false }
         if screen == "remote-paused" { f["lt"] = ["set": "Day"] as [String: Any] }
         if ["splash", "summary"].contains(screen) || screen.hasPrefix("ready") {
@@ -185,7 +188,7 @@ struct PictureScreen: View {
         case "ready-routes": PickList(kind: "routes")
         case "ready-profiles": PickList(kind: "profiles")
         case let s where s.hasPrefix("ready"): ReadyView()
-        case "car", "carturn": if let c = m.frame?.car { CarView(car: c) }
+        case "car", "carturn", "caroff": if let c = m.frame?.car { CarView(car: c) }
         case "paused": PausedView()
         case "confirmend": ConfirmEndView()
         case "waiting": WaitingView()
@@ -196,7 +199,8 @@ struct PictureScreen: View {
         case "chooser": FieldChooserView(slot: RideModel.Slot(page: "w-key", place: 0))
         case "summary": if let e = m.frame?.fin { SummaryView(end: e) }
         case "check": CheckView()
-        default: RideFace()
+        // As RidePager draws it, over the whole screen (until 25 Dec the page dots were a little too low and small here).
+        default: RideFace().ignoresSafeArea()
         }
     }
 }

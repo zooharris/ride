@@ -1,0 +1,21 @@
+# The side cues and the car page's dark band (25 Dec, evening): run with sizes "all" and hour 10.
+car:day,night,black,red
+carturn:day,night,black,red
+caroff:day,night,black,red
+key:day,night,black,red
+key-nomusic:black,red
+map-middle:day,night,black,red
+map-middle-nomusic:black
+four:black,red
+two:black
+one:black,red
+workout:black,red
+turn:black,red
+remote:day,night,black,red
+remote-paused:black
+music:day,night,black,red
+wristdown:black,red
+wristdown-workout:black
+wristdown-map:black
+waiting:black
+paused:black

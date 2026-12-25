@@ -85,6 +85,35 @@ for w in watches {
     for p in e.points { if p.x < line / 2 - 0.01 || p.y < line / 2 - 0.01 || p.x > w.size.width - line / 2 + 0.01 || p.y > w.size.height - line / 2 + 0.01 { check(false, "\(w.mm) mm: the edge inside the screen"); break } }
     for i in 1..<e.points.count { if hypot(e.points[i].x - e.points[i - 1].x, e.points[i].y - e.points[i - 1].y) > 1 { check(false, "\(w.mm) mm: the edge has no other break"); break } }
 }
+// The side cues and the car page's band (25 Dec, evening), on every watch size.
+for w in watches {
+    let k = min(w.size.width / 396, w.size.height / 484), c = ClockCorner.clock(w.size)
+    let l = SideCue.rect(w.size, k: k, left: true), r = SideCue.rect(w.size, k: k, left: false)
+    check(l.minX >= 5 * k + 2 && w.size.width - r.maxX >= 5 * k + 2, "\(w.mm) mm: the cues clear of the colored edge (\(l.minX - 5 * k))")
+    check(l.maxX <= 30 * k - 3.5 && r.minX >= w.size.width - 30 * k + 3.5, "\(w.mm) mm: the cues in the margin, clear of every number and button (\(30 * k - l.maxX))")
+    for n in 1...8 { check(r.minY > SideCue.dots(w.size, k: k, count: n).maxY + 8, "\(w.mm) mm: the right cue below \(n) page dots") }
+    check(!r.intersects(c) && abs(l.midY - r.midY) < 0.01 && abs(l.minX - (w.size.width - r.maxX)) < 0.01, "\(w.mm) mm: the cues clear of the clock, and a pair")
+    check(l.width >= 3 && l.height >= 9, "\(w.mm) mm: the cues large enough to see (\(l.size))")
+    let foot = CarBand.foot(w.size), band = CarBand.path(w.size, k: k, foot: foot), tall = CarBand.path(w.size, k: k, foot: 176 * k)
+    // The clock with two points of dark all round it (three below), and the ride time's line, lie wholly on the band.
+    for q in [CGPoint(x: c.minX - 2, y: c.minY - 2), CGPoint(x: c.maxX + 2, y: c.minY - 2), CGPoint(x: c.minX - 2, y: c.maxY + 3), CGPoint(x: c.maxX + 2, y: c.maxY + 3)] {
+        check(band.contains(q) && tall.contains(q), "\(w.mm) mm: the clock on the dark band (\(q))")
+    }
+    let mid = c.midY
+    check(mid - 11 * k > 0 && mid + 11 * k < foot - 2, "\(w.mm) mm: the ride time level with the clock, on the band")
+    // CAR BEHIND's capitals begin at 93 board points; the band leaves them air.
+    check(foot <= 93 * k - 4, "\(w.mm) mm: the band ends above CAR BEHIND (\(93 * k - foot))")
+    // Where the band meets the outline: dark all the way in from the glass, and amber in the page's middle just below.
+    for b in [(band, foot), (tall, 176 * k)] {
+        for x in [CGFloat(0.5), 2.5 * k, w.size.width - 2.5 * k, w.size.width - 0.5] { check(b.0.contains(CGPoint(x: x, y: b.1 + 2)), "\(w.mm) mm: the band runs into the outline at \(x)") }
+        check(!b.0.contains(CGPoint(x: w.size.width / 2, y: b.1 + 1)) && !b.0.contains(CGPoint(x: 60 * k, y: b.1 + 1)), "\(w.mm) mm: the band is flat between its corners")
+        for y in stride(from: b.1 + 0.5, to: b.1 + 40 * k, by: 1) {
+            for x in stride(from: CGFloat(0.25), to: 60 * k, by: 0.5) { if b.0.contains(CGPoint(x: x, y: y)) != b.0.contains(CGPoint(x: w.size.width - x, y: y)) { check(false, "\(w.mm) mm: both corners alike (\(x), \(y))") } }
+        }
+    }
+}
+check(SideCue.music(shown: true, playing: true) && !SideCue.music(shown: true, playing: false) && !SideCue.music(shown: true, playing: nil) && !SideCue.music(shown: false, playing: true), "Music's cue only while music plays")
+
 let unknown = ClockCorner.clock(CGSize(width: 200, height: 244))
 check(unknown.maxX < 200 && unknown.minX > 120, "a size not measured takes the nearest watch's clock, to scale")
 

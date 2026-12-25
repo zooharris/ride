@@ -1,0 +1,12 @@
+# The side cues and the car page's dark band, quick look.
+car:black,red
+carturn:black
+caroff:black
+key:black,red
+key-nomusic:black
+map-middle:day,night,black,red
+one:black
+workout:black
+remote:black
+music:black
+wristdown:black

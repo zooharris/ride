@@ -218,6 +218,68 @@ enum ClockCorner {
     }
 }
 
+// MARK: - The cue that something lies to the side (25 Dec, evening)
+
+/*
+ A small still arrowhead in the margin at the screen's edge: the Remote lies to the left of the ride pages, Music to the
+ right, and from each of those the ride pages lie back the other way. An arrowhead, not a dot or a bar, so it is never
+ read as one more of the page dots, which mean up and down. It stands between the colored edge and the page's own
+ margin (30 board points), level on both sides, always below the page dots.
+ */
+enum SideCue {
+    static let width: CGFloat = 8, height: CGFloat = 20, line: CGFloat = 4, inset: CGFloat = 11, middle: CGFloat = 290
+    /// The points of the arrowhead: its open ends and, between them, its tip, which is toward the screen's edge.
+    static func points(_ size: CGSize, k: CGFloat, left: Bool) -> [CGPoint] {
+        let y = middle * k, tip = (inset + line / 2) * k, back = tip + (width - line / 2) * k
+        let at = { (x: CGFloat) in left ? x : size.width - x }
+        return [CGPoint(x: at(back), y: y - height / 2 * k), CGPoint(x: at(tip), y: y), CGPoint(x: at(back), y: y + height / 2 * k)]
+    }
+    /// All it covers, its line's thickness included.
+    static func rect(_ size: CGSize, k: CGFloat, left: Bool) -> CGRect {
+        let p = points(size, k: k, left: left)
+        return CGRect(x: min(p[0].x, p[1].x), y: p[0].y, width: abs(p[0].x - p[1].x), height: p[2].y - p[0].y).insetBy(dx: -line / 2 * k, dy: -line / 2 * k)
+    }
+    /// The page dots (Pages.swift, PageDots): all they cover with this many pages.
+    static func dots(_ size: CGSize, k: CGFloat, count: Int) -> CGRect {
+        CGRect(x: size.width - 16 * k, y: 150 * k, width: 7 * k, height: CGFloat(16 + 12 * max(0, count - 1)) * k)
+    }
+    /// Music's cue: only while music plays, and never when the rider has hidden the Music page.
+    static func music(shown: Bool, playing: Bool?) -> Bool { shown && playing == true }
+}
+
+// MARK: - The dark band across the top of the car page (25 Dec, evening)
+
+/*
+ The watch draws its clock white, which cannot be read on the car page's amber. A dark band runs across the top, flush
+ with the top and the sides, as on the map page and as tall as the map's one-line banner. The band and the page's dark
+ outline are one color and one shape: at each side the band turns down into the outline in a round inner corner.
+ */
+enum CarBand {
+    /// The round inner corner where the band turns down into the outline (board points).
+    static let corner: CGFloat = 40
+    static func foot(_ size: CGSize) -> CGFloat { MapBanner.height(size: size, twoLines: false) }
+    /// The band down to `foot`, with its two inner corners, and what lies between the outline and the glass beside them.
+    static func path(_ size: CGSize, k: CGFloat, foot: CGFloat) -> CGPath {
+        let r = corner * k, end = foot + r
+        // The outline's inner side, down the left of the screen (ScreenEdge: 98 less its width, 5).
+        let side = ClockCorner.outline(size, radius: 93 * k, inset: 5 * k).filter { $0.x < size.width / 2 && $0.y < size.height / 2 && $0.y >= end }.sorted { $0.y < $1.y }
+        let x = side.first?.x ?? 5 * k
+        let p = CGMutablePath()
+        p.addRect(CGRect(x: 0, y: 0, width: size.width, height: foot))
+        for left in [true, false] {
+            let at = { (px: CGFloat, py: CGFloat) in CGPoint(x: left ? px : size.width - px, y: py) }
+            // Drawn round the same way on both sides, as one shape with the band (each piece overlaps it a little).
+            var q: [CGPoint] = [at(0, foot - 1), at(x + r, foot - 1), at(x + r, foot)]
+            for n in 1...16 { let a = CGFloat(n) / 16 * .pi / 2; q.append(at(x + r - r * sin(a), foot + r - r * cos(a))) }
+            // Beside the corner's last curve: nothing amber between the outline and the glass.
+            q += side.filter { $0.x > 5.05 * k }.map { at($0.x - 2.5 * k, $0.y) }
+            q.append(at(0, side.last(where: { $0.x > 5.05 * k })?.y ?? end))
+            p.addLines(between: left ? q : q.reversed()); p.closeSubpath()
+        }
+        return p
+    }
+}
+
 /// The rider's zoom (brief of 10 Dec, late night). Tap the map: the crown then zooms, a step for each click, and after a
 /// few seconds without turning it goes back to turning pages. A zoom the rider chose holds until the next turn is
 /// passed, or until the rider taps the map twice, when the map zooms by itself again.

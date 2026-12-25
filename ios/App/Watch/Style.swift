@@ -126,6 +126,33 @@ struct EdgeLine: Shape {
     }
 }
 
+/// The cue that something lies to the side (25 Dec): a small, dim, still arrowhead at the left edge, the right, or both.
+struct SideCues: View {
+    var left = false
+    var right = false
+    var color: Color
+    /// On the map, a thin rim of the map's ground, so it reads over a road.
+    var rim: Color?
+    /// Red night comes out of the red filter darker, so there it is drawn in a lighter grey.
+    static func color(red: Bool) -> Color { red ? Color(hex: 0xc4c4c4) : Ink.grey }
+    var body: some View {
+        GeometryReader { g in
+            let k = min(g.size.width / 396, g.size.height / 484)
+            let line = Path { p in
+                if left { p.addLines(SideCue.points(g.size, k: k, left: true)) }
+                if right { p.addLines(SideCue.points(g.size, k: k, left: false)) }
+            }
+            ZStack {
+                if let rim = rim { line.stroke(rim, style: StrokeStyle(lineWidth: (SideCue.line + 4) * k, lineCap: .round, lineJoin: .round)) }
+                line.stroke(color, style: StrokeStyle(lineWidth: SideCue.line * k, lineCap: .round, lineJoin: .round))
+            }
+        }
+        .ignoresSafeArea()
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+}
+
 /// A caption over a number: 19 points, letter-spaced.
 struct Caption: View {
     @Environment(\.k) var k

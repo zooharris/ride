@@ -188,6 +188,12 @@ struct RideFace: View {
                     let pal = MapPalette.of(onMap ? m.mapLook : (m.red ? "red" : "black"))
                     PageDots(count: m.pages.count, at: m.pageIndex, k: k, on: pal.dotOn, off: pal.dotOff)
                 }
+                // To the left lies the Remote; to the right Music, while it plays (25 Dec).
+                if !m.previewHits {
+                    let onMap = m.currentPage.kind == "map", look = onMap ? m.mapLook : ""
+                    let pal = MapPalette.of(look)
+                    SideCues(left: true, right: m.musicCue, color: look == "day" ? pal.label2 : look == "night" ? pal.connecting : SideCues.color(red: m.red), rim: onMap ? pal.ground : nil)
+                }
             }
         }
     }
@@ -686,30 +692,39 @@ struct CarView: View {
     private struct Inner: View {
         @EnvironmentObject var m: RideModel
         @Environment(\.k) var k
+        @Environment(\.screen) var screen
         var car: Frame.Car
         var body: some View {
             let off = m.frame?.off == true
             let turn = m.frame?.tn.flatMap { $0.near ? $0 : nil }
             let band = off || turn != nil
-            TopLine(time: m.rideTime)
-            if band {
-                HStack(spacing: 14 * k) {
-                    if off {
-                        Text("OFF ROUTE").font(barlow(40, .bold, k)).tracking(2 * k).frame(maxWidth: .infinity)
-                    } else if let t = turn {
-                        TurnArrow(kind: t.kind).frame(width: 62 * k)
-                        VStack(alignment: .leading, spacing: 2 * k) {
-                            Text(Words.toTurn(t.inM, m.imperial)).font(barlow(40, .bold, k))
-                            Text(t.words.capitalizingFirst).font(barlow(24, .semibold, k)).lineLimit(1).minimumScaleFactor(0.7)
+            // The top band (CarBand): the ride time and the watch's own clock on one line, both light on dark; a turn close,
+            // or off route, stands in the same band, below them. What follows sits where it did before the band.
+            VStack(spacing: 8 * k) {
+                Text(Words.clock(m.rideTime)).font(barlow(28, .bold, k)).lineLimit(1).foregroundColor(.white)
+                    .frame(maxWidth: .infinity, minHeight: 34 * k, maxHeight: 34 * k, alignment: .leading)
+                    .offset(y: ClockCorner.clock(screen).midY - 51 * k)
+                    // Clear of the screen's rounded corner on the smallest watch (11 Dec).
+                    .padding(.leading, 22 * k).padding(.top, 6 * k)
+                if band {
+                    HStack(spacing: 14 * k) {
+                        if off {
+                            Text("OFF ROUTE").font(barlow(40, .bold, k)).tracking(2 * k).frame(maxWidth: .infinity)
+                        } else if let t = turn {
+                            TurnArrow(kind: t.kind).frame(width: 62 * k)
+                            VStack(alignment: .leading, spacing: 2 * k) {
+                                Text(Words.toTurn(t.inM, m.imperial)).font(barlow(40, .bold, k))
+                                Text(t.words.capitalizingFirst).font(barlow(24, .semibold, k)).lineLimit(1).minimumScaleFactor(0.7)
+                            }
+                            Spacer(minLength: 0)
                         }
-                        Spacer(minLength: 0)
                     }
+                    .foregroundColor(.white)
+                    .padding(.vertical, 10 * k).padding(.horizontal, 16 * k)
+                    .frame(maxWidth: .infinity)
                 }
-                .foregroundColor(.white)
-                .padding(.vertical, 10 * k).padding(.horizontal, 16 * k)
-                .frame(maxWidth: .infinity)
-                .background(RoundedRectangle(cornerRadius: 26 * k).fill(Ink.ink))
             }
+            .background(CarBandGround(k: k, screen: screen, turn: band).fill(Ink.ink))
             Text("CAR BEHIND").font(barlow(band ? 26 : 30, .bold, k)).tracking(3 * k).padding(.top, band ? 4 * k : 10 * k)
             // Smaller when the band takes room (board 12) than alone (board 5).
             BigNumber(text: car.eta.map { String(max(1, Int($0.rounded()))) } ?? "–", unit: "sec", size: band ? 132 : 170, unitSize: band ? 40 : 44, color: Ink.ink)
@@ -722,6 +737,17 @@ struct CarView: View {
             if car.n > 1 { Text("\(car.n - 1) more behind it").font(barlow(band ? 24 : 26, .bold, k)) }
             if !band { Text("Wrist tap for each car").font(barlow(21, .semibold, k)) }
         }
+    }
+}
+
+/// The car page's top band, drawn from behind its lines out to the screen's top and sides (Board's margins: 30 and 28).
+struct CarBandGround: Shape {
+    var k: CGFloat
+    var screen: CGSize
+    /// With a turn in it, the band reaches down to the turn's foot; else it is as tall as the map's one-line banner.
+    var turn: Bool
+    func path(in r: CGRect) -> Path {
+        Path(CarBand.path(screen, k: k, foot: turn ? r.maxY + 28 * k : CarBand.foot(screen))).offsetBy(dx: -30 * k, dy: -28 * k)
     }
 }
 
@@ -748,6 +774,8 @@ struct RemoteView: View {
     @EnvironmentObject var m: RideModel
     var body: some View {
         Board(edge: .black) { Inner() }
+            // The ride pages lie back to the right.
+            .overlay(SideCues(right: true, color: SideCues.color(red: m.red)))
             .gesture(DragGesture(minimumDistance: 24).onEnded { g in if g.translation.width < -40 { m.showRemote = false } })
     }
     private struct Inner: View {
@@ -840,6 +868,8 @@ struct MusicView: View {
     @State private var crown = 0.0
     var body: some View {
         Board(edge: .black) { Inner() }
+            // The ride pages lie back to the left.
+            .overlay(SideCues(left: true, color: SideCues.color(red: m.red)))
             .gesture(DragGesture(minimumDistance: 24).onEnded { g in if g.translation.width > 40 { m.showMusic = false } })
             .crownTurns($crown, from: -100_000, through: 100_000, feel: .low, wraps: true)
             .whenChanged(crown) { old, v in

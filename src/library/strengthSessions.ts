@@ -3,7 +3,7 @@ import { EXERCISES, firstFirst, isHold, lightLoad, type ExerciseDef } from './st
 import { STRENGTH_D1 } from './strengthD1';
 import { STRENGTH_D2 } from './strengthD2';
 import { STRENGTH_R1 } from './strengthR1';
-import { ROUND2_GYM, ROUND2_HOME, ROUND2_ON, STRENGTH_R2 } from './strengthR2';
+import { ROMAN, ROUND2_GYM, ROUND2_HOME, ROUND2_ON, STRENGTH_R2 } from './strengthR2';
 
 /**
  * The Library's strength sessions by quality and focus (30 Oct 2026, the plan
@@ -26,6 +26,8 @@ export interface StrengthSessionDef {
   /** Exercises to do fast: the reps say so. */
   fast?: string[];
   purpose: string;
+  /** The rider adds it; a plan never chooses it (Nordic curls: they need a rider who knows the movement, and make the hamstrings sore). */
+  byHand?: true;
 }
 
 const LEGS = 'legs and trunk', UPPER = 'upper body and posterior chain';
@@ -191,7 +193,7 @@ export function strengthWorkout(d: StrengthSessionDef, dose: StrengthDose, estim
     const fast = !NEVER_FAST.has(id) && (d.fast?.includes(id) || (d.quality === 'power' && (e.first || e.qualities[0] === 'power')));
     const reps = hold ? undefined : `${e.reps ?? s.reps}${e.unilateral ? ' per side' : ''}${fast ? ', fast' : ''}`;
     return {
-      name: e.name, sets: accessory(e) ? s.trunkSets : s.sets, reps, holdSeconds: hold ? Math.min(s.hold, e.holdUpTo ?? s.hold) : undefined,
+      name: e.name, sets: Math.min(accessory(e) ? s.trunkSets : s.sets, e.setsUpTo ?? 9), reps, holdSeconds: hold ? Math.min(s.hold, e.holdUpTo ?? s.hold) : undefined,
       load: e.loadable ? s.load : lightLoad(e, fast), cue: e.cue, why: e.why, equipment: e.equipment,
     };
   });
@@ -201,7 +203,7 @@ export function strengthWorkout(d: StrengthSessionDef, dose: StrengthDose, estim
     id: `lib-sq-${d.id}`, name: d.name, subtitle: doseLine(d.quality, dose), kind: 'strength', family: 'recovery', purpose: d.purpose,
     physiology: QUALITY_PHYSIOLOGY[d.quality], phases: ['any'], bases: ['power', 'hr'], setting: 'any', blocks: [],
     exercises: firstFirst(exercises), minutes, effort, estimatedTss: estimate(minutes, effort), source: 'library',
-    strength: { quality: d.quality, focus: d.focus, needs: d.needs },
+    strength: { quality: d.quality, focus: d.focus, needs: d.needs, ...(d.byHand ? { byHand: d.byHand } : {}) },
   };
 }
 
@@ -223,7 +225,7 @@ export function hasNeeds(needs: Equipment[], equipment: Equipment[]): boolean {
 /** Equipment names for a "Needs …" tag. */
 export const EQUIPMENT_WORDS: Partial<Record<Equipment, string>> = { dumbbells: 'Dumbbells', bench: 'Bench', kettlebell: 'Kettlebell', band: 'Bands', barbell: 'Barbell', 'pullup-bar': 'Pull-up bar', 'dip-bars': 'Dip bars',
   'stability-ball': 'Stability ball', 'suspension-straps': 'Suspension straps', cable: 'Cable machine', 'leg-press': 'Leg press', 'leg-curl': 'Leg curl machine', 'leg-extension': 'Leg extension machine',
-  smith: 'Smith machine', 'roman-bench': 'Roman bench', 'lat-pulldown': 'Lat pulldown machine', 'seated-row': 'Seated row machine', ...Object.fromEntries([...ROUND2_HOME, ...ROUND2_GYM]) };
+  smith: 'Smith machine', 'roman-bench': ROMAN.needs, 'lat-pulldown': 'Lat pulldown machine', 'seated-row': 'Seated row machine', ...Object.fromEntries([...ROUND2_HOME, ...ROUND2_GYM]) };
 
 /** Re-dose a strength workout (a Library session, or a calendar copy of one) at another level. */
 export function redose(w: Workout, dose: StrengthDose, estimate: (minutes: number, effort: number) => number): Workout {

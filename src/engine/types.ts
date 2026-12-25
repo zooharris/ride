@@ -189,7 +189,7 @@ export type Equipment = 'bodyweight' | 'dumbbells' | 'kettlebell' | 'bench' | 'b
   /** Strength round 1 (24 Dec 2026). */
   | 'stability-ball' | 'suspension-straps' | 'cable' | 'leg-press' | 'leg-curl' | 'leg-extension' | 'smith' | 'roman-bench' | 'lat-pulldown' | 'seated-row'
   /** Strength round 2 (24 Dec 2026), proposed: offered nowhere until its switch is on (library/strengthR2.ts). */
-  | 'medicine-ball' | 'jump-box' | 'ab-wheel' | 'foam-roller' | 'trap-bar' | 'curl-bar' | 'hip-machine' | 'assisted-pullup' | 'press-machine' | 'calf-machine' | 'sled'
+  | 'medicine-ball' | 'jump-box' | 'ab-wheel' | 'foam-roller' | 'trap-bar' | 'curl-bar' | 'hip-machine' | 'assisted-pullup' | 'press-machine' | 'calf-machine' | 'sled' | 'captains-chair' | 'glute-ham-bench'
   | 'treadmill' | 'outdoor-walk' | 'trainer';
 
 export interface WalkSpec {
@@ -262,7 +262,7 @@ export interface Workout {
    * a plan or the rider puts on the calendar; the Library's own session carries none and is shown at
    * whatever level the rider picks.
    */
-  strength?: { quality: StrengthQuality; focus: StrengthFocus; needs: Equipment[]; dose?: StrengthDose };
+  strength?: { quality: StrengthQuality; focus: StrengthFocus; needs: Equipment[]; dose?: StrengthDose; /** The rider adds it; a plan never chooses it. */ byHand?: true };
   /** For a calendar copy of a Library session: the Library session it came from. */
   libraryId?: string;
   /** What it is for, how long, how hard, and how it rides outdoors (9 Nov 2026): set on every Library workout; see library/tags.ts. */

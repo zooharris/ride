@@ -436,7 +436,7 @@ export function shopLibrary(basis: Basis, equipment: Equipment[], own: Workout[]
     // Openers are power-only wherever they come from (one-minute efforts cannot be held by heart rate), so the basis does not restrict them.
     rides: [...own.filter((w) => w.kind === 'ride'), ...LIBRARY].filter((w) => (w.bases.includes(basis) || openers(w)) && !ADDED_FOR_STC.has(w.id)),
     insteadRides: LIBRARY.filter((w) => ADDED_FOR_STC.has(w.id) && w.bases.includes(basis)),
-    strength: ready.filter((w) => w.kind === 'strength' && w.strength),
+    strength: ready.filter((w) => w.kind === 'strength' && w.strength && !w.strength.byHand),
     mobility: [...own.filter((w) => w.kind === 'mobility'), ...ready.filter((w) => w.kind === 'mobility')],
     walks: ready.filter((w) => w.kind === 'walk'),
     runs: ready.filter((w) => w.kind === 'run'),

@@ -1,5 +1,6 @@
 import type { Equipment, StrengthQuality } from '../engine/types';
 import type { ExerciseDef, Pattern } from './strength';
+import { ROMAN } from './strengthR2';
 
 /**
  * Strength round 1 (24 Dec 2026): the 45 exercises Todd approved on 22 Nov, in his list's order. The `why` lines are
@@ -80,7 +81,7 @@ export const EXERCISES_R1: ExerciseDef[] = [
     'Set the pad just below your hip bones so that you can bend freely, and hook your heels under the rollers. With your arms crossed, bend forward at the hips with a flat back, then rise until your body is one straight line. You should feel the glutes, the hamstrings and the lower back. The common mistake is rising past straight. Hold a weight plate at your chest to make it harder, and stop if your back hurts.', { reps: '10–15', light: BODY }),
   X('back-extension-single', 'hinge', 'Single-leg back extension', 'roman-bench', ['stability', 'endurance'], 'The same, one side at a time.',
     'Set up as for the back extension, then hook only one heel under the rollers and rest the other leg behind it. Bend forward at the hips with a flat back and rise until your body is straight, keeping both hips level. You should feel the glute and hamstring of the working leg. The common mistake is turning toward one side. Learn the two-leg version first, and stop if your back hurts.', { uni: true, reps: '6–10', light: BODY }),
-  X('roman-side-bend', 'trunk', 'Side bend on the Roman bench', 'roman-bench', ['endurance', 'stability'], 'The side of the trunk, against rocking on the saddle.',
+  X('roman-side-bend', 'trunk', ROMAN.sideBend, 'roman-bench', ['endurance', 'stability'], 'The side of the trunk, against rocking on the saddle.',
     'Stand side-on in the bench with your hip against the pad and both feet held, one in front of the other. Cross your arms, lower your upper body slowly to the side, then rise until you are straight. You should feel the side of the trunk that faces up. The common mistake is turning the chest toward the floor. Lower less far to make it easier, and stop if your back hurts.', { uni: true, reps: '8–12', light: BODY }),
 
   // ── Lat pulldown and seated row machines ────────────────────────────────────────────────────────

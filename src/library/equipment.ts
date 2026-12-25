@@ -1,5 +1,5 @@
 import type { Equipment } from '../engine/types';
-import { ROUND2_EQUIPMENT, ROUND2_GYM, ROUND2_HOME, ROUND2_ON } from './strengthR2';
+import { ROMAN, ROUND2_EQUIPMENT, ROUND2_GYM, ROUND2_HOME, ROUND2_ON } from './strengthR2';
 
 /**
  * The strength equipment a rider can say they have, and where it is found (strength round 1, 24 Dec 2026). One list,
@@ -13,7 +13,7 @@ export const HOME_EQUIPMENT: Array<[Equipment, string]> = [
 export const GYM_EQUIPMENT: Array<[Equipment, string]> = [
   ['barbell', 'Barbell'], ['pullup-bar', 'Pull-up bar'], ['dip-bars', 'Dip bars'],
   ['cable', 'Cable machine'], ['leg-press', 'Leg press'], ['leg-curl', 'Leg curl machine'], ['leg-extension', 'Leg extension machine'],
-  ['smith', 'Smith machine'], ['roman-bench', 'Roman bench (back extension)'], ['lat-pulldown', 'Lat pulldown machine'], ['seated-row', 'Seated row machine'],
+  ['smith', 'Smith machine'], ['roman-bench', ROMAN.tick], ['lat-pulldown', 'Lat pulldown machine'], ['seated-row', 'Seated row machine'],
   ...(ROUND2_ON ? ROUND2_GYM : []),
 ];
 

@@ -1061,7 +1061,7 @@ export async function moveSessionsToLibrary(opts: { dryRun?: boolean } = {}): Pr
     const quality = qualityOf.get(`${p.planId}|${ws}`) ?? 'heavy';
     const eq = equipmentOf(p.planId!);
     const avoid = usedInWeek.get(ws) ?? new Set<string>();
-    const lib = pickStrength(readyMade(eq).filter((x) => x.kind === 'strength' && x.strength), eq, quality, focus, dose, avoid);
+    const lib = pickStrength(readyMade(eq).filter((x) => x.kind === 'strength' && x.strength && !x.strength.byHand), eq, quality, focus, dose, avoid);
     if (!lib) continue;
     avoid.add(lib.id); usedInWeek.set(ws, avoid);
     out.moves.push({ date: p.date, from: w.name, to: `${lib.name} (${lib.subtitle ?? ''})`, sent: p.status === 'sent' });

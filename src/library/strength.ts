@@ -35,6 +35,8 @@ export interface ExerciseDef extends Omit<Exercise, 'sets' | 'reps' | 'load'> {
   light?: string;
   /** The longest it is held, in seconds, whatever the session's level. */
   holdUpTo?: number;
+  /** The most sets of it in one session, for work that leaves a muscle very sore. */
+  setsUpTo?: number;
   /** What it trains: heavy strength, power, strength endurance, stability (one or two). */
   qualities: StrengthQuality[];
 }
@@ -196,7 +198,7 @@ export function exercisesFor(pattern: Pattern, have: Equipment[]): ExerciseDef[]
 }
 
 /** Whether an exercise is done for time (a hold or a carry) and not for a number of reps. */
-export const isHold = (e: Pick<ExerciseDef, 'name'>): boolean => /plank|dead bug|bird dog|pallof|wall sit|hollow|carry/i.test(e.name);
+export const isHold = (e: Pick<ExerciseDef, 'name' | 'holdUpTo'>): boolean => e.holdUpTo !== undefined || /plank|dead bug|bird dog|pallof|wall sit|hollow|carry/i.test(e.name);
 
 /** Load advice for an exercise that is not loaded heavily: its own, or what its equipment says; a fast one says how fast (24 Dec 2026). */
 export function lightLoad(e: Pick<ExerciseDef, 'equipment' | 'light'> & { first?: true }, fast = false): string {

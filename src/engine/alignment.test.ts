@@ -99,7 +99,7 @@ describe('coasting counts in a step’s average, and the three places agree (24 
     const a = analyseRide(tempo, profile, 'power', time, w as number[], heart, laps, pauses).steps;
     const table = withAverages(laps, { time, watts: w, heartrate: heart, pauses });
     const samples = time.filter((t) => t <= 900 || t >= 1000).map((t) => ({ t, p: t, s: secs.findIndex((_, i) => t < laps[i].end), w: w[t] ?? undefined, hr: heart[t] || undefined }));
-    const mine = stepStats(samples as never, secs.map((seconds, index) => ({ index, seconds, low: 0, high: 1 })) as never, () => ({ low: 0, high: 1 }), 'power', pauses);
+    const mine = stepStats(samples as never, secs.map((seconds, index) => ({ index, seconds, low: 0, high: 1, step: tempo.blocks[index] })) as never, () => ({ low: 0, high: 1 }), 'power', pauses);
     a.forEach((s, i) => {
       expect(s.actual, `step ${i}`).toBe(Math.round(table[i].avgWatts!)); expect(s.actualHr).toBe(Math.round(table[i].avgHr!));
       expect(mine[i].avgPower).toBe(s.actual); expect(mine[i].avgHr).toBe(s.actualHr);

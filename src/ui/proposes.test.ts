@@ -75,18 +75,18 @@ describe('the Replace list', () => {
     expect(replaceList([own, ...lib], P, true)).toHaveLength(lib.length + 1);
   });
   it('on a day outdoors it goes by the road version, and the ride\'s page gives the same figure and says which version it is (24 Dec 2026)', async () => {
-    await measure(5000, 0.5);
-    const p160 = { ...P, ftp: 160 }, w = lib.find((x) => proposes(x, p160, 'outdoor') && !proposes(x, p160) && x.setting !== 'indoor')!, entry = { id: 'a', date: T, workoutId: w.id, basis: 'power', status: 'planned', where: 'outdoor' } as PlannedWorkout;
-    expect(replaceList(lib, p160, false)).not.toContain(w); expect(replaceList(lib, p160, false, entry)).toContain(w);
-    const lib0 = demandOn(w, p160)!, road = demandOn(w, p160, 'outdoor')!, indoors = demandOn(w, p160, 'trainer')!;
+    await measure(7000, 0.3);
+    const p200 = { ...P, ftp: 200 }, w = lib.find((x) => proposes(x, p200, 'outdoor') && !proposes(x, p200) && x.setting !== 'indoor')!, entry = { id: 'a', date: T, workoutId: w.id, basis: 'power', status: 'planned', where: 'outdoor' } as PlannedWorkout;
+    expect(replaceList(lib, p200, false)).not.toContain(w); expect(replaceList(lib, p200, false, entry)).toContain(w);
+    const lib0 = demandOn(w, p200)!, road = demandOn(w, p200, 'outdoor')!, indoors = demandOn(w, p200, 'trainer')!;
     expect(lib0.d.peak).toBe(indoors.d.peak); expect(road.d.peak).toBeLessThan(indoors.d.peak);
     expect([lib0.on, road.on]).toEqual([' on the trainer', ' on the road']);
-    expect([placedAbove(w, p160, 'outdoor'), placedAbove(w, p160, 'trainer') !== '']).toEqual(['', true]);
+    expect([placedAbove(w, p200, 'outdoor'), placedAbove(w, p200, 'trainer') !== '']).toEqual(['', true]);
     // Said only where the two versions differ in a word, and always the figure the rule goes by.
     for (const x of lib) for (const day of ['trainer', 'outdoor'] as const) {
-      const at = demandOn(x, p160, day), other = demandOn(x, p160, day === 'trainer' ? 'outdoor' : 'trainer');
+      const at = demandOn(x, p200, day), other = demandOn(x, p200, day === 'trainer' ? 'outdoor' : 'trainer');
       expect(at?.on === '', x.name).toBe(at ? at.d.word === other!.d.word : false);
-      if (at) expect(proposes(x, p160, day), x.name).toBe(Math.round(at.d.peak * 100) / 100 <= PLAN_STC_MOST);
+      if (at) expect(proposes(x, p200, day), x.name).toBe(Math.round(at.d.peak * 100) / 100 <= PLAN_STC_MOST);
     }
   });
   it('another ride suggested for the road, or by heart rate, keeps to the same rule', async () => {

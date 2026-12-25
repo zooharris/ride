@@ -83,6 +83,10 @@ export function untrueTitle(w: Workout, where: Where): string[] {
   rule(new RegExp(`${N} short sprints`, 'g'), (m) => steps.filter((s) => s.allOut).length === num(m[1]));
   rule(new RegExp(`${N} spin-ups`, 'g'), (m) => steps.filter((s) => /spin-up/i.test(s.label ?? '')).length === num(m[1]));
   rule(new RegExp(`${N} steps of cadence`, 'g'), (m) => new Set(steps.filter((s) => middleOf(s) > 0.6 && !/^(warm|cool)/i.test(s.label ?? '')).map((s) => s.cadence)).size === num(m[1]));
+  // "six one-minute lifts", "four short spells of tempo", "Attack and hold, six times", "Breakaway simulation, three times".
+  rule(new RegExp(`${N} one-minute lifts`, 'g'), (m) => count(runs, 60) === num(m[1]));
+  rule(new RegExp(`${N} (short )?spells of tempo`, 'g'), (m) => runs.length === num(m[1]));
+  rule(new RegExp(`, ${N} times$`, 'g'), (m) => runs.length === num(m[1]) || sets.some((s) => s.times === num(m[1]) && s.steps.some(asks)));
   // What is left is the ride's length: "Long 2:30", or in minutes, "Endurance 90"; or, for a ride with one effort after its warm-up's one-minute lifts, the effort's.
   rule(/(\d+):(\d\d)/g, (m) => total === (Number(m[1]) * 60 + Number(m[2])) * 60);
   rule(/\b(\d{2,3})\b/g, (m) => total === Number(m[1]) * 60 || (runs.filter((x) => x > 60).join() === String(Number(m[1]) * 60)));
@@ -115,6 +119,7 @@ describe('the numbers in a ride’s title are true of its steps', () => {
     const wrong: Array<[string, string]> = [
       ['lib-ss-3x15', 'Sweet Spot 3 x 20'], ['lib-ss-3x15', 'Sweet Spot 4 x 15'], ['trail-long-150', 'Long 3:00'], ['lib-z2-60', 'Foundation 75'], ['b2-vo2-3015', 'VO2max 30/15s, 3 × 12'],
       ['b2-tabata', 'Tabata, 4 sets of 8 × 20/10'], ['b2-vo2-pyramid', 'VO2max pyramid 1-2-3-3-2-1'], ['c-sprint-8x6', 'Sprints 8 × 8 seconds'], ['b2-torque-5x5', 'Low cadence 5 × 5 at 60 rpm'],
+      ['b2-attack-hold', 'Attack and hold, five times'], ['in-z2-surges-75', 'Endurance 75 with five one-minute lifts'],
       ['g-back-bay-1', 'Rolling endurance with six short sprints'], ['lib-tempo-3x15', 'Tempo 18, 15 and 10 minutes'], ['c-thr-2x9', 'Threshold 2 × 9 with nine kicks'],
     ];
     for (const [id, title] of wrong) expect(says(id, title), title).toHaveLength(1);

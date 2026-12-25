@@ -33,6 +33,12 @@ export const LONG_EVENT_MINUTES = 90;
 export const easesFrom = (goal: Goal): string | undefined => (goal.kind !== 'event' ? undefined : priorityOf(goal) === 'B' ? addDays(goal.date, -B_EASE_DAYS) : goal.date);
 
 
+/**
+ * The day fitness is judged on for the event: when the plan stops building it and starts to ease. An A plan's taper, a B
+ * plan's last days. Judged on the event's own day, a B plan would look worse than an A plan it is fitter than.
+ */
+export const judgedOn = (goal: Goal, weeks: Array<{ start: string; phase: string }> = []): string | undefined => weeks.find((w) => w.phase === 'taper')?.start ?? (priorityOf(goal) === 'B' ? easesFrom(goal) : undefined);
+
 /** The days that take no hard ride of their own for the plan's event: a B event's easing, and an event's own day. Both ends count. */
 export const noHardDays = (goal: Goal): { from: string; to: string } | undefined => { const from = easesFrom(goal); return from && goal.kind === 'event' ? { from, to: goal.date } : undefined; };
 

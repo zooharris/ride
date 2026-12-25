@@ -6,6 +6,7 @@ import { useEffect, useMemo, useState } from 'preact/hooks';
 import { How } from '../lab/Scope';
 import type { AppData } from '../store';
 import { findWorkout, sessionHref, setCurrentEquipment } from '../store';
+import { judgedOn } from '../../engine/eventPriority';
 import { builtAsAWords, priorityWords, willChangeWords } from '../../engine/priorityWords';
 import { applyPlan, buildPlan, builtGoal, cancelPlan, changeSig, freshData, getActivePlan, getPlans, planIn, putPlan, rebuildScale, rejectChanges, renamePlan, replan, type ActivePlan, type PlanWeekSummary, plannedFitness } from '../planService';
 import { onScale } from '../../engine/metrics';
@@ -75,7 +76,7 @@ export function PlanPage({ data, id, editing }: { data: AppData; id: string; edi
   // Carried forward over what is on the calendar now, the one way everywhere (week.ts projectFitness).
   const projection = series.length ? projectFitness(series[series.length - 1], data.planned, data.mine, plan.goalDate, data.profile) : [];
 
-  const taperStart = (plan.weeks ?? []).find((w) => w.phase === 'taper')?.start, atTaper = projection.find((f) => f.date === taperStart);
+  const taperStart = judgedOn(builtGoal(plan), plan.weeks), atTaper = projection.find((f) => f.date === taperStart);
 
   async function rename(n: string) {
     await renamePlan(plan!.id, n);
@@ -148,7 +149,7 @@ export function PlanPage({ data, id, editing }: { data: AppData; id: string; edi
           {tooMuchWords(projection) && <p class="small" style="margin-top:6px">{tooMuchWords(projection)}</p>}
           <p class="faint small" style="margin-top:6px">
             {now != null && expected != null ? `Fitness today ${Math.round(now)}; the plan expected about ${Math.round(expected)} by now. ` : now != null ? `Fitness today ${Math.round(now)}. ` : ''}
-            {projection.length ? `If you do every session on your calendar, it is expected to be about ${Math.round((atTaper ?? projection[projection.length - 1]).ctl)} ${atTaper ? 'when the taper starts' : 'at the end of the plan'}, ${fmtDate((atTaper ?? projection[projection.length - 1]).date, { month: 'short', day: 'numeric' })}.` : ''}
+            {projection.length ? `If you do every session on your calendar, it is expected to be about ${Math.round((atTaper ?? projection[projection.length - 1]).ctl)} ${atTaper ? builtGoal(plan).kind === 'event' && plan.builtFor === 'B' ? 'when the plan begins to ease' : 'when the taper starts' : 'at the end of the plan'}, ${fmtDate((atTaper ?? projection[projection.length - 1]).date, { month: 'short', day: 'numeric' })}.` : ''}
           </p>
         </div>
       </section>

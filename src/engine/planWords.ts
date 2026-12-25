@@ -14,12 +14,14 @@ import { cutNote } from './priorityWords';
 
 const day = (iso: string, withWeekday = false) => new Date(iso + 'T00:00:00').toLocaleDateString(undefined, { ...(withWeekday ? { weekday: 'long' as const } : {}), month: 'short', day: 'numeric' });
 export const forDate = day;
-export const whenWords = (tapers: boolean) => (tapers ? ' at the start of the taper' : ' at the end of the plan');
+/** When fitness is judged: at the start of an A event's taper, when a B event's plan begins to ease, or at the end. */
+export type Eases = boolean | 'days';
+export const whenWords = (tapers: Eases) => (tapers === 'days' ? ' when the plan begins to ease' : tapers ? ' at the start of the taper' : ' at the end of the plan');
 const points = (x: number) => `${x.toFixed(1)} ${x.toFixed(1) === '1.0' ? 'point' : 'points'}`;
 const loading = (w: Pick<PlanWeek, 'phase'>) => w.phase === 'base' || w.phase === 'build' || w.phase === 'peak';
 
 /** What the plan does to fitness, from its own line: where it starts, where it ends up and how fast that is. */
-export function fitnessWords(o: { now: number; required: number; projected: number; from: string; by: string; tapers: boolean; max: number; raised: boolean }): string {
+export function fitnessWords(o: { now: number; required: number; projected: number; from: string; by: string; tapers: Eases; max: number; raised: boolean }): string {
   const now = Math.round(o.now), weeks = (Date.parse(o.by) - Date.parse(o.from)) / (7 * 864e5), rate = weeks >= 1 ? (o.projected - now) / weeks : 0;
   const pace = rate >= 0.05 ? `, which is about ${points(rate)} a week on average` : '';
   const line = `Your fitness is ${now} today${o.now ? '' : ', because no training is on record yet'}${o.required ? `, and the goal needs about ${o.required}` : ''}. If you do every session, the plan is expected to take it to about ${o.projected}${whenWords(o.tapers)}, ${day(o.by)}${pace}.`;
@@ -29,7 +31,7 @@ export function fitnessWords(o: { now: number; required: number; projected: numb
 }
 
 /** The plan's reason about fitness when it is already what the goal needs: what the plan does with it, from the plan's own line. */
-export function alreadyFitWords(goal: Goal, fitness: number, required: number, projected: number, tapers: boolean): string {
+export function alreadyFitWords(goal: Goal, fitness: number, required: number, projected: number, tapers: Eases): string {
   const now = Math.round(fitness), by = projected - now;
   const does = by < -2 ? `The training in this plan is less than it takes to stay at that level, so your fitness is expected to ease to about ${projected}${whenWords(tapers)}.`
     : by <= 2 ? `It holds your fitness close to where it is: about ${projected}${whenWords(tapers)}.`

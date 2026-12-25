@@ -99,8 +99,9 @@ describe('the rule, on plans', () => {
       expect(/Until then/.test(b.priorityWords!)).toBe(left > 3);
       expect(t.priorityWords).toContain('does not ease for it'); expect(/longest ride/.test(t.priorityWords!)).toBe(t.demand.eventHours >= 1.5);
       expect(a.priorityWords).toMatch(/^This is an A event, your main goal\./); if (c.weeks) expect(a.priorityWords).toContain(c.weeks >= 10 ? 'for two weeks' : 'for a week');
-      // The verdict: B is judged at the event, as nothing tapers before; C is not judged at all.
-      expect(b.requiredCtl).toBe(a.requiredCtl); expect(b.projectedCtl).toBe(Math.round(b.projection[b.projection.length - 1].ctl));
+      // The verdict: B is judged when its easing begins, as A is when its taper does; C is not judged at all.
+      expect(b.requiredCtl).toBe(a.requiredCtl); const eased = b.projection.find((f) => f.date === easesFrom(goalOf(c, 'B'))) ?? b.projection[b.projection.length - 1];
+      expect(b.projectedCtl, said(c, 'B')).toBe(Math.round(eased.ctl)); if (left > 3) expect(b.advice + b.decisions.join()).toContain('when the plan begins to ease');
       expect([t.requiredCtl, t.verdict]).toEqual([0, 'no-target']); expect(t.advice).toContain(`about ${t.projectedCtl} on the day`); expect(t.advice).not.toMatch(/taper|on track|short of/i);
       for (const p of [b, t]) { expect(`${p.advice} ${p.decisions.join(' ')}`, said(c, p.priority!)).not.toMatch(/before the taper|start of the taper|[1-9] taper/); expect(p.demand.why).toContain('before the event'); }
       const eases = b.weeks.filter((w) => /the days are easy|Every day before it is easy|in the week before/.test(w.note));

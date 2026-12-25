@@ -6,10 +6,10 @@ import type { SessionType } from './generate';
 import { addDays, carryForward, fitnessSeries } from './load';
 import type { Basis, Equipment, Family, Fitness, Profile, SessionKind, Workout } from './types';
 import { eventWeekNeeds, planNeeds, type WeekNeeds } from './needs';
-import { B_EASE_DAYS, cutWeek, easesFrom, easingNeeds, joinNeeds, LONG_EVENT_MINUTES, priorityOf, type Priority } from './eventPriority';
+import { B_EASE_DAYS, cutWeek, easesFrom, easingNeeds, joinNeeds, judgedOn, LONG_EVENT_MINUTES, priorityOf, type Priority } from './eventPriority';
 import { formWords, noTargetWords, priorityWords } from './priorityWords';
 import { DEFAULT_PREFS, easyRides, hoursWords, LTHR_TEST, longWords, shopWeek, type Prefs, type ShopContext, type ShopLibrary, type ShopResult, type Slot, type Unmet } from './shop';
-import { alreadyFitWords, fitnessWords, forDate, noStrengthWords, phaseNote, whenWords } from './planWords';
+import { alreadyFitWords, fitnessWords, forDate, noStrengthWords, phaseNote, whenWords, type Eases } from './planWords';
 import { contribution } from './contribution';
 import { withinStc, type RiderStc } from './stcRule';
 import { easyReason, holds, type EasyDay } from './rideReason';
@@ -159,7 +159,7 @@ export interface Plan {
   projection: Fitness[];
   goalDate: string;
   requiredCtl: number;
-  projectedCtl: number;      // at the start of the taper, or the end of the plan
+  projectedCtl: number;      // at the start of the taper, when a B plan begins to ease, or at the end of the plan
   formOnDay: number;
   longestPlanned: number;    // seconds
   verdict: 'on-track' | 'close' | 'short' | 'no-target';
@@ -450,7 +450,8 @@ export function generatePlan(req: PlanRequest): Plan {
   const projFrom = req.notBefore && req.notBefore > req.start ? req.notBefore : req.start;
   const projection = projectFrom(a, projFrom, goalDate, loads, weeks.flatMap((w) => w.sessions), req.doneToday);
   const taperStart = weeks.find((w) => w.phase === 'taper')?.start;
-  const peakPoint = taperStart ? projection.find((f) => f.date === taperStart) : projection[projection.length - 1];
+  const judged = projection.find((f) => f.date === judgedOn(goal, weeks)), eases: Eases = taperStart ? true : judged ? 'days' : false;
+  const peakPoint = taperStart ? judged : judged ?? projection[projection.length - 1];
   const projectedCtl = Math.round(peakPoint?.ctl ?? a.fitness.ctl);
   const formOnDay = Math.round(projection[projection.length - 1]?.tsb ?? 0) || 0;
   const testWords = (): string | undefined => {
@@ -470,14 +471,14 @@ export function generatePlan(req: PlanRequest): Plan {
   decisions.splice(firstAt, 0, ...said);
   // A C event is ridden as training: there is no fitness the plan has to reach for it (engine/eventPriority).
   const required = goal.kind === 'event' && priority === 'C' ? 0 : d.requiredCtl;
-  decisions.splice(fitnessAt, 0, needs.alreadyFit && required ? alreadyFitWords(goal, a.fitness.ctl, d.requiredCtl, projectedCtl, !!taperStart)
-    : fitnessWords({ now: a.fitness.ctl, required, projected: projectedCtl, from: projFrom, by: peakPoint?.date ?? goalDate, tapers: !!taperStart, max: needs.maxRamp, raised: needs.raised }));
+  decisions.splice(fitnessAt, 0, needs.alreadyFit && required ? alreadyFitWords(goal, a.fitness.ctl, d.requiredCtl, projectedCtl, eases)
+    : fitnessWords({ now: a.fitness.ctl, required, projected: projectedCtl, from: projFrom, by: peakPoint?.date ?? goalDate, tapers: eases, max: needs.maxRamp, raised: needs.raised }));
   if (goal.kind !== 'event' && phases[phases.length - 1] === 'recovery') decisions.push(`There is no event to taper for, so the last week is a recovery week. Your form is expected to be about ${formOnDay > 0 ? '+' : ''}${formOnDay} at the end of it.`);
   let verdict: Plan['verdict'] = 'no-target';
   if (required > 0) verdict = projectedCtl >= required ? 'on-track' : projectedCtl >= required * 0.9 ? 'close' : 'short';
   const over = overDay(weeks, av);
   if (over) decisions.push(over);
-  const { advice, fix } = buildAdvice(verdict, d, projectedCtl, longestPlanned, formOnDay, goal, weeks.length, capTss, weeks, a.fitness.ctl);
+  const { advice, fix } = buildAdvice(verdict, d, projectedCtl, longestPlanned, formOnDay, goal, weeks.length, capTss, weeks, a.fitness.ctl, eases);
   return { weeks, demand: d, projection, goalDate, requiredCtl: required, ...(goal.kind === 'event' ? { priority, priorityWords: priorityWords({ priority, date: goalDate, weeks, eventMinutes: d.eventHours * 60 }) } : {}), projectedCtl, formOnDay, longestPlanned, verdict, advice, ...(fix ? { fix } : {}), decisions, qualityScores, family: family(), scoring: plannedScoring(), ...(family() === 'effective' && numbersSet() !== 1 ? { numbers: numbersSet() } : {}), ...(shortDayRides() ? { shortDays: true } : {}) };
 }
 
@@ -700,10 +701,10 @@ export function alreadyThere(v: Plan['verdict'], fitness: number, projected: num
   return `Your fitness is ${now}, already ${now > required ? 'above' : 'at'} the ${required} or so that the goal needs, ${v === 'on-track' ? 'and' : 'but'} it is expected to be about ${projected}${when}.`;
 }
 
-function buildAdvice(v: Plan['verdict'], d: Demand, projected: number, longest: number, form: number, goal: Goal, n: number, capTss: number, weeks: PlanWeek[], fitness: number): { advice: string; fix?: string } {
+function buildAdvice(v: Plan['verdict'], d: Demand, projected: number, longest: number, form: number, goal: Goal, n: number, capTss: number, weeks: PlanWeek[], fitness: number, eases: Eases): { advice: string; fix?: string } {
   const parts: string[] = [];
   let fix: string | undefined;
-  const tapers = weeks.some((w) => w.phase === 'taper'), when = whenWords(tapers);
+  const tapers = weeks.some((w) => w.phase === 'taper'), when = whenWords(eases);
   const noTraining = !weeks.some((w) => w.phase !== 'taper' && !w.needs?.eventWeek);
   const there = alreadyThere(v, fitness, projected, d.requiredCtl, when);
   if (v === 'no-target' && goal.kind === 'event') return { advice: noTargetWords(projected, form) };

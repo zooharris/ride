@@ -11,7 +11,7 @@ import { describeSession, type CoachPlan } from '../coach/claude';
 import { workoutStats } from '../engine/workout';
 import { diffPlan, reviewLastWeek, splitByHorizon, summarize, type Change, type Replan } from '../engine/adapt';
 import type { Goal } from '../engine/goals';
-import { B_EASE_DAYS, priorityOf, type Priority } from '../engine/eventPriority';
+import { B_EASE_DAYS, judgedOn, priorityOf, type Priority } from '../engine/eventPriority';
 import { priorityForCoach } from '../engine/priorityWords';
 import type { SessionType } from '../engine/generate';
 import { addDays, isoDate, rideIntensity, today } from '../engine/load';
@@ -870,7 +870,7 @@ export async function replan(data: AppData): Promise<Replan | null> {
   const shownReview = reviewLastWeek(mine.filter((p) => !isExtra(p, inPlan)), workouts, data.rides, thisWeek, from);
   const summary = withNumbers(scale.numbers ?? 1, () => summarize(shownReview, changes, plan, fitnessNow, fitnessPlanned, active.projection, calendarLongest));
   const last = fitnessOn(fitnessFromRides(data.rides), today());
-  const line = last ? projectFitness(last, data.planned, data.mine, active.goalDate, data.profile) : [], taper = layout.find((w) => w.phase === 'taper')?.start;
+  const line = last ? projectFitness(last, data.planned, data.mine, active.goalDate, data.profile) : [], taper = judgedOn(builtGoal(active), layout);
   const projected = (line.find((f) => f.date === taper) ?? line[line.length - 1])?.ctl;
   return { review: shownReview, plan, changes, later, summary, fitnessNow, fitnessPlanned, scale: k, projected };
 }

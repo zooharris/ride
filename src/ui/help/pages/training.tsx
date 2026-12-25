@@ -347,7 +347,7 @@ export const TRAINING_PAGES: Article[] = [
         <p class="h-lead">Fresh legs take days or weeks of easier training. An event’s priority says how much training you are willing to give up for them.</p>
         <Table head={['Priority', 'What the plan does before the event', 'How the plan is judged']} rows={[
           ['A, your main goal', 'The plan builds toward it and tapers fully: one easier week, or two in a plan of ten weeks or more, and then only short, easy rides in the days before it.', 'The plan says whether your fitness is expected to reach what the event needs when the taper starts.'],
-          ['B, it matters, but not most', `Training goes on as usual until the last ${EASE_DAYS} days. Those days have rides of an hour at most.`, 'The plan says whether your fitness is expected to reach what the event needs on the day. You will be less fresh than for an A event.'],
+          ['B, it matters, but not most', `Training goes on as usual until the last ${EASE_DAYS} days. Those days have rides of an hour at most.`, 'The plan says whether your fitness is expected to reach what the event needs when those days begin. You will be less fresh than for an A event.'],
           ['C, hard training', 'Nothing eases. The event counts as one of its week’s hard days, and it takes the place of the week’s longest ride if it lasts an hour and a half or more.', 'The plan is not judged against the event.'],
         ]} />
         <p>Before a B or C event the recovery weeks stay where they would have been, so one can fall just before the event. Every plan ends on the day of its event. Make the day after it easy, or rest.</p>

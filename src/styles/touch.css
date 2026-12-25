@@ -24,8 +24,8 @@
   /* Send and its arrow, side by side. */
   .split > .btn::before { width: 100%; }
   /* Help and Settings at the top of a phone, 9 points apart: each takes the side that is free, and the edge of the screen. */
-  .topbar .help-link::before { content: ''; position: absolute; top: -12px; bottom: -12px; left: -22px; right: -2px; }
-  .topbar .help-link + .help-link::before { left: -7px; right: -17px; }
+  .topbar .help-link::before { content: ''; position: absolute; top: -12px; bottom: -12px; left: -23px; right: -1px; }
+  .topbar .help-link + .help-link::before { left: -8px; right: -16px; }
   /* Chips that wrap onto several lines: the lines stand far enough apart for each to have its own 44. */
   main .chips { row-gap: 13px; }
   /* A list of links or of parts that open, one under the other: each line is a finger high. */

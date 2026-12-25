@@ -1,7 +1,7 @@
 import type { Equipment, StrengthFocus, StrengthQuality, Workout, WorkoutBlock, WorkoutStep } from './types';
 import { family, plannedScoring } from './metrics';
 import { workoutStats } from './workout';
-import { middleOf } from './ranges';
+import { isMeasured, middleOf } from './ranges';
 import { EXERCISES, type Pattern } from '../library/strength';
 import { MOBILITY, type Target } from '../library/mobility';
 
@@ -100,7 +100,8 @@ const LEG_PATTERNS: Pattern[] = ['squat', 'hinge', 'single-leg', 'hip'];
 function compute(w: Workout): Contribution {
   if (w.kind === 'ride') {
     const st = workoutStats(w.blocks);
-    const at = rideMinutes(w.blocks);
+    // The effort a test measures is ridden evenly, at about threshold: its range is a guide (engine/ranges), and gives no VO2max work.
+    const at = rideMinutes(w.family === 'test' ? w.blocks.map((b) => { const even = (s: WorkoutStep) => (isMeasured(w, s) ? { ...s, intensity: 1, intensityHigh: undefined } : s); return b.kind === 'step' ? even(b) : { ...b, steps: b.steps.map(even) }; }) : w.blocks);
     const work = QUALITY_ABILITIES.reduce((s, a) => s + at[a], 0);
     const dominant = [...QUALITY_ABILITIES].reverse().find((a) => at[a] >= 5) ?? (work >= 5 ? QUALITY_ABILITIES.reduce((b, a) => (at[a] > at[b] ? a : b), 'tempo' as Ability) : 'easy');
     return { kind: 'ride', minutes: st.seconds / 60, tss: st.tss, at, dominant, work, recovery: w.family === 'recovery' && w.subtitle !== 'Openers' && w.name !== 'Openers' };

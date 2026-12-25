@@ -3,6 +3,7 @@ import type { Profile, Workout } from '../engine/types';
 import { flattenSteps, guideWatts, LET_GO, renderIntervalsText, stepTargets } from '../engine/workout';
 import { isMeasured, rideVersion } from '../engine/ranges';
 import { hasOpenEffort } from '../export/workoutText';
+import { contribution } from '../engine/contribution';
 import { LIBRARY, testNameFor } from '../library/workouts';
 import { buildTimeline, cueAt, hasTarget, targetBand } from './timeline';
 import { RideEngine, type TrainerMode } from './engine';
@@ -128,5 +129,12 @@ describe('a step too short for heart rate has no target in beats per minute', ()
     const w: Workout = { id: 'x', name: 'x', kind: 'ride', family: 'vo2max', phases: ['any'], bases: ['power', 'hr'], source: 'mine', setting: 'any', purpose: '', blocks: [{ kind: 'step', seconds: 600, intensity: 0.5, label: 'Warm up' }, { kind: 'step', seconds: 30, intensity: 1.2, label: 'Kick' }, { kind: 'step', seconds: 600, intensity: 0.7, label: 'Steady' }] };
     expect(renderIntervalsText(rideVersion(w, 'trainer', 230), 'hr')).toContain('Kick 30s freeride');
     expect(renderIntervalsText(rideVersion(w, 'trainer', 230), 'power')).not.toContain('freeride');
+  });
+});
+
+describe('what a 20-minute test gives a week', () => {
+  it('is its twenty minutes at threshold, none at VO2max, and a load that counts them at 105% of FTP', () => {
+    for (const w of twenties) { const c = contribution(w); expect([Math.round(c.at.threshold), c.at.vo2, c.dominant]).toEqual([w.id === 'lib-20min' ? 25 : 22, 0, 'threshold']); }
+    expect(contribution(twenties[0]).tss).toBeGreaterThan(70);
   });
 });

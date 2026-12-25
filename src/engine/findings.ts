@@ -23,6 +23,11 @@ export interface PlanFindings {
   lines: Finding[];
   /** The first two limiters, when they are on record. */
   limiters?: Limiter[];
+  /**
+   * Some recent activities were still being read or worked out when the plan was built (25 Dec 2026): in the first minutes after
+   * they arrive, or longer on a slow device. What the plan rests on is then kept as it was, but not compared (ON_RECORDINGS).
+   */
+  settling?: true;
   /** Worked out afterwards from the rider's history, for a plan built before plans kept their findings. */
   afterwards?: boolean;
 }
@@ -64,11 +69,18 @@ function tenth(x: number, y: number): boolean {
   return Math.abs(x - y) >= big * 0.1 - 1e-9;
 }
 
-/** The lines that have moved since the plan's list, by key, with the plan's line. */
+/** The lines that rest on what is worked out from the recordings, which goes on in the background after rides arrive. */
+const ON_RECORDINGS: FindingKey[] = ['decoupling', 'efficiencyTrend', 'powerProfile', 'ftpStatus', 'afterHardRide', 'rampRate'];
+
+/**
+ * The lines that have moved since the plan's list, by key, with the plan's line. Where the plan was built before Antogo had
+ * worked out every ride, a line that rests on them can differ for that alone, which says nothing of the rider: not said.
+ */
 export function changedSince(saved: PlanFindings, now: PlanFindings): Map<FindingKey, Finding> {
   const out = new Map<FindingKey, Finding>();
   for (const n of now.lines) {
     const b = saved.lines.find((x) => x.key === n.key);
+    if (saved.settling && ON_RECORDINGS.includes(n.key)) continue;
     if (b && moved(b, n)) out.set(n.key, b);
   }
   return out;

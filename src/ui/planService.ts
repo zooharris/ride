@@ -9,6 +9,8 @@ import { rideLadders } from '../engine/zones';
 import { db, deviceMade, getSetting, setSetting, untracked, riderProfile } from '../data/db';
 import { assess, type Limiter } from '../engine/assessment';
 import { bestsForPlan, readBests } from './bests';
+import { allRead, BESTS_DAYS } from '../engine/bests';
+import { wantsStream } from '../sync/ownService';
 import { findingsAsOf, findingsOf, type PlanFindings } from '../engine/findings';
 import { describeSession, type CoachPlan } from '../coach/claude';
 import { workoutStats } from '../engine/workout';
@@ -267,10 +269,11 @@ async function recoverPlans(plans: ActivePlan[]): Promise<ActivePlan[]> {
   return out;
 }
 
-/** Today's "What your data say", as the page shows it and as a plan keeps it. */
+/** Today's "What your data say", as the page shows it and as a plan keeps it, with whether recent rides are still being read, scored or worked out from their recordings. */
 export async function currentFindings(data: AppData): Promise<PlanFindings> {
-  const bests = await readBests();
-  return findingsOf(assess({ today: today(), profile: data.profile as Profile, rides: data.rides, wellness: data.wellness, planned: data.planned, ...bests }));
+  const bests = await readBests(), t = today(), from = addDays(t, -BESTS_DAYS);
+  const settling = !allRead(data.rides, bests.record ?? [], t) || data.rides.some((r) => r.date >= from && (r.source === 'file' ? rideLoad(r) == null && r.tssBasis !== 'waiting' && !r.notTraining : wantsStream(r)));
+  return { ...findingsOf(assess({ today: t, profile: data.profile as Profile, rides: data.rides, wellness: data.wellness, planned: data.planned, ...bests })), ...(settling ? { settling: true as const } : {}) };
 }
 
 /**

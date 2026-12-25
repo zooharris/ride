@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { db } from './db';
 import { localDoc, mergeRemote, type SyncDoc } from './devicesync';
 import { makeBackup, restoreBackup } from './backup';
-import { applyPlan, ensureFindings, getPlans, putPlan, type ActivePlan } from '../ui/planService';
+import { applyPlan, currentFindings, ensureFindings, getPlans, putPlan, type ActivePlan } from '../ui/planService';
 import { assess } from '../engine/assessment';
 import { changedSince, FINDING_KEYS, findingsAsOf, findingsOf, limiterChanged, moved, pastTense, type Finding, type PlanFindings } from '../engine/findings';
 import { addDays, today } from '../engine/load';
@@ -156,5 +156,24 @@ describe('plans built before this build (B5)', () => {
     expect(keys).toContain('ftpStatus');               // a ride before the day carries its FTP
     // Only activities before the day count.
     expect(f.lines.find((l) => l.key === 'weeklyHours')!.figure).toEqual(findingsAsOf({ profile, rides: rides.filter((r) => r.date < day), wellness: [], planned: [] }, day, addDays(T, -40)).lines.find((l) => l.key === 'weeklyHours')!.figure);
+  });
+});
+
+describe('a plan built while activities were still being read and worked out (25 Dec 2026)', () => {
+  const at = (more: Partial<PlanFindings>, rate: number, hours = 5): PlanFindings => ({ date: T, lines: [
+    { key: 'weeklyHours', note: 'h', figure: [hours, hours], confidence: 'good' }, { key: 'powerProfile', note: 'p', figure: [2, 1 + rate, 1.2, 1], confidence: 'good' }, { key: 'rampRate', note: 'r', figure: rate, confidence: 'good' }], ...more });
+  const said = (a: PlanFindings, b: PlanFindings) => [...changedSince(a, b).keys()];
+  it('a line that rests on the recordings is not said to have moved, and any other still is; a plan built on finished figures says all', () => {
+    expect(said(at({ settling: true }, 0.8), at({}, 0.1))).toEqual([]);
+    expect(said(at({ settling: true }, 0.8), at({}, 0.1, 9))).toEqual(['weeklyHours']);
+    expect(said(at({}, 0.8), at({}, 0.1))).toEqual(['powerProfile', 'rampRate']);
+  });
+  it('the plan keeps whether they were', async () => {
+    const rides = history(40).map((r) => ({ ...r, source: 'file' as const, averagePower: 170, normalizedPower: 180 })), data = { profile, rides, wellness: [], planned: [] } as unknown as AppData;
+    await db.powerCurves.clear();
+    expect((await currentFindings(data)).settling).toBe(true);
+    await db.powerCurves.bulkPut(rides.map((r) => ({ id: r.id, date: r.date, w: Array(13).fill(200) })) as never);
+    expect((await currentFindings(data)).settling).toBeUndefined();
+    expect((await currentFindings({ ...data, rides: rides.map((r) => ({ ...r, source: 'intervals', effectivePower: undefined })) } as never)).settling).toBe(true);
   });
 });

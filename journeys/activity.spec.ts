@@ -18,11 +18,12 @@ async function editPlans(page: Page, how: 'started' | 'older'): Promise<void> {
         const all = store.getAll();
         all.onsuccess = () => {
           const day = (n: number) => { const d = new Date(); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10); };
-          for (const p of all.result as Array<{ start: string; updatedAt?: string; findings?: { date: string; lines: Array<{ key: string; note: string; figure: unknown; confidence: string }>; limiters?: string[] } }>) {
+          for (const p of all.result as Array<{ start: string; updatedAt?: string; findings?: { date: string; settling?: boolean; lines: Array<{ key: string; note: string; figure: unknown; confidence: string }>; limiters?: string[] } }>) {
             p.updatedAt = new Date(Date.now() + 60_000).toISOString();
             if (mode === 'started') { p.start = day(-1); store.put(p); continue; }
             if (!p.findings) continue;
             p.findings.date = day(-30);
+            delete p.findings.settling;   // an older version did not keep it
             const h = p.findings.lines.find((l) => l.key === 'weeklyHours')!;
             h.note = 'About 3.5 hours of riding a week (4 hours of training in all) over the last four weeks.'; h.figure = [3.5, 4]; h.confidence = 'thin';
             const f = p.findings.lines.find((l) => l.key === 'ftpStatus')!;
@@ -149,4 +150,37 @@ test('Plan my training: today\'s findings without a plan, with one, and what has
   await expect(page.locator('.built-on')).toContainText('What was worked on first: power in hard efforts of about five minutes (VO2max), then power in short, hard efforts of about a minute.');
   await page.locator('.built-on').scrollIntoViewIfNeeded();
   await looksRight(s, info, 'Plan my training, lines that moved');
+});
+
+test('a plan built while the rides are still being read: once they are, nothing is said to have moved', async ({ page }, info) => {
+  test.skip(info.project.name !== 'laptop-day', 'what is worked out is the same at every size');
+  test.setTimeout(180_000);
+  // The rides' recordings are held back until the plan is placed, as on a slow device (25 Dec 2026: in Apple's engine on GitHub the
+  // plan was sometimes built first, and the page then said, the same day, that the rider's figures had moved since).
+  await page.addInitScript(() => {
+    const ask = window.fetch.bind(window);
+    window.fetch = async (...a: Parameters<typeof fetch>) => {
+      const url = a[0] instanceof Request ? a[0].url : String(a[0]);
+      while (/\/streams/.test(url) && !localStorage.getItem('journey-give')) await new Promise((r) => setTimeout(r, 200));
+      return ask(...a);
+    };
+  });
+  page.setDefaultTimeout(60_000);   // a plan waits up to 15 seconds for the rides
+  await setUp(page, 'power');
+  const kept = () => page.evaluate(() => new Promise<{ settling?: boolean; read: number; rides: number }>((ok, no) => {
+    const q = indexedDB.open('ride'); q.onerror = () => no(q.error);
+    q.onsuccess = () => { const t = q.result.transaction(['plans', 'powerCurves', 'rides']), p = t.objectStore('plans').getAll(), c = t.objectStore('powerCurves').getAll(), r = t.objectStore('rides').count(); t.oncomplete = () => { q.result.close(); ok({ settling: p.result[0]?.findings?.settling, read: c.result.filter((x: { w: number[] }) => x.w.length).length, rides: r.result }); }; };
+  }));
+  await expect.poll(async () => (await kept()).rides, { timeout: 60_000 }).toBeGreaterThan(100);
+  await makePlan(page);
+  await editPlans(page, 'started');
+  const before = await kept();
+  expect(before.settling).toBe(true);
+  await page.evaluate(() => localStorage.setItem('journey-give', '1'));
+  await page.reload();
+  await go(page, '#/plan');
+  await expect(page.getByText(/^What this plan was built on, /)).toBeVisible();
+  await expect.poll(async () => (await kept()).read, { timeout: 90_000 }).toBeGreaterThan(before.read + 40);
+  await page.waitForTimeout(6_000);   // the page works its figures out again a few seconds after rides are read
+  expect(await page.getByText(/^When the plan was built \(/).allInnerTexts()).toEqual([]);
 });

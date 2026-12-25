@@ -188,6 +188,8 @@ export interface Exercise {
 export type Equipment = 'bodyweight' | 'dumbbells' | 'kettlebell' | 'bench' | 'band' | 'barbell' | 'pullup-bar' | 'dip-bars'
   /** Strength round 1 (24 Dec 2026). */
   | 'stability-ball' | 'suspension-straps' | 'cable' | 'leg-press' | 'leg-curl' | 'leg-extension' | 'smith' | 'roman-bench' | 'lat-pulldown' | 'seated-row'
+  /** Strength round 2 (24 Dec 2026), proposed: offered nowhere until its switch is on (library/strengthR2.ts). */
+  | 'medicine-ball' | 'jump-box' | 'ab-wheel' | 'foam-roller' | 'trap-bar' | 'curl-bar' | 'hip-machine' | 'assisted-pullup' | 'press-machine' | 'calf-machine' | 'sled'
   | 'treadmill' | 'outdoor-walk' | 'trainer';
 
 export interface WalkSpec {

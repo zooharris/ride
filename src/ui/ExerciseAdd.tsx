@@ -31,7 +31,9 @@ export const ThumbOrMore = ({ name, exerciseId }: { name: string; exerciseId?: s
 const EQUIPMENT_WORDS: Record<Equipment, string> = {
   bodyweight: 'no equipment', dumbbells: 'dumbbells', kettlebell: 'a kettlebell', bench: 'a bench or sturdy chair', band: 'a resistance band',
   barbell: 'a barbell', 'pullup-bar': 'a pull-up bar', 'dip-bars': 'dip bars', 'stability-ball': 'a stability ball', 'suspension-straps': 'suspension straps', cable: 'a cable machine', 'leg-press': 'a leg press', 'leg-curl': 'a leg curl machine', 'leg-extension': 'a leg extension machine',
-  smith: 'a Smith machine', 'roman-bench': 'a Roman bench', 'lat-pulldown': 'a lat pulldown machine', 'seated-row': 'a seated row machine', treadmill: 'a treadmill', 'outdoor-walk': 'somewhere to walk', trainer: 'a trainer',
+  smith: 'a Smith machine', 'roman-bench': 'a Roman bench', 'lat-pulldown': 'a lat pulldown machine', 'seated-row': 'a seated row machine',
+  'medicine-ball': 'a medicine ball', 'jump-box': 'a jump box', 'ab-wheel': 'an ab wheel', 'foam-roller': 'a foam roller', 'trap-bar': 'a trap bar', 'curl-bar': 'a curl bar', 'hip-machine': 'a hip abduction and adduction machine', 'assisted-pullup': 'an assisted pull-up and dip machine',
+  'press-machine': 'chest press and shoulder press machines', 'calf-machine': 'a calf raise machine', sled: 'a sled', treadmill: 'a treadmill', 'outdoor-walk': 'somewhere to walk', trainer: 'a trainer',
 };
 
 /** "3 × 8–10 per side", "45 s each side": what the builder puts in by default. */

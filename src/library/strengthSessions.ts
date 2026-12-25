@@ -3,6 +3,7 @@ import { EXERCISES, firstFirst, isHold, lightLoad, type ExerciseDef } from './st
 import { STRENGTH_D1 } from './strengthD1';
 import { STRENGTH_D2 } from './strengthD2';
 import { STRENGTH_R1 } from './strengthR1';
+import { ROUND2_GYM, ROUND2_HOME, ROUND2_ON, STRENGTH_R2 } from './strengthR2';
 
 /**
  * The Library's strength sessions by quality and focus (30 Oct 2026, the plan
@@ -126,7 +127,7 @@ function takingTurns(before: StrengthSessionDef[], added: StrengthSessionDef[]):
   });
   return [...out, ...left];
 }
-export const STRENGTH_SESSIONS: StrengthSessionDef[] = takingTurns(BEFORE_ROUND1, STRENGTH_R1);
+export const STRENGTH_SESSIONS: StrengthSessionDef[] = takingTurns(takingTurns(BEFORE_ROUND1, STRENGTH_R1), ROUND2_ON ? STRENGTH_R2 : []);
 
 // ---------------------------------------------------------------------------
 // Doses. Sets and reps by quality and level; trunk, hip, carry and arm work takes the lighter set count.
@@ -222,7 +223,7 @@ export function hasNeeds(needs: Equipment[], equipment: Equipment[]): boolean {
 /** Equipment names for a "Needs …" tag. */
 export const EQUIPMENT_WORDS: Partial<Record<Equipment, string>> = { dumbbells: 'Dumbbells', bench: 'Bench', kettlebell: 'Kettlebell', band: 'Bands', barbell: 'Barbell', 'pullup-bar': 'Pull-up bar', 'dip-bars': 'Dip bars',
   'stability-ball': 'Stability ball', 'suspension-straps': 'Suspension straps', cable: 'Cable machine', 'leg-press': 'Leg press', 'leg-curl': 'Leg curl machine', 'leg-extension': 'Leg extension machine',
-  smith: 'Smith machine', 'roman-bench': 'Roman bench', 'lat-pulldown': 'Lat pulldown machine', 'seated-row': 'Seated row machine' };
+  smith: 'Smith machine', 'roman-bench': 'Roman bench', 'lat-pulldown': 'Lat pulldown machine', 'seated-row': 'Seated row machine', ...Object.fromEntries([...ROUND2_HOME, ...ROUND2_GYM]) };
 
 /** Re-dose a strength workout (a Library session, or a calendar copy of one) at another level. */
 export function redose(w: Workout, dose: StrengthDose, estimate: (minutes: number, effort: number) => number): Workout {

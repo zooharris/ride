@@ -1,6 +1,7 @@
 import type { Equipment, Exercise, StrengthQuality } from '../engine/types';
 import { canDo } from './equipment';
 import { EXERCISES_R1 } from './strengthR1Exercises';
+import { EXERCISES_R2, ROUND2_ON } from './strengthR2';
 
 /**
  * Strength exercises for cyclists, by movement pattern. Each one says how to do
@@ -174,6 +175,8 @@ export const EXERCISES: ExerciseDef[] = [
   E('band-march', 'hip', 'Band hip flexor march', ['band'], 'Band round the feet, lying on your back or standing tall; lift one knee up against the band and lower slowly, then the other.', 'The hip flexors that pull the pedal up over the top of the stroke, and that cramp late in long rides.', false, true, '10–15'),
   // ── Strength round 1 (24 Dec 2026): the 45 exercises approved on 22 Nov, for ten new kinds of equipment and the arms. ──
   ...EXERCISES_R1,
+  // ── Strength round 2, proposed: only with its switch on. ──
+  ...(ROUND2_ON ? EXERCISES_R2 : []),
 ];
 
 /** The 22 exercises approved on 11 Nov 2026 (Part D batch 2); their pictures arrived 12 Nov. */

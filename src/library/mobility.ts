@@ -1,4 +1,5 @@
 import type { Exercise } from '../engine/types';
+import { MOBILITY_R2, ROUND2_ON } from './strengthR2';
 
 /**
  * Mobility and flexibility for what cycling shortens and stiffens. Routines are
@@ -40,8 +41,9 @@ export const MOBILITY: MobilityDef[] = [
   M('lat-stretch', 'thoracic', 'Kneeling lat stretch', 45, 'Kneel with the forearms on a bench or chair, sit the hips back and let the chest sink toward the floor.', 'Lats and the upper back; makes reaching the drops easier.'),
   M('ankle-rocks', 'calves', 'Ankle rocks', 45, 'Half-kneeling, the front foot flat, rock the knee forward over the toes without the heel lifting.', 'Ankle range for a smooth pedal stroke; the first joint that stiffens with age.', true),
   M('shoulder-rolls', 'neck-shoulders', 'Shoulder rolls and chin tucks', 30, 'Roll the shoulders slowly back ten times, then draw the chin straight back ten times as if making a double chin.', 'Resets the neck and shoulders after hours looking up the road.'),
+  ...(ROUND2_ON ? MOBILITY_R2 : []),
 ];
 
 export function mobilityFor(targets: Target[]): MobilityDef[] {
-  return MOBILITY.filter((m) => targets.includes(m.target));
+  return MOBILITY.filter((m) => !m.equipment?.includes('foam-roller') && targets.includes(m.target));
 }

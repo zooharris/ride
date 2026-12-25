@@ -5,6 +5,7 @@ import { MOBILITY } from './mobility';
 import { STRENGTH_SESSIONS, hasNeeds, strengthWorkout } from './strengthSessions';
 import { withTags } from './tags';
 import { ROUND1_EQUIPMENT } from './equipment';
+import { ROUND2_EQUIPMENT, ROUND2_ON, ROUTINES_R2 } from './strengthR2';
 import { packWords } from '../engine/units';
 
 /** Load estimate for a strength session of these minutes and effort. */
@@ -25,7 +26,7 @@ const RETIRED_THEMED = new Set(['heavy-legs', 'power', 'kb-legs', 'balance']);
  * equipment on request, with stable ids.
  */
 /** Routines whose name gives their length: the length their holds add up to (all of them since 11 Nov 2026, when five older names were found to overstate it). */
-const NAMED_BY_MINUTES = new Set(['hams-calves', 'desk', 'deep-hips', 'low-back', 'pre-ride', 'before-long-ride', 'after-trainer', 'feet-ankles', 'sunday-30', 'aero-neck', 'reset-5', 'hips-5', 'hips-25', 'low-back-5', 'low-back-20', 'shoulders-neck-15', 'upper-back-6', 'post-ride-15', 'post-ride-25', 'wake-up-10', 'evening-12', 'legs-back-12', 'legs-front-8', 'travel-10']);
+const NAMED_BY_MINUTES = new Set(['roller-before', 'roller-after', 'hams-calves', 'desk', 'deep-hips', 'low-back', 'pre-ride', 'before-long-ride', 'after-trainer', 'feet-ankles', 'sunday-30', 'aero-neck', 'reset-5', 'hips-5', 'hips-25', 'low-back-5', 'low-back-20', 'shoulders-neck-15', 'upper-back-6', 'post-ride-15', 'post-ride-25', 'wake-up-10', 'evening-12', 'legs-back-12', 'legs-front-8', 'travel-10']);
 
 export function readyMadeSessions(equipment: Equipment[]): Workout[] {
   const eq = equipment.length ? equipment : ['bodyweight' as Equipment];
@@ -58,7 +59,8 @@ export function readyMadeSessions(equipment: Equipment[]): Workout[] {
   ];
   // These are put together from what the rider has, and stay as they were when a machine, a ball or straps is ticked as
   // well (strength round 1, 24 Dec 2026): that equipment has its own sessions above, and does not replace what is here.
-  const themedEq: Equipment[] = eq.some((q) => ROUND1_EQUIPMENT.includes(q)) ? [...new Set<Equipment>([...eq.filter((q) => !ROUND1_EQUIPMENT.includes(q)), 'bodyweight'])] : eq;
+  const added = [...ROUND1_EQUIPMENT, ...ROUND2_EQUIPMENT];
+  const themedEq: Equipment[] = eq.some((q) => added.includes(q)) ? [...new Set<Equipment>([...eq.filter((q) => !added.includes(q)), 'bodyweight'])] : eq;
   for (const t of themed) {
     if (RETIRED_THEMED.has(t.id)) continue;
     if (t.needs && !eq.includes(t.needs)) continue;
@@ -96,7 +98,8 @@ export function readyMadeSessions(equipment: Equipment[]): Workout[] {
   for (const [focus, minutes, reason] of focuses) out.push(fix(generateMobility({ focus, minutes, reason }), `lib-mob-${focus}`));
 
   // Hand-designed mobility routines, by stretch
-  const routines: Array<{ id: string; name: string; purpose: string; ids: string[]; hold?: number; holdMax?: number }> = [
+  const routines: Array<{ id: string; name: string; purpose: string; ids: string[]; hold?: number; holdMax?: number; needs?: Equipment }> = [
+    ...(ROUND2_ON ? ROUTINES_R2 : []),
     { id: 'morning', name: 'Morning five minutes', purpose: 'Five minutes to loosen what sleep and yesterday’s ride left stiff; before coffee is fine.', ids: ['cat-cow', 'knee-to-chest', 'half-kneel-hip', 'shoulder-rolls'] },
     { id: 'hams-calves', name: 'Hamstrings and calves (10 min)', purpose: 'The back of the legs, for riders who feel the saddle height in the hamstrings or get tight calves.', ids: ['downward-dog', 'hamstring-strap', 'standing-hamstring', 'calf-wall', 'ankle-rocks'] },
     { id: 'desk', name: 'Neck and shoulders, desk day (8 min)', purpose: 'For a day of screens before an evening ride: neck, chest and upper back.', ids: ['shoulder-rolls', 'neck-stretch', 'doorway-pec', 'wall-angel', 'thoracic-rotation'] },
@@ -126,6 +129,7 @@ export function readyMadeSessions(equipment: Equipment[]): Workout[] {
     { id: 'travel-10', name: 'Travel day (10 min)', purpose: 'After a flight or a long drive: hips, back and neck, all standing or on a hotel floor.', ids: ['standing-hamstring', 'quad-stretch', 'half-kneel-hip', 'cat-cow', 'seated-twist', 'neck-stretch', 'shoulder-rolls'], hold: 50 },
   ];
   for (const r of routines) {
+    if (r.needs && !eq.includes(r.needs)) continue;
     const exercises: Exercise[] = r.ids.map((id) => MOBILITY.find((m) => m.id === id)).filter((m): m is NonNullable<typeof m> => !!m).map((m) => ({ name: m.name, holdSeconds: r.hold ?? (r.id === 'pre-ride' ? Math.min(m.holdSeconds ?? 30, 30) : r.holdMax ? Math.min(m.holdSeconds ?? 30, r.holdMax) : m.holdSeconds), reps: m.perSide ? 'each side' : undefined, cue: m.cue, why: m.why, equipment: m.equipment }));
     const minutes = Math.max(5, Math.round(exercises.reduce((s, e) => s + ((e.holdSeconds ?? 30) * (e.reps ? 2 : 1) + 15), 0) / 60));
     // Routines added on 21 Oct 2026 name their real length (their holds decide it), as runs do.

@@ -147,7 +147,7 @@ describe('the sessions', () => {
       const d = EXERCISES.find((x) => x.name === e.name)!;
       if (!newIds.has(d.id)) continue;
       expect(e.reps ?? 'per side', `${w.name}: ${e.name}`).not.toMatch(/side.*side/);
-      if (d.light) expect(e.load, e.name).toBe(lightLoad(d));
+      if (d.light) expect(e.load, e.name).toBe(lightLoad(d, /, fast$/.test(e.reps ?? '') || (/^lib-sq-r1-power/.test(w.id) && e.holdSeconds === undefined && d.qualities[0] === 'power')));
     }
   });
 });

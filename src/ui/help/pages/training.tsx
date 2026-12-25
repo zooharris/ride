@@ -396,7 +396,7 @@ export const TRAINING_PAGES: Article[] = [
         <Sec>What the limit never does</Sec>
         <p>A ride that is already on your calendar is never taken off because of the limit, and neither is one you place yourself. The rides themselves are the same for every rider. If you have not taken the STC test, the limit does not apply, because {APP_SHORT_NAME} does not guess your STC.</p>
         <Sec>Ride near the middle of the range</Sec>
-        <p>The share is worked out at the middle of each range, on the trainer. At threshold this matters: the middle of the range is usually just below your FTP and uses no STC, while the top can be above it and uses STC for the whole effort. Ride threshold efforts near the middle.</p>
+        <p>The share is worked out at the middle of each range. On a day you ride outdoors it uses the ranges for the road, and otherwise the ranges for the trainer. At threshold this matters: the middle of the range is usually just below your FTP and uses no STC, while the top can be above it and uses STC for the whole effort. Ride threshold efforts near the middle.</p>
       </>
     ),
   }),

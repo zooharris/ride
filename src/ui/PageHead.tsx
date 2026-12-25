@@ -1,5 +1,5 @@
 import type { ComponentChildren } from 'preact';
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { Mark } from './Brand';
 import { Icon } from './icons';
 import { BackLink, backLabel } from './BackLink';
@@ -10,12 +10,17 @@ import { canGoBack } from './router';
  * second one just beneath it. One is shown there now (25 Dec 2026): the bar's, which opens Help at the page's own section.
  * On a wider screen there is no bar, and the page's own is the one.
  */
-let pageHelp: string | undefined;
+let shown: { help?: string } = {};
 const told = new Set<(h?: string) => void>();
-const setPageHelp = (h?: string) => { pageHelp = h; told.forEach((t) => t(h)); };
+/** The page now showing, until it goes. A page that goes after the next one has come leaves that one's in place. */
+function showsHelp(help?: string): () => void {
+  const mine = shown = { help };
+  told.forEach((t) => t(help));
+  return () => { if (shown !== mine) return; shown = {}; told.forEach((t) => t()); };
+}
 export function BarHelp() {
-  const [help, setHelp] = useState(pageHelp);
-  useEffect(() => { setHelp(pageHelp); told.add(setHelp); return () => { told.delete(setHelp); }; }, []);
+  const [help, setHelp] = useState(shown.help);
+  useEffect(() => { setHelp(shown.help); told.add(setHelp); return () => { told.delete(setHelp); }; }, []);
   return <a href={help ? `#/help?s=${help}` : '#/help'} class="help-link" aria-label="Help"><Icon.help size={20} /></a>;
 }
 
@@ -35,7 +40,7 @@ export function PageHead({ title, eyebrow, back, help, children }: {
 }) {
   // Things pinned below the header (the ride page's map and readout) need its real height, which varies by page.
   const ref = useRef<HTMLElement>(null);
-  useEffect(() => { setPageHelp(help); return () => setPageHelp(); }, [help]);
+  useLayoutEffect(() => showsHelp(help), [help]);
   useEffect(() => {
     const el = ref.current;
     if (!el) return;

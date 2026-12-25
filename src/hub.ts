@@ -21,13 +21,14 @@ import { SL_IO, SL_MODES, SL_OFF, SettingsLight } from './sources/settingsLight'
 import { PretendSettingsLight } from './sources/pretendSettingsLight';
 import { FolderFault } from './cycling/data/folder/store';
 import { onlyKnown } from './cycling/engine/known';
+import { idNow } from './cycling/library/formerly';
 import type { Basis, Profile, Workout } from './cycling/engine/types';
 import { ahead, nearest, heightAt, type Ahead, type Climb, type Route } from './engine/route';
 import { CLIMB, begin, climbsAt, extend, result, routeClimbs, routeGradeAt, startFree, stepFree, type ClimbResult, type FreeState, type Ongoing } from './engine/climb';
 import { WorkoutRun, type WorkoutNow } from './engine/workoutRun';
 import { EXAMPLE } from './engine/unknown';
 import { hrTops, powerTops, setOwnZones } from './engine/zones';
-import { DEFAULT_DEVICE_NAME, leaveCheck, newDeviceId, numbersFrom, phoneFolder, readShared, takeOff, writeOwn, type OwnEntries, type Shared } from './link';
+import { DEFAULT_DEVICE_NAME, leaveCheck, newDeviceId, numbersFrom, phoneFolder, readShared, retiredIds, takeOff, withLibraryNow, writeOwn, type OwnEntries, type Shared } from './link';
 import { clearLive, deleteRide, deleteWorkout, getRide, getRoute, listRides, listRoutes, listWorkouts, saveLive, saveRide, saveRoute, saveWorkout, type StoredWorkout } from './store/db';
 import { extOf, readWorkoutFile } from './files/workoutFiles';
 import { SETUP_DIR, readSetup, setupBody, setupPath, withSetup, type SetupFile } from './setupBackup';
@@ -471,7 +472,7 @@ export class Hub {
     if (this.timer == null) {
       this.timer = window.setInterval(() => void this.poll(), POLL_MS);
       // What the folder gave last time is used at once; the folder is then read afresh.
-      try { const kept = localStorage.getItem(SHARED_KEY); if (kept) { this.shared = JSON.parse(kept) as Shared; this.shared.sent ??= []; } } catch { /* read afresh below */ }
+      try { const kept = localStorage.getItem(SHARED_KEY); if (kept) this.shared = withLibraryNow(JSON.parse(kept) as Shared); } catch { /* read afresh below */ }
       this.applyShared();
       if (this.settings.folder) void this.readFolder();
       document.addEventListener('visibilitychange', () => { if (!document.hidden && this.settings.folder && Date.now() - (this.shared?.at ?? 0) > 60_000) void this.readFolder(); });
@@ -1251,9 +1252,10 @@ export class Hub {
     const standing = this.shared?.sent.find((x) => x.id === id);
     // Later than the entry it replaces, even if this phone's clock is behind the device that sent it.
     const at = new Date(Math.max(Date.now(), standing ? Date.parse(standing.at) + 1 : 0)).toISOString();
-    this.update({ sentMine: takeOff(this.settings.sentMine ?? [], id, at) });
+    // Taken off under its former id too, or the older entry would bring the same ride back.
+    this.update({ sentMine: [id, ...retiredIds(id)].reduce((mine, x) => takeOff(mine, x, at), this.settings.sentMine ?? []) });
     if (this.shared) { this.shared = { ...this.shared, sent: this.shared.sent.filter((x) => x.id !== id) }; try { localStorage.setItem(SHARED_KEY, JSON.stringify(this.shared)); } catch { /* kept for this opening */ } }
-    if (this.workout && !this.workout.plannedId && this.workout.workout.id === id && !this.run) this.workout = undefined;
+    if (this.workout && !this.workout.plannedId && idNow(this.workout.workout.id) === idNow(id) && !this.run) this.workout = undefined;
     this.tell();
     void this.writeOwnFile();
   }

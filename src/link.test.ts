@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { MemoryFolder } from './cycling/data/folder/store';
 import type { Profile } from './cycling/engine/types';
-import { LIBRARY } from './cycling/library/workouts';
+import { LIBRARY, libraryById } from './cycling/library/workouts';
 import { WorkoutRun, standingOf } from './engine/workoutRun';
-import { FOLDER_APP, bodyOf, deviceDoc, leaveCheck, newDeviceId, numbersFrom, readShared, takeOff, writeOwn } from './link';
+import { FOLDER_APP, bodyOf, deviceDoc, leaveCheck, newDeviceId, numbersFrom, readShared, retiredIds, takeOff, withLibraryNow, writeOwn } from './link';
 
 const profile = (over: Partial<Profile>): Profile => ({ name: 'Rider', ftp: 232, lthr: 160, maxHr: 178, restingHr: 50, weightKg: 80, units: 'imperial', ...over } as Profile);
 import { buildTimeline } from './cycling/player/timeline';
@@ -89,6 +89,43 @@ describe('reading the Antogo folder', () => {
     const f = folder();
     expect(await leaveCheck(f, 'Ride-x7k2')).toBe(true);
     expect(f.files.get('checks/Ride-x7k2.txt')).toMatch(/^Antogo folder check, Ride-x7k2, /);
+  });
+});
+
+describe('rides that Antogo has renamed or retired (25 Dec 2026)', () => {
+  const withRides = (planned: string[], sent: Array<{ id: string; at: string }> = []) => {
+    const f = folder(), mac = JSON.parse(f.files.get('devices/Mac-aaaa.json')!);
+    mac.planned = planned.map((workoutId, i) => ({ id: `q${i}`, date: `2026-12-1${i}`, workoutId, basis: 'power', status: 'planned', updatedAt: '2026-12-02T00:00:00Z' }));
+    mac.sent = sent;
+    f.files.set('devices/Mac-aaaa.json', JSON.stringify(mac));
+    return f;
+  };
+  it('says each ride by the name it has now; the old Fort Hunt is the thirty minutes of Reston', async () => {
+    const twenty = LIBRARY.find((w) => w.name === 'Fort Hunt')!;
+    const s = await readShared(withRides(['b2-ss-hr-1x40', 'b1-rec-30', twenty.id]), '2026-12-10');
+    const minutes = (w: typeof twenty) => Math.round(buildTimeline(w, profile({})).reduce((a, x) => a + x.seconds, 0) / 60);
+    expect(s.coming.map((c) => [c.workout.name, minutes(c.workout)]).filter(([, m]) => m === 30 || m === 20)).toEqual([['Reston', 30], ['Fort Hunt', 20]]);
+    expect(s.coming[0].workout.name).toBe('Whiteoak Canyon');
+    expect(twenty.id).not.toBe('b1-rec-30');
+    expect(LIBRARY.some((w) => w.name === 'Lake Anna')).toBe(false);
+  });
+  it('files Thunder Ridge under threshold and Abingdon under tempo, which is what the suggestion on Home goes by', () => {
+    expect(LIBRARY.filter((w) => w.name.startsWith('Thunder Ridge')).map((w) => w.family)).toEqual(['threshold', 'threshold', 'threshold', 'threshold']);
+    expect(LIBRARY.find((w) => w.name === 'Abingdon')!.family).toBe('tempo');
+  });
+  it('lists a ride sent under both its ids once, and takes both off', async () => {
+    const f = withRides([], [{ id: 'b1-rec-30', at: '2026-12-01T10:00:00Z' }, { id: 'lib-spin-30', at: '2026-12-02T10:00:00Z' }]);
+    expect((await readShared(f, '2026-12-10')).sent.map((x) => [x.id, x.workout.name])).toEqual([['lib-spin-30', 'Reston']]);
+    expect(retiredIds('lib-spin-30')).toEqual(['b1-rec-30']);
+    expect(retiredIds('b1-rec-30')).toEqual(['lib-spin-30']);
+    expect(retiredIds(ride.id)).toEqual([]);
+    const off = ['lib-spin-30', ...retiredIds('lib-spin-30')].reduce((a, x) => takeOff(a, x, '2026-12-03T10:00:00Z'), [] as ReturnType<typeof takeOff>);
+    expect((await readShared(f, '2026-12-10', undefined, off)).sent).toEqual([]);
+  });
+  it('shows a kept copy\'s Library rides as they are now, and leaves the rider\'s own alone', async () => {
+    const s = await readShared(withRides(['b2-ss-hr-1x40', 'b1-rec-30']), '2026-12-10'), lake = libraryById('b2-ss-hr-1x40')!;
+    const kept = { ...s, coming: [{ ...s.coming[0], workout: { ...lake, name: 'Lake Anna' } }, { ...s.coming[1], workout: { ...lake, id: 'b1-rec-30', name: 'Fort Hunt' } }, { ...s.coming[0], workout: { ...lake, source: 'mine' as const, name: 'Lake Anna' } }] };
+    expect(withLibraryNow(JSON.parse(JSON.stringify(kept))).coming.map((c) => c.workout.name)).toEqual(['Whiteoak Canyon', 'Reston', 'Lake Anna']);
   });
 });
 

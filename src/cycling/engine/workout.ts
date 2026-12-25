@@ -152,9 +152,13 @@ function renderStep(step: WorkoutStep, basis: Basis, ftp: number, ladders?: Ladd
   const ends = (): { lo: number; hi: number } => {
     if (basis === 'power') { const f = filePercents(step, ftp); return step.noFloor ? { lo: pct(NO_FLOOR.power), hi: f.hi } : f; }
     const hi = step.intensityHigh ?? step.intensity;
-    const s = step.noFloor ? { lo: NO_FLOOR.hr, hi: hrTopShare(hi, ladders) } : hrShares(step.intensity, hi, ladders?.hr, ladders?.power, ladders?.hrMax);
+    const s = step.noFloor ? { lo: NO_FLOOR.hr, hi: hrTopShare(hi, ladders) } : hrShares(step.intensity, hi, ladders?.hr, ladders?.power, ladders?.hrMax, ladders?.hrLeast);
     // A percentage rounded up could pass the rider's max heart rate by a beat.
-    return { lo: pct(s.lo), hi: Math.min(pct(s.hi), Math.floor((ladders?.hrMax ?? Infinity) * 100 + 1e-6)) };
+    const most = Math.floor((ladders?.hrMax ?? Infinity) * 100 + 1e-6);
+    let from = pct(s.lo), to = Math.min(pct(s.hi), most);
+    // Whole percents can lose a beat or two of the least width: the end rounded inward is moved out by one.
+    while (!step.noFloor && (to - from) / 100 < (ladders?.hrLeast ?? 0) - 1e-6) { if (to < most && s.hi * 100 - to > from - s.lo * 100) to++; else from--; }
+    return { lo: from, hi: to };
   };
   // A test's set watts are one number: the trainer in Antogo holds them, and nothing else is sent them.
   const e = ends(), target = step.single && basis === 'power' ? `${pct(middleOf(step))}%` : `${e.lo}-${e.hi}%`;
@@ -190,6 +194,11 @@ export function clock(seconds: number): string {
  */
 /** What stands where the target would, on the effort a test measures. */
 export const LET_GO = 'Your best even effort';
+/** Where a rider whose FTP is right rides the effort a 20-minute FTP test measures, in their watts: "235–248 W". A guide beside "no target"; nothing when the FTP is not known. */
+export function guideWatts(step: WorkoutStep, ftp = 0): string | undefined {
+  const w = step.guide && ftp > 0 ? stepShown(step, ftp).watts : undefined;
+  return w && `${w[0]}–${w[1]} W`;
+}
 export function stepTargets(step: WorkoutStep, profile: Profile): { watts: string; bpm: string } {
   if (step.allOut) return { watts: 'All out', bpm: 'All out' };
   if (step.letGo) return { watts: LET_GO, bpm: LET_GO };

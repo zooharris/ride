@@ -12,7 +12,8 @@ import { mergeProfile, restoredProfile, setTime } from './cycling/engine/profile
 import type { PlannedWorkout, Profile, Workout } from './cycling/engine/types';
 import { rideHrZones, ridePowerZones, tableOf } from './cycling/engine/zones';
 import { knownFtp, knownLthr, knownMaxHr, knownWeight } from './cycling/engine/known';
-import { LIBRARY } from './cycling/library/workouts';
+import { libraryById } from './cycling/library/workouts';
+import { idNow, RETIRED_RIDES } from './cycling/library/formerly';
 import { native } from './sources/native';
 import { workoutSeconds } from './cycling/engine/workout';
 
@@ -158,13 +159,13 @@ export async function readShared(store: FolderStore, day = today(), me?: string,
   const from = shift(day, -7), to = shift(day, 3);
   for (const p of planned.values()) {
     if (p.date < from || p.date > to) continue;
-    const w = mine.get(p.workoutId) ?? LIBRARY.find((x) => x.id === p.workoutId);
+    const w = mine.get(p.workoutId) ?? libraryById(p.workoutId);
     if (w && w.kind === 'ride') near.push({ date: p.date, family: w.family, minutes: Math.round(totalMinutes(w)), status: p.status });
   }
   for (const p of planned.values()) {
     if (p.date < day) continue;
     // Found among the rider's own first, then in the Library, as the platform does. Bike rides only.
-    const workout = mine.get(p.workoutId) ?? LIBRARY.find((w) => w.id === p.workoutId);
+    const workout = mine.get(p.workoutId) ?? libraryById(p.workoutId);
     // A trainer-only workout goes on until the rider cannot: the platform keeps those off bike computers, and so does Cockpit.
     if (!workout || workout.kind !== 'ride' || workout.trainerOnly || !workout.blocks.length) continue;
     coming.push({ id: p.id, date: p.date, workout, basis: p.basis, status: p.status });
@@ -174,11 +175,13 @@ export async function readShared(store: FolderStore, day = today(), me?: string,
   const sent: SentWorkout[] = [];
   for (const x of combineSent([...docs.map((d) => d.sent), mySent]).values()) {
     if (x.gone) continue;
-    const workout = mine.get(x.id) ?? LIBRARY.find((w) => w.id === x.id);
+    const workout = mine.get(x.id) ?? libraryById(x.id);
     if (!workout || workout.kind !== 'ride' || workout.trainerOnly || !workout.blocks.length) continue;
     sent.push({ id: x.id, at: x.at, workout, basis: basisFor(workout) });
   }
   sent.sort((a, b) => b.at.localeCompare(a.at));
+  // A ride sent under an id since retired and again under the one in its place (formerly.ts) is one ride: the later stands.
+  const once = sent.filter((x, i) => sent.findIndex((y) => y.workout.id === x.workout.id) === i);
   const removed = standing(combineRemovals([...docs.map((d) => d.ridesRemoved), myRemoved]));
   // The platform's read of each day: of several copies' reads of one day, the latest written stands.
   const reads = new Map<string, DayRead>();
@@ -186,7 +189,19 @@ export async function readShared(store: FolderStore, day = today(), me?: string,
     if (!r || typeof r.date !== 'string' || typeof r.at !== 'string') continue;
     const was = reads.get(r.date); if (!was || was.at < r.at) reads.set(r.date, r);
   }
-  return { at: Date.now(), label: await store.label(), profile, coming, sent, removed, near, dayReads: [...reads.values()].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 14), devices: docs.map((d) => d.deviceName ?? d.device ?? 'A device'), arriving };
+  return { at: Date.now(), label: await store.label(), profile, coming, sent: once, removed, near, dayReads: [...reads.values()].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 14), devices: docs.map((d) => d.deviceName ?? d.device ?? 'A device'), arriving };
+}
+
+/** The other ids the same Library ride has stood under: the retired ones, and the one it goes by now. */
+export const retiredIds = (id: string): string[] => [idNow(id), ...Object.keys(RETIRED_RIDES).filter((x) => idNow(x) === idNow(id))].filter((x) => x !== id);
+
+/**
+ * What this phone kept of the folder, with each Library ride as the Library has it now (25 Dec 2026): the kept copy holds
+ * whole rides, so after an update it showed a ride's former name until the folder was read again.
+ */
+export function withLibraryNow(kept: Shared): Shared {
+  const now = <T extends { workout: Workout }>(x: T): T => { const w = x.workout.source === 'mine' ? undefined : libraryById(x.workout.id); return w ? { ...x, workout: w } : x; };
+  return { ...kept, coming: (kept.coming ?? []).map(now), sent: (kept.sent ?? []).map(now) };
 }
 
 /** The rider's numbers as Cockpit uses them, taken from the platform's profile. A number the rider does not know is not taken; Antogo's own estimate is, as Antogo uses it (cycling/engine/known). */

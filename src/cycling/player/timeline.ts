@@ -4,7 +4,7 @@
  */
 import type { Basis, Profile, Workout, WorkoutStep } from '../engine/types';
 import { flattenStepsWithSets, LET_GO, stepTargets, stepZone } from '../engine/workout';
-import { LEAST_WATTS, middleOf, rideVersion, type Where } from '../engine/ranges';
+import { LEAST_WATTS, middleOf, rideVersion, stepShown, type Where } from '../engine/ranges';
 import { breathTargetOf, breathTargetWords, hrRangeOf, rideHrZones, ridePowerZones, zoneAt } from '../engine/zones';
 
 export interface TimelineStep {
@@ -118,12 +118,16 @@ export function ergWatts(s: TimelineStep, ftp: number, scale = 1): number {
  */
 export function targetBand(s: TimelineStep, basis: Basis, profile: Profile, scale = 1): { low: number; high: number; mid: number; text: string } {
   // No target: all out (12 Nov 2026), the effort a test measures, and by heart rate a step too short for it (24 Dec 2026).
-  if (!hasTarget(s, basis)) return { low: 0, high: 0, mid: 0, text: s.step.allOut ? 'All out' : s.step.letGo ? LET_GO : `zone ${s.zone}, by feel` };
+  if (!hasTarget(s, basis, profile)) return { low: 0, high: 0, mid: 0, text: s.step.allOut ? 'All out' : s.step.letGo ? LET_GO : `zone ${s.zone}, by feel` };
   return heldBand(s, basis, profile, scale);
 }
 
-/** Whether a step has a number to ride to, in watts or in beats a minute. */
-export const hasTarget = (s: TimelineStep, basis: Basis): boolean => !s.step.allOut && !s.step.letGo && !(basis === 'hr' && s.step.noBpm);
+/**
+ * Whether a step has a number to ride to, in watts or in beats a minute. Given the rider, whether they have the number it
+ * would be worked out from as well: a share of an FTP or a threshold heart rate that is not known is no target (25 Dec 2026).
+ */
+export const hasTarget = (s: TimelineStep, basis: Basis, rider?: Profile): boolean => !s.step.allOut && !s.step.letGo && !(basis === 'hr' && s.step.noBpm)
+  && !(rider && !((basis === 'power' ? rider.ftp : rider.lthr) > 0));
 
 /**
  * The band whether or not it is shown as a target: what the trainer works from while it adjusts to heart rate or
@@ -157,11 +161,29 @@ export function breathBand(s: TimelineStep, profile: Profile, scale = 1): { low:
   return { low: t.lo, high: t.hi, mid: (t.lo + t.hi) / 2, text: breathTargetWords(t), zone: t.zone };
 }
 
-/** The heart-rate zone a step's band sits in (its middle), for colour and the zone pill on a ride by heart rate. */
+/**
+ * The heart-rate zone a step's band sits in (its middle), for colour and the zone pill on a ride by heart rate. With no
+ * threshold heart rate there are no beats to place: the zone the step was written in, for its colour and how it feels
+ * (25 Dec 2026: every step came out as zone 7, a sprint).
+ */
 export function hrZoneOf(s: TimelineStep, profile: Profile): number {
+  if (!(profile.lthr > 0)) return s.zone;
   const b = heldBand(s, 'hr', profile);
   const mid = s.noFloor ? b.high * 0.97 : b.mid;
   return zoneAt(mid, profile.lthr, rideHrZones(profile));
+}
+
+/**
+ * The zone a step is said to be in on a ride's page and in its list of steps (25 Dec 2026): for a rider whose targets are in
+ * beats a minute, the heart-rate zone those beats are in, as the player says it during the ride; a warm-up read "zone 2"
+ * beside beats of zone 1. Otherwise, and for a step with no beats of its own, the zone it was written in. `by`: what the
+ * ride is ridden by, where that has been chosen; left out, heart rate only when it is the one number known.
+ */
+export function zoneSaid(step: WorkoutStep, profile: Profile, by: Basis = profile.ftp > 0 ? 'power' : 'hr'): number {
+  const written = stepZone(step, ridePowerZones(profile));
+  if (by !== 'hr' || !(profile.lthr > 0) || step.noBpm || step.allOut || step.letGo || step.fixedWatts != null) return written;
+  const s = stepShown(step, 0);
+  return hrZoneOf({ step: s, noFloor: !!s.noFloor, low: s.intensity, high: s.intensityHigh ?? s.intensity, zone: written } as TimelineStep, profile);
 }
 
 /** The Ramp Test's first ramp step in watts: 46% of FTP plus one step, or a fixed 100 W with no FTP. */

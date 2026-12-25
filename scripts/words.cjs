@@ -23,6 +23,8 @@ const ACKNOWLEDGED = 'the measurement popularized by TrainingPeaks under its tra
 const isLabel = (t) => t.replace(/\{…\}/g, '').trim().split(/\s+/).length <= 5 && !/[.!?]$/.test(t.trim());
 /** The words, and where each is allowed. `skip` takes away wording that means something else before looking. */
 const WORDS = [
+  // American spelling throughout (25 Dec 2026): "Pedalling" and "litres" were still on the page.
+  { word: 'British spelling', re: /\b(pedall(ing|ed)|(un)?coloured|colours?|favourites?|(kilo|centi|milli)?metres?|(milli)?litres?|centred?|centres|programmes?|(organ|recogn|normal|optim|maxim|minim|summar|priorit|personal|emphas|stabil|real|equal|special|general)is(e|es|ed|ing)|analys(e|ed|ing)|behaviours?|grey|catalogues?|travell(ing|ed)|cancell(ing|ed)|levell(ing|ed)|labell(ing|ed)|modell(ing|ed)|fuell(ing|ed)|licences?|practis(e|es|ed|ing)|judgements?|tyres?|kerbs?|whilst|learnt|fibres?|neighbour(s|ing)?|honour(s|ed)?|ageing|defence|manoeuvres?)\b/i, skip: /--lc-grey\d?/g },
   { word: 'TSS', re: /\bTSS\b/ },
   { word: 'Normalized', re: /\bnormali[sz]ed\b/i, skip: new RegExp(`${ACKNOWLEDGED}|${EXPLAINED}`, 'g') },
   { word: 'NP', re: /\bNP\b/ },

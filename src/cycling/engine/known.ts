@@ -1,5 +1,6 @@
 import type { Equipment, Profile, UnsureNumber } from './types';
 import { pounds } from './units';
+import { hasRidePower } from './metrics';
 
 /**
  * Which of a rider's numbers are really theirs (13 Nov 2026). The first-run setup
@@ -79,9 +80,24 @@ export const powerOnceKnown = (p: Profile): boolean => !knownFtp(p) && p.basis =
 export function targetsNow(p: Profile): string {
   const then = powerOnceKnown(p);
   if (p.basis === 'power') return knownFtp(p) ? 'Targets in power (change in Settings).' : 'No targets yet: they will be in power once your FTP is known.';
+  if (!knownLthr(p) && !knownFtp(p) && !p.hasPower && !p.hasHr) return 'No targets yet: rides go by feel until your FTP or your threshold heart rate is known.';
   if (knownLthr(p)) return then ? 'Targets in heart rate, and in power once your FTP is known (change in Settings).' : 'Targets in heart rate (change in Settings).';
   return then ? 'No targets yet: they will be in power once your FTP is known.' : 'No targets yet: they will be in heart rate once your threshold heart rate is known.';
 }
+
+/**
+ * What finds the numbers a ride's targets wait for, as true of what this rider rides with (25 Dec 2026): "a test finds each
+ * number" was said to riders with nothing to take one with.
+ */
+export function whatFinds(p: Profile): string {
+  const ftp = !knownFtp(p), lthr = !knownLthr(p), power = p.hasPower === true, hr = p.hasHr === true, then = 'and the targets then appear here.';
+  if (ftp && lthr) return power && hr ? `A test finds each number, ${then}` : power ? `The Ramp Test in the Library finds your FTP, ${then}` : hr ? `The threshold heart-rate test in the Library finds your threshold heart rate, ${then}`
+    : 'Finding either one takes a heart-rate sensor or a power meter. If you already know one, type it in Settings, and the targets then appear here.';
+  if (ftp) return p.hasPower ?? !p.hasHr ? `A test finds it, ${then}` : 'Finding it takes a trainer or a power meter.';
+  return p.hasHr ?? p.hasPower ? `A test finds it, ${then}` : 'Finding it takes a heart-rate sensor.';
+}
+/** For a rider with no power meter or trainer, on a ride whose steps give a cadence: how to ride it without a sensor for it (25 Dec 2026). */
+export const CADENCE_BY_FEEL = 'Cadence is how fast you pedal, in turns of the pedals a minute (rpm). If you have no cadence sensor, count how often one knee comes up in 15 seconds and multiply by four. A lower cadence should feel slower and heavier than your usual pedaling, and a higher one quicker and lighter.';
 
 /** The profile with a number set back to not known (24 Dec 2026): the rider says so by emptying its box. */
 export function forget<T extends Profile>(p: T, k: UnsureNumber): T {
@@ -157,6 +173,13 @@ export const FEEL_WORDS = `zone 1 is very easy; in zone 2 ${ZONE_FEEL[1]}; in zo
 
 /** Shown where a figure would be, while the number it rests on is not known. */
 export const NOT_KNOWN = 'not known yet';
+/** The FTP a ride's figures rest on: its own day's; for a ride from before each kept its own, the rider's now; 0 where the FTP of its day is not known. */
+export const rideFtp = (r: { ftpAtRide?: number; scoreByDay?: boolean }, p: { ftp?: number } | undefined | null): number => r.ftpAtRide || (r.scoreByDay ? 0 : p?.ftp || 0);
+/** Whether a ride recorded with power has no figures from it because the rider's FTP on its date is not known, though it is now. */
+export const ftpNotKnownForDay = (r: { ftpAtRide?: number; scoreByDay?: boolean; sport?: string; notTraining?: string } & Parameters<typeof hasRidePower>[0], p: { ftp?: number } | undefined | null): boolean =>
+  !!r.scoreByDay && r.sport === 'ride' && !r.notTraining && hasRidePower(r) && !r.ftpAtRide && !!p?.ftp;
+/** What such a ride says, and what puts it right. */
+export const FTP_NOT_KNOWN_THEN = 'Your FTP on this date is not known: the ride is from before your FTP history begins, and its file does not say what your FTP was. Say what it was in Settings, Thresholds and zones, under Your FTP history, or for this ride alone under Correct this activity';
 /** Why an activity has no load yet, and what gives it one (`tssBasis: 'waiting'`). */
 export const loadWaits = (o: { power: boolean }): string => (o.power
   ? 'A load is worked out from your FTP, or from your threshold heart rate, and neither is known yet. Once a test or Settings gives one, this activity gets its load from it'

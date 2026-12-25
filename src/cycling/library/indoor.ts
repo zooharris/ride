@@ -3,7 +3,7 @@ import type { Workout } from '../engine/types';
 import { allOut, building, cool, descending, easy, fastStarts, onRoad, rep, st, warm, warmFirm, warmOnRoad, WHY_BUILDING, WHY_DESCENDING, WHY_FAST_STARTS } from './write';
 
 /** Indoor and short-form workouts: tighter structure, less filler, trainer-friendly. */
-const lib = (w: Omit<Workout, 'source' | 'setting' | 'kind'>): Workout => relaxFloors({ ...w, source: 'library', setting: 'indoor', kind: 'ride' });
+const lib = (w: Omit<Workout, 'source' | 'setting' | 'kind'> & Partial<Pick<Workout, 'setting'>>): Workout => relaxFloors({ setting: 'indoor', ...w, source: 'library', kind: 'ride' });
 
 export const INDOOR: Workout[] = [
   // Endurance with structure, for a trainer that gets boring
@@ -72,8 +72,9 @@ export const INDOOR: Workout[] = [
     indoorWhy: 'Pedaling with one leg is not safe on the road.',
     physiology: 'A smoother pedal stroke. The sign of it is that you can pedal fast without bouncing on the saddle.',
     blocks: [warm(8), rep(4, 'Spin-up', st(1, 0.6, { cadence: 110, label: 'Spin-up' }), st(2, 0.55, { cadence: 85 })), rep(4, 'Single leg', st(1, 0.55, { label: 'Left leg', cues: [{ at: 0, text: 'Left leg only. Rest the right foot out of the way.' }] }), st(1, 0.55, { label: 'Right leg', cues: [{ at: 0, text: 'Right leg only. Smooth all the way round.' }] }), st(1, 0.55, { label: 'Both', cues: [{ at: 0, text: 'Both legs, easy.' }] })), cool(13)] }),
-  lib({ id: 'in-recovery-30', name: 'Recovery 30', family: 'recovery', phases: ['any'], bases: ['power', 'hr'],
-    purpose: 'Half an hour of very easy pedaling on the trainer, with the cadence going from 85 up to 100 rpm and back to 90. For a day when gentle movement feels better than sitting still.',
+  // For the road too since 24 Dec 2026: with Fort Hunt a ride of twenty minutes, a rider with half an hour outdoors had only two others.
+  lib({ id: 'in-recovery-30', name: 'Recovery 30', setting: 'any', family: 'recovery', phases: ['any'], bases: ['power', 'hr'],
+    purpose: 'Half an hour of very easy pedaling, with the cadence going from 85 up to 100 rpm and back to 90. For a day when gentle movement feels better than sitting still.',
     physiology: 'Rest, not fitness. The pedaling is light enough that you should finish as fresh as you started.',
     blocks: [st(10, 0.5, { cadence: 85 }), st(10, 0.5, { cadence: 100, cues: [{ at: 0, text: 'Quicker legs now, about 100 rpm. Still hardly any pressure.' }] }), st(10, 0.5, { cadence: 90, cues: [{ at: 0, text: 'Down to about 90 rpm, as easily as before.' }] })] }),
   lib({ id: 'in-tempo-60', name: 'Tempo Hour', family: 'tempo', phases: ['base', 'build'], bases: ['power', 'hr'],

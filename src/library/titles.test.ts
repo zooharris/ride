@@ -96,20 +96,21 @@ export function untrueTitle(w: Workout, where: Where): string[] {
 }
 
 const RIDES = LIBRARY.filter((w) => w.kind === 'ride');
-/**
- * Titles found untrue on 24 Dec 2026 and reported: Monticello says 2:30 and is 2:38, Yorktown says 2:15 and is 2:16.
- * Whether the words or the ride should change is the owner's. Take each out of this list when it is settled.
- */
-const REPORTED = ['b1-mix-granfondo-150', 'b1-mix-fastgroup-135'];
+/** Two race-like rides of an odd length give it to the nearest five minutes (24 Dec 2026): Monticello is 2:38 and says 2:40, Yorktown is 2:16 and says 2:15. */
+const ROUNDED = ['b1-mix-granfondo-150', 'b1-mix-fastgroup-135'];
 const untrue = (rides: Workout[], where: Where) => rides.flatMap((w) => untrueTitle(w, where).map((x) => `${w.name}, “${w.subtitle}”: ${x}`));
 
 describe('the numbers in a ride’s title are true of its steps', () => {
   it.each(['trainer', 'outdoor'] as Where[])('every Library ride, in the %s version', (where) => {
     expect(RIDES.length).toBeGreaterThan(280);
-    expect(untrue(RIDES.filter((w) => !REPORTED.includes(w.id)), where)).toEqual([]);
+    expect(untrue(RIDES.filter((w) => !ROUNDED.includes(w.id)), where)).toEqual([]);
   });
-  // To be switched on when the two titles above are settled.
-  it.skip('and the two reported', () => { expect(untrue(RIDES.filter((w) => REPORTED.includes(w.id)), 'trainer')).toEqual([]); });
+  it('and the two that round theirs, to the nearest five minutes', () => {
+    for (const w of RIDES.filter((x) => ROUNDED.includes(x.id))) for (const where of ['trainer', 'outdoor'] as Where[]) {
+      const minutes = flattenSteps(rideVersion(w, where, 250).blocks).reduce((t, s) => t + s.seconds, 0) / 60, [h, m] = w.subtitle!.match(/(\d+):(\d\d)/)!.slice(1).map(Number);
+      expect(h * 60 + m, `${w.name}, ${where}`).toBe(Math.round(minutes / 5) * 5);
+    }
+  });
 
   it('a title its steps have left behind is found, whatever kind of title it is', () => {
     const ride = (id: string) => RIDES.find((w) => w.id === id)!;

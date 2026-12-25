@@ -12,7 +12,7 @@ import { contribution } from './contribution';
 import { withinStc, type RiderStc } from './stcRule';
 import { easyReason, holds, type EasyDay } from './rideReason';
 import { forTrainerOnly } from './workout';
-import { LIBRARY } from '../library/workouts';
+import { LIBRARY, libraryById } from '../library/workouts';
 import { readyMadeSessions } from '../library/sessions';
 import { knownFtp, knownLthr, numbersToFind } from './known';
 import type { Stc } from './stc';
@@ -317,7 +317,7 @@ export function generatePlan(req: PlanRequest): Plan {
   // day that holds it. A test the calendar already holds stays where it is; one missed, with the number still not known, is
   // wanted again.
   const toFind = numbersToFind(req.profile, av.equipment);
-  const inLibrary = (id: string) => LIBRARY.find((w) => w.id === id);
+  const inLibrary = libraryById;
   const calendarTest = (req.onCalendar ?? []).map((c) => ({ date: c.date, workout: inLibrary(c.id) })).find((c): c is { date: string; workout: Workout } => c.workout?.family === 'test');
   const pastTests = (req.pastSessions ?? []).filter((x) => x.workout.family === 'test');
   const missedTest = pastTests.length > 0 && pastTests.every((x) => x.missed);

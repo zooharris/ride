@@ -1,4 +1,5 @@
 import type { PlannedWorkout } from '../engine/types';
+import { idNow } from '../library/formerly';
 
 /** The Library ride Upperville, "Sweet Spot 4 x 15", and Clarke's Gap, "Long 2:30". */
 export const UPPERVILLE = 'trail-ss-4x15', CLARKES_GAP = 'trail-long-150';
@@ -30,7 +31,10 @@ const riddenOld = (p: PlannedWorkout): boolean =>
 
 /**
  * The calendar as the screens and the judging read it (24 Dec 2026): an old Upperville is Clarke's Gap, the same ride
- * step for step, so what was ridden is compared with what was asked. Only as read: the stored entry is not changed.
+ * step for step, so what was ridden is compared with what was asked. A ride since retired is the one with its steps
+ * (library/formerly). Only as read: the stored entry is not changed.
  */
-export const asPlacedThen = (planned: PlannedWorkout[]): PlannedWorkout[] =>
-  planned.some(riddenOld) ? planned.map((p) => (riddenOld(p) ? { ...p, workoutId: CLARKES_GAP } : p)) : planned;
+export const asPlacedThen = (planned: PlannedWorkout[]): PlannedWorkout[] => {
+  const read = (p: PlannedWorkout) => (riddenOld(p) ? CLARKES_GAP : idNow(p.workoutId));
+  return planned.some((p) => read(p) !== p.workoutId) ? planned.map((p) => (read(p) !== p.workoutId ? { ...p, workoutId: read(p) } : p)) : planned;
+};

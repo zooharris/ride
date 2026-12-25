@@ -4,6 +4,7 @@ import { OUTDOOR } from './outdoor';
 import { INDOOR } from './indoor';
 import { RIDE_NAMES } from './names';
 import { withTags } from './tags';
+import { idNow } from './formerly';
 import { BATCH1 } from './batch1';
 import { BATCH2 } from './batch2';
 import { BATCH3 } from './batch3';
@@ -237,7 +238,7 @@ export const LIBRARY: Workout[] = [...[...[...CORE, ...OUTDOOR, ...INDOOR].map((
 }), ...BATCH1, ...BATCH2].map((w) => spoken(w, withCueKinds)), ...GUIDE_RIDES, ...BATCH3.map((w) => spoken(w, withCueKinds)), ...BATCH4.map((w) => spoken(w, withCueKinds))];
 
 export function libraryById(id: string): Workout | undefined {
-  return LIBRARY.find((w) => w.id === id);
+  return LIBRARY.find((w) => w.id === idNow(id));
 }
 
 export const FAMILY_LABEL: Record<Workout['family'], string> = {

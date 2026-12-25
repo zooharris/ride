@@ -22,3 +22,13 @@ export function namesOf(w: { name: string } & Partial<Pick<Workout, 'id' | 'libr
   const was = FORMER_NAMES[w.libraryId ?? w.id ?? ''];
   return was ? [w.name, was] : [w.name];
 }
+
+/**
+ * Library rides that are no more, and the ride with the same steps that stands in their place (24 Dec 2026). Fort Hunt was
+ * thirty minutes of easy riding, as Reston is, and is now a ride of twenty under an id of its own. So an entry with the old
+ * id is always the thirty-minute ride, whoever put it there and whichever version of the app they use: it is read as
+ * Reston everywhere, and one still to come is pointed at Reston (planService, keepRetiredRides).
+ */
+export const RETIRED_RIDES: Record<string, string> = { 'b1-rec-30': 'lib-spin-30' };
+/** The id a Library ride goes by now. */
+export const idNow = (id: string): string => RETIRED_RIDES[id] ?? id;

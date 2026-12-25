@@ -9,7 +9,7 @@ import { addDays, estimatedRideTss, hrTss, looksLikeADrive, powerTss, rideTss, s
 import { fillEffective, setOneLoad } from '../engine/metrics';
 import type { ActivityEdit, DoneRecord, PlannedWorkout, Profile, Ride, Wellness, Workout } from '../engine/types';
 import { buildDoneRecord, mayWriteDescription, recordText, recordTss } from '../engine/record';
-import { LIBRARY } from '../library/workouts';
+import { libraryById } from '../library/workouts';
 import { namesOf } from '../library/formerly';
 import { workoutStats } from '../engine/workout';
 import { footHrZones, footLthr, rideLadders, ridePowerZones } from '../engine/zones';
@@ -210,7 +210,7 @@ async function pullAll(): Promise<SyncResult> {
 export async function workoutLookupFor(): Promise<(id: string) => Workout | undefined> { return workoutLookup(); }
 async function workoutLookup(): Promise<(id: string) => Workout | undefined> {
   const workouts = await db.workouts.toArray();
-  return (id: string) => workouts.find((w) => w.id === id) ?? LIBRARY.find((w) => w.id === id);
+  return (id: string) => workouts.find((w) => w.id === id) ?? libraryById(id);
 }
 
 /**

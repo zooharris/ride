@@ -1,6 +1,6 @@
 import { rideLoad, fixedNumbers } from '../engine/metrics';
 import { asPlacedThen, CLARKES_GAP, gaveOldUpperville, UPPERVILLE } from '../data/uppervilleMove';
-import { nameNow } from '../library/formerly';
+import { idNow, nameNow, RETIRED_RIDES } from '../library/formerly';
 import { libraryById } from '../library/workouts';
 import { BREATH_TABLE, type BreathPowerTable } from '../player/breathControl';
 import { canSendByBreath, shapedForSend } from '../library/breathSend';
@@ -555,6 +555,28 @@ export async function keepEasyDaysEasy(): Promise<number> {
     await deviceMade('planned', [id], () => db.transaction('rw', db.planned, async () => {
       const now = await db.planned.get(id);
       if (now && isOldUpperville(now, t)) { await db.planned.update(id, { workoutId: CLARKES_GAP }); n++; }
+    }));
+  }
+  if (n) notify();
+  return n;
+}
+
+/** Still to do, today or later, and holding a Library ride that has been retired. */
+const holdsRetired = (p: PlannedWorkout, t: string): boolean => idNow(p.workoutId) !== p.workoutId && p.date >= t && p.status !== 'completed' && !p.activityId;
+
+/**
+ * 24 Dec 2026: Fort Hunt became a ride of twenty minutes. Each entry still to come that holds the old one is pointed at
+ * Reston, the same thirty minutes: the plan's and the rider's own alike, since both chose thirty easy minutes. Everything
+ * else about the entry stays, its copy on the Garmin included. The new Fort Hunt has an id of its own, so one added since
+ * is never touched. Looked for at every start and done by the device, as keepEasyDaysEasy is.
+ */
+export async function keepRetiredRides(): Promise<number> {
+  const t = today();
+  let n = 0;
+  for (const { id } of (await db.planned.where('workoutId').anyOf(Object.keys(RETIRED_RIDES)).toArray()).filter((p) => holdsRetired(p, t))) {
+    await deviceMade('planned', [id], () => db.transaction('rw', db.planned, async () => {
+      const now = await db.planned.get(id);
+      if (now && holdsRetired(now, t)) { await db.planned.update(id, { workoutId: idNow(now.workoutId) }); n++; }
     }));
   }
   if (n) notify();

@@ -464,6 +464,8 @@ svg .lc-day { cursor: pointer; }
 .th-name { font-size: 14px; color: var(--ink-2); }
 .th-val { font-size: 17px; font-weight: 650; white-space: nowrap; }
 .th-val.none { font-size: 14px; font-weight: 400; color: var(--ink-3); }
+/* The list cuts off what reaches outside it, so the focus mark is drawn inside. */
+.th-sum .th-row:focus-visible { outline-offset: -2px; }
 .th-from { font-size: 13px; color: var(--ink-3); text-align: right; }
 @media (max-width: 619px) {
   .th-row { grid-template-columns: minmax(0, 1fr) auto; }

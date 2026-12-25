@@ -120,8 +120,9 @@ struct FaceEditor: View {
             } footer: {
                 if model.weatherFromApple {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("\u{F8FF} Weather")
-                        Link("Weather data sources", destination: AppleWeather.legal)
+                        Text("Weather by \u{F8FF} Weather")
+                        // The watch cannot open web pages, so the address is shown to read on a phone.
+                        Text("Data sources: weatherkit.apple.com/legal-attribution.html")
                     }
                 } else {
                     Text("Weather data by Open-Meteo.com")

@@ -1,6 +1,7 @@
 import type { Equipment, StrengthFocus, StrengthQuality, Workout, WorkoutBlock, WorkoutStep } from './types';
 import { family, plannedScoring } from './metrics';
-import { workoutStats } from './workout';
+import { flattenSteps, workoutStats } from './workout';
+import { onOffSets } from '../library/trains';
 import { isMeasured, middleOf } from './ranges';
 import { EXERCISES, type Pattern } from '../library/strength';
 import { MOBILITY, type Target } from '../library/mobility';
@@ -51,10 +52,16 @@ function stepMinutes(s: WorkoutStep, out: Minutes, times = 1): void {
 
 export function rideMinutes(blocks: WorkoutBlock[]): Minutes {
   const out = zeroMinutes();
-  for (const b of blocks) {
-    if (b.kind === 'step') stepMinutes(b, out);
-    else for (const s of b.steps) stepMinutes(s, out, b.times);
-  }
+  // A set of short efforts with rests no longer than they are is VO2max work, whole, as the ride's page says (24 Dec 2026):
+  // until then its seconds above 120% of FTP counted as anaerobic, and a VO2max ride gave a week almost no VO2max.
+  const steps = flattenSteps(blocks), whole = new Map<WorkoutStep, number>();
+  for (const [i, j] of onOffSets(steps)) for (const s of steps.slice(i, j)) whole.set(s, (whole.get(s) ?? 0) + 1);
+  const count = (s: WorkoutStep, times: number) => {
+    const inSet = Math.min(times, whole.get(s) ?? 0);
+    out.vo2 += (s.seconds * inSet) / 60;
+    if (times > inSet) stepMinutes(s, out, times - inSet);
+  };
+  for (const b of blocks) if (b.kind === 'step') count(b, 1); else for (const s of b.steps) count(s, b.times);
   return out;
 }
 

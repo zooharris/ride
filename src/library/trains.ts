@@ -91,6 +91,25 @@ export interface Trains {
   label: string;
 }
 
+/**
+ * The short on-off sets among steps in ride order (the ride design guide): efforts of a minute or less at VO2max or above,
+ * each followed by a rest no longer than it and below tempo, three pairs or more in a row. Each is [first step, step after
+ * the last]. The whole set, rests and all, is VO2max work: on a ride's page, and in what a plan counts it for
+ * (engine/contribution).
+ */
+export function onOffSets(steps: WorkoutStep[]): Array<[number, number]> {
+  const out: Array<[number, number]> = [];
+  for (let i = 0; i + 1 < steps.length;) {
+    let j = i;
+    while (j + 1 < steps.length) {
+      const on = steps[j], off = steps[j + 1];
+      if (!on.allOut && middleOf(on) > 1.05 && on.seconds <= 60 && !isWork(off) && off.seconds <= on.seconds) j += 2; else break;
+    }
+    if (j - i >= 6) { out.push([i, j]); i = j; } else i++;
+  }
+  return out;
+}
+
 /** How much of each system a ride's steps hold, and which count. */
 export function trainsOf(w: Pick<Workout, 'blocks' | 'family' | 'skills'>): Trains {
   const steps = flat(w.blocks);
@@ -98,17 +117,9 @@ export function trainsOf(w: Pick<Workout, 'blocks' | 'family' | 'skills'>): Trai
   const taken = new Set<number>();
   let rests = 0;
   const gave: Array<{ k: number; sys: System; amt: number }> = [];
-  // A short on-off set: efforts of a minute or less at VO2max or above, each followed by a rest no longer than it
-  // and below tempo; three pairs or more in a row. The whole set's length counts as VO2max.
-  for (let i = 0; i + 1 < steps.length;) {
-    let j = i, pairs = 0;
-    while (j + 1 < steps.length) {
-      const on = steps[j].st, off = steps[j + 1].st;
-      const onI = middleOf(on);
-      if (!on.allOut && onI > 1.05 && on.seconds <= 60 && !isWork(off) && off.seconds <= on.seconds) { pairs++; j += 2; } else break;
-    }
-    if (pairs >= 3) { for (let k = i; k < j; k++) { taken.add(k); amount.vo2 += steps[k].st.seconds; if ((k - i) % 2) rests += steps[k].st.seconds; gave.push({ k, sys: 'vo2', amt: steps[k].st.seconds }); } i = j; } else i++;
-  }
+  // A short on-off set: the whole set's length counts as VO2max.
+  for (const [i, j] of onOffSets(steps.map((x) => x.st)))
+    for (let k = i; k < j; k++) { taken.add(k); amount.vo2 += steps[k].st.seconds; if ((k - i) % 2) rests += steps[k].st.seconds; gave.push({ k, sys: 'vo2', amt: steps[k].st.seconds }); }
   // The first and last runs of easy steps are the warm-up and cool-down, whatever their labels say, in a ride with work.
   const anyWork = steps.some((x) => isWork(x.st));
   let firstWork = steps.findIndex((x) => isWork(x.st)); if (firstWork < 0) firstWork = 0;

@@ -54,7 +54,7 @@ const LIGHTER = 0.9;
  * week is also set lighter than a later training week that came out lighter than it.
  */
 export function tooHeavy(weeks: PlanWeek[], startsLate: boolean): Map<string, number> {
-  const out = new Map<string, number>(), whole = weeks.filter((w, i) => loading(w) && w.tss > 0 && !(i === 0 && startsLate));
+  const out = new Map<string, number>(), whole = weeks.filter((w, i) => loading(w) && w.tss > 0 && !(i === 0 && startsLate) && !((w.needs?.budgetTss ?? w.targetTss) < w.targetTss * 0.95));   // a week cut short, by a late start or before an event, is not one to measure by
   const tapers = weeks.filter((w) => w.phase === 'taper' && !w.needs?.eventWeek);
   for (const w of weeks) {
     if ((w.phase !== 'recovery' && w.phase !== 'taper') || w.needs?.eventWeek || w.needs?.mostlyAway || !(w.tss > 0)) continue;

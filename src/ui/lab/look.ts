@@ -11,10 +11,12 @@ export const C = {
   grey: 'var(--lc-grey)', grey2: 'var(--lc-grey2)', bar: 'var(--lc-bar)', white: 'var(--ink)', ink2: 'var(--ink-2)', ink3: 'var(--ink-3)',
 } as const;
 
-/** The seven power zones in the Lab's colours: recovery, endurance, tempo, threshold, VO2max, then the two above it. */
+/**
+ * The zones in the Lab's colours: recovery, endurance, tempo, threshold, VO2max, then the two above it. One list for power
+ * and for heart rate, however many zones the rider has, as everywhere else in the app (25 Dec 2026: a list of five for
+ * heart rate drew zones 5, 6 and 7 in one red on one page, and in three colours on another).
+ */
 export const ZC = [C.rec, C.end, C.tempo, C.thr, C.vo2, C.sprint, C.purple];
-/** The five heart-rate zones. */
-export const HZC = [C.rec, C.end, C.tempo, C.thr, C.sprint];
 /** Form's four named zones, lowest first. */
 export const FORM_C = [C.sprint, C.gold, C.balanced, C.good];
 

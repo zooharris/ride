@@ -13,7 +13,7 @@ import { STEADY, STEADY_TRACE } from '../../engine/rideDetail';
 import { EARLY_SECONDS, GAP_BEATS, NEAR_COUNT } from '../../engine/zoneCheck';
 import { CURVE_MIN, placeWords, zoneEfforts, type SteadyEffort, type ZoneEffort as Z } from '../../engine/zoneEffort';
 import { BandAcross } from './ZoneBands';
-import { C, HZC } from './look';
+import { C, ZC } from './look';
 
 export interface ZoneEffortProps {
   efforts: SteadyEffort[];
@@ -109,9 +109,9 @@ export function ZoneEffort({ efforts, powerTops, hrTops, ftp, ridingSeconds, lab
           <div ref={ref} class="sc">
             <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Your average steady effort in each power zone: power steps up, and your average heart rate rises and levels off on each step, drawn over your heart-rate zones">
               <defs><pattern id="ze-hat" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="4" height="8" fill="var(--ink-3)" opacity="0.22" /></pattern></defs>
-              {edges.slice(0, -1).map((a, k) => { const b = edges[k + 1], z = Math.min(HZC.length - 1, hzAt((a + b) / 2)); return <g key={k}>
-                <BandAcross left={ax} right={W} y0={Y(a)} y1={Y(b)} color={HZC[z]} first={k === 0} />
-                {Y(a) - Y(b) > fs + 6 && <text class="sc-num" x={W - 6} y={Y(b) + fs + 3} text-anchor="end" style={`fill:${HZC[z]};font-weight:650;font-size:${fs}px`}>{narrow ? 'HZ' : 'Heart zone '}{hzAt((a + b) / 2) + 1}</text>}
+              {edges.slice(0, -1).map((a, k) => { const b = edges[k + 1], z = Math.min(ZC.length - 1, hzAt((a + b) / 2)); return <g key={k}>
+                <BandAcross left={ax} right={W} y0={Y(a)} y1={Y(b)} color={ZC[z]} first={k === 0} />
+                {Y(a) - Y(b) > fs + 6 && <text class="sc-num" x={W - 6} y={Y(b) + fs + 3} text-anchor="end" style={`fill:${ZC[z]};font-weight:650;font-size:${fs}px`}>{narrow ? 'HZ' : 'Heart zone '}{hzAt((a + b) / 2) + 1}</text>}
               </g>; })}
               {yt.filter((h) => Y(h) > top + 16).map((h) => <text key={h} class="sc-num" x={ax - 5} y={Y(h) + 4} text-anchor="end">{h}</text>)}
               <text class="sc-num" x={2} y={top + 8}>bpm</text>
@@ -194,7 +194,7 @@ function Panel({ z }: { z: Z }) {
   const y1 = Math.max(0, Y(Math.min(hi, z.hrTo))), y2 = Math.min(H, Y(Math.max(lo, z.hrFrom || lo)));
   // A few efforts, spread through the list, so the same ones show each time.
   const pick = z.efforts.filter((e) => e.trace && e.trace.length > 3), stepBy = Math.max(1, Math.floor(pick.length / 7)), some = pick.filter((_, i) => i % stepBy === 0).slice(0, 7);
-  const col = HZC[Math.min(HZC.length - 1, z.zone - 1)];
+  const col = ZC[Math.min(ZC.length - 1, z.zone - 1)];
   return (
     <div style="min-width:0">
       <div style="font-weight:600;font-size:14px;margin-bottom:6px">Power zone {z.zone} <span class="ze-sm" style="font-weight:400">· {plural(z.efforts.length, 'effort')}</span></div>

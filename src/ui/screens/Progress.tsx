@@ -876,17 +876,22 @@ function ZonesCard({ rides, from, to, readout, coach }: { rides: Ride[]; from: s
 }
 
 /** Every ride's power curve, read once and kept: shared by the power curve, Records, Durability and Breathing. */
+const CURVES_EVERY_MS = 4000;
 export interface CurvesState { curves: PowerCurve[]; building: boolean; prog: { done: number; total: number; error?: string } | null }
 export function useCurves(data: AppData): CurvesState {
   const [curves, setCurves] = useState<PowerCurve[]>([]);
   const [prog, setProg] = useState<{ done: number; total: number; error?: string } | null>(null);
+  // What the records are worked out with: when a ride's FTP or the zones change, those it touches are read again (24 Dec 2026).
+  const madeWith = useMemo(() => `${data.rides.reduce((n, r, i) => (n * 31 + (r.ftpAtRide ?? 0) + i) % 1e9, 7)}|${data.rides.length}|${data.profile ? JSON.stringify(ridePowerZones(data.profile).map((z) => z.high)) : ''}`, [data.rides, data.profile]);
   useEffect(() => {
-    let alive = true;
-    const load = () => db.powerCurves.toArray().then((c) => alive && setCurves(c));
+    let alive = true, last = 0;
+    const load = () => { last = Date.now(); void db.powerCurves.toArray().then((c) => alive && setCurves(c)); };
     load();
-    const stop = buildPowerCurves(data.rides, (p) => { if (!alive) return; setProg(p); if (p.done % 5 === 0 || p.done === p.total) load(); }, curveContext(data.profile, data.planned, (id) => findWorkout(data.mine, id)));
+    // Every page built on these works its figures out again each time they are read, so that is every few seconds and at the
+    // end, not every few rides: with years of rides the page did little else until the last one was in.
+    const stop = buildPowerCurves(data.rides, (p) => { if (!alive) return; setProg(p); if (p.done === p.total || Date.now() - last > CURVES_EVERY_MS) load(); }, curveContext(data.profile, data.planned, (id) => findWorkout(data.mine, id)));
     return () => { alive = false; stop(); };
-  }, [data.rides.length]);
+  }, [madeWith]);
   const building = !!prog && prog.total > 0 && prog.done < prog.total && !prog.error;
   return { curves, building, prog };
 }

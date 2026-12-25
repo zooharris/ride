@@ -7,6 +7,7 @@ import type { TimelineStep } from './timeline';
 import { breathThresholds, cleanBreathing, type BreathTest } from '../engine/breathThresholds';
 import { shapedLikeLthrTest } from './lthrTest';
 import { judgeRamp, type RampJudgement } from '../engine/rampJudge';
+import { withoutSpikes } from '../engine/ridePower';
 
 /** Below this share of the step's target, held for ten seconds, the ramp has given out. */
 export const RAMP_GIVE_OUT = 0.85;
@@ -205,7 +206,7 @@ export function reconcileFtp(bestMinuteFtp: number, breath: BreathTest | undefin
 export function rampResult(rec: Pick<Recording, 'samples' | 'rampStep' | 'rampEndAt' | 'events' | 'simulated'>, timeline: TimelineStep[], weightKg?: number, ctx?: RampContext): TestResult {
   const endP = rec.rampEndAt ?? Infinity;
   const ridden = rec.samples.filter((s) => (s.p ?? 0) < endP);
-  const best = bestAverage(ridden.map((s) => s.w), 60);
+  const best = bestAverage(withoutSpikes(ridden.map((s) => s.t), ridden.map((s) => s.w)).watts, 60);
   const bmFtp = best != null ? Math.round(best * 0.75) : undefined;
   const ramp = timeline.filter((s) => s.ramp);
   const last = ramp[ramp.length - 1];
@@ -404,6 +405,8 @@ export function resultFromStreams(kind: 'ramp' | '20min', watts: number[] | unde
     const laid = perSecond(time, watts, heartrate);
     watts = laid.watts; heartrate = laid.heartrate;
   }
+  // A best never rests on a reading no rider made (engine/ridePower).
+  watts = withoutSpikes(watts.map((_, i) => i), watts).watts;
   if (kind === 'ramp') {
     const best = bestAverage(watts, 60);
     if (best == null) return { kind, fromStreams: true };

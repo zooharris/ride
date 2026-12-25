@@ -28,7 +28,7 @@ import { ChartShell, Kv, Legend, Pill, Scope, type Band, type Series } from './S
 import { C, FORM_C } from './look';
 import type { LabChart } from './types';
 import type { LabData } from './useLab';
-import { Mini, dayN, dayTicks, longDay, plural, sample, sg, short } from './util';
+import { Mini, dayN, dayTicks, leftOutWords, longDay, plural, sample, sg, short } from './util';
 
 const periodWords = (L: LabData) => (L.period === 'custom' ? 'these dates' : L.period === 'plan' ? 'this plan' : L.period === 'all' ? 'all your history' : `these ${PERIOD_LABEL[L.period]}`);
 const formColor = (tsb: number) => FORM_C[FORM_ZONES.indexOf(formZone(tsb))];
@@ -236,7 +236,7 @@ function PowerPage({ L }: { L: LabData }) {
         <Legend items={[{ name: 'This period, colored by the kind of effort', color: C.vo2 }, ...(c.before.length ? [{ name: 'The period before', color: C.grey }] : []), { name: 'All time', color: C.grey2 }, ...(fit?.ok ? [{ name: 'What your best 2- to 30-minute efforts predict', color: C.white, dash: '1 4' }] : [])]} />
         {kg > 0 && <div class="seg lc-seg" role="radiogroup" aria-label="Show power as"><button role="radio" aria-checked={!perKg} class={!perKg ? 'on' : ''} onClick={() => setPerKg(false)}>Watts</button><button role="radio" aria-checked={perKg} class={perKg ? 'on' : ''} onClick={() => setPerKg(true)}>Watts per kilo</button></div>}
       </>}
-      how={<>Left to right is the length of an effort, from one second to two hours; both scales are squeezed so the short efforts have room. The height is the most power you held for that long. The colored line is this period, its color following the kind of effort named along the top; the gray lines are the period before and your whole history. The dotted line is what your best 2- to 30-minute efforts predict for the lengths between. The strip beneath shows how long ago each best was set. Run a finger across to read any length.</>}
+      how={<>Left to right is the length of an effort, from one second to two hours; both scales are squeezed so the short efforts have room. The height is the most power you held for that long. The colored line is this period, its color following the kind of effort named along the top; the gray lines are the period before and your whole history. The dotted line is what your best 2- to 30-minute efforts predict for the lengths between. The strip beneath shows how long ago each best was set. Run a finger across to read any length. {leftOutWords(L.curves)}</>}
       plain={<>Where the colored line sits on the gray ones, this period holds your best on record. Where it dips under the dotted line, you have probably not gone all-out at that length lately. A dim cell in the strip is an old best: it may be out of date.{perKg ? ` Watts per kilo uses the weight in your settings, ${kg} kg.` : ''}</>}
       tiles={[
         ...(c.now[i5s] ? [{ name: 'Sprint · best 5 seconds', value: f(c.now[i5s]), note: c.when[i5s] ? `set ${short(c.when[i5s])}` : undefined, color: C.sprint }] : []),

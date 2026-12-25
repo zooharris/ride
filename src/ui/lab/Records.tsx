@@ -16,7 +16,7 @@ import { Figures } from './Scope';
 import { C } from './look';
 import type { LabData } from './useLab';
 import { monthYear } from '../derived';
-import { dayN, plural, short } from './util';
+import { dayN, leftOutWords, plural, short } from './util';
 
 const GROUPS: RecordGroup[] = ['power', 'rides', 'weeks', 'heart'];
 const thousands = (n: number) => Math.round(n).toLocaleString('en-US');
@@ -81,7 +81,7 @@ export function RecordsPage({ L }: { L: LabData }) {
   const rules = group === 'rides' ? <>Distance, climbing and speed count outdoor rides only. Fastest ride is the average speed of a whole ride of {L.imperial ? '20 miles' : `${Math.round(FAST_RIDE_M / 1000)} km`} or more. Top speed leaves out GPS jumps: it is the fastest you held for {TOP_SPEED_SECONDS} seconds, read from the recordings kept on this device. Indoor top speed is your trainer's figure, listed apart.</>
     : group === 'weeks' ? <>A week runs from its first day as your calendar shows it. Distance and climbing count outdoor rides only; riding time and load count every ride.</>
     : group === 'heart' ? <>The highest heart rate you held for each length of time, and the highest you reached, from rides whose recordings have been read.</>
-    : <>Your best average power for each length of effort, from every ride with a power meter.</>;
+    : <>Your best average power for each length of effort, from every ride with a power meter. {leftOutWords(L.curves)}</>;
 
   return (
     <div class="lc">

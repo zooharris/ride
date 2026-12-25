@@ -10,6 +10,11 @@ export const median = (l: number[]) => { const s = [...l].sort((a, b) => a - b);
 export const sg = (v: number, digits = 0) => { const r = Math.round(v * 10 ** digits) / 10 ** digits; return r > 0 ? `+${r.toFixed(digits)}` : r < 0 ? `−${Math.abs(r).toFixed(digits)}` : '0'; };
 export const hm = (h: number) => `${Math.floor(h)} h ${String(Math.round((h % 1) * 60)).padStart(2, '0')}`;
 export { plural } from '../../engine/plural';
+/** Said wherever bests are listed, when readings no rider made were left out of them (engine/ridePower, withoutSpikes). */
+export function leftOutWords(curves: Array<{ spikes?: number }>): string {
+  const rides = curves.filter((c) => c.spikes), n = rides.reduce((t, c) => t + c.spikes!, 0), one = n === 1;
+  return n ? `${one ? 'One second' : `${n} seconds`} of power in ${rides.length === 1 ? 'one ride' : `${rides.length} rides`} jumped far above everything around ${one ? 'it' : 'them'}, which a power meter does and a rider does not, and ${one ? 'is' : 'are'} left out of your bests. The recordings are unchanged.` : '';
+}
 
 /** Tick marks for a span of days: weeks for a short span, months for a longer one, then quarters, half-years and years. */
 export function dayTicks(from: string, to: string): Array<[number, string]> {

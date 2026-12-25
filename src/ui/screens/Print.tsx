@@ -69,7 +69,7 @@ export function PrintView({ data, planId, params }: { data: AppData; planId?: st
     <div class="p-legend">
       <span><i class="sw k-ride" />Ride</span><span><i class="sw k-strength" />Strength</span><span><i class="sw k-walk" />Walk</span><span><i class="sw k-mobility" />Mobility</span><span class="p-ph">Recovery week</span>
       <span class="p-done">✓ done · ✗ missed</span>
-      <span style="margin-left:auto">Rides are named for their turnaround from home; the full steps are on your device.</span>
+      <span style="margin-left:auto">The Library’s rides are named for real places; the full steps are on your device.</span>
     </div>
   );
   const Footer = ({ page }: { page: number }) => (

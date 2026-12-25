@@ -1,6 +1,7 @@
 /**
- * Every library ride is named for a place: where you would turn around on an
- * out-and-back from Old Town Herndon at the ride's intensity. Outdoor-shaped
+ * Every library ride is named for a place, in Virginia or, for five of them, just across the Potomac where riders from
+ * Virginia go (Harpers Ferry, Point of Rocks, White’s Ferry, Georgetown and Roosevelt Island: kept by the owner, 24 Dec
+ * 2026). The rides here: where you would turn around on an out-and-back from Old Town Herndon at the ride's intensity. Outdoor-shaped
  * rides go west on the W&OD into Loudoun (long rides named for the trail towns,
  * interval rides for the roads and landmarks off the trail); core rides go east
  * toward Washington; indoor rides take the loops near home, shortest first.

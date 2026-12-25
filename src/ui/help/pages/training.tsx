@@ -722,7 +722,7 @@ export const TRAINING_PAGES: Article[] = [
         <Sec>On a computer and on a phone</Sec>
         <p>On a computer, <b>Schedule</b> puts the ride on today, tomorrow or a date you choose, and <b>Ride now</b> starts it on the trainer. On a phone, rides are in compact rows. Open one to find the same choices.</p>
         <Sec>Where the names come from</Sec>
-        <p>Every ride is named after a real place, such as a town, a river, a mountain or a landmark. A name is easier to remember and talk about than a list of efforts. You do not need to know the place, and the name is not a clue to how hard the ride is. The description beside it says what the ride contains, and it goes to your devices with the name. Tests have plain names.</p>
+        <p>Every ride is named after a real place, such as a town, a river, a mountain or a landmark. Most are in Virginia, and a few, such as Harpers Ferry and Georgetown, are places nearby that riders from Virginia ride to. A name is easier to remember and talk about than a list of efforts. You do not need to know the place, and the name is not a clue to how hard the ride is. The description beside it says what the ride contains, and it goes to your devices with the name. Tests have plain names.</p>
       </>
     ),
   }),

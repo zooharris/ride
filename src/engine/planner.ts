@@ -291,7 +291,7 @@ export function generatePlan(req: PlanRequest): Plan {
   };
   const ftp = knownFtp(profile), rider = req.stc && ftp ? { ftp, stc: req.stc } : undefined;
   const library = shopLibrary(req.basis, av.equipment, req.ownWorkouts ?? []);
-  const everyRide = [...library.rides, ...(library.shortRides ?? [])];
+  const everyRide = [...library.rides, ...(library.shortRides ?? []), ...(library.insteadRides ?? [])];
   // Variety: what was picked in the last three weeks, from this run and from the calendar before it.
   const picks: Array<{ date: string; id: string }> = [...(req.recentPicks ?? [])];
   const recentFor = (weekStart: string) => {
@@ -368,10 +368,12 @@ export function generatePlan(req: PlanRequest): Plan {
     }
     const held = req.keepQuality && !scoresMoved ? req.keepQuality.byWeek[weekStart]?.filter((q) => q !== 'test') as Family[] | undefined : undefined;
     const fixedSessions = refit ? (req.pastSessions ?? []).filter((x) => x.date >= weekStart && x.date < req.notBefore! && !gone(x.date) && !(x.missed && x.workout.family === 'test')) : [];
+    // Off the plan's line each week's load is worked out again; one that comes out the same, within the 5% a week is filled to, keeps its hard rides as on the line.
+    const placedWith = fixed?.[i]?.budget, sameBudget = placedWith != null && Math.abs(need.budgetTss - placedWith) <= placedWith * 0.05;
     const coming = (req.onCalendar ?? []).filter((x) => x.date >= weekStart && x.date < addDays(weekStart, 7)).map((x) => x.id), keep = new Set(coming);
     // What the week holds twice, the days already ridden counted, is kept twice (shop.ts, onCalendarTwice).
     const inWeek = [...coming, ...fixedSessions.map((x) => x.workout.libraryId ?? x.workout.id)], twice = new Set(coming.filter((id) => inWeek.filter((x) => x === id).length > 1));
-    const shop = shopWeek(need, slots, { ...ctxBase, test, testBasis: findLthr ? 'hr' : undefined, recent: recentFor(weekStart), heldFamilies: held?.length ? held : undefined, onCalendar: keep.size ? keep : undefined, onCalendarTwice: twice.size ? twice : undefined, calendarOn: req.onCalendar?.length ? new Map(req.onCalendar.filter((x) => everyRide.some((w) => w.id === x.id)).map((x) => [x.date, x.id])) : undefined, keepOn: req.keepBudgets && held?.length ? new Map((req.onCalendar ?? []).filter((x) => everyRide.some((w) => w.id === x.id)).map((x) => [x.date, x.id])) : undefined }, refit ? { before: req.notBefore!, sessions: fixedSessions } : undefined);
+    const shop = shopWeek(need, slots, { ...ctxBase, test, testBasis: findLthr ? 'hr' : undefined, recent: recentFor(weekStart), heldFamilies: held?.length ? held : undefined, onCalendar: keep.size ? keep : undefined, onCalendarTwice: twice.size ? twice : undefined, calendarOn: req.onCalendar?.length ? new Map(req.onCalendar.filter((x) => everyRide.some((w) => w.id === x.id)).map((x) => [x.date, x.id])) : undefined, keepOn: (req.keepBudgets || sameBudget) && held?.length ? new Map((req.onCalendar ?? []).filter((x) => everyRide.some((w) => w.id === x.id)).map((x) => [x.date, x.id])) : undefined }, refit ? { before: req.notBefore!, sessions: fixedSessions } : undefined);
     const shopped = keepDays(keepEasy(shop.sessions, req.onCalendar, everyRide, slots, need.budgetTss, fixedSessions.reduce((t, x) => t + x.tss, 0), req.basis), req.onCalendar);
     let sessions = refit ? [...fixedSessions, ...shopped] : shopped;
     const testHere = shopped.find((x) => x.workout.family === 'test');

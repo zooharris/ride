@@ -777,7 +777,25 @@ export async function removePlanned(id: string, mine: Workout[]): Promise<boolea
     if (c) { try { await deleteEvent(c, p.icuEventId); } catch { /* the app's record is what matters; a stale event is harmless */ } }
   }
   await db.planned.delete(id);
-  await pruneOrphanWorkouts();
+  // The workout a plan made for it is kept for as long as Undo is offered (undoRemoval).
+  setTimeout(() => void pruneOrphanWorkouts().catch(() => undefined), 6000);
+  notify();
+  return true;
+}
+
+/**
+ * A removal taken back (25 Dec 2026): the entry is as it was. Its deletion may already have reached the rider's other
+ * devices, where a deleted entry stays deleted, so it is marked as put back after that, as a restore from a backup
+ * marks what it brings back. One that had been sent waits to be sent again. Nothing is done when the entry is there.
+ */
+export async function undoRemoval(before: PlannedWorkout, w?: Workout): Promise<boolean> {
+  if (await db.planned.get(before.id)) return false;
+  // A workout made for it that something else has let go meanwhile comes back with it.
+  if (w?.source === 'generated' && !await db.workouts.get(w.id)) { await db.workouts.put({ ...w, restoredAt: new Date().toISOString() } as Workout); await db.tombstones.delete(`workouts:${w.id}`); }
+  const { updatedAt: _stamp, ...was } = before as PlannedWorkout & { updatedAt?: string };
+  const offService = !!was.icuEventId && was.status !== 'completed';
+  await db.planned.put({ ...was, ...(offService ? { status: 'planned', icuEventId: undefined } : {}), restoredAt: new Date().toISOString() } as PlannedWorkout);
+  await db.tombstones.delete(`planned:${before.id}`);
   notify();
   return true;
 }

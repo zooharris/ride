@@ -250,7 +250,7 @@ export function Plan({ data }: { data: AppData }) {
         <div id="plan-result">
           <section class="section">
             <div class="panel" style={`border-color:${verdictColor(plan.verdict)}`}>
-              <b style={`color:${verdictColor(plan.verdict)}`}>{verdictLabel(plan.verdict)}</b>
+              <b style={`color:${verdictColor(plan.verdict)}`}>{plan.priority === 'C' ? 'Ridden as training' : verdictLabel(plan.verdict)}</b>
               <p style="margin-top:6px;font-size:14px;line-height:1.55">{plan.advice}</p>
               <p class="muted small" style="margin-top:8px">{plan.demand.why}</p>
             </div>
@@ -274,7 +274,7 @@ export function Plan({ data }: { data: AppData }) {
           <section class="section">
             <h2>Why it looks like this</h2>
             <ul class="muted small" style="margin:8px 0 0;padding-left:18px;line-height:1.55">
-              {plan.decisions.map((d, i) => <li key={i} style="margin-bottom:6px">{d}</li>)}
+              {[...(plan.priorityWords ? [plan.priorityWords] : []), ...plan.decisions].map((d, i) => <li key={i} style="margin-bottom:6px">{d}</li>)}
             </ul>
           </section>
 

@@ -142,8 +142,8 @@ export function plainWords(text: string, names: Map<string, string>): string {
 
 // ---- holding the lines -------------------------------------------------------
 
-export interface CheckSession { ref: string; id: string; date: string; kind: SessionKind; name: string; minutes: number; done: boolean; handPlaced: boolean; workoutKey: string; /** Uses more of the rider's STC than the app proposes: never moved to another day. */ stays?: boolean; /** A ride for the trainer only (engine/workout forTrainerOnly). */ trainerOnly?: boolean }
-export interface CheckWorkout { ref: string; id: string; kind: SessionKind; name: string; minutes: number; key: string; trainerOnly?: boolean }
+export interface CheckSession { ref: string; id: string; date: string; kind: SessionKind; name: string; minutes: number; done: boolean; handPlaced: boolean; workoutKey: string; /** Uses more of the rider's STC than the app proposes: never moved to another day. */ stays?: boolean; /** A ride for the trainer only (engine/workout forTrainerOnly). */ trainerOnly?: boolean; /** A hard ride. */ hard?: boolean }
+export interface CheckWorkout { ref: string; id: string; kind: SessionKind; name: string; minutes: number; key: string; trainerOnly?: boolean; hard?: boolean }
 
 export interface CheckContext {
   today: string;
@@ -151,6 +151,8 @@ export interface CheckContext {
   horizon: number;
   availability?: Availability;
   away?: AwayRange[];
+  /** Days that take no hard ride (engine/eventPriority noHardDays). */
+  noHard?: { from: string; to: string };
   sessions: CheckSession[];
   workouts: CheckWorkout[];
   /** Without a plan: the longest session of each kind the coach may put in, from the rider's own history (D2). */
@@ -192,6 +194,7 @@ export function kindAllowed(kind: SessionKind, date: string, ctx: Pick<CheckCont
   return undefined;
 }
 
+const tooNear = (date: string, ctx: CheckContext): boolean => !!ctx.noHard && date >= ctx.noHard.from && date <= ctx.noHard.to;
 const outdoorDay = (date: string, ctx: CheckContext): boolean => !!ctx.availability?.outdoor?.[dowOf(date)];
 
 /** Minutes already on a date (undone sessions), leaving out the given entries. */
@@ -241,6 +244,7 @@ export function checkChanges(changes: JudgedChange[], ctx: CheckContext): { ok: 
       if (!w) { fail('no such Library workout'); continue; }
       const no = kindAllowed(w.kind, c.date, ctx);
       if (no) { fail(no); continue; }
+      if (w.hard && tooNear(c.date, ctx)) { fail('a hard ride on a day kept easy for the event, or on its day'); continue; }
       if (w.trainerOnly && outdoorDay(c.date, ctx)) { fail('a trainer-only ride on a day ridden outdoors'); continue; }
       const except = new Set(s ? [s.id] : []);
       if (!fits(c.date, w.minutes, ctx, except, w.kind)) { fail('does not fit the hours that day'); continue; }
@@ -265,6 +269,7 @@ export function checkChanges(changes: JudgedChange[], ctx: CheckContext): { ok: 
         if (!inRange(to) || to === c.date) { fail('move to a date outside today to two weeks ahead'); continue; }
         const no = kindAllowed(s!.kind, to!, ctx);
         if (no) { fail(no); continue; }
+        if (s!.hard && tooNear(to!, ctx)) { fail('a hard ride on a day kept easy for the event, or on its day'); continue; }
         if (s!.trainerOnly && outdoorDay(to!, ctx)) { fail('a trainer-only ride on a day ridden outdoors'); continue; }
         if (!fits(to!, s!.minutes, ctx, new Set([s!.id]), s!.kind)) { fail('does not fit the hours on the new day'); continue; }
         if (ctx.sessions.some((x) => x.date === to && x.id !== s!.id && x.workoutKey === s!.workoutKey)) { fail('already on the new day'); continue; }

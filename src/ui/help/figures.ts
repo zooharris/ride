@@ -1,4 +1,6 @@
 import { ALL_OUT_MAX_S, EASY_TOP, LEAST_WATTS, REAL_CADENCE, REAL_STEP, stepShown, widthOf, type EffortKind, type Where } from '../../engine/ranges';
+import { B_EASE_DAYS } from '../../engine/eventPriority';
+import { wordOf } from '../../engine/priorityWords';
 import { PLAN_STC_MOST } from '../../engine/stcRule';
 import { EASY } from '../../library/write';
 
@@ -10,6 +12,8 @@ const pct = (x: number) => `${Math.round(x * 100)}%`;
 
 /** The most of a measured STC that a ride may use and still be offered. */
 export const STC_MOST = pct(PLAN_STC_MOST);
+/** How many days ease before a B event, in words. */
+export const EASE_DAYS = wordOf(B_EASE_DAYS);
 export const EASY_TOP_PCT = pct(EASY_TOP);
 /** What the trainer holds for an easy step. */
 export const EASY_RIDDEN_PCT = pct(EASY);

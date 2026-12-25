@@ -463,6 +463,13 @@ const expected = (plan: InsightPlan, d: string) => { let v: Fitness | undefined;
 const expectedToday = (plan: InsightPlan, t: string) => { const v = expected(plan, t); return v && plan.expectedNow != null ? { ...v, ctl: plan.expectedNow } : v; };
 const cap = (v: Verdict, far: boolean): Verdict => (far && v.strength === 'clear' ? { ...v, strength: 'likely', why: 'this is a forecast, and a forecast is a range. The evidence so far agrees, but the day is still some way off.' } : v);
 
+/** A C event is ridden as training: the question does not apply to it. */
+function trainingEvent(f: InsightFacts): NotShown | undefined {
+  const p = f.plan;
+  if (p?.goal.kind !== 'event' || p.goal.priority !== 'C' || p.goalDate < f.today) return undefined;
+  return { id: 'event', ask: QUESTIONS.event, reason: `${p.goal.name || 'Your event'} is a C event, which you ride as hard training. Your plan does not lead up to it, so there is nothing to be on course for. “Am I following my plan, and is it working?” answers how your training is going.` };
+}
+
 export function event(f: InsightFacts): Answer | undefined {
   const plan = f.plan;
   if (!plan || plan.goal.kind !== 'event') return undefined;
@@ -635,7 +642,7 @@ export interface Insights { answers: Answer[]; notShown: NotShown[] }
 
 /** Every question that applies to this rider, answered; the ones that cannot be are listed with the reason. */
 export function insights(f: InsightFacts): Insights {
-  const out: Array<Answer | NotShown | undefined> = [fitter(f), ready(f), profile(f), enough(f), event(f), goal(f), plan(f), mix(f), health(f)];
+  const out: Array<Answer | NotShown | undefined> = [fitter(f), ready(f), profile(f), enough(f), trainingEvent(f) ?? event(f), goal(f), plan(f), mix(f), health(f)];
   const answers: Answer[] = [], notShown: NotShown[] = [];
   for (const a of out) { if (!a) continue; if ('reason' in a) notShown.push(a); else answers.push(a); }
   return { answers, notShown };

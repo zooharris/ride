@@ -69,7 +69,7 @@ export function demand(goal: Goal, profile: Profile, a: Assessment, recentLongRi
     const eventTss = Math.round(eventHours * IF * IF * 100);
     const requiredCtl = Math.round(Math.max(fixedNumbers().fitness.leastEvent, eventTss / e.ratio));
     const requiredLongest = Math.round(Math.min(eventHours * 0.75, 5) * 3600);
-    const why = `${goal.name || 'The event'} is about ${hoursText(eventHours)} at ${family() === 'effective' ? 'an Effective Intensity' : 'an intensity'} of ${IF.toFixed(2)}, which is ${family() === 'effective' ? 'an' : 'a'} ${midSentence(metricNames().load)} of roughly ${eventTss} in one day. With fitness of about ${requiredCtl}, that is a hard day that you finish well. With much less, the last hours are a struggle to finish. It also calls for one training ride of about ${hoursText(requiredLongest / 3600)} before the taper.`;
+    const why = `${goal.name || 'The event'} is about ${hoursText(eventHours)} at ${family() === 'effective' ? 'an Effective Intensity' : 'an intensity'} of ${IF.toFixed(2)}, which is ${family() === 'effective' ? 'an' : 'a'} ${midSentence(metricNames().load)} of roughly ${eventTss} in one day. With fitness of about ${requiredCtl}, that is a hard day that you finish well. With much less, the last hours are a struggle to finish. It also calls for one training ride of about ${hoursText(requiredLongest / 3600)} before the ${(goal.priority ?? 'A') === 'A' ? 'taper' : 'event'}.`;
     return { eventHours, eventIF: IF, eventTss, requiredCtl, requiredLongest, emphasis: e.emphasis, why };
   }
   const ctl = a.fitness.ctl, F = fixedNumbers().fitness;

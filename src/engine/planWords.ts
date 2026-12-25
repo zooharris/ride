@@ -4,6 +4,7 @@ import type { Plan, PlannedSession, PlanWeek } from './planner';
 import type { Goal } from './goals';
 import { formZone } from './formZones';
 import type { Fitness } from './types';
+import { cutNote } from './priorityWords';
 
 /**
  * What the plan page says about a plan (24 Dec 2026). Every sentence here is worked out from the plan as it was built:
@@ -43,7 +44,7 @@ const hardKinds = (sessions: PlannedSession[]) => [...new Set(sessions.filter((s
 const under = (x: number, of: number) => Math.round((1 - x / of) * 100);
 
 /** One week's line on the plan page: what kind of week it is, and its load against the week it should be read beside. */
-export function phaseNote(w: PlanWeek, weeks: PlanWeek[]): string {
+export function phaseNote(w: PlanWeek, weeks: PlanWeek[], event?: Goal): string {
   const load = midSentence(metricNames().load), i = weeks.indexOf(w);
   const rides = w.sessions.filter((s) => s.kind === 'ride'), hard = hardKinds(w.sessions);
   const than = (ref: PlanWeek | undefined, name: string): string => {
@@ -54,15 +55,16 @@ export function phaseNote(w: PlanWeek, weeks: PlanWeek[]): string {
   // A first week that started part-way through is not a week to measure others by.
   const whole = weeks.filter((x) => loading(x) && !x.needs?.mostlyAway && !(x === weeks[0] && partWeek(x)));
   const biggest = whole.reduce<PlanWeek | undefined>((m, x) => (!m || x.tss > m.tss ? x : m), undefined);
-  if (w.needs?.eventWeek) return 'The event is this week. What is planned before it keeps your legs moving and leaves you fresh.';
+  const cut = event && cutNote(event, w.start);
+  if (w.needs?.eventWeek) return cut || 'The event is this week. What is planned before it keeps your legs moving and leaves you fresh.';
   if (w.phase === 'taper') return `This is a taper week: you train less so that your fatigue falls before the event.${than(biggest, 'the biggest week of the plan')}`;
   const before = weeks.slice(0, i).reverse().find((x) => whole.includes(x));
-  if (w.phase === 'recovery') return `This is a recovery week, so that your body can absorb the training before it.${than(before, 'the last full training week')}`;
+  if (w.phase === 'recovery') return `This is a recovery week, so that your body can absorb the training before it.${than(before, 'the last full training week')}${cut ?? ''}`;
   const kind = { base: 'This is a base week', build: 'This is a build week', peak: 'This is a peak week' }[w.phase];
   const easy = rides.reduce((t, s) => t + contribution(s.workout).at.easy, 0), all = rides.reduce((t, s) => t + contribution(s.workout).minutes, 0);
   const what = !rides.length ? '.' : w.sessions.some((s) => s.type === 'test') ? `, and it holds a test.${hard.length ? '' : ' Its other rides are easy.'}`
     : !hard.length ? ', and every ride in it is easy or long.' : `. Its hard riding is ${list(hard)}${easy > all / 2 ? ', and more than half of the riding time is easy' : ''}.`;
-  return `${kind}${what}${partWeek(w) && i === 0 ? '' : than(before, 'the training week before it')}`;
+  return `${kind}${what}${partWeek(w) && i === 0 ? '' : than(before, 'the training week before it')}${cut ?? ''}`;
 }
 /** Whether a plan's first week began after some of its days had gone. */
 const partWeek = (w: PlanWeek) => { const first = w.sessions[0]?.date; return !!first && first > w.start; };

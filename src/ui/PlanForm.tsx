@@ -3,6 +3,8 @@ import { useState } from 'preact/hooks';
 import { addDays, today } from '../engine/load';
 import { mayOf, type Availability, type AwayRange, type MaySchedule } from '../engine/planner';
 import { DEFAULT_PREFS } from '../engine/shop';
+import { PRIORITIES } from '../engine/eventPriority';
+import { PRIORITY_MEANS } from '../engine/priorityWords';
 import { eventDateProblem, usualKm, type EventType, type Goal } from '../engine/goals';
 import type { Equipment, Profile, SessionKind } from '../engine/types';
 import { toast } from './Toast';
@@ -91,7 +93,7 @@ export function GoalFields({ goal, setGoal, profile, equipment, fixedKind = fals
           <GoalBox label="Kind of event"><select value={goal.eventType} onChange={(e) => setGoal(withType(goal, (e.target as HTMLSelectElement).value as EventType))}>{EVENT_TYPES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></GoalBox>
           <GoalBox label="Distance" unit={imperial ? 'miles' : 'km'} hint={goal.distanceKm == null ? `With no distance here, the plan uses ${Math.round(imperial ? usualKm(goal.eventType) / 1.609 : usualKm(goal.eventType))}.` : undefined}><input type="number" value={goal.distanceKm != null ? Math.round(imperial ? goal.distanceKm / 1.609 : goal.distanceKm) : ''} onInput={(e) => { const v = Number((e.target as HTMLInputElement).value); setGoal({ ...goal, distanceKm: v ? (imperial ? v * 1.609 : v) : undefined }); }} /></GoalBox>
           <GoalBox label="Climbing" unit={imperial ? 'feet' : 'meters'} hint="Optional."><input type="number" value={goal.climbingM != null ? Math.round(imperial ? goal.climbingM * 3.281 : goal.climbingM) : ''} onInput={(e) => { const v = Number((e.target as HTMLInputElement).value); setGoal({ ...goal, climbingM: v ? (imperial ? v / 3.281 : v) : undefined }); }} /></GoalBox>
-          <GoalBox label="Priority" hint="Your own note of how much the event matters to you, A the most and C the least. The plan is built the same way for all three."><div class="seg">{(['A', 'B', 'C'] as const).map((p) => <button key={p} type="button" class={goal.priority === p ? 'on' : ''} onClick={() => setGoal({ ...goal, priority: p })}>{p}</button>)}</div></GoalBox>
+          <GoalBox label="Priority" hint={PRIORITIES.map((p) => <span key={p} style="display:block">{PRIORITY_MEANS[p]}</span>)}><div class="seg">{(['A', 'B', 'C'] as const).map((p) => <button key={p} type="button" class={goal.priority === p ? 'on' : ''} onClick={() => setGoal({ ...goal, priority: p })}>{p}</button>)}</div></GoalBox>
         </>}
         {goal.kind !== 'event' && setEndDate && <GoalBox label="Ends on"><input type="date" min={addDays(today(), 7)} value={endDate} onInput={(e) => setEndDate((e.target as HTMLInputElement).value || endDate!)} /></GoalBox>}
         {goal.kind !== 'event' && !setEndDate && <GoalBox label="Length" unit="weeks" hint="From 4 to 24."><input type="number" min="4" max="24" value={goal.weeks} onInput={(e) => setGoal({ ...goal, weeks: Number((e.target as HTMLInputElement).value) || 8 })} /></GoalBox>}

@@ -42,7 +42,7 @@ import { addDays } from '../../engine/load';
 import { KIND_LABEL, ReplanView } from './Plan';
 import { useRecommended } from '../useRecommended';
 import { StatusPill, statusOf } from '../StatusMark';
-import { changeSig, coachPlan, recentWeeks, tomorrowLines, freshData, getActivePlan, eventName, eventOn, markChecked, recentNoteLines, rejectChanges, replan, getPlans, type ActivePlan } from '../planService';
+import { builtGoal, changeSig, coachPlan, recentWeeks, tomorrowLines, freshData, getActivePlan, eventName, eventOn, markChecked, recentNoteLines, rejectChanges, replan, getPlans, type ActivePlan } from '../planService';
 import { acceptRecommended, getJudgment, onJudgment } from '../judgeService';
 import { STANCE_TEXT, type Judgment } from '../../coach/judge';
 import type { Change, Replan } from '../../engine/adapt';
@@ -323,7 +323,7 @@ export function Today({ data }: { data: AppData }) {
           {showSteps && <div style="margin-top:14px"><StepsTable blocks={stats.w.blocks} basis={plan.basis} profile={profile} breath={workout.bases.includes('hr')} /></div>}
         </section>
       ) : rest.length === 0 && extras.length === 0 ? (
-        event ? <Empty title={`Today is ${eventName(event)}.`} action={<a class="btn sm" href={`#/plan/${event.id}`}>Open the plan</a>}>This is the day your plan has been leading to. Nothing else is planned.</Empty>
+        event ? <Empty title={`Today is ${eventName(event)}.`} action={<a class="btn sm" href={`#/plan/${event.id}`}>Open the plan</a>}>{builtGoal(event).kind === 'event' && event.builtFor === 'C' ? 'It is today’s hard training in your plan.' : 'This is the day your plan has been leading to.'} Nothing else is planned.</Empty>
         : <Empty title="Nothing planned today." action={<a class="btn primary sm" href="#/library">Choose a workout</a>}>Pick something from the library, build a plan, or take the day.</Empty>
       ) : null}
 

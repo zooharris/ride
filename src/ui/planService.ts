@@ -11,6 +11,8 @@ import { describeSession, type CoachPlan } from '../coach/claude';
 import { workoutStats } from '../engine/workout';
 import { diffPlan, reviewLastWeek, splitByHorizon, summarize, type Change, type Replan } from '../engine/adapt';
 import type { Goal } from '../engine/goals';
+import { B_EASE_DAYS, priorityOf, type Priority } from '../engine/eventPriority';
+import { priorityForCoach } from '../engine/priorityWords';
 import type { SessionType } from '../engine/generate';
 import { addDays, isoDate, rideIntensity, today } from '../engine/load';
 import { generatePlan, type Availability, type AwayRange, type Plan, type Phase as PlanPhase, type PlannedSession, type QualityScores } from '../engine/planner';
@@ -49,6 +51,10 @@ export interface ActivePlan {
    * plan's own scale (replan), so neither the update nor the setting moves a session.
    */
   metrics?: PlanMetrics;
+  /** The priority its event was built for (25 Dec 2026). Absent: A, as every plan was built until then, whatever the rider had chosen: it is checked again so, and only the rider building it again changes it. */
+  builtFor?: Priority;
+  /** How long its event was expected to take when it was built. */
+  eventMinutes?: number;
   id: string;
   name: string;
   goal: Goal;
@@ -86,6 +92,8 @@ export function planFamily(p: Pick<ActivePlan, 'metrics'>): MetricFamily | undef
   if (p.metrics.numbers && p.metrics.numbers > NUMBERS_NOW) return undefined;
   return FAMILIES.includes(p.metrics.family) ? p.metrics.family : undefined;
 }
+/** A plan's goal as the plan was built for it: its event with the priority that was used, which for a plan from before 25 Dec 2026 is A. */
+export const builtGoal = (p: Pick<ActivePlan, 'goal' | 'builtFor'>): Goal => (p.goal.kind === 'event' ? { ...p.goal, priority: p.builtFor ?? 'A' } : p.goal);
 /** The scale a plan is checked again on: its own family, and its rides scored as they were when it was built. */
 export const ownScale = (p: Pick<ActivePlan, 'metrics'>): PlanScale => ({ family: planFamily(p) ?? 'conventional', scoring: p.metrics?.scoring ?? 'steps', numbers: p.metrics?.numbers ?? 1, ...(p.metrics?.shortDays ? { shortDays: true } : {}) });
 /**
@@ -239,7 +247,7 @@ async function recoverPlans(plans: ActivePlan[]): Promise<ActivePlan[]> {
       byWeek.get(ws)!.tss += sessionTss(s);
     }
     const name = sessions.find((s) => s.planName)?.planName ?? defaultPlanName(goal);
-    const plan: ActivePlan = { id, name, goal, availability, masters: req?.masters ?? true, start, goalDate, requiredCtl: 0, projection: [], appliedAt: new Date().toISOString(), lastCheck: t, weeks: [...byWeek.values()], metrics: { family: family(), scoring: 'simulated', ...(sessions.some((s) => SHORT_DAYS.has(s.workoutId)) ? { shortDays: true } : {}) } };
+    const plan: ActivePlan = { id, name, goal, availability, masters: req?.masters ?? true, start, goalDate, ...(goal.kind === 'event' ? { builtFor: sessions.some((s) => /^taper/i.test(s.note ?? '')) ? 'A' as const : priorityOf(goal) } : {}), requiredCtl: 0, projection: [], appliedAt: new Date().toISOString(), lastCheck: t, weeks: [...byWeek.values()], metrics: { family: family(), scoring: 'simulated', ...(sessions.some((s) => SHORT_DAYS.has(s.workoutId)) ? { shortDays: true } : {}) } };
     // A plan being placed at this moment has its sessions on the calendar a little before its record: the record that has
     // arrived meanwhile is the plan, and is never replaced by one rebuilt from its sessions (22 Dec 2026).
     out.push(await db.transaction('rw', db.plans, async () => { const have = await db.plans.get(id); if (have) return have; await db.plans.put(plan); return plan; }));
@@ -288,9 +296,11 @@ export function defaultPlanName(goal: Goal): string {
 /** The plan whose event is on this day: the Calendar shows it there, though it is no session (24 Dec 2026). */
 export const eventOn = (plans: ActivePlan[], date: string): ActivePlan | undefined => plans.find((p) => p.goal.kind === 'event' && p.goal.date === date);
 export const eventName = (p: ActivePlan): string => (p.goal.kind === 'event' && p.goal.name) || p.name;
-/** A day in the week before a plan's event that has nothing on it: rest, and said to be. */
+/** What stands under an event's name on the Calendar: what the day is to its plan. */
+export const eventNote = (p: ActivePlan): string => (priorityOf(builtGoal(p)) === 'C' ? 'Event · hard training in your plan' : 'Event · the day your plan leads to');
+/** A day with nothing on it in the days that ease for a plan's event (the week before an A event, three days before a B event, none before a C): rest, and said to be. */
 export const restBefore = (plans: ActivePlan[], planned: Array<{ date: string }>, date: string): boolean =>
-  plans.some((p) => p.goal.kind === 'event' && date < p.goal.date && date >= addDays(p.goal.date, -6) && date >= p.start) && !planned.some((x) => x.date === date);
+  plans.some((p) => p.goal.kind === 'event' && date < p.goal.date && date >= addDays(p.goal.date, -{ A: 6, B: B_EASE_DAYS, C: 0 }[priorityOf(builtGoal(p))]) && date >= p.start) && !planned.some((x) => x.date === date);
 
 /** The plan whose dates collide with [start, end], if any. */
 export function overlapping(plans: ActivePlan[], start: string, end: string, exceptId?: string): ActivePlan | undefined {
@@ -394,7 +404,7 @@ async function planLayout(data: AppData, active: ActivePlan): Promise<Array<{ st
   // day, as it was placed, and saved, so every later re-check uses the same layout and budgets.
   const first = weekStart(active.start);
   const weeksTo = Math.max(1, Math.round((Date.parse(active.goalDate) - Date.parse(first) + 864e5) / (7 * 864e5)));
-  const g: Goal = active.goal.kind === 'event' ? active.goal : { ...active.goal, weeks: weeksTo };
+  const g: Goal = active.goal.kind === 'event' ? builtGoal(active) : { ...active.goal, weeks: weeksTo };
   const profile = data.profile as Profile;
   const curve = (await getSetting<{ curve: PowerCurve } | null>('powerCurve', null))?.curve;
   const original = onScale(ownScale(active), () => generatePlan({ start: first, notBefore: active.start, goal: g, availability: active.availability, basis: profile.basis, masters: active.masters, profile, away: active.away,
@@ -476,7 +486,7 @@ export async function applyPlan(data: AppData, plan: Plan, goal: Goal, availabil
   const newWeeks: PlanWeekSummary[] = plan.weeks.map((w) => ({ start: w.start, phase: w.phase, label: w.label, tss: Math.round(w.tss), budget: w.targetTss, ...(w.summary ? { summary: w.summary.replace(/^Week \d+: /, '') } : {}) }));
   const was = existingPlan && planIn(existingPlan, planScaleNow);
   const weeks = [...(was?.weeks ?? []).filter((w) => w.start < (newWeeks[0]?.start ?? '9999')), ...newWeeks];
-  const active: ActivePlan = { id: planId, metrics, name, goal, availability, masters, away: opts.away ?? existingPlan?.away, start: existingPlan?.start ?? planStart, goalDate: plan.goalDate, requiredCtl: plan.requiredCtl, projection: mergeProjection(was?.projection, plan.projection), appliedAt: new Date().toISOString(), lastCheck: from, weeks, qualityScores: existingPlan?.qualityScores ?? plan.qualityScores,
+  const active: ActivePlan = { id: planId, metrics, ...(plan.priority ? { builtFor: plan.priority, eventMinutes: Math.round(plan.demand.eventHours * 60) } : {}), name, goal, availability, masters, away: opts.away ?? existingPlan?.away, start: existingPlan?.start ?? planStart, goalDate: plan.goalDate, requiredCtl: plan.requiredCtl, projection: mergeProjection(was?.projection, plan.projection), appliedAt: new Date().toISOString(), lastCheck: from, weeks, qualityScores: existingPlan?.qualityScores ?? plan.qualityScores,
     ...(opts.saveFindings ? { findings: await currentFindings(data) } : existingPlan?.findings ? { findings: existingPlan.findings } : {}) };
   await putPlan(active);
   notify();
@@ -831,7 +841,7 @@ export async function replan(data: AppData): Promise<Replan | null> {
   }
   let scores = active.qualityScores;
   if (!scores) {
-    scores = (await buildPlan(data, active.goal, active.availability, active.masters, active.start, active.goalDate, active.away, layout, undefined, false, scale)).qualityScores;
+    scores = (await buildPlan(data, builtGoal(active), active.availability, active.masters, active.start, active.goalDate, active.away, layout, undefined, false, scale)).qualityScores;
     await putPlan({ ...active, qualityScores: scores });
   }
   // The steady re-check (30 Oct 2026): while fitness is on the plan's line (within 3 points), each week keeps the
@@ -840,7 +850,7 @@ export async function replan(data: AppData): Promise<Replan | null> {
     const now = fitnessOn(fitnessFromRides(data.rides), today())?.ctl ?? 0, planned = plannedFitness(data, active, today());
     return [now, planned, planned == null || Math.abs(now - planned) <= fixedNumbers().fitness.offLine] as const;
   });
-  const plan = await buildPlan(data, active.goal, active.availability, active.masters, active.start, active.goalDate, active.away, layout, { scores, byWeek }, onLine, scale);
+  const plan = await buildPlan(data, builtGoal(active), active.availability, active.masters, active.start, active.goalDate, active.away, layout, { scores, byWeek }, onLine, scale);
   const mine = data.planned.filter((p) => !p.planId || p.planId === active.id);   // this plan's sessions and hand-added ones; other plans are left alone
   const review = onScale(scale, () => reviewLastWeek(mine, workouts, data.rides));
   const rejected = await rejectedSigs();
@@ -955,9 +965,9 @@ export function withTimeout<T>(p: Promise<T>, ms: number): Promise<T | null> {
 const EVENT_WORDS: Record<string, string> = { century: 'a century', 'gran-fondo': 'a gran fondo', climbing: 'a climbing event', 'time-trial': 'a time trial', 'group-ride': 'a group ride', 'multi-day': 'a multi-day event', other: 'an event' };
 
 /** The plan's goal in words, for the coach. */
-export function goalWords(goal: Goal): string {
+export function goalWords(goal: Goal, builtFor?: Priority): string {
   switch (goal.kind) {
-    case 'event': return `${goal.name || 'an event'} on ${goal.date} (${EVENT_WORDS[goal.eventType] ?? 'an event'}${goal.distanceKm ? `, ${Math.round(goal.distanceKm)} km` : ''})`;
+    case 'event': return `${goal.name || 'an event'} on ${goal.date} (${EVENT_WORDS[goal.eventType] ?? 'an event'}${goal.distanceKm ? `, ${Math.round(goal.distanceKm)} km` : ''}; ${priorityForCoach(goal, builtFor)})`;
     case 'ftp': return goal.targetWatts > 0 ? `raise FTP to ${goal.targetWatts} W in ${goal.weeks} weeks` : `raise FTP in ${goal.weeks} weeks`;
     case 'vo2max': return `raise VO2max over ${goal.weeks} weeks`;
     case 'endurance': return `ride ${goal.targetHours} h comfortably within ${goal.weeks} weeks`;
@@ -973,7 +983,7 @@ export function coachPlan(active: ActivePlan | null, date: string): CoachPlan | 
   const week = weeks.filter((w) => w.start <= date).pop();
   const days = Math.round((new Date(active.goalDate + 'T00:00:00').getTime() - new Date(date + 'T00:00:00').getTime()) / 86_400_000);
   return {
-    name: active.name, goal: goalWords(active.goal),
+    name: active.name, goal: goalWords(active.goal, active.builtFor),
     phase: week?.label, recoveryWeek: week?.phase === 'recovery',
     daysToGo: Math.max(0, days), eventName: active.goal.kind === 'event' ? active.goal.name || undefined : undefined,
   };
@@ -1074,7 +1084,7 @@ export async function moveSessionsToLibrary(opts: { dryRun?: boolean } = {}): Pr
   for (const plan of plans) {
     try {
       const layout = await planLayout(data, plan);
-      const built = await buildPlan(data, plan.goal, plan.availability, plan.masters, plan.start, plan.goalDate, plan.away, layout, undefined, false, ownScale(plan));
+      const built = await buildPlan(data, builtGoal(plan), plan.availability, plan.masters, plan.start, plan.goalDate, plan.away, layout, undefined, false, ownScale(plan));
       for (const w of built.weeks) if (w.needs) qualityOf.set(`${plan.id}|${w.start}`, w.needs.strength.quality);
     } catch { /* heavy, below */ }
   }
@@ -1154,7 +1164,7 @@ export async function fillPlanReasons(): Promise<number> {
     const reasons = new Map<string, string>();
     try {
       const layout = await planLayout(data, plan);
-      const built = await buildPlan(data, plan.goal, plan.availability, plan.masters, plan.start, plan.goalDate, plan.away, layout, undefined, false, ownScale(plan));
+      const built = await buildPlan(data, builtGoal(plan), plan.availability, plan.masters, plan.start, plan.goalDate, plan.away, layout, undefined, false, ownScale(plan));
       for (const w of built.weeks) for (const s of w.sessions) reasons.set(`${s.date}|${s.workout.libraryId ?? s.workout.id}`, s.reason);
     } catch { /* fall back to the ride's own sentence below */ }
     for (const p of mine) {

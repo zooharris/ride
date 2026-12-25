@@ -5,10 +5,38 @@ import WidgetKit
 @main
 struct GrandTourWidgets: WidgetBundle {
     var body: some Widget {
+        CurrentFaceWidget()
         NightWidget()
         TouringWidget()
         ClassicWidget()
         HorizonWidget()
+    }
+}
+
+/// Whatever face and color were last chosen in the app.
+struct CurrentFaceWidget: Widget {
+    var body: some WidgetConfiguration {
+        StaticConfiguration(kind: "GrandTour.current", provider: MinuteProvider()) { entry in
+            DialView(kind: .current, date: entry.date, look: entry.look)
+                .containerBackground(Color.black, for: .widget)
+                .widgetURL(URL(string: "grandtour://open"))
+        }
+        .configurationDisplayName("Grand Tour")
+        .description("Follows the face and color you last chose in the app.")
+        .supportedFamilies([.accessoryCircular])
+        .contentMarginsDisabled()
+    }
+}
+
+/// The face and color the app last showed, left where the complication can read them.
+struct Look {
+    var face = "touring"
+    var color = "black"
+
+    static let group = "group.cycling.antogo.grandtour"
+    static func saved() -> Look {
+        guard let shared = UserDefaults(suiteName: group), let face = shared.string(forKey: "face") else { return Look() }
+        return Look(face: face, color: shared.string(forKey: "color") ?? "black")
     }
 }
 
@@ -33,7 +61,7 @@ struct HorizonWidget: Widget {
     }
 }
 
-enum DialKind: String { case night, touring, classic, horizon }
+enum DialKind: String { case night, touring, classic, horizon, current }
 
 @MainActor
 private func dial(_ kind: DialKind, _ name: String, _ about: String) -> some WidgetConfiguration {
@@ -50,6 +78,7 @@ private func dial(_ kind: DialKind, _ name: String, _ about: String) -> some Wid
 
 struct MinuteEntry: TimelineEntry {
     let date: Date
+    var look = Look()
 }
 
 /// Hands over an hour of entries at a time, one a minute. The watch shows each on schedule
@@ -58,12 +87,13 @@ struct MinuteProvider: TimelineProvider {
     func placeholder(in context: Context) -> MinuteEntry { MinuteEntry(date: MinuteProvider.sample) }
 
     func getSnapshot(in context: Context, completion: @escaping (MinuteEntry) -> Void) {
-        completion(MinuteEntry(date: context.isPreview ? MinuteProvider.sample : Date()))
+        completion(MinuteEntry(date: context.isPreview ? MinuteProvider.sample : Date(), look: Look.saved()))
     }
 
     func getTimeline(in context: Context, completion: @escaping (Timeline<MinuteEntry>) -> Void) {
         let start = Calendar.current.dateInterval(of: .minute, for: Date())?.start ?? Date()
-        let entries = (0..<60).map { MinuteEntry(date: start.addingTimeInterval(Double($0) * 60)) }
+        let look = Look.saved()
+        let entries = (0..<60).map { MinuteEntry(date: start.addingTimeInterval(Double($0) * 60), look: look) }
         completion(Timeline(entries: entries, policy: .atEnd))
     }
 
@@ -77,6 +107,7 @@ struct MinuteProvider: TimelineProvider {
 struct DialView: View {
     let kind: DialKind
     let date: Date
+    var look = Look()
     @Environment(\.isLuminanceReduced) private var dimmed
 
     var body: some View {
@@ -102,7 +133,9 @@ struct DialView: View {
     private func face(_ side: CGFloat) -> some View {
         let cell = side / 3
         let tile = cell * 98 / 96
-        let name = "round-\(kind.rawValue)\(dimmed ? "-dim" : "")"
+        let name = kind == .current
+            ? "mini-\(look.face)-\(dimmed ? "dim" : look.color)"
+            : "round-\(kind.rawValue)\(dimmed ? "-dim" : "")"
         return ZStack {
             ForEach(0..<9, id: \.self) { i in
                 art("\(name)-\(i / 3)\(i % 3)")
@@ -146,7 +179,10 @@ struct DialView: View {
         let c = Calendar.current.dateComponents([.hour, .minute], from: date)
         let minute = Double(c.minute ?? 0)
         let hour = Double((c.hour ?? 0) % 12) + minute / 60
-        let tone = kind == .classic && !dimmed ? "navy" : "silver"
+        let holiday = look.face == "christmas" || look.face == "newyear"
+        let tone: String = kind == .current
+            ? (dimmed ? "silver" : look.color == "silver" ? "navy" : holiday ? "gold" : "silver")
+            : (kind == .classic && !dimmed ? "navy" : "silver")
         let s = 0.84 * k
         return ZStack {
             hand("hour", 66, hour * 30, tone, s, drop: 2.6)

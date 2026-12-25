@@ -1,18 +1,31 @@
 import Foundation
 import Observation
 import WatchKit
+import WidgetKit
 
 @MainActor
 @Observable
 final class AppModel {
-    var config: FaceConfig { didSet { Self.save(config, "config") } }
+    var config: FaceConfig { didSet { Self.save(config, "config"); shareLook() } }
     var snapshot: Snapshot { didSet { Self.save(snapshot, "snapshot") } }
     var face: FaceStyle {
         didSet {
             UserDefaults.standard.set(face.rawValue, forKey: "face")
+            shareLook()
             Task { await refresh() }
         }
     }
+    /// Tells the X-Large complication which face and color to show, when either has changed.
+    private var shared = ""
+    func shareLook() {
+        let look = face.rawValue + "/" + config.color(face).rawValue
+        guard look != shared, let group = UserDefaults(suiteName: "group.cycling.antogo.grandtour") else { return }
+        shared = look
+        group.set(face.rawValue, forKey: "face")
+        group.set(config.color(face).rawValue, forKey: "color")
+        WidgetCenter.shared.reloadAllTimelines()
+    }
+
     /// Which service the weather on screen came from, for the credit in settings.
     private(set) var weatherFromApple = UserDefaults.standard.bool(forKey: "weatherFromApple") {
         didSet { UserDefaults.standard.set(weatherFromApple, forKey: "weatherFromApple") }
@@ -35,6 +48,7 @@ final class AppModel {
         snapshot = Self.load("snapshot") ?? Snapshot()
         face = FaceStyle(rawValue: UserDefaults.standard.string(forKey: "face") ?? "") ?? .touring
         WKInterfaceDevice.current().isBatteryMonitoringEnabled = true
+        shareLook()
     }
 
     func set(_ metric: Metric, for slot: Slot, on face: FaceStyle) {

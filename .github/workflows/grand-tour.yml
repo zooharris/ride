@@ -118,7 +118,7 @@ jobs:
           APP="build/GrandTour.xcarchive/Products/Applications/Grand Tour.app"; W="$APP/Watch/Grand Tour Watch App.app"
           find build/GrandTour.xcarchive/Products -maxdepth 6 > logs/3-contents.txt
           plutil -p "$APP/Info.plist" >> logs/3-contents.txt; plutil -p "$W/Info.plist" >> logs/3-contents.txt
-          codesign --force --sign - "$W/PlugIns/Grand Tour Widgets.appex"
+          codesign --force --sign - --entitlements Support/Widgets.entitlements "$W/PlugIns/Grand Tour Widgets.appex"
           codesign --force --sign - --entitlements Support/GrandTour.entitlements "$W"
           codesign --force --sign - "$APP"
           codesign -d --entitlements - "$W" 2>/dev/null | grep -q healthkit && echo "Apple Health carried" >> logs/3-contents.txt
@@ -147,20 +147,33 @@ jobs:
           R=0
           xcodebuild -exportArchive -archivePath build/GrandTour.xcarchive -exportOptionsPlist build/ExportOptions.plist -exportPath build/export \
             -allowProvisioningUpdates -authenticationKeyPath "$RUNNER_TEMP/AuthKey.p8" -authenticationKeyID "$APPLE_API_KEY_ID" -authenticationKeyIssuerID "$APPLE_API_ISSUER_ID" > upload.log 2>&1 || R=$?
-          if [ $R -ne 0 ] && grep -qi "weatherkit" upload.log; then
-            # Apple's weather is not allowed on this identifier yet: sign without it. The app then uses its fallback weather.
-            cp upload.log upload-first.log
-            APP="build/GrandTour.xcarchive/Products/Applications/Grand Tour.app"; W="$APP/Watch/Grand Tour Watch App.app"
-            /usr/libexec/PlistBuddy -c "Delete :com.apple.developer.weatherkit" Support/GrandTour.entitlements
+          # If Apple refuses an entitlement this identifier is not set up for, sign without it and try again.
+          # The app copes by itself: without Apple Weather it uses its fallback, without the shared group the
+          # complication shows the Touring dial.
+          APP="build/GrandTour.xcarchive/Products/Applications/Grand Tour.app"; W="$APP/Watch/Grand Tour Watch App.app"
+          for TRY in 1 2; do
+            [ $R -ne 0 ] || break
+            if grep -qiE "application-groups|app group|group\.cycling" upload.log && grep -q "application-groups" Support/GrandTour.entitlements; then
+              DROP="the shared group"
+              /usr/libexec/PlistBuddy -c "Delete :com.apple.security.application-groups" Support/GrandTour.entitlements
+              /usr/libexec/PlistBuddy -c "Delete :com.apple.security.application-groups" Support/Widgets.entitlements
+            elif grep -qi "weatherkit" upload.log && grep -q "weatherkit" Support/GrandTour.entitlements; then
+              DROP="Apple Weather"
+              /usr/libexec/PlistBuddy -c "Delete :com.apple.developer.weatherkit" Support/GrandTour.entitlements
+            else
+              break
+            fi
+            grep -iE "error" upload.log | sort -u | sed -e "s/$APPLE_TEAM_ID/TEAM/g" -e "s/$APPLE_API_KEY_ID/KEY/g" -e "s/$APPLE_API_ISSUER_ID/ISSUER/g" | head -8 | sed "s/^/try $TRY: /" >> logs/4-first-try.txt
+            codesign --force --sign - --entitlements Support/Widgets.entitlements "$W/PlugIns/Grand Tour Widgets.appex"
             codesign --force --sign - --entitlements Support/GrandTour.entitlements "$W"; codesign --force --sign - "$APP"
             rm -rf build/export; R=0
             xcodebuild -exportArchive -archivePath build/GrandTour.xcarchive -exportOptionsPlist build/ExportOptions.plist -exportPath build/export \
               -allowProvisioningUpdates -authenticationKeyPath "$RUNNER_TEMP/AuthKey.p8" -authenticationKeyID "$APPLE_API_KEY_ID" -authenticationKeyIssuerID "$APPLE_API_ISSUER_ID" > upload.log 2>&1 || R=$?
-            echo "warning: sent WITHOUT Apple Weather (first try was refused)" >> upload.log
-            grep -iE "error" upload-first.log | sort -u | sed -e "s/$APPLE_TEAM_ID/TEAM/g" -e "s/$APPLE_API_KEY_ID/KEY/g" -e "s/$APPLE_API_ISSUER_ID/ISSUER/g" | head -8 | sed "s/^/first try: /" > logs/4-first-try.txt
-          else
-            codesign -d --entitlements - "build/GrandTour.xcarchive/Products/Applications/Grand Tour.app/Watch/Grand Tour Watch App.app" 2>/dev/null | grep -q weatherkit && echo "warning: sent WITH Apple Weather" >> upload.log
-          fi
+            echo "warning: sent WITHOUT $DROP (it was refused)" >> upload.log
+          done
+          codesign -d --entitlements - "$W" 2>/dev/null > /tmp/ent.txt || true
+          grep -q weatherkit /tmp/ent.txt && echo "warning: sent WITH Apple Weather" >> upload.log
+          grep -q application-groups /tmp/ent.txt && echo "warning: sent WITH the shared group" >> upload.log
           rm -f "$RUNNER_TEMP/AuthKey.p8"
           # The log branch is public: keep only the lines that say what happened, with the account's own numbers taken out.
           grep -iE "error|succeeded|failed|uploaded|warning" upload.log | sort -u | sed -e "s/$APPLE_TEAM_ID/TEAM/g" -e "s/$APPLE_API_KEY_ID/KEY/g" -e "s/$APPLE_API_ISSUER_ID/ISSUER/g" | head -60 > logs/4-upload.txt

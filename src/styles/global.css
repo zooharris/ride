@@ -278,6 +278,7 @@ p { margin: 0; }
 .seg.tseg button { flex: 1 1 0; min-width: 0; flex-direction: column; justify-content: center; gap: 1px; padding: 7px 4px; }
 .seg.tseg button b { font-weight: 650; color: var(--ink); white-space: nowrap; }
 .seg.tseg button.on b { color: var(--sel-ink); }
+.seg.tseg button.on small { color: color-mix(in srgb, var(--ink-3) 97%, var(--ink)); }
 .seg.tseg button small { font-size: 10.5px; font-weight: 400; line-height: 1.15; color: var(--ink-3); white-space: nowrap; }
 @container tseg (max-width: 352px) { .seg.tseg button small { display: none; } }
 /* A box that answers to its own width has none of its own to give: beside other things in a row it must be told what to

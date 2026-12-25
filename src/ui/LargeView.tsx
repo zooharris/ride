@@ -13,6 +13,7 @@ import { useWidth } from './useWidth';
 import { How } from './lab/Scope';
 import { SOURCE_CHANGED, SOURCE_MARK, sourceChangedWords } from '../engine/sourceMarks';
 import { useDialog } from './useDialog';
+import { asText } from './textColor';
 
 /**
  * A Progress chart opened large (12 Nov 2026, large charts, Part A). One measure, with up to three others laid
@@ -566,10 +567,10 @@ function Chart({ defs, vals, M, from: from0, to: to0, stacked, width, phone, mar
             : <rect key={m.k + d} class={`mk-band mk-${m.k}`} x={xOf(d) - dayW / 2} y={top} width={Math.max(1.5, dayW)} height={laneH} />))}
           {ids.map((i) => (stacked || i === 0) && ticks(i).map((tv, k) => <g key={`${i}-${k}`}>
             <line x1={padL} x2={padL + plotW} y1={yOf(i, tv)} y2={yOf(i, tv)} stroke="var(--line)" stroke-dasharray="2 4" />
-            <text x={padL - 5} y={yOf(i, tv) + 3} text-anchor="end" font-size="10" fill={COLORS[i]}>{fmtValue(defs[i], tv, false)}</text>
+            <text x={padL - 5} y={yOf(i, tv) + 3} text-anchor="end" font-size="10" fill={asText(COLORS[i])}>{fmtValue(defs[i], tv, false)}</text>
           </g>))}
-          {together && ids.filter((i) => i > 0).map((i) => ticks(i).map((tv, k) => <text key={`r${i}-${k}`} x={padL + plotW + 5 + (i - 1) * col} y={yOf(i, tv) + 3} font-size="10" fill={COLORS[i]}>{fmtValue(defs[i], tv, false)}</text>))}
-           {stacked && <text x={padL} y={top - 6} font-size="11" font-weight="600" fill={COLORS[ids[0]]}>{defs[ids[0]].name}{defs[ids[0]].unit ? ` (${defs[ids[0]].unit})` : ''}</text>}
+          {together && ids.filter((i) => i > 0).map((i) => ticks(i).map((tv, k) => <text key={`r${i}-${k}`} x={padL + plotW + 5 + (i - 1) * col} y={yOf(i, tv) + 3} font-size="10" fill={asText(COLORS[i])}>{fmtValue(defs[i], tv, false)}</text>))}
+           {stacked && <text x={padL} y={top - 6} font-size="11" font-weight="600" fill={asText(COLORS[ids[0]])}>{defs[ids[0]].name}{defs[ids[0]].unit ? ` (${defs[ids[0]].unit})` : ''}</text>}
           {/* the normal band, under the measure viewed */}
           {ids.includes(0) && normal && (() => {
             const ks = [...normal.keys()].filter((k) => k >= from && k <= to).sort();

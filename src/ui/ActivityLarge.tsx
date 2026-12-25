@@ -14,6 +14,7 @@ import { coachConfig } from './coachConfig';
 import { askPart, lastPartAnswer, partAllowed, type PartAnswer } from './partCoach';
 import type { Profile } from '../engine/types';
 import { useDialog } from './useDialog';
+import { asText } from './textColor';
 
 /**
  * One chart of a recording opened large (13 Nov 2026), on the pattern of the large Progress charts: the measure
@@ -296,11 +297,11 @@ export function ActivityLarge({ name, samples: rawSamples, panels, open, xOf, fm
                   {showLaps && lapIdx.map(([a], k) => (a > lo && a <= hi ? <line key={`l${k}`} x1={X(a)} x2={X(a)} y1={laneTop(l)} y2={laneTop(l) + laneH} stroke="var(--ink-3)" stroke-opacity="0.55" stroke-width="0.8" /> : null))}
                   {ids.filter((i) => stacked || i === 0).map((i) => ticks(i).map((tv, k) => <g key={`${i}-${k}`}>
                     <line x1={padL} x2={padL + plotW} y1={Y(i, tv)} y2={Y(i, tv)} stroke="var(--line)" stroke-dasharray="2 4" />
-                    <text x={padL - 5} y={Y(i, tv) + 3} text-anchor="end" font-size="10" fill={COLORS[i]}>{num(defs[i], tv)}</text>
+                    <text x={padL - 5} y={Y(i, tv) + 3} text-anchor="end" font-size="10" fill={asText(COLORS[i])}>{num(defs[i], tv)}</text>
                   </g>))}
-                  {together && ids.filter((i) => i > 0).map((i) => ticks(i).map((tv, k) => <text key={`r${i}-${k}`} x={padL + plotW + 5 + (i - 1) * col} y={Y(i, tv) + 3} font-size="10" fill={COLORS[i]}>{num(defs[i], tv)}</text>))}
+                  {together && ids.filter((i) => i > 0).map((i) => ticks(i).map((tv, k) => <text key={`r${i}-${k}`} x={padL + plotW + 5 + (i - 1) * col} y={Y(i, tv) + 3} font-size="10" fill={asText(COLORS[i])}>{num(defs[i], tv)}</text>))}
                   {ids.map((i) => <path key={defs[i].key} d={path(i)} fill="none" stroke={COLORS[i]} stroke-width={i === 0 ? 2 : 1.6} stroke-dasharray={DASH[i]} stroke-linejoin="round" />)}
-                  {stacked && <text x={padL + 6} y={laneTop(l) + 13} font-size="11" font-weight="600" fill={COLORS[ids[0]]} stroke="var(--bg-2)" stroke-width="4" stroke-linejoin="round" paint-order="stroke">{defs[ids[0]].title} ({defs[ids[0]].unit})</text>}
+                  {stacked && <text x={padL + 6} y={laneTop(l) + 13} font-size="11" font-weight="600" fill={asText(COLORS[ids[0]])} stroke="var(--bg-2)" stroke-width="4" stroke-linejoin="round" paint-order="stroke">{defs[ids[0]].title} ({defs[ids[0]].unit})</text>}
                   <line x1={X(at)} x2={X(at)} y1={laneTop(l)} y2={laneTop(l) + laneH} stroke="var(--ink-2)" />
                   {ids.map((i) => { const v = defs[i].get(samples[at]); return v == null || !isFinite(v) ? null : <circle key={`p${i}`} cx={X(at)} cy={Y(i, v)} r="3.6" fill={COLORS[i]} stroke="var(--bg-2)" stroke-width="1.5" />; })}
                 </g>

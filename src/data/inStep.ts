@@ -27,7 +27,7 @@ export async function keepInStep(c: IntervalsCredentials | null | undefined): Pr
     if (store) { await beforeRound().catch(() => undefined); const s = await folderRound(store); afterRound(store, s); }
     return;
   }
-  if (via === 'note' && c) await syncDevices(c);
+  if (via === 'note' && c) { await syncDevices(c); const { applyHealthRemoval } = await import('../health'); if (await applyHealthRemoval().catch(() => undefined)) tellDeviceSync(); }
 }
 
 /**
@@ -38,6 +38,8 @@ export function afterRound(store: FolderStore, s: FolderState | undefined): void
   if (!s?.joined || s.fault || s.waiting || s.held) return;
   void (async () => {
     let arrived = false;
+    // A removal of Apple Health's readings heard of in this round comes before any are taken in or written (24 Dec 2026).
+    try { const { applyHealthRemoval } = await import('../health'); if (await applyHealthRemoval()) { arrived = true; tellDeviceSync(); } } catch { return; /* tried again at the next round */ }
     try { const w = await wellnessPass(store); if (w.filled) { arrived = true; tellDeviceSync(); } } catch { /* tried again at the next round */ }
     // Activities read from Apple Health travel apart from rides/ (11 Dec 2026, data/folderHealth).
     try { const h = await healthPass(store); if (h.taken) { arrived = true; tellDeviceSync(); } } catch { /* tried again at the next round */ }

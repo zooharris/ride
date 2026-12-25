@@ -14,7 +14,7 @@ describe('words that assume one rider (12 Nov 2026)', () => {
   it('no text says "masters rider", except the plan’s sentence to a rider on masters recovery', () => {
     const hits = all.flatMap(({ p, s }) => s.split('\n').map((l, i) => ({ p, i, l })).filter((x) => /masters riders?\b/i.test(x.l)));
     expect(hits.map((h) => h.p)).toEqual(['src/engine/planner.ts']);
-    expect(hits[0].l).toMatch(/masters \? ' for a masters rider'/);
+    expect(hits[0].l).toMatch(/masters \? ', which suits a masters rider'/);
   });
   it('the read-me, Help and the Feet and ankles routine', () => {
     expect(readme).not.toMatch(/masters riders/);

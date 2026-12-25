@@ -162,17 +162,17 @@ export function SessionBuilder({ data, kind, id, copyId }: { data: AppData; kind
               {insertButton(i)}
               <div class="panel" style="padding:10px 12px">
                 <div class="row between"><span class="row" style="gap:10px;min-width:0"><button type="button" class="ex-thumb-btn" onClick={() => setSheet({ ex: e })} aria-label={`Details: ${e.name}`} title="See its pictures and how to do it"><ExThumb name={e.name} size={44} /></button><b>{e.name}</b></span>
-                  <span class="row" style="gap:2px"><button class="btn sm quiet" onClick={() => move(i, -1)}>↑</button><button class="btn sm quiet" onClick={() => move(i, 1)}>↓</button><button class="btn sm quiet" onClick={() => remove(i)}>×</button></span></div>
+                  <span class="row" style="gap:2px"><button class="btn sm quiet" aria-label="Move up" onClick={() => move(i, -1)}>↑</button><button class="btn sm quiet" aria-label="Move down" onClick={() => move(i, 1)}>↓</button><button class="btn sm quiet" aria-label="Remove" onClick={() => remove(i)}>×</button></span></div>
                 <div class="row wrap" style="gap:8px;margin-top:6px">
                   {kind === 'strength' ? (
                     <>
-                      <input type="number" min="1" value={e.sets ?? 3} onInput={(ev) => update(i, { sets: Number((ev.target as HTMLInputElement).value) || 1 })} style="width:60px" /><span class="faint small">sets ×</span>
-                      <input value={e.reps ?? ''} placeholder="8–10" onInput={(ev) => update(i, { reps: (ev.target as HTMLInputElement).value })} style="width:140px" />
-                      <input value={e.load ?? ''} placeholder="weight or load, e.g. 35 lb" onInput={(ev) => update(i, { load: (ev.target as HTMLInputElement).value })} style="flex:1;min-width:140px" />
+                      <input type="number" min="1" value={e.sets ?? 3} aria-label={`${e.name}: sets`} onInput={(ev) => update(i, { sets: Number((ev.target as HTMLInputElement).value) || 1 })} style="width:60px" /><span class="faint small">sets ×</span>
+                      <input value={e.reps ?? ''} placeholder="8–10" aria-label={`${e.name}: reps`} onInput={(ev) => update(i, { reps: (ev.target as HTMLInputElement).value })} style="width:140px" />
+                      <input value={e.load ?? ''} placeholder="weight or load, e.g. 35 lb" aria-label={`${e.name}: weight or load`} onInput={(ev) => update(i, { load: (ev.target as HTMLInputElement).value })} style="flex:1;min-width:140px" />
                     </>
                   ) : (
                     <>
-                      <input type="number" min="10" step="5" value={e.holdSeconds ?? 45} onInput={(ev) => update(i, { holdSeconds: Number((ev.target as HTMLInputElement).value) || 30 })} style="width:70px" /><span class="faint small">seconds{e.reps ? ', each side' : ''}</span>
+                      <input type="number" min="10" step="5" value={e.holdSeconds ?? 45} aria-label={`${e.name}: seconds to hold`} onInput={(ev) => update(i, { holdSeconds: Number((ev.target as HTMLInputElement).value) || 30 })} style="width:70px" /><span class="faint small">seconds{e.reps ? ', each side' : ''}</span>
                     </>
                   )}
                 </div>

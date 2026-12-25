@@ -137,7 +137,7 @@ export function ZoneEffort({ efforts, powerTops, hrTops, ftp, ridingSeconds, lab
                   </>}
                   <rect x={x0 + 1} y={yb - h} width={Math.max(0, sw - 2)} height={h} rx="3" fill={C.end} opacity={few ? 0.4 : 1} />
                   <text x={x0 + sw / 2} y={yb - h / 2 - (narrow || h < 40 ? 0 : 6)} text-anchor="middle" dominant-baseline="central" style={`font-size:${fs + 1}px;font-weight:650;fill:var(--on-color)`}>{narrow ? 'PZ' : 'Power zone '}{z.zone}</text>
-                  {!narrow && h >= 40 && z.watts != null && <text x={x0 + sw / 2} y={yb - h / 2 + 11} text-anchor="middle" dominant-baseline="central" style="font-size:11px;fill:var(--on-color);opacity:.85">{Math.round(z.watts)} W on average</text>}
+                  {!narrow && h >= 40 && z.watts != null && <text x={x0 + sw / 2} y={yb - h / 2 + 11} text-anchor="middle" dominant-baseline="central" style="font-size:11px;fill:var(--on-color);opacity:.97">{Math.round(z.watts)} W on average</text>}
                   {!narrow && (sw < 170 ? [0, 4, 8] : [0, 2, 4, 6, 8]).filter((m) => m * 60 <= STEADY_TRACE.seconds && (m < 8 || k === n - 1)).map((m) => <text key={m} class="sc-num" x={X(k, m * 60)} y={yb + 15} text-anchor={m ? 'middle' : 'start'}>{m ? (m === 4 && sw < 170 ? '4 min' : m) : sw < 170 ? '0' : '0 min'}</text>)}
                 </g>; })}
               {!narrow && sw * STEADY.settle / STEADY_TRACE.seconds > 20 && <><text class="sc-num" x={ax + 6} y={top + 14} style="font-weight:650;fill:var(--ink)">First {skip}:</text><text class="sc-num" x={ax + 6} y={top + 27} style="fill:var(--ink-2)">settling, not counted</text></>}

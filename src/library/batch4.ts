@@ -38,7 +38,7 @@ const readyRoad = (): WorkoutStep[] => [
   warmOnRoad(10, { cues: [c('focus', 0, EASE)] }),
   onRoad(2, 0.76, { label: 'Warm up, building', cues: [c('focus', 0, 'Build up to an easy tempo. You breathe more deeply but can still talk.')] }),
   onRoad(1, 0.95, { label: 'Warm up, harder minute', cues: [c('why', 0, 'One harder minute, near threshold, so that the first hard effort is less of a shock.')] }),
-  st(1, 0.5, { label: 'Warm up, easy', cues: [c('next', 0, 'Easy for a minute. Then thirty-six minutes without a rest.')] }),
+  st(1, 0.5, { label: 'Warm up, easy', cues: [c('next', 0, 'Easy for a minute. The harder riding starts next.')] }),
 ];
 const rec = (minutes: number, ...cues: Cue[]): WorkoutStep => st(minutes, 0.5, { label: 'Recover', cues: cues.length ? cues : [c('focus', 0, 'Recover. Pedal easily and let your breathing settle.')] });
 const cool = (minutes: number, text = DONE): WorkoutStep => st(minutes, 0.5, { label: 'Cool down', cues: [c('focus', 0, text)] });
@@ -83,7 +83,7 @@ const slowOverUnders = (sets: number, end: number): WorkoutBlock[] => [
 
 export const MIXED: Workout[] = [
   ride({ id: 'd-thr-then-vo2', name: 'Hightop', subtitle: 'Threshold 2 × 10, then VO2max 4 × 3', family: 'vo2max', bases: BOTH,
-    purpose: 'Two ten-minute efforts at threshold, which is about your FTP, and then four VO2max efforts of three minutes, hard enough that you speak only in short phrases. The hardest riding comes when your legs are already tired.',
+    purpose: 'Two ten-minute efforts at threshold, which is about your FTP, and then four VO2max efforts of three minutes, hard enough that you can say only a word or two. The hardest riding comes when your legs are already tired.',
     physiology: 'Your ability to make your hardest efforts near the end of a hard ride instead of at the start.',
     why: 'Most rides put the hardest efforts first, on fresh legs. This one puts them last on purpose, because the end of a hard event asks for them when you are tired.',
     blocks: [...ready(), go(10, 0.98, 'Threshold', [c('focus', 0, 'Threshold: hard and steady. Hold something back, because the hardest part is last.'), c('focus', -60, 'Last minute. Finish it at the pace you started.')]),
@@ -92,7 +92,7 @@ export const MIXED: Workout[] = [
       rec(5, c('focus', 0, 'Easy. Drink, and let your breathing come all the way down.'), c('next', -30, 'Next: four hard efforts of three minutes, on tired legs.')),
       rep(4, 'VO2max', go(3, 1.1, 'VO2max', [c('why', 0, 'Your legs are tired already. This is where riding hard on tired legs is learned.', 1), c('focus', 0, VO2, 2), c('hard', 0, 'The last one. Three more minutes, as steady as the first.', 'last')]), rec(3)), cool(8)] }),
   ride({ id: 'd-step-down-75', name: 'Walker Mountain', subtitle: 'VO2max, threshold, then long tempo', family: 'vo2max', bases: BOTH,
-    purpose: 'The efforts go from short and hard to long and steady: two of four minutes at VO2max, hard enough that you speak only in short phrases, then ten minutes at threshold, about your FTP, and twenty at tempo, which is comfortably hard.',
+    purpose: 'The efforts go from short and hard to long and steady: two of four minutes at VO2max, hard enough that you can say only a word or two, then ten minutes at threshold, about your FTP, and twenty at tempo, which is comfortably hard.',
     physiology: 'Three paces in one ride, and the skill of settling from very hard riding into a steady effort and staying there.',
     why: 'The hardest efforts come first, while your legs are fresh. Each one after that asks for less power for longer, so you can keep riding well as you tire.',
     blocks: [...ready(), go(4, 1.1, 'VO2max', [c('focus', 0, 'Four hard minutes. Build to the target over the first few seconds, then hold it even.')]), rec(4),
@@ -223,8 +223,8 @@ const fondo = (flat: number, climb: number, over: number, end: WorkoutBlock[]): 
   ...end];
 /** Three parts of a long day, each with more tempo than the last: zone 2, tempo, and four minutes to eat. */
 const stronger = ([[48, 6], [38, 12], [28, 18]] as const).flatMap(([easy, brisk], k): WorkoutStep[] => [
-  go(easy, 0.64, 'Zone 2', [c('focus', 0, ['Settle into zone 2. It should feel almost too easy.', 'Zone 2 again. Still easy enough to talk.', 'Zone 2 once more. The longest tempo comes after this.'][k]), ...(k === 0 ? [c('why', 300, 'What you save now is what you ride with in the last hour.')] : []),
-    c('next', -30, ['Next: 6 minutes of tempo. Only a taste of it.', 'Next: 12 minutes of tempo. Twice as long this time.', 'Next: 18 minutes of tempo, the longest of the day.'][k])]),
+  go(easy, 0.64, 'Zone 2', [c('focus', 0, ['Settle into zone 2. It should feel almost too easy.', 'Zone 2 again. Still easy enough to talk.', 'Zone 2 once more. The longest tempo comes after this.'][k]), ...(k === 0 ? [c('why', 300, 'Hold back now, and you will have more left for the last hour.')] : []),
+    c('next', -30, ['Next: 6 minutes of tempo. Short, the first time.', 'Next: 12 minutes of tempo. Twice as long this time.', 'Next: 18 minutes of tempo, the longest of the day.'][k])]),
   go(brisk, 0.8, 'Tempo', [c('focus', 0, ['Tempo: brisk, with breathing you control. Stop while it still feels good.', 'Tempo again, at the same effort, for twice as long.', 'Eighteen minutes at tempo. This is what you saved your legs for.'][k]), ...(k === 2 ? [c('hard', -120, 'Two minutes left. Brisk and even to the end.')] : [])]),
   easySecs(240, { label: 'Eat and drink', cues: [c('focus', 0, 'Very easy. Eat something, and drink.'), ...(k === 0 ? [c('lesson', 90, 'A little food often is easier on the stomach than a lot at once.')] : [])] })]);
 
@@ -288,7 +288,7 @@ export const EVENTS: Workout[] = [
   ride({ id: 'd-century', name: 'Dragon Run', subtitle: 'Century simulation, stronger at the end', family: 'tempo', bases: BOTH, tag: MIXED_TAG,
     purpose: 'Practice for a hundred-mile ride, in three hours. The ride gets harder as it goes: six minutes at tempo, a comfortably hard effort, then twelve, and near the end eighteen, with long stretches of easy zone 2 before each. Four very easy minutes follow each one, to eat and drink.',
     physiology: 'The habits a hundred-mile ride needs: a gentle start, regular food and drink, and enough left to ride the last hour well.',
-    why: 'It is easy to start a long event too fast and pay for it in the last hour. Here the brisk parts grow from six minutes to eighteen, so you find out what holding back early is worth.',
+    why: 'It is easy to start a long event too fast and to fade in the last hour. Here the brisk parts grow from six minutes to eighteen, so you find out what holding back early is worth.',
     blocks: [warmUp(12, 'Ease in. The first hour of a long ride should feel too easy.'), ...stronger, cool(6)] }),
 ];
 
@@ -520,7 +520,7 @@ export const SHORT: Workout[] = [
       rec(0.5, c('focus', 0, 'Only thirty seconds. Keep your legs turning.')),
       go(3, 0.99, 'Threshold', [c('focus', 0, 'The last three minutes, with hardly a rest before them.'), c('hard', -60, 'Last minute. Hold it to the end.')]), cool(5)] }),
   ride({ id: 'd-vo2-30', name: 'Dayton', subtitle: 'VO2max 30, 3 × 3 minutes', family: 'vo2max', bases: BOTH,
-    purpose: 'Three three-minute efforts over threshold with two minutes easy after each, in half an hour. These are VO2max efforts, hard enough that you speak only in short phrases. The ride is short, but it is not an easy one.',
+    purpose: 'Three three-minute efforts over threshold with two minutes easy after each, in half an hour. These are VO2max efforts, hard enough that you can say only a word or two. The ride is short, but it is not an easy one.',
     physiology: 'How much oxygen your body can take in and use, in nine hard minutes on a day with little time.',
     blocks: [...ready(10), rep(3, 'VO2max', go(3, 1.09, 'VO2max', [c('focus', 0, 'Three minutes over threshold. Build to it over a few seconds, then hold it even.'), c('why', 60, 'Your breathing needs a minute or two to catch up. The last minute is the one that counts.', 1), c('hard', -60, 'The last minute of the last one. Breathe out hard.', 'last')]), rec(2, c('focus', 0, 'Two minutes easy. Let your breathing slow.'))), cool(5)] }),
   ride({ id: 'd-sprint-30', name: 'Elkton', subtitle: 'Sprints 30: 6, 8, 10, 12 and 15 seconds', family: 'anaerobic', bases: BOTH,

@@ -1,5 +1,5 @@
 import { needsEffective } from '../engine/metrics';
-import { cachedRecording, corrected } from '../sync/ownService';
+import { cachedRecording, corrected, recordingOf } from '../sync/ownService';
 import { db, getSetting } from '../data/db';
 import { readActivity, readAgrees, readWords, READ_DAYS, READ_VERSION, type ActivityRead, type Streams } from '../engine/reads';
 import type { BreathNormal } from '../engine/breathOffset';
@@ -81,7 +81,8 @@ async function run(input: ReadsInput, only?: string): Promise<number> {
     // it is read from its own numbers and tried again on a later pass. Only being offline stops the pass.
     let s: Streams | undefined;
     let retry = false;
-    const full = await cachedRecording(r.id);
+    // An activity that came as a file is read from its file, as its page is: the data service never had it (25 Dec 2026).
+    const full = (await cachedRecording(r.id)) ?? (r.source === 'file' ? await recordingOf(r.id).catch(() => undefined) : undefined);
     try {
       s = full?.time?.length ? { time: full.time, watts: full.watts, heartrate: full.heartrate, ve: full.ve, br: full.br, tv: full.tv, ...(full.pauses ? { pauses: full.pauses } : {}) }
         : c ? await corrected(r.id, await fetchPowerStream(c, r.id)) : undefined;

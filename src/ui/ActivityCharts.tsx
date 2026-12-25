@@ -15,6 +15,12 @@ import { createPortal } from 'preact/compat';
 /** One evenly spaced sample of the recording, so every chart and the map share an index. */
 export interface Sample { t: number; d: number; watts?: number; hr?: number; cad?: number; speed?: number; alt?: number; temp?: number; lat?: number; lng?: number; ve?: number; br?: number; tv?: number }
 
+/** Whether a recording has anything these charts draw for its kind: the same measures as the panels below. */
+export function anyChart(samples: Sample[], kind: SessionKind): boolean {
+  const ride = kind === 'ride', foot = kind === 'walk' || kind === 'run' || kind === 'other';
+  return samples.some((s) => s.hr != null || s.temp != null || (ride && (s.watts != null || s.ve != null || s.cad != null)) || ((ride || foot) && (s.speed != null || s.alt != null)));
+}
+
 export function resample(s: StreamSet, points = 600): Sample[] {
   const n = s.time.length;
   if (n < 2) return [];

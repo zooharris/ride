@@ -285,7 +285,7 @@ export const EVENTS: Workout[] = [
       go(2, 0.8, 'Behind', [c('focus', 0, 'Behind the others. Ease to tempo and stay close.')])),
       rec(5, c('focus', 0, 'The group eases off for five minutes. Pedal easily, and drink.'), c('lesson', 60, 'Riding behind another rider can save a quarter of your effort or more.'), c('next', -30, 'Eight more turns, just like the first eight.')),
       rep(8, 'Turns', go(1, 1.03, 'At the front', [c('focus', 0, 'At the front. Smooth and even.'), c('hard', 0, 'Your last turn. As smooth as the first.', 'last')]), go(2, 0.8, 'Behind', [c('focus', 0, 'Behind. Breathe, and stay close.')])), cool(8)] }),
-  ride({ id: 'd-century', name: 'Dragon Run', subtitle: 'Century simulation, stronger at the end', family: 'tempo', bases: BOTH, tag: MIXED_TAG,
+  ride({ id: 'd-century', name: 'Dragon Run', subtitle: 'Century simulation, stronger at the end', family: 'tempo', bases: BOTH,
     purpose: 'Practice for a hundred-mile ride, in three hours. The ride gets harder as it goes: six minutes at tempo, a comfortably hard effort, then twelve, and near the end eighteen, with long stretches of easy zone 2 before each. Four very easy minutes follow each one, to eat and drink.',
     physiology: 'The habits a hundred-mile ride needs: a gentle start, regular food and drink, and enough left to ride the last hour well.',
     why: 'It is easy to start a long event too fast and to fade in the last hour. Here the brisk parts grow from six minutes to eighteen, so you find out what holding back early is worth.',

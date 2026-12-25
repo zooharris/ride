@@ -2,13 +2,12 @@ import { shownLoad } from '../../player/shown';
 import { RowLines } from '../RowLines';
 import { fullNameTip } from '../glossary';
 import { metricNames, midSentence } from '../../engine/metrics';
-import { useEffect, useMemo, useState } from 'preact/hooks';
+import { useEffect, useState } from 'preact/hooks';
 import { How } from '../lab/Scope';
 import type { AppData } from '../store';
 import { findWorkout, sessionHref, setCurrentEquipment } from '../store';
-import { applyPlan, buildPlan, cancelPlan, changeSig, freshData, getActivePlan, getPlans, planIn, putPlan, rebuildScale, rejectChanges, renamePlan, replan, type ActivePlan, type PlanWeekSummary, plannedFitness } from '../planService';
-import { onScale } from '../../engine/metrics';
-import { changeKeys, diffPlan, type Change, type Replan } from '../../engine/adapt';
+import { applyPlan, cancelPlan, changeSig, freshData, getActivePlan, getPlans, planIn, putPlan, rebuildPlan, rejectChanges, stayWords, renamePlan, replan, type ActivePlan, type PlanWeekSummary, plannedFitness } from '../planService';
+import { changeKeys, type Change, type Replan } from '../../engine/adapt';
 import { weekSummary, type Availability, type AwayRange, type Plan as GeneratedPlan, type PlannedSession } from '../../engine/planner';
 import { contribution } from '../../engine/contribution';
 import { reasonFor } from '../../engine/rideReason';
@@ -25,7 +24,7 @@ import { StatusMark, StatusPill, statusOf } from '../StatusMark';
 import { Empty, PageHead } from '../PageHead';
 import { go } from '../router';
 import { toast } from '../Toast';
-import { KIND_LABEL, KindDot, ReplanView } from './Plan';
+import { KIND_LABEL, KindDot, ReplanView, sayCanceled } from './Plan';
 import { useRecommended } from '../useRecommended';
 import { acceptRecommended } from '../judgeService';
 import { AwayFields, GOAL_KIND_LABEL, GoalFields, WeekFields } from '../PlanForm';
@@ -84,7 +83,7 @@ export function PlanPage({ data, id, editing }: { data: AppData; id: string; edi
     const pending = sessions.filter((x) => x.date >= today() && x.status !== 'completed').length;
     if (!await ask(`Cancel “${plan!.name}”? ${pending} planned session${pending === 1 ? '' : 's'} from today onward will be removed from the calendar${sessions.some((x) => x.icuEventId && x.status !== 'completed') ? ', from Intervals.icu and from your devices' : ''}. Sessions already done, and anything you added by hand, are kept.`)) return;
     setBusy(true);
-    try { await cancelPlan(data, plan!.id); go('plan'); } finally { setBusy(false); }
+    try { sayCanceled(plan!.name, await cancelPlan(data, plan!.id)); go('plan'); } finally { setBusy(false); }
   }
   async function accept(changes: Change[]) {
     if (!check) return;
@@ -228,7 +227,7 @@ function EditPlan({ data, plan }: { data: AppData; plan: ActivePlan }) {
   const [endDate, setEndDate] = useState(plan.goalDate);
   const upcoming = plan.start > today();
   const [startDate, setStartDate] = useState(plan.start);
-  const [preview, setPreview] = useState<{ plan: GeneratedPlan; changes: Change[] } | null>(null);
+  const [preview, setPreview] = useState<{ plan: GeneratedPlan; changes: Change[]; stay: PlannedWorkout[] } | null>(null);
   const [ticked, setTicked] = useState<Set<string>>(new Set());
   const [busy, setBusyDoing] = useState<false | 'save' | 'preview'>(false);
   const setBusy = (b: boolean, what: 'save' | 'preview' = 'save') => setBusyDoing(b ? what : false);
@@ -236,13 +235,10 @@ function EditPlan({ data, plan }: { data: AppData; plan: ActivePlan }) {
   // Any edit makes an earlier preview stale.
   useEffect(() => { setPreview(null); }, [goal, av, masters, away, endDate, startDate]);
 
-  const workouts = useMemo(() => new Map(data.mine.map((w) => [w.id, w])), [data.mine]);
   const mine = data.planned.filter((p) => !p.planId || p.planId === plan.id);
 
   async function build() {
-    const built = await buildPlan(data, goal, av, masters, upcoming ? startDate : plan.start, goal.kind === 'event' ? undefined : endDate, away, undefined, undefined, false, rebuildScale(plan));
-    const changes = onScale(rebuildScale(plan), () => diffPlan(mine, workouts, built, undefined, { includeEdited: true }));
-    return { built, changes };
+    return rebuildPlan(data, plan, { goal, availability: av, masters, away, startDate, endDate });
   }
 
   const badDate = goal.kind === 'event' && (!goal.date || !!eventDateProblem(goal.date, today(), upcoming ? startDate : undefined));
@@ -250,8 +246,8 @@ function EditPlan({ data, plan }: { data: AppData; plan: ActivePlan }) {
   async function makePreview() {
     setBusy(true, 'preview');
     try {
-      const { built, changes } = await build();
-      setPreview({ plan: built, changes });
+      const { built, changes, stay } = await build();
+      setPreview({ plan: built, changes, stay });
       setTicked(new Set(changes.filter((c) => !c.userEdited).map(sig)));
     } finally { setBusy(false); }
   }
@@ -261,7 +257,7 @@ function EditPlan({ data, plan }: { data: AppData; plan: ActivePlan }) {
   const onGarmin = preview ? garminCount(preview.changes.filter((c) => ticked.has(sig(c)))) : 0;
 
   /** Save the settings and make the accepted changes; declined ones are turned down so the re-check does not bring them back. */
-  async function apply(built: GeneratedPlan, accepted: Change[], declined: Change[]) {
+  async function apply(built: GeneratedPlan, accepted: Change[], declined: Change[], stay: PlannedWorkout[]) {
     await applyPlan(data, built, goal, av, masters, new Set(accepted.flatMap(changeKeys)), { planId: plan.id, away, saveFindings: true });
     // The settings are kept whatever was accepted, so tomorrow's re-check works from them.
     const saved = (await getPlans()).find((p) => p.id === plan.id);
@@ -269,7 +265,7 @@ function EditPlan({ data, plan }: { data: AppData; plan: ActivePlan }) {
     if (declined.length) await rejectChanges(declined);
     setCurrentEquipment(av.equipment);   // the Library builds sessions for this equipment
     const sent = garminCount(accepted);
-    toast({ ok: true, text: `${accepted.length ? `Plan saved; ${accepted.length} change${accepted.length === 1 ? '' : 's'} made on the calendar.` : 'Plan settings saved; the calendar is unchanged.'}${sent ? ` ${sent} changed session${sent === 1 ? ' was' : 's were'} already sent: send the week again from the calendar.` : ''}` });
+    toast({ ok: true, text: `${accepted.length ? `Plan saved; ${accepted.length} change${accepted.length === 1 ? '' : 's'} made on the calendar.` : 'Plan settings saved; the calendar is unchanged.'}${sent ? ` ${sent} changed session${sent === 1 ? ' was' : 's were'} already sent: send the week again from the calendar.` : ''}${stay.length ? ` ${stayWords(stay)}` : ''}` });
     go(`plan/${plan.id}`);
   }
 
@@ -277,16 +273,19 @@ function EditPlan({ data, plan }: { data: AppData; plan: ActivePlan }) {
   async function saveNow() {
     setBusy(true);
     try {
-      const { built, changes } = await build();
-      await apply(built, changes.filter((c) => !c.userEdited), []);
+      const { built, changes, stay } = await build();
+      await apply(built, changes.filter((c) => !c.userEdited), [], stay);
     } finally { setBusy(false); }
   }
+
+  /** The rider's own sessions on days now set to rest, less those they have ticked to go. */
+  const stillThere = () => preview!.stay.filter((p) => { const k = findWorkout(data.mine, p.workoutId)?.kind; return !preview!.changes.some((c) => ticked.has(sig(c)) && changeKeys(c).includes(`${p.date}|${k}`)); });
 
   async function save() {
     if (!preview) return;
     setBusy(true);
     try {
-      await apply(preview.plan, preview.changes.filter((c) => ticked.has(sig(c))), preview.changes.filter((c) => !ticked.has(sig(c))));
+      await apply(preview.plan, preview.changes.filter((c) => ticked.has(sig(c))), preview.changes.filter((c) => !ticked.has(sig(c))), stillThere());
     } finally { setBusy(false); }
   }
 
@@ -345,6 +344,7 @@ function EditPlan({ data, plan }: { data: AppData; plan: ActivePlan }) {
                 <p class="faint small" style="margin-top:4px">Unticked changes are declined: the daily re-check will not suggest them again. Changes to sessions you added or changed yourself start unticked.</p>
               </div>
             )}
+            {stillThere().length > 0 && <p class="msg small" style="margin-top:10px">{stayWords(stillThere())}</p>}
             {onGarmin > 0 && <p class="msg small" style="margin-top:10px">{onGarmin} session{onGarmin === 1 ? ' is' : 's are'} already sent and will be replaced; send the week again from the calendar afterward.</p>}
             <div class="row" style="gap:8px;margin-top:12px">
               <button class="btn primary" onClick={save} disabled={!!busy}>{busy === 'save' ? 'Saving…' : ticked.size ? `Save plan and make ${ticked.size} change${ticked.size === 1 ? '' : 's'}` : 'Save plan settings'}</button>

@@ -545,7 +545,7 @@ export const TRAINING_PAGES: Article[] = [
         <Sec>Rename a plan</Sec>
         <p>Select <b>Rename</b> and type the new name. Nothing else about the plan changes.</p>
         <Sec>Cancel a plan</Sec>
-        <p>Select <b>Cancel plan</b>. {APP_SHORT_NAME} first tells you how many sessions will be removed, and asks you to confirm.</p>
+        <p>Select <b>Cancel plan</b>. {APP_SHORT_NAME} first tells you how many sessions will be removed, and asks you to confirm. The message that follows has <b>Undo</b> for a few seconds, which brings the plan and its sessions back.</p>
         <Table head={['Session', 'What happens to it']} rows={[
           ['Planned by the plan, and not yet done', 'The session is removed from the calendar, and from Intervals.icu and your devices if it was sent.'],
           ['Already done', 'The session stays on the calendar and in your history.'],

@@ -900,12 +900,14 @@ async function recentLines(data: AppData, active: ActivePlan, mine: PlannedWorko
  * that has not been done comes off, including from Intervals.icu and the Garmin.
  * Completed sessions stay as history.
  */
-export async function cancelPlan(data: AppData, planId?: string): Promise<{ removed: number }> {
+export async function cancelPlan(data: AppData, planId?: string): Promise<{ removed: number; undo: () => Promise<boolean> }> {
   const from = today();
   const plans = await getPlans();
   const target = planId ? plans.find((p) => p.id === planId) : await getActivePlan();
   const future = data.planned.filter((p) => p.date >= from && p.status !== 'completed' && (target ? p.planId === target.id : isPlanSession(p, data)));
   const c = await credentials();
+  const stored = target && await db.plans.get(target.id), sessions = (await db.planned.bulkGet(future.map((p) => p.id))).filter((p): p is PlannedWorkout => !!p);
+  const copies = (await db.workouts.bulkGet([...new Set(sessions.map((p) => p.workoutId))])).filter((w): w is Workout => !!w);
   for (const p of future) {
     if (p.icuEventId && c) { try { await deleteEvent(c, p.icuEventId); } catch { /* a stale event is harmless */ } }
     await db.planned.delete(p.id);
@@ -913,7 +915,22 @@ export async function cancelPlan(data: AppData, planId?: string): Promise<{ remo
   if (target) await deletePlan(target.id);
   await pruneOrphanWorkouts();
   notify();
-  return { removed: future.length };
+  /**
+   * The plan and its sessions as they were (24 Dec 2026), marked as restored, so that the rider's other devices take them
+   * back too. One that had been sent waits to be sent again. Refused when another plan has taken those days since.
+   */
+  const undo = async (): Promise<boolean> => {
+    if (stored && overlapping(await getPlans(), stored.start, stored.goalDate, stored.id)) return false;
+    const restoredAt = new Date().toISOString(), back = <T extends object>(r: T): T => { const { updatedAt: _u, ...rest } = r as T & { updatedAt?: string }; return { ...rest, restoredAt } as unknown as T; };
+    const gone = await db.workouts.bulkGet(copies.map((w) => w.id));
+    for (const w of copies.filter((_, i) => !gone[i])) await db.workouts.put(back(w));
+    if (stored) await db.plans.put(back(stored));
+    for (const p of sessions) { const { icuEventId: _e, ...rest } = p; await db.planned.put(back({ ...rest, status: p.status === 'sent' ? 'planned' : p.status } as PlannedWorkout)); }
+    await db.tombstones.bulkDelete([...(stored ? [`plans:${stored.id}`] : []), ...sessions.map((p) => `planned:${p.id}`), ...copies.map((w) => `workouts:${w.id}`)]);
+    notify();
+    return true;
+  };
+  return { removed: future.length, undo };
 }
 
 /** The workout behind every session on the calendar, a Library ride's as well as the rider's own and the plan's copies. */
@@ -921,6 +938,53 @@ function calendarWorkouts(data: AppData): Map<string, Workout> {
   const out = new Map(data.mine.map((w) => [w.id, w]));
   for (const p of data.planned) { const w = findWorkout(data.mine, p.workoutId); if (w) out.set(w.id, w); }
   return out;
+}
+
+export interface PlanEdit { goal: Goal; availability: Availability; masters: boolean; away: AwayRange[]; startDate: string; endDate: string }
+/**
+ * A plan built again with the rider's edits, and what that changes on the calendar (24 Dec 2026).
+ *
+ * Every session to come is looked up, Library rides too: until then the Library's rides were not found, so the list held
+ * only additions, and the rides on a day now set to rest stayed. While the goal, its dates and the recovery rhythm are as
+ * they were, the weeks keep their phases, so a recovery week under way stays one. The plan is then checked again on paper,
+ * as tomorrow's re-check will check it, until that check finds nothing to change: what is placed is what it would keep.
+ */
+export async function rebuildPlan(data: AppData, plan: ActivePlan, e: PlanEdit): Promise<{ built: Plan; changes: Change[]; stay: PlannedWorkout[] }> {
+  const t = today(), upcoming = plan.start > t, scale = rebuildScale(plan), workouts = calendarWorkouts(data), goal = e.goal;
+  const start = upcoming ? e.startDate : plan.start, end = goal.kind === 'event' ? undefined : e.endDate;
+  const sameWeeks = !upcoming && JSON.stringify(goal) === JSON.stringify(plan.goal) && e.masters === plan.masters && (goal.kind === 'event' || e.endDate === plan.goalDate);
+  const shape = sameWeeks ? (await planLayout(data, plan)).map((w) => ({ start: w.start, phase: w.phase })) : undefined;
+  let built = await buildPlan(data, goal, e.availability, e.masters, start, end, e.away, shape, undefined, false, scale);
+  const mine = data.planned.filter((p) => !p.planId || p.planId === plan.id), ownToCome = (p: PlannedWorkout) => p.planId === plan.id && p.date >= t && p.status !== 'completed';
+  // A session added by hand is never taken off by an edit, and it does not keep the plan's own session on its day either.
+  const slotOf = (p: PlannedWorkout) => `${p.date}|${workouts.get(p.workoutId)?.kind}`, ownSlots = new Set(mine.filter((p) => p.planId).map(slotOf));
+  const changesOf = (to: Plan) => onScale(scale, () => diffPlan(mine.filter((p) => p.planId || !ownSlots.has(slotOf(p))), workouts, to, t, { includeEdited: true })).filter((c) => !(c.userAdded && c.note === 'removed'));
+  let changes = changesOf(built);
+  for (let pass = 0; pass < 6 && !upcoming; pass++) {
+    // The calendar as it will be: what changes is the new plan's, and all else is what is there now.
+    const slots = new Set(changes.filter((c) => !c.userEdited).flatMap(changeKeys)), copies: Workout[] = [];
+    const placed = built.weeks.flatMap((w) => w.sessions).filter((s) => s.date >= t && slots.has(`${s.date}|${s.kind}`)).map((s, i): PlannedWorkout => {
+      const w = s.workout.kind === 'ride' ? s.workout : { ...s.workout, id: `paper-${pass}-${i}`, source: 'generated' as const, libraryId: s.workout.libraryId ?? s.workout.id };
+      if (w !== s.workout) copies.push(w);
+      return { id: `paper-${pass}-${i}`, date: s.date, workoutId: w.id, basis: (data.profile as Profile).basis, status: 'planned', planId: plan.id, reason: s.reason };
+    });
+    const paper: AppData = { ...data, planned: [...data.planned.filter((p) => !ownToCome(p) || !slots.has(slotOf(p))), ...placed], mine: [...data.mine, ...copies] }, first = built.weeks[0]?.start ?? '9999';
+    const layout = [...(plan.weeks ?? []).filter((w) => w.start < first).map((w) => ({ start: w.start, phase: w.phase, budget: w.budget })), ...built.weeks.map((w) => ({ start: w.start, phase: w.phase, budget: w.targetTss }))];
+    const byWeek: Record<string, SessionType[]> = {}, onPaper = calendarWorkouts(paper);
+    for (const p of paper.planned.filter(ownToCome)) { const w = onPaper.get(p.workoutId), wk = layout.find((l) => p.date >= l.start && p.date < addDays(l.start, 7))?.start; if (wk && w?.kind === 'ride' && QUALITY_FAMILIES.has(w.family)) (byWeek[wk] ??= []).push(w.family as SessionType); }
+    const again = await buildPlan(paper, goal, e.availability, e.masters, start, built.goalDate, e.away, layout, { scores: built.qualityScores, byWeek }, true, scale);
+    if (!onScale(scale, () => diffPlan(paper.planned.filter((p) => !p.planId || p.planId === plan.id), onPaper, again, t)).length) break;
+    built = again; changes = changesOf(built);
+  }
+  const rest = (d: string) => { const k = new Date(d + 'T00:00:00').getDay(); return !(e.availability.hours[k] > 0) || (e.availability.pins ?? []).some((p) => p.dow === k && p.kind === 'rest'); };
+  return { built, changes, stay: mine.filter((p) => p.date >= t && p.date <= built.goalDate && p.status !== 'completed' && (p.userEdited || !p.planId) && rest(p.date)).sort((a, b) => a.date.localeCompare(b.date)) };
+}
+
+/** What the rider is told of the sessions of their own that an edit leaves on days now set to rest. */
+export function stayWords(stay: PlannedWorkout[]): string {
+  if (!stay.length) return '';
+  const days = stay.slice(0, 3).map((p) => fmtDate(p.date, { weekday: 'long', month: 'long', day: 'numeric' })), n = stay.length;
+  return `${n === 1 ? 'One session that you added or changed yourself stays' : `${n} sessions that you added or changed yourself stay`} on ${n === 1 ? 'a day' : 'days'} now set to rest: ${days.join('; ')}${n > 3 ? `; and ${n - 3} more` : ''}. Remove ${n === 1 ? 'it' : 'them'} from the Calendar if you do not want ${n === 1 ? 'it' : 'them'}.`;
 }
 
 /**

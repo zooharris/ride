@@ -6,6 +6,7 @@ import { metricNames, midSentence } from '../../engine/metrics';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { How } from '../lab/Scope';
 import type { DayLine } from '../../engine/review';
+import { toast } from '../Toast';
 import { useBests } from '../bests';
 import { useRecommended } from '../useRecommended';
 import { acceptRecommended } from '../judgeService';
@@ -144,7 +145,7 @@ export function Plan({ data }: { data: AppData }) {
     const pending = data.planned.filter((x) => x.date >= today() && x.status !== 'completed' && x.planId === p.id).length;
     if (!await ask(`Cancel “${p.name}”? ${pending} planned session${pending === 1 ? '' : 's'} from today onward will be removed from the calendar${data.planned.some((x) => x.planId === p.id && x.icuEventId && x.status !== 'completed') ? ', from Intervals.icu and from your devices' : ''}. Sessions already done, and anything you added by hand, are kept.`)) return;
     setBusy(true);
-    try { await cancelPlan(data, p.id); setCheck(null); await refreshPlans(); } finally { setBusy(false); }
+    try { sayCanceled(p.name, await cancelPlan(data, p.id)); setCheck(null); await refreshPlans(); } finally { setBusy(false); }
   }
 
   async function acceptChanges(changes: Change[]) {
@@ -409,6 +410,11 @@ function ProposedRide({ w, date, rider }: { w: Workout; date: string; rider?: Pr
       <div style="margin-top:8px"><a class="btn sm quiet" href={`#/workout/${w.id}?from=today&date=${date}`}>Open its page in the Library</a></div>
     </div>
   );
+}
+
+/** A plan canceled, said with a way back (24 Dec 2026). */
+export function sayCanceled(name: string, done: { removed: number; undo: () => Promise<boolean> }): void {
+  toast({ ok: true, text: `Canceled “${name}”.${done.removed ? ` ${plural(done.removed, 'planned session')} came off the calendar.` : ''}`, action: { label: 'Undo', run: async () => { toast(await done.undo() ? { ok: true, text: `“${name}” is back on the calendar.` } : { ok: false, text: 'Not undone: another plan covers those days now.' }); } } });
 }
 
 /** What became of yesterday's sessions, each opening what it speaks of; and a missed test that is still open. */

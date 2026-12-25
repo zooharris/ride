@@ -14,7 +14,7 @@ const ALWAYS: Record<string, string> = { ride: 'always a ride', walk: 'always a 
 const dayOf = (date: string) => new Date(date + 'T00:00:00').getDay();
 const daysOf = (weekStart: string) => [0, 1, 2, 3, 4, 5, 6].map((k) => addDays(weekStart, k));
 
-/** Which days of a plan can hold a session at all: from its first day, before its event, and none away. */
+/** Which days of a plan can hold a session at all: from its first day (once placed, that of its first session), before its event, and none away. */
 export interface PlanDays { from: string; event?: string; away?: Array<{ from: string; to: string }> }
 const isIn = (d: string, o: PlanDays) => d >= o.from && !(o.event && d >= o.event) && !(o.away ?? []).some((r) => d >= r.from && d <= r.to);
 
@@ -48,10 +48,11 @@ const LIGHTER = 0.9;
 
 /**
  * The recovery and taper weeks that came out no lighter, or hardly lighter, than the training they follow, each with the
- * load it is to be fitted to instead. A week's load is a share of what the training week before it was meant to hold. Where the days given
- * are too short for that, the training week holds less than it was meant to and the recovery week holds all of its share, so
- * the two came out alike, or the wrong way round. The share is then taken of what the training week really holds. A recovery
- * week is also set lighter than the training weeks after it, and the second taper week lighter than the first.
+ * load it is to be fitted to instead. A week's load is a share of what the training week before it was meant to hold. Where
+ * the days given are too short for that, the training week holds less than it was meant to and the recovery week holds all of
+ * its share, so the two came out alike, or the wrong way round. The share is then taken of what the training week really
+ * holds. A recovery week is also set lighter than the training weeks after it, but never on account of a training week that
+ * is itself lighter than a recovery week should be, and the second taper week is set lighter than the first.
  */
 export function tooHeavy(weeks: PlanWeek[], startsLate: boolean): Map<string, number> {
   const out = new Map<string, number>(), whole = weeks.filter((w, i) => loading(w) && w.tss > 0 && !(i === 0 && startsLate) && !((w.needs?.budgetTss ?? w.targetTss) < w.targetTss * 0.95));   // a week cut short, by a late start or before an event, is not one to measure by
@@ -60,7 +61,7 @@ export function tooHeavy(weeks: PlanWeek[], startsLate: boolean): Map<string, nu
     if ((w.phase !== 'recovery' && w.phase !== 'taper') || w.needs?.eventWeek || w.needs?.mostlyAway || !(w.tss > 0)) continue;
     const before = whole.filter((x) => x.start < w.start).pop();
     if (!before) continue;
-    const later = w.phase === 'recovery' ? Math.min(Infinity, ...whole.filter((x) => x.start > w.start).map((x) => x.tss)) : Infinity;
+    const later = w.phase === 'recovery' ? Math.min(Infinity, ...whole.filter((x) => x.start > w.start && x.tss * LIGHTER >= before.tss * 0.6).map((x) => x.tss)) : Infinity;
     const taperBefore = w.phase === 'taper' ? tapers[tapers.indexOf(w) - 1] : undefined, most = Math.min(before.tss, later, taperBefore && taperBefore.tss > 0 ? taperBefore.tss : Infinity) * LIGHTER;
     if (w.tss <= most) continue;
     out.set(w.start, Math.min(w.targetTss - 1, Math.round(Math.min(before.tss * shareOf(w.phase, w === tapers[0], tapers.length), most))));

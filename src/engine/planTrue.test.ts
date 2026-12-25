@@ -91,8 +91,9 @@ it('an event eight days away: no zeros, no test of a known FTP, and freshness on
 it('a week’s rest days are the days with nothing on them but mobility (fault 14)', () => {
   const NUM = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven'];
   for (const profile of [known, nothing]) for (const late of [0, 3]) {
-    const goal = event('century', 89), from = addDays(S, late), plan = make({ profile, goal, availability: week(5, 5), notBefore: from });
+    const goal = event('century', 89), plan = make({ profile, goal, availability: week(5, 5), notBefore: addDays(S, late) });
     for (const w of plan.weeks) {
+      const from = w === plan.weeks[0] ? w.sessions[0].date : addDays(S, late);   // a plan begins with its first session, on the calendar too
       const empty = [0, 1, 2, 3, 4, 5, 6].map((k) => addDays(w.start, k)).filter((d) => d >= from && d < addDays(S, 89) && !w.sessions.some((s) => s.date === d && s.kind !== 'mobility')).length;
       expect(restDaysIn(w.start, w.sessions, { from, event: addDays(S, 89) })).toBe(empty);
       if (empty) expect(w.summary).toContain(`${NUM[empty]} rest day${empty === 1 ? '' : 's'}`); else expect(w.summary).not.toContain('rest day');

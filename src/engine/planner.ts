@@ -244,7 +244,7 @@ export function generatePlan(req: PlanRequest): Plan {
   const late = !!req.notBefore && req.notBefore > req.start, lighter = new Map<string, number>();
   let wrong = tooHeavy(plan.weeks, late);
   for (let pass = 0; pass < 6 && wrong.size; pass++) {
-    for (const [week, load] of wrong) lighter.set(week, Math.min(load, lighter.has(week) ? Math.round(lighter.get(week)! * 0.9) : load));
+    for (const [week, load] of wrong) lighter.set(week, lighter.has(week) ? Math.max(Math.round(load * 0.8), Math.round(lighter.get(week)! * 0.9)) : load);
     const next = layPlan(req, lighter), left = tooHeavy(next.weeks, late);
     if (left.size <= wrong.size) plan = next;
     if (left.size >= wrong.size && pass > 2) break;
@@ -427,7 +427,7 @@ function layPlan(req: PlanRequest, lighter?: Map<string, number>): Plan {
       index: i + 1, start: weekStart, phase, label: isEvent ? 'Taper, event week' : weekLabel(phase, seq, i), targetTss: Math.round(need.budgetTss), tss: Math.round(total),
       hours: Math.round(sessions.reduce((s, x) => s + x.seconds, 0) / 360) / 10, sessions,
       note: '', needs: need, ...(eased.has(weekStart) ? { eased: eased.get(weekStart) } : {}), unmet: shop.unmet, ...(shop.overStc ? { overStc: shop.overStc } : {}),
-      summary: weekSummary(i + 1, sessions, restDaysIn(weekStart, sessions, planDays), isEvent && goal.kind === 'event' ? goal.name || 'the event' : undefined),
+      summary: weekSummary(i + 1, sessions, restDaysIn(weekStart, sessions, weeks.length || fixed ? planDays : { ...planDays, from: sessions[0]?.date ?? planDays.from }), isEvent && goal.kind === 'event' ? goal.name || 'the event' : undefined),
     });
   });
 

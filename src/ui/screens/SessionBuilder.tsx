@@ -13,14 +13,14 @@ import { newId } from '../../engine/workout';
 import { estimateSessionTss } from '../../engine/sessions';
 import { today } from '../../engine/load';
 import { fmtDate } from '../derived';
-import { go, goBack } from '../router';
+import { go, goBack, leaveFreely } from '../router';
 import { deleteWorkoutEverywhere } from '../planService';
 import { KIND_LABEL } from './Plan';
 import { PageHead } from '../PageHead';
 import { ExThumb } from '../ExercisePictures';
 import { toast } from '../Toast';
 import { AddList, ChipPicker, ExerciseSheet, InsertHere, countsOf, type AddItem } from '../ExerciseAdd';
-import { ask } from '../ask';
+import { ask, useUnsaved } from '../ask';
 
 /** Build a strength, mobility or walk session by hand. */
 export function SessionBuilder({ data, kind, id, copyId }: { data: AppData; kind: Exclude<SessionKind, 'ride' | 'other'>; id?: string; copyId?: string }) {
@@ -47,10 +47,9 @@ export function SessionBuilder({ data, kind, id, copyId }: { data: AppData; kind
     const s0 = JSON.parse(initial.current) as { name: string; purpose: string; exercises: Exercise[]; minutes: number; packLb: number; effort: number; hrLow: number; hrHigh: number };
     setName(s0.name); setPurpose(s0.purpose); setExercises(s0.exercises); setMinutes(s0.minutes); setPackLb(s0.packLb); setEffort(s0.effort); setHrLow(s0.hrLow); setHrHigh(s0.hrHigh);
   }
-  async function cancel() {
-    if (dirty && !await ask('Leave without saving? Your edits here will be lost.', { ok: 'Leave', cancel: 'Keep editing' })) return;
-    goBack('library');
-  }
+  // Leaving asks, by this button and by every other way off the page (useUnsaved).
+  useUnsaved(dirty);
+  const cancel = () => goBack('library');
   const walkSpec = { minutes, zoneLow: hrLow, zoneHigh: hrHigh, packKg: packLb ? packLb / 2.2 : undefined };
   const tss = estimateSessionTss({ kind, minutes, walk: kind === 'walk' ? walkSpec : undefined, effort: kind === 'strength' ? effort : undefined });
   /** The ends a custom walk band can have, as positions on the foot table. */
@@ -90,6 +89,7 @@ export function SessionBuilder({ data, kind, id, copyId }: { data: AppData; kind
     await db.workouts.put(w);
     const added = then === 'date' ? await scheduleWorkout(w, date, data.profile!.basis) : undefined;
     notify(); toast({ ok: true, text: `Saved to My Workouts.${added === 'already' ? ` ${alreadyText(w.name, date)}` : ''}` });
+    leaveFreely();
     if (then === 'date') go('calendar'); else goBack('library');
   }
 
@@ -196,7 +196,7 @@ export function SessionBuilder({ data, kind, id, copyId }: { data: AppData; kind
         <input type="date" value={date} min={today()} onInput={(e) => setDate((e.target as HTMLInputElement).value || today())} style="width:auto" aria-label="Date to put it on" />
         <button class="btn quiet" onClick={reset} disabled={!dirty}>Reset</button>
         <button class="btn quiet" onClick={cancel}>Cancel</button>
-        {existing && <button class="btn danger" onClick={async () => { if (await deleteWorkoutEverywhere(existing)) go('library'); }}>Delete</button>}
+        {existing && <button class="btn danger" onClick={async () => { if (await deleteWorkoutEverywhere(existing)) { leaveFreely(); go('library'); } }}>Delete</button>}
       </div>
     </div>
   );

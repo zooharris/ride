@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
+import { useAskBeforeLeaving } from './router';
 
 /**
  * The app's own yes-or-no question (27 Nov 2026), in place of the browser's confirm(). A web page opened from an
@@ -31,6 +32,9 @@ export function ask(text: string, words: { ok: string; cancel?: string }): Promi
     next();
   });
 }
+
+/** For a page with a Save: while something on it is not saved, every way off it asks first (25 Dec 2026). */
+export const useUnsaved = (unsaved: boolean): void => useAskBeforeLeaving(unsaved, () => ask('Leave without saving? Your edits here will be lost.', { ok: 'Leave', cancel: 'Keep editing' }));
 
 /** Drawn once, at the top of the app. */
 export function AskHost() {

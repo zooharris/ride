@@ -12,7 +12,7 @@ import type { AppData } from '../store';
 import { notify, useSyncState } from '../store';
 import { db, getSetting, loadProfile, saveProfile, setSetting, riderProfile } from '../../data/db';
 import { ThresholdHistoryPanel } from '../ThresholdHistory';
-import { readQuery } from '../router';
+import { leaveFreely, readQuery } from '../router';
 import { MetricsSetting } from '../Metrics';
 import { ThresholdSummary } from '../ThresholdStatus';
 import { startChangeOver } from '../../sync/syncService';
@@ -56,7 +56,7 @@ import { numberChecks } from '../../engine/numberChecks';
 import { estimateOf, forget, isUnknown, powerOnceKnown, knownFtp, knownLthr, knownMaxHr, knownWeight, markMine, settleUnsure } from '../../engine/known';
 import type { UnsureNumber } from '../../engine/types';
 import { distUnitsOf, legacyUnits, miles, pounds, setPackUnit, weightUnitsOf } from '../../engine/units';
-import { ask } from '../ask';
+import { ask, useUnsaved } from '../ask';
 
 
 
@@ -147,6 +147,7 @@ export function Settings({ data }: { data: AppData }) {
     taken.current = now;
   }, [data.profile]);
   const dirty = bare(p) !== bare(data.profile);
+  useUnsaved(dirty);
   async function discard() {
     if (!await ask('Discard the changes on this page?', { ok: 'Discard', cancel: 'Keep editing' })) return;
     setP(data.profile!); base.current = data.profile!; cleared.current.clear(); setMsg(null);
@@ -222,7 +223,7 @@ export function Settings({ data }: { data: AppData }) {
       if (again) await ask(again, { ok: 'Continue', cancel: 'Close' });
       setMsg({ ok: true, text: mode === 'add' ? 'The backup has been combined with what you have. Reloading.' : `Restored ${plural(r.workouts, 'workout')} and ${plural(r.planned, 'planned session')}. Reloading.` });
       // The restored record opens on Today, as it always has.
-      setTimeout(() => { location.hash = '/today'; location.reload(); }, 800);
+      setTimeout(() => { leaveFreely(); location.hash = '/today'; location.reload(); }, 800);
     } catch (err) {
       setMsg({ ok: false, text: (err as Error).message });
     }

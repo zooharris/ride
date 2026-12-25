@@ -5,7 +5,7 @@ import { modelsFor, PROVIDERS, testCoach, type ModelChoice, type Provider } from
 import { coachKey, FAILURES_SETTING, KEY_SETTING, MODEL_SETTING, PROVIDER_SETTING } from '../coachConfig';
 import { fmtDate } from '../derived';
 import { HEALTH_READ } from '../../health';
-import { ask } from '../ask';
+import { ask, useUnsaved } from '../ask';
 import { COACH_KEEPS, COACH_RECEIVES, COACH_WHEN, keyWords } from '../dataWords';
 import { PageHead } from '../PageHead';
 import { notify } from '../store';
@@ -50,6 +50,7 @@ export function CoachPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [provider, key]);
   const dirty = key !== savedKey || auto !== savedAuto || provider !== savedProvider || model !== savedModel;
+  useUnsaved(dirty);
   async function save() {
     await setSetting(KEY_SETTING, key.trim());
     await setSetting(PROVIDER_SETTING, provider);

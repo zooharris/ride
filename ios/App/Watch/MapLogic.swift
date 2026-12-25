@@ -167,7 +167,7 @@ enum ClockCorner {
 
     /// The room a line beside the clock leaves at the screen's right: the clock at its widest (20:08) and a point of air;
     /// 4.5 points of air on the 12-hour clock. The longest workout captions fit in what is left (src/watch/captions.test.ts).
-    static func keepClear(_ size: CGSize) -> CGFloat { size.width * 0.34 }
+    static func keepClear(_ size: CGSize) -> CGFloat { size.width - clock(size).minX + 1 }
 
     /// With at least this much black between the line and the digits, the line runs on past the clock, unbroken.
     static let clear: CGFloat = 2

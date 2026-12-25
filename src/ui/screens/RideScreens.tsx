@@ -1375,7 +1375,7 @@ export function RideDone({ rec, workout, planned, timeline, profile, recovered, 
           {headBlock}
           {figCard}
           {rideChart}
-          <div class={`rcpad-two rcpad-detail${test || !cueLines.length ? ' one' : ''}`}>
+          <div class={`rcpad-two rcpad-detail${test || !cueLines.length ? ' one' : ''}${test ? ' fits' : ''}`}>
             {test ? <div class="rd-card rc-eff"><TestResults result={test} profile={profile} onChange={changeTest} /></div> : <>
               <div class="rd-card rc-eff">{efforts}{finding}</div>
               {cueLines.length > 0 && <div class="rd-card rc-cues">

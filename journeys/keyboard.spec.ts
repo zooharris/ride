@@ -43,6 +43,16 @@ test('sheets and menus close on Escape and give focus back, and boxes have names
   await expect(page.getByRole('menu')).toHaveCount(0);
   await expect(schedule).toBeFocused();
 
+  // An explanation, opened by its "i".
+  await go(page, '#/settings/connections');
+  const why = page.getByRole('button', { name: 'What is Garmin?' });
+  await why.focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('note')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('note')).toHaveCount(0);
+  await expect(why).toBeFocused();
+
   // A box is named by the words above it.
   await go(page, '#/settings');
   await expect(page.getByRole('textbox', { name: 'Resting heart rate' })).toBeVisible();

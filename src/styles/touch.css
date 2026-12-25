@@ -23,11 +23,16 @@
   .seg:not(.wrap) > button:only-child { border-radius: 7px; }
   /* Send and its arrow, side by side. */
   .split > .btn::before { width: 100%; }
+  /* Ten numbers in a row, and the small chips of a week, close together: each reaches as far as it can without covering its neighbor. */
+  .effort-chips .chip::before, .rd-effort .chip::before { width: 100%; }
+  .week-never .chip.sm::before { width: 100%; height: calc(100% + 4px); }
+  /* The pages' names at the foot of the ride: downward only, as the ride's own buttons stand just above them. */
+  .rp-dots button::before { top: 0; height: calc(100% + min(16px, var(--safe-b))); transform: translateX(-50%); }
   /* Help and Settings at the top of a phone, 9 points apart: each takes the side that is free, and the edge of the screen. */
   .topbar .help-link::before { content: ''; position: absolute; top: -12px; bottom: -12px; left: -23px; right: -1px; }
   .topbar .help-link + .help-link::before { left: -8px; right: -16px; }
   /* Chips that wrap onto several lines: the lines stand far enough apart for each to have its own 44. */
-  main .chips { row-gap: 13px; }
+  main .chips { row-gap: 14px; }
   /* A list of links or of parts that open, one under the other: each line is a finger high. */
   .hx-pages a, .hx-pages .hx-secs a { min-height: 44px; box-sizing: border-box; display: flex; align-items: center; }
   .menu-list button, .pl-pick-it, .pl-pick-find { min-height: 44px; }

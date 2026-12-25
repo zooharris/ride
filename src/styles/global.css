@@ -53,7 +53,7 @@
   --on-color: #0B0E14;      /* ink on a filled status colour (a done tick) */
   /* The same colors as words (25 Dec 2026): each moved the smallest step that reads at 4.5 to 1. -t on a panel, -w on a wash of
      itself, -n on a note's wash over the page (ui/textColor.ts). Lines, bars and tints keep the colors above. */
-  --z1-w: color-mix(in srgb, var(--z1) 78%, var(--ink)); --z1-t: #73839B; --z2-w: color-mix(in srgb, var(--z2) 78%, var(--ink)); --z2-t: var(--z2); --z3-w: color-mix(in srgb, var(--z3) 78%, var(--ink)); --z3-t: var(--z3); --z4-w: color-mix(in srgb, var(--z4) 78%, var(--ink)); --z4-t: var(--z4); --z5-w: color-mix(in srgb, var(--z5) 78%, var(--ink)); --z5-t: var(--z5); --z6-w: color-mix(in srgb, var(--z6) 78%, var(--ink)); --z6-t: var(--z6); --z7-w: color-mix(in srgb, var(--z7) 78%, var(--ink)); --z7-t: var(--z7); --good-w: var(--good); --good-n: var(--good); --warn-w: var(--warn); --warn-n: var(--warn); --bad-w: #F15774; --bad-n: var(--bad);
+  --z1-w: color-mix(in srgb, var(--z1) 78%, var(--ink)); --z1-t: #73839B; --z2-w: color-mix(in srgb, var(--z2) 78%, var(--ink)); --z2-t: var(--z2); --z3-w: color-mix(in srgb, var(--z3) 78%, var(--ink)); --z3-t: var(--z3); --z4-w: color-mix(in srgb, var(--z4) 78%, var(--ink)); --z4-t: var(--z4); --z5-w: color-mix(in srgb, var(--z5) 78%, var(--ink)); --z5-t: var(--z5); --z6-w: color-mix(in srgb, var(--z6) 78%, var(--ink)); --z6-t: var(--z6); --z7-w: color-mix(in srgb, var(--z7) 78%, var(--ink)); --z7-t: var(--z7); --good-w: var(--good); --good-n: var(--good); --good-x: var(--good); --warn-w: var(--warn); --warn-n: var(--warn); --bad-w: #F15774; --bad-n: var(--bad);
   --map-tint: rgba(0, 0, 0, .25);
 
   /* the Antogo logo takes the season: rear wheel the second colour, rider and front wheel the lead, head dot the third */
@@ -90,7 +90,7 @@
   --good: #18814D; --warn: #8F6A0E; --bad: #C4314F;
   --ride: #2A78D6; --strength: #E87BA4; --mobility: #1BAF7A; --walk: #EDA100; --run: var(--z7);
   --shadow: 0 10px 30px rgba(20, 24, 31, .12); --on-color: #FFFFFF; --map-tint: rgba(20, 24, 31, .12);
-  --z1-t: #68717F; --z1-w: #5D6573; --z2-t: #1F6DDD; --z2-w: color-mix(in srgb, var(--z2) 78%, var(--ink)); --z3-t: #19814B; --z3-w: #197045; --z4-t: #916A13; --z4-w: #805F15; --z5-t: #B15908; --z5-w: #994F0C; --z6-t: #CD3854; --z6-w: #AA334B; --z7-t: #8656D4; --z7-w: #714BB3; --good-w: #167546; --good-n: #156F42; --warn-w: #83610D; --warn-n: #7A5A0C; --bad-w: #BA2F4B; --bad-n: #AD2B46; --bad-p: #C1304E;
+  --z1-t: #68717F; --z1-w: #59616E; --z2-t: #1F6DDD; --z2-w: #1C59B1; --z3-t: #19814B; --z3-w: #186B42; --z4-t: #916A13; --z4-w: #7A5B15; --z5-t: #B15908; --z5-w: #924C0C; --z6-t: #CD3854; --z6-w: #A23047; --z7-t: #8656D4; --z7-w: #6C47AB; --good-w: #167546; --good-n: #156F42; --good-x: #14683E; --warn-w: #83610D; --warn-n: #7A5A0C; --bad-w: #BA2F4B; --bad-n: #AD2B46; --bad-p: #C1304E;
   --brand-blue: #B67609;
   --logo-teal: #D26451; --logo-blue: #D38809; --logo-orange: #C85088; --logo-anto: #14181F; --logo-go: #A26807; --logo-tag: #677080;
   --rt-line: #B67609; --rt-halo: rgba(255, 255, 255, .9);
@@ -108,7 +108,7 @@
     --good: #18814D; --warn: #8F6A0E; --bad: #C4314F;
     --ride: #2A78D6; --strength: #E87BA4; --mobility: #1BAF7A; --walk: #EDA100; --run: var(--z7);
     --shadow: 0 10px 30px rgba(20, 24, 31, .12); --on-color: #FFFFFF; --map-tint: rgba(20, 24, 31, .12);
-    --z1-t: #68717F; --z1-w: #5D6573; --z2-t: #1F6DDD; --z2-w: color-mix(in srgb, var(--z2) 78%, var(--ink)); --z3-t: #19814B; --z3-w: #197045; --z4-t: #916A13; --z4-w: #805F15; --z5-t: #B15908; --z5-w: #994F0C; --z6-t: #CD3854; --z6-w: #AA334B; --z7-t: #8656D4; --z7-w: #714BB3; --good-w: #167546; --good-n: #156F42; --warn-w: #83610D; --warn-n: #7A5A0C; --bad-w: #BA2F4B; --bad-n: #AD2B46; --bad-p: #C1304E;
+    --z1-t: #68717F; --z1-w: #59616E; --z2-t: #1F6DDD; --z2-w: #1C59B1; --z3-t: #19814B; --z3-w: #186B42; --z4-t: #916A13; --z4-w: #7A5B15; --z5-t: #B15908; --z5-w: #924C0C; --z6-t: #CD3854; --z6-w: #A23047; --z7-t: #8656D4; --z7-w: #6C47AB; --good-w: #167546; --good-n: #156F42; --good-x: #14683E; --warn-w: #83610D; --warn-n: #7A5A0C; --bad-w: #BA2F4B; --bad-n: #AD2B46; --bad-p: #C1304E;
     --brand-blue: #B67609;
     --logo-teal: #D26451; --logo-blue: #D38809; --logo-orange: #C85088; --logo-anto: #14181F; --logo-go: #A26807; --logo-tag: #677080;
     --rt-line: #B67609; --rt-halo: rgba(255, 255, 255, .9);
@@ -2866,6 +2866,7 @@ body::before { content: ''; position: fixed; top: 0; left: 0; right: 0; height: 
 .rc .rd-effort { margin-top: 8px; }
 .rc .rd-savebtn { width: 100%; min-height: 54px; font-size: 17px; }
 .rc .rd-saved { padding: 8px 12px; }
+.rd-saved .rd-state.on { color: var(--good-x); }   /* a green wash on a green wash */
 .rc-others { display: flex; gap: 8px; }
 .rc-others .btn { flex: 1 1 0; min-width: 0; min-height: 44px; justify-content: center; padding: 0 6px; font-size: 13px; line-height: 1.15; }
 .rc-kept { margin: 0; text-align: center; }

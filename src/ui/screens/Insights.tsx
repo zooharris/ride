@@ -8,10 +8,10 @@ import { useEffect, useMemo, useState } from 'preact/hooks';
 import type { AppData } from '../store';
 import { findWorkout } from '../store';
 import { PageHead } from '../PageHead';
-import { getSetting } from '../../data/db';
-import { assess, type PowerCurve as AssessCurve } from '../../engine/assessment';
+import { assess } from '../../engine/assessment';
+import { useBests } from '../bests';
 import { addDays } from '../../engine/load';
-import { CURVE_SECONDS, bestCurve, weeklyLoad } from '../../engine/progress';
+import { weeklyLoad } from '../../engine/progress';
 import { QUESTIONS, STRENGTH_BARS, STRENGTH_SENTENCE, STRENGTH_WORD, insights, type Answer, type InsightFacts, type Piece, type QuestionId, type Strength } from '../../engine/insights';
 import { labMeta, readings } from '../../engine/lab';
 import { pounds } from '../../engine/units';
@@ -32,14 +32,11 @@ import { dayN, short } from '../lab/util';
  * cannot be answered for this rider is not a card: it is listed at the foot with the reason.
  */
 function useInsights(L: LabData) {
-  const [curve, setCurve] = useState<AssessCurve | undefined | null>(null);
-  useEffect(() => { getSetting<{ curve: AssessCurve } | null>('powerCurve', null).then((c) => setCurve(c?.curve)); }, [L.rides.length]);
+  const bests = useBests(L.data);
   return useMemo(() => {
     const { data, profile, t } = L;
-    // The power curve the plan's assessment already uses; without one, the best of the last year from the rides on this device.
-    const year = L.curves.filter((c) => c.w?.length && c.date >= addDays(t, -365));
-    const own = year.length ? bestCurve(year.map((c) => c.w)).map((watts, k) => ({ seconds: CURVE_SECONDS[k], watts })).filter((p) => p.watts > 0) : undefined;
-    const assessment = assess({ today: t, profile, rides: data.rides, wellness: data.wellness, planned: data.planned, powerCurve: curve?.length ? curve : own });
+    // The same best efforts, over the same days, as the plan and its re-check read (ui/bests).
+    const assessment = assess({ today: t, profile, rides: data.rides, wellness: data.wellness, planned: data.planned, ...bests });
     const facts: InsightFacts = {
       today: t, rides: data.rides, wellness: data.wellness, series: L.series, assessment,
       readiness: L.series.length ? readinessToday(data.wellness, L.series[L.series.length - 1], t, loadsOf(data.rides)) : undefined,
@@ -53,7 +50,7 @@ function useInsights(L: LabData) {
       links: workoutLinks(data.planned),
     };
     return insights(facts);
-  }, [L.data, L.series, L.curves, L.tests, L.plan, L.measures, curve]);
+  }, [L.data, L.series, L.curves, L.tests, L.plan, L.measures, bests]);
 }
 
 export function Insights({ data, parts, params }: { data: AppData; parts: string[]; params: URLSearchParams }) {

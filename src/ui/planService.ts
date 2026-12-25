@@ -5,7 +5,8 @@ import { canSendByBreath, shapedForSend } from '../library/breathSend';
 import { basisFor, defaultWhere, hasTwoVersions, onGarmin, REMEMBERED, remembering, rideOn, sendDefault, setRemembered, type SendChoice } from '../library/sendWhere';
 import { rideLadders } from '../engine/zones';
 import { db, deviceMade, getSetting, setSetting, untracked, riderProfile } from '../data/db';
-import { assess, type PowerCurve } from '../engine/assessment';
+import { assess } from '../engine/assessment';
+import { bestsForPlan, readBests } from './bests';
 import { findingsAsOf, findingsOf, type PlanFindings } from '../engine/findings';
 import { describeSession, type CoachPlan } from '../coach/claude';
 import { workoutStats } from '../engine/workout';
@@ -72,6 +73,12 @@ export interface ActivePlan {
    * devices and into the backup. A plan built before this has none until it is worked out once afterwards (B5).
    */
   findings?: PlanFindings;
+  /**
+   * Whose record of best efforts `qualityScores` rest on (24 Dec 2026): Antogo's own of every ride. Absent: a plan from
+   * before, scored by what Intervals.icu had sent, or by nothing. Its first re-check takes its scores again from the own
+   * record, so that reading more of the rider's rides is no reason to change a session already placed.
+   */
+  bestsFrom?: 'own';
 }
 
 /** `scoring`: how the plan's rides were scored when it was built (Stage 2). Absent: by their steps, as every plan before was; it is checked again that way, so the new scoring moves none of its sessions.
@@ -249,8 +256,8 @@ async function recoverPlans(plans: ActivePlan[]): Promise<ActivePlan[]> {
 
 /** Today's "What your data say", as the page shows it and as a plan keeps it. */
 export async function currentFindings(data: AppData): Promise<PlanFindings> {
-  const curve = (await getSetting<{ curve: PowerCurve } | null>('powerCurve', null))?.curve;
-  return findingsOf(assess({ today: today(), profile: data.profile as Profile, rides: data.rides, wellness: data.wellness, planned: data.planned, powerCurve: curve }));
+  const bests = await readBests();
+  return findingsOf(assess({ today: today(), profile: data.profile as Profile, rides: data.rides, wellness: data.wellness, planned: data.planned, ...bests }));
 }
 
 /**
@@ -299,14 +306,14 @@ export function overlapping(plans: ActivePlan[], start: string, end: string, exc
 
 export async function buildPlan(data: AppData, goal: Goal, availability: Availability, masters: boolean, startDate?: string, endDate?: string, away?: AwayRange[], layout?: Array<{ start: string; phase: PlanPhase; budget?: number }>, keepQuality?: PlanRequestKeep, keepBudgets = false, scale: PlanScale = scaleNow()): Promise<Plan> {
   const profile = data.profile as Profile;
-  const curve = (await getSetting<{ curve: PowerCurve } | null>('powerCurve', null))?.curve;
+  const bests = await bestsForPlan(data);
   // Once the rider's STC is measured, the plan proposes no ride that asks too much of it (engine/stcRule).
   const stc = (await riderStc(profile))?.stc;
   // On the scale asked for: the family that leads for a new plan, the plan's own for one already placed. From here on
   // nothing waits, so nothing else is worked out on it.
   const testMinutes = Math.round(shown(findWorkout([], 'lib-ramp')!, profile).seconds / 60);   // the sentence about it only: the planner's sums are its own
   return onScale(scale, () => {
-    const assessment = assess({ today: today(), profile, rides: data.rides, wellness: data.wellness, planned: data.planned, powerCurve: curve });
+    const assessment = assess({ today: today(), profile, rides: data.rides, wellness: data.wellness, planned: data.planned, ...bests });
     const longs = data.rides.filter((r) => r.sport === 'ride' && r.seconds >= 7200 && r.averageSpeedMs);
     const longRideKmh = longs.length ? (longs.reduce((s, r) => s + (r.averageSpeedMs ?? 0), 0) / longs.length) * 3.6 : undefined;
     const notBefore = startDate && startDate > today() ? startDate : today();
@@ -396,9 +403,9 @@ async function planLayout(data: AppData, active: ActivePlan): Promise<Array<{ st
   const weeksTo = Math.max(1, Math.round((Date.parse(active.goalDate) - Date.parse(first) + 864e5) / (7 * 864e5)));
   const g: Goal = active.goal.kind === 'event' ? active.goal : { ...active.goal, weeks: weeksTo };
   const profile = data.profile as Profile;
-  const curve = (await getSetting<{ curve: PowerCurve } | null>('powerCurve', null))?.curve;
+  const bests = await readBests();
   const original = onScale(ownScale(active), () => generatePlan({ start: first, notBefore: active.start, goal: g, availability: active.availability, basis: profile.basis, masters: active.masters, profile, away: active.away,
-    assessment: assess({ today: today(), profile, rides: data.rides, wellness: data.wellness, planned: data.planned, powerCurve: curve }) }));
+    assessment: assess({ today: today(), profile, rides: data.rides, wellness: data.wellness, planned: data.planned, ...bests }) }));
   const budgetOf = new Map(original.weeks.map((w) => [w.start, w.targetTss]));
   const weeks: PlanWeekSummary[] = active.weeks?.length
     ? active.weeks.map((w) => ({ ...w, budget: budgetOf.get(w.start) }))
@@ -476,7 +483,7 @@ export async function applyPlan(data: AppData, plan: Plan, goal: Goal, availabil
   const newWeeks: PlanWeekSummary[] = plan.weeks.map((w) => ({ start: w.start, phase: w.phase, label: w.label, tss: Math.round(w.tss), budget: w.targetTss, ...(w.summary ? { summary: w.summary.replace(/^Week \d+: /, '') } : {}) }));
   const was = existingPlan && planIn(existingPlan, planScaleNow);
   const weeks = [...(was?.weeks ?? []).filter((w) => w.start < (newWeeks[0]?.start ?? '9999')), ...newWeeks];
-  const active: ActivePlan = { id: planId, metrics, name, goal, availability, masters, away: opts.away ?? existingPlan?.away, start: existingPlan?.start ?? planStart, goalDate: plan.goalDate, requiredCtl: plan.requiredCtl, projection: mergeProjection(was?.projection, plan.projection), appliedAt: new Date().toISOString(), lastCheck: from, weeks, qualityScores: existingPlan?.qualityScores ?? plan.qualityScores,
+  const active: ActivePlan = { id: planId, metrics, name, goal, availability, masters, away: opts.away ?? existingPlan?.away, start: existingPlan?.start ?? planStart, goalDate: plan.goalDate, requiredCtl: plan.requiredCtl, projection: mergeProjection(was?.projection, plan.projection), appliedAt: new Date().toISOString(), lastCheck: from, weeks, qualityScores: (opts.saveFindings ? undefined : existingPlan?.qualityScores) ?? plan.qualityScores, ...(existingPlan && !opts.saveFindings ? (existingPlan.bestsFrom ? { bestsFrom: existingPlan.bestsFrom } : {}) : (await readBests()).record?.length ? { bestsFrom: 'own' as const } : {}),
     ...(opts.saveFindings ? { findings: await currentFindings(data) } : existingPlan?.findings ? { findings: existingPlan.findings } : {}) };
   await putPlan(active);
   notify();
@@ -830,9 +837,11 @@ export async function replan(data: AppData): Promise<Replan | null> {
     if (wk) (byWeek[wk] ??= []).push(w.family as SessionType);
   }
   let scores = active.qualityScores;
-  if (!scores) {
+  const firstOnOwn = !active.bestsFrom && !!(await readBests()).record?.length;
+  if (!scores || firstOnOwn) {
     scores = (await buildPlan(data, active.goal, active.availability, active.masters, active.start, active.goalDate, active.away, layout, undefined, false, scale)).qualityScores;
-    await putPlan({ ...active, qualityScores: scores });
+    const next: ActivePlan = { ...active, qualityScores: scores, ...(firstOnOwn ? { bestsFrom: 'own' } : {}) };
+    await deviceMade('plans', [active.id], () => putPlan(next));
   }
   // The steady re-check (30 Oct 2026): while fitness is on the plan's line (within 3 points), each week keeps the
   // budget the plan set; off the line, the climb is worked out again from today's fitness, as before.

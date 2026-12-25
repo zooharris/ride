@@ -5,12 +5,13 @@ import { fullNameTip } from '../glossary';
 import { metricNames, midSentence } from '../../engine/metrics';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { How } from '../lab/Scope';
+import { useBests } from '../bests';
 import { useRecommended } from '../useRecommended';
 import { acceptRecommended } from '../judgeService';
 import type { AppData } from '../store';
 import { allWorkouts, findWorkout, setCurrentEquipment, subscribe } from '../store';
 
-import { assess, LIMITER_LABEL, type Assessment, type PowerCurve } from '../../engine/assessment';
+import { assess, LIMITER_LABEL, type Assessment } from '../../engine/assessment';
 import { changedSince, findingsOf, limiterChanged, pastTense, type Finding, type PlanFindings } from '../../engine/findings';
 import { applyPlan, buildPlan, cancelPlan, changeSig, defaultPlanName, ensureFindings, type Recommended, freshData, getActivePlan, getPlans, markChecked, planIn, planScale, overlapping, rejectChanges, renamePlan, replan, type ActivePlan } from '../planService';
 import { changeKey, type Change, type Replan } from '../../engine/adapt';
@@ -58,7 +59,7 @@ export function Plan({ data }: { data: AppData }) {
   const [plan, setPlan] = useState<GeneratedPlan | null>(null);
   const [openWeek, setOpenWeek] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
-  const [curve, setCurve] = useState<PowerCurve | undefined>(undefined);
+  const bests = useBests(data);
   const [active, setActive] = useState<ActivePlan | null>(null);
   const [plans, setPlans] = useState<ActivePlan[]>([]);
   const [check, setCheck] = useState<Replan | null>(null);
@@ -85,12 +86,11 @@ export function Plan({ data }: { data: AppData }) {
 
   useEffect(() => {
     getSetting<Saved | null>('planRequest', null).then((s) => { if (s && s.availability.equipment) { setGoal(s.goal); setAv(inStep(s.availability, profile)); setMasters(s.masters); } });
-    getSetting<{ curve: PowerCurve } | null>('powerCurve', null).then((c) => setCurve(c?.curve));
     void refreshPlans();
     return subscribe(() => { void refreshPlans(); });
   }, []);
 
-  const assessment = useMemo(() => assess({ today: today(), profile, rides: data.rides, wellness: data.wellness, planned: data.planned, powerCurve: curve }), [data.rides, data.wellness, data.planned, curve, profile]);
+  const assessment = useMemo(() => assess({ today: today(), profile, rides: data.rides, wellness: data.wellness, planned: data.planned, ...bests }), [data.rides, data.wellness, data.planned, bests, profile]);
   // B4 (22 Nov 2026): the plan that covers today, and the findings it was built on (worked out once for an older plan).
   const covering = active && active.start <= today() && active.goalDate >= today() ? active : null;
   const [savedFindings, setSavedFindings] = useState<PlanFindings | undefined>(undefined);

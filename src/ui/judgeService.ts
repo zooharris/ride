@@ -7,7 +7,8 @@ import { coachView } from '../coach/gate';
 import { coachConfig, noteModelResult } from './coachConfig';
 import type { CoachConfig } from '../coach/llm';
 import { db, getSetting, setSetting } from '../data/db';
-import { assess, type PowerCurve } from '../engine/assessment';
+import { assess } from '../engine/assessment';
+import { readBests } from './bests';
 import { addDays, today, reachesIntensity, ridingRatio } from '../engine/load';
 import { contribution } from '../engine/contribution';
 import { reasonFor } from '../engine/rideReason';
@@ -134,8 +135,8 @@ export async function judgeInputs(data: AppData, check?: Replan | null, date = t
   const fit = fitnessOn(series, date);
   const ready = readinessToday(data.wellness, fit, date, loadsOf(data.rides));
   const setAside = data.dayNotes.some((n) => n.date === date && n.badWellness);
-  const curve = (await getSetting<{ curve: PowerCurve } | null>('powerCurve', null))?.curve;
-  const assessment = withNumbers(planNumbers(active), () => assess({ today: date, profile, rides: data.rides, wellness: data.wellness, planned: data.planned, powerCurve: curve }));
+  const bests = await readBests();
+  const assessment = withNumbers(planNumbers(active), () => assess({ today: date, profile, rides: data.rides, wellness: data.wellness, planned: data.planned, ...bests }));
   const rctx = await readsContext();
 
   // 1. The rider.
@@ -484,8 +485,8 @@ export async function dayJudgment(data: AppData, date = today()): Promise<DayJud
     : yRides.some((r) => r.sport === 'strength') ? 'strength' as const : undefined;
   let morningAfterCost: number | undefined;
   if (yesterdayKind) {
-    const curve = (await getSetting<{ curve: PowerCurve } | null>('powerCurve', null))?.curve;
-    const a = withNumbers(planNumbers(active), () => assess({ today: date, profile, rides: data.rides, wellness: data.wellness, planned: data.planned, powerCurve: curve }));
+    const bests = await readBests();
+    const a = withNumbers(planNumbers(active), () => assess({ today: date, profile, rides: data.rides, wellness: data.wellness, planned: data.planned, ...bests }));
     const ev = yesterdayKind === 'long' ? a.afterLongRide : yesterdayKind === 'hard' ? a.afterHardRide : a.afterStrength;
     if (ev.confidence !== 'none') morningAfterCost = ev.value;
   }

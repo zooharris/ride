@@ -172,8 +172,10 @@ export async function judgeInputs(data: AppData, check?: Replan | null, date = t
   // 4. Recent activities, every one, planned or not.
   const doneBy = new Map(data.planned.filter((p) => p.activityId).map((p) => [p.activityId!, p]));
   // Read against the other activities' reads, so those of activities held back, or filled in from Apple Health, are left out too.
-  const plain = new Set(data.ridesAll.filter((r) => all.ridesAll.includes(r)).map((r) => r.id));
-  if (held) rctx.reads = rctx.reads.filter((r) => plain.has(r.id));
+  if (held) {
+    const plain = new Set(data.ridesAll.filter((r) => all.ridesAll.includes(r)).map((r) => r.id));
+    rctx.reads = rctx.reads.filter((r) => plain.has(r.id));
+  }
   const reads = new Map(rctx.reads.map((r) => [r.id, r]));
   const activities = data.rides.filter((r) => r.date > addDays(date, -14) && r.date <= date).sort((a, b) => b.date.localeCompare(a.date) || b.startTime.localeCompare(a.startTime)).map((r) => {
     const rd = reads.get(r.id);

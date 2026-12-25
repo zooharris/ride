@@ -1,5 +1,5 @@
 import { plural } from '../../engine/plural';
-import { db, getSetting } from '../../data/db';
+import { db, getSetting, loadProfile } from '../../data/db';
 import { deviceStanding, type DeviceSyncState } from '../../data/devicesync';
 import { ageWords } from '../../data/restoreWords';
 import { testConnection, type IntervalsCredentials } from '../../sync/intervals';
@@ -136,7 +136,7 @@ export async function checkSetup(now = Date.now()): Promise<SetupLine[]> {
  * at Intervals.icu, and any key.
  */
 async function withoutNames(text: string): Promise<string> {
-  const c = await getSetting<IntervalsCredentials | null>('intervals', null), p = await db.profile.get('me');
+  const c = await getSetting<IntervalsCredentials | null>('intervals', null), p = await loadProfile();
   const keys = await Promise.all([KEY_SETTING, 'garminPersonalKey'].map((k) => getSetting<unknown>(k, '')));
   const own = [c?.apiKey, c?.athleteId, ...keys, p?.name].filter((x): x is string => typeof x === 'string' && x.trim().length > 1).map((x) => x.trim());
   let out = text;

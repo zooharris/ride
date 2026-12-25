@@ -103,7 +103,7 @@ test('a rider\'s STC, measured seven weeks into their plan: until then nothing s
   const calendar = await ridesPlaced(page);
 
   // Seven weeks later nothing has been ridden, and the check offers other rides, one of them above the limit. (Until the
-  // changes of 25 Dec 2026 it did so after ten days, two of them a pair of rides that only changed places.)
+  // Library's changes of 25 Dec 2026 it did so after ten days; since them it offers nothing then.)
   await later(page, SEVEN_WEEKS);
   const before = await check(page);
   expect(before.length, 'rides offered with no STC measured').toBeGreaterThan(0);

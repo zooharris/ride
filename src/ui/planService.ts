@@ -14,7 +14,7 @@ import { wantsStream } from '../sync/ownService';
 import { findingsAsOf, findingsOf, type PlanFindings } from '../engine/findings';
 import { describeSession, type CoachPlan } from '../coach/claude';
 import { workoutStats } from '../engine/workout';
-import { changeKeys, diffPlan, reviewLastWeek, splitByHorizon, summarize, type Change, type Replan } from '../engine/adapt';
+import { changeKeys, diffPlan, QUALITY_FAMILIES, reviewLastWeek, splitByHorizon, summarize, type Change, type Replan } from '../engine/adapt';
 import { missedTest, missedTestWords, reviewDay, type DayLine } from '../engine/review';
 import { knownLthr } from '../engine/known';
 import type { Goal } from '../engine/goals';
@@ -138,7 +138,6 @@ const scaleFitness = (line: Fitness[], k: number): Fitness[] => line.map((f) => 
 const round1 = (x: number) => Math.round(x * 10) / 10;
 
 type PlanRequestKeep = { scores: QualityScores; byWeek: Record<string, SessionType[]> };
-const QUALITY_FAMILIES = new Set(['sweetspot', 'tempo', 'threshold', 'vo2max', 'anaerobic']);
 
 export interface PlanWeekSummary { /** A recovery or taper week given less than its usual share when the plan was built (planner PlanWeek). */ eased?: number; /** A taper week built without the FTP check that was due (planner PlanWeek). */ noCheck?: boolean; start: string; phase: PlanPhase; label: string; tss: number; /** The week in one sentence, as the plan built it (30 Oct 2026). */ summary?: string;
   /** The week's load budget as the plan set it; a re-check keeps it while fitness is on the plan's line (30 Oct 2026). */ budget?: number }

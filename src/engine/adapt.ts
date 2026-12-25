@@ -144,9 +144,38 @@ export function diffPlan(current: PlannedWorkout[], workouts: Map<string, Workou
     else changes.push({ date, kind, before: bNames.join(', '), beforeSub, after: aNames.join(', '), afterSub, note: 'changed', ...rest });
     removedW.set(k, b); addedW.set(k, a.map((x) => x.workout));
   }
-  return pairMoves(changes, removedW, addedW, plan);
+  return pairMoves(opts.includeEdited ? changes : withoutSwaps(changes, removedW, addedW, plan), removedW, addedW, plan);
 }
 
+/**
+ * Rides that only change places within a week (25 Dec 2026): Signal Knob for Dranesville on Tuesday, and Dranesville for
+ * Signal Knob on Thursday. The week holds the same rides after it as before, so there is nothing to recommend, whether two
+ * change places or three. A hard ride that changes places with an easy one is another matter, since it moves the hard day,
+ * and is still offered. An edit to the plan (`includeEdited`) lists what the rider's own change brings, as before.
+ */
+function withoutSwaps(changes: Change[], removedW: Map<string, Workout[]>, addedW: Map<string, Workout[]>, plan: Plan): Change[] {
+  const weekOf = (date: string) => plan.weeks.find((w) => date >= w.start && date < addDays(w.start, 7))?.start;
+  const one = changes.flatMap((c) => {
+    const was = removedW.get(changeKey(c)) ?? [], now = addedW.get(changeKey(c)) ?? [];
+    return c.kind === 'ride' && c.note === 'changed' && was.length === 1 && now.length === 1 ? [{ c, was: was[0], now: now[0], week: weekOf(c.date) }] : [];
+  });
+  const hard = (w: Workout) => QUALITY_FAMILIES.has(w.family), gone = new Set<Change>();
+  for (const first of one) {
+    if (gone.has(first.c)) continue;
+    // From the ride a day is given to the day that gives it up, until the round closes on the day it began with.
+    const round = [first];
+    for (let at = first; !sameSession(first.was, at.now);) {
+      const next = one.find((x) => !gone.has(x.c) && !round.includes(x) && x.week === first.week && hard(x.was) === hard(first.was) && sameSession(x.was, at.now));
+      if (!next) { round.length = 0; break; }
+      round.push(at = next);
+    }
+    for (const x of round) gone.add(x.c);
+  }
+  return changes.filter((c) => !gone.has(c));
+}
+
+/** The hard kinds of ride. */
+export const QUALITY_FAMILIES: ReadonlySet<string> = new Set(['sweetspot', 'tempo', 'threshold', 'vo2max', 'anaerobic']);
 const KIND_WORDS: Record<string, string> = { ride: 'ride', strength: 'strength session', walk: 'walk', run: 'run', mobility: 'mobility session' };
 const onDay = (plan: Plan, date: string) => plan.weeks.flatMap((w) => w.sessions).filter((s) => s.date === date);
 const names = (ss: PlannedSession[]) => ss.map((s) => s.workout.name).join(' and ');

@@ -1359,6 +1359,9 @@ export function RideDone({ rec, workout, planned, timeline, profile, recovered, 
   );
   const saveWord = state === 'saving' ? 'Saving…' : state === 'waiting' ? 'Try saving again' : 'Save ride';
 
+  // What becomes of the ride. On a phone or an iPad only the two a rider must know are said, where there is room for one line:
+  // a ride still to be saved, and (25 Dec 2026) one for practice, which a computer alone said counts toward nothing.
+  const keptWords = state === 'waiting' ? `The ride is kept on ${thisDevice()} and tried again each time the app opens.` : rec.simulated ? `A practice ride is kept on ${thisDevice()} when you save it, and counts toward nothing.` : uploads ? `A copy stays on ${thisDevice()} until the upload succeeds.` : `The ride is kept on ${thisDevice()} when you save it.`;
   // Save, Download and Discard: the same three, in the same place, on both of a phone's pages (26 Nov 2026).
   const actions = <>
     {state === 'saved' ? savedBox : <button class="btn primary rd-savebtn" disabled={state === 'saving'} onClick={() => void save()}>{saveWord}</button>}
@@ -1368,7 +1371,7 @@ export function RideDone({ rec, workout, planned, timeline, profile, recovered, 
       {state === 'waiting' && <button class="btn quiet" onClick={done}>Done for now</button>}
       {state === 'saved' && <button class="btn primary" onClick={done}>Done</button>}
     </div>
-    {state === 'waiting' && <p class="faint small rc-kept">The ride is kept on {thisDevice()} and tried again each time the app opens.</p>}
+    {(state === 'waiting' || (rec.simulated && state !== 'saved')) && <p class="faint small rc-kept">{keptWords}</p>}
   </>;
 
   const headBlock = (
@@ -1499,7 +1502,7 @@ export function RideDone({ rec, workout, planned, timeline, profile, recovered, 
               {state !== 'saved' && <button class="btn danger" style="flex:1 1 auto" onClick={() => void discard()}>Discard ride…</button>}
               {state === 'waiting' && <button class="btn quiet" onClick={done}>Done for now</button>}
             </div>
-            <p class="faint small" style="text-align:center;margin:0">{state === 'waiting' ? `The ride is kept on ${thisDevice()} and tried again each time the app opens.` : rec.simulated ? `A practice ride is kept on ${thisDevice()} when you save it, and counts toward nothing.` : uploads ? `A copy stays on ${thisDevice()} until the upload succeeds.` : `The ride is kept on ${thisDevice()} when you save it.`}</p>
+            <p class="faint small" style="text-align:center;margin:0">{keptWords}</p>
           </div>
         </section>
         {test && rideChart}

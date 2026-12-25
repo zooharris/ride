@@ -133,7 +133,8 @@ test('today’s ride tried on the simulated trainer: labeled practice, nothing t
   await page.clock.runFor(20 * 60_000);
   await page.getByRole('button', { name: 'End ride' }).first().click();
   await expect(page.locator('body')).toContainText('Practice ride');
-  if (info.project.name.startsWith('laptop')) await expect(page.locator('body')).toContainText('and counts toward nothing.');   // said before saving on a computer only
+  // Said before it is saved, at every size (25 Dec 2026: until then on a computer only).
+  await expect(page.getByText(/^A practice ride is kept on .+ when you save it, and counts toward nothing\.$/).filter({ visible: true }).first()).toBeVisible();
   await expect(page.locator('body')).not.toContainText("Today's planned session");
   await looksRight(s, info, 'Practice, finished');
   await page.getByRole('button', { name: 'Save ride' }).first().click();

@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { Equipment, Exercise } from '../engine/types';
-import { picturesFor } from '../art/pictures';
 import { EXERCISES } from '../library/strength';
 import { ROMAN } from '../library/strengthR2';
-import { drawn, ExThumb } from './ExercisePictures';
+import { drawn, ExThumb, fresh, picturesFor } from './ExercisePictures';
+import { MovingPictures } from './moving/MovingPictures';
 import { MovingFigure } from './figures/Figure';
 
 /**
@@ -60,7 +60,7 @@ export function equipmentText(eq: Equipment[] | undefined, also: Equipment[] = [
  * main button adds it ("Add again" when it is already in the session).
  */
 export function ExerciseSheet({ ex, count = 0, addLabel, onAdd, onClose }: { ex: Exercise; count?: number; addLabel?: string; onAdd?: () => void; onClose: () => void }) {
-  const p = picturesFor(ex.name), m = drawn(ex.name);
+  const p = picturesFor(ex.name), m = drawn(ex.name), k = fresh(ex.name);
   const closeRef = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     const key = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); onClose(); } };
@@ -74,7 +74,7 @@ export function ExerciseSheet({ ex, count = 0, addLabel, onAdd, onClose }: { ex:
     <div class="modal-bg" onClick={(e) => { e.stopPropagation(); onClose(); }}>
       <div class="modal ex-sheet" onClick={(e) => e.stopPropagation()} style="max-width:560px" role="dialog" aria-modal="true" aria-label={ex.name}>
         <div class="row between" style="margin-bottom:12px;gap:12px;align-items:flex-start"><h2 style="margin:0">{ex.name}</h2><button ref={closeRef} class="btn sm quiet" onClick={onClose}>Close</button></div>
-        {m ? <MovingFigure name={ex.name} move={m} /> : p.a && (
+        {m ? <MovingFigure name={ex.name} move={m} /> : k ? <MovingPictures name={ex.name} pictures={k} says={ex.cue} /> : p.a && (
           <div class={p.b ? 'ex-big two' : 'ex-big'}>
             <figure><div class="ex-tile"><img src={p.a} alt={p.b ? `${ex.name}, start` : ex.name} width={384} height={384} /></div>{p.b && <figcaption>start</figcaption>}</figure>
             {p.b && <figure><div class="ex-tile"><img src={p.b} alt={`${ex.name}, finish`} width={384} height={384} /></div><figcaption>finish</figcaption></figure>}

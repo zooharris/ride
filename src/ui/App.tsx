@@ -78,10 +78,18 @@ function FigureSample() {
   return Page ? <Page /> : <Loading />;
 }
 
+/** The sample of exercise pictures that move (25 Dec 2026): read only when its own address is opened. */
+function MovingSample() {
+  const [Page, setPage] = useState<ComponentType | null>(null);
+  useEffect(() => { void import('./moving/MovingPage').then((m) => setPage(() => m.MovingPage)); }, []);
+  return Page ? <Page /> : <Loading />;
+}
+
 export function App() {
   const route = useRoute();
   const data = useAppData();
   if (route.path === 'dev/figures') return <FigureSample />;
+  if (route.path === 'dev/moving') return <MovingSample />;
   // Merge with the rider's other devices on launch and whenever the app comes back to the front (at most once a minute),
   // then bring this device's history level with theirs.
   // The rider's record lives on this device, so the browser is asked to keep it for good (22 Nov 2026).

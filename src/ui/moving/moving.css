@@ -1,0 +1,10 @@
+/* The loop of an exercise's key pictures (25 Dec 2026): the pictures lie on top of each other in one tile. */
+.mv { position: relative; width: 380px; max-width: 100%; margin: 0 auto; }
+.mv .ex-tile { position: relative; width: 100%; height: auto; aspect-ratio: 1; }
+.mv .ex-tile img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+.mv .ex-tile img + img { opacity: 0; }
+.mv-pause { position: absolute; right: 8px; bottom: 8px; width: 44px; height: 44px; border: 0; border-radius: 22px; background: rgba(20, 24, 31, .10); color: #14181F; display: flex; align-items: center; justify-content: center; cursor: pointer; }
+.mv-pause:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.mv-page { max-width: 1240px; margin: 0 auto; padding: calc(24px + var(--safe-t)) 18px 60px; }
+.mv-controls { display: flex; flex-wrap: wrap; gap: 14px 22px; margin: 16px 0 22px; align-items: flex-end; }
+.mv-grid { display: grid; gap: 18px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); }

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/** Runs one of the kit's TypeScript tools:  node tools/pictures-kit/run.mjs guides|prompts <arguments> */
+/** Runs one of the kit's TypeScript tools:  node tools/pictures-kit/run.mjs guides|prompts|finish|install <arguments> */
 import { build } from 'esbuild';
 import { spawnSync } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';

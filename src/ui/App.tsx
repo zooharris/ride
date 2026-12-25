@@ -2,7 +2,7 @@ import { markPracticeRides } from '../sync/records';
 import { plural } from '../engine/plural';
 import { correctSavedWords } from '../data/savedWords';
 import { warmLibrary } from '../library/warm';
-import { readHealth } from '../health';
+import { markOldFills, readHealth } from '../health';
 import { applyArrivedChoices, ensureReadings } from '../data/sources';
 import { GarminKey } from './screens/GarminKey';
 import { Notices } from './screens/Notices';
@@ -96,6 +96,7 @@ export function App() {
       const c = await credentials();
       // Sources (11 Dec 2026): the readings already here get their source once, and a choice made elsewhere applies here.
       try { await ensureReadings(); if (await applyArrivedChoices()) notify(); } catch { /* tried again next time */ }
+      try { if (await markOldFills()) notify(); } catch { /* tried again next time */ }
       // Apple Health (11 Dec 2026), on the iPhone and iPad, once the rider has turned reading on: what is new since the last read.
       void readHealth().then((r) => { if (r.days || r.added || r.matched) notify(); }).catch(() => undefined);
       await keepInStep(c); if (c) void matchHistory();

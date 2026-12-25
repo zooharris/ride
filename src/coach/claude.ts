@@ -55,6 +55,8 @@ export interface CoachContext {
   tomorrow?: string[];
   /** Weekly training load (TSS) for the last four weeks, oldest first: questions get it, the note does not. */
   recentWeeks?: number[];
+  /** Something from Apple Health was left out of all this, as the rider chose: said in these words. */
+  withheld?: string;
 }
 
 /** The plan in one line's worth of facts. */
@@ -165,7 +167,7 @@ export function dayFacts(ctx: CoachContext, activities = 7): string {
   const rides = ctx.recentRides.slice(0, activities).map(activityLine).join('\n');
   const sessions = ctx.todaySessions.map((s) => '- ' + describeSession(s, true, ctx.profile)).join('\n');
   const tomorrow = ctx.tomorrow?.length ? ctx.tomorrow.join('; ') : 'nothing planned';
-  return `Today ${ctx.date}. Fitness ${ctx.fitness?.ctl ?? '?'}, fatigue ${ctx.fitness?.atl ?? '?'}, form ${ctx.fitness ? `${ctx.fitness.tsb} (${formZone(ctx.fitness.tsb).name})` : '?'}.
+  return `${ctx.withheld ? `${ctx.withheld}\n` : ''}Today ${ctx.date}. Fitness ${ctx.fitness?.ctl ?? '?'}, fatigue ${ctx.fitness?.atl ?? '?'}, form ${ctx.fitness ? `${ctx.fitness.tsb} (${formZone(ctx.fitness.tsb).name})` : '?'}.
 Readiness ${!ctx.readiness.known ? 'not scored: there is not yet a week of training or of overnight readings to judge this morning against, so do not call the rider recovered or tired' : ctx.wellnessSetAside ? `not scored from wellness today: the rider set today's HRV, sleep and resting heart rate aside as wrong (${ctx.readiness.score}/100 from form alone)` : `${ctx.readiness.score}/100 (${ctx.readiness.band}); drivers: ${ctx.readiness.drivers.map(driverWords).join('; ')}`}.
 ${planLine(ctx.plan)}
 Tomorrow: ${tomorrow}.

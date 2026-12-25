@@ -24,6 +24,7 @@ import type { Recording } from './player/types';
 import { appHealth } from './shell';
 import { encodeFitActivity, type ActivityStreams } from './export/activityFiles';
 import { sameActivity } from './import/same';
+import { looksFilled } from './data/healthFill';
 
 export type HealthAllowed = 'allowed' | 'denied' | 'notAsked' | 'unavailable';
 export interface HealthStanding { available: boolean; read: 'notAsked' | 'asked'; save: HealthAllowed }
@@ -66,6 +67,8 @@ export interface HealthProgress {
   /** Workouts dealt with, by Apple's id. */
   seen: string[];
   added: number; matched: number;
+  /** Activities filled in from Apple Health before each kept a mark of it have been given theirs (24 Dec 2026). */
+  fillsMarked?: boolean;
 }
 const NO_PROGRESS: HealthProgress = { seen: [], added: 0, matched: 0 };
 /** How far back the first read goes. */
@@ -123,6 +126,7 @@ export function readHealth(port: HealthPort | undefined = appHealth(), now = Dat
 }
 async function read(port: HealthPort | undefined, now: number): Promise<HealthReadResult> {
   if (!port || !(await getSetting<boolean>(HEALTH_READ, false))) return { ran: false, days: 0, added: 0, matched: 0 };
+  await markOldFills();
   const prog = await healthProgress();
   const from = prog.lastDay ? back(prog.lastDay, 2) : back(dayOf(now), FIRST_READ_DAYS);
   let reply: HealthReadReply;
@@ -134,9 +138,22 @@ async function read(port: HealthPort | undefined, now: number): Promise<HealthRe
   }
   const days = await takeHealthDays(reply.days ?? []);
   const w = await takeWorkouts(reply.workouts ?? [], port, prog);
-  const next: HealthProgress = { ...prog, seen: w.seen, added: prog.added + w.added, matched: prog.matched + w.matched, last: new Date(now).toISOString(), lastDay: dayOf(now), locked: undefined };
+  const next: HealthProgress = { ...prog, seen: w.seen, added: prog.added + w.added, matched: prog.matched + w.matched, fillsMarked: true, last: new Date(now).toISOString(), lastDay: dayOf(now), locked: undefined };
   await setSetting(HEALTH_PROGRESS, next);
   return { ran: true, days, added: w.added, matched: w.matched };
+}
+
+/**
+ * Once on a device that matched workouts before 24 Dec 2026: an average heart rate that can only have come from the
+ * match is marked as Apple Health's, so the coach's gate and the rider's removal see it. Whether or not reading is on.
+ */
+export async function markOldFills(): Promise<number> {
+  const prog = await healthProgress();
+  if (prog.fillsMarked) return 0;
+  let n = 0;
+  if (prog.matched > 0) for (const r of await db.rides.filter(looksFilled).toArray()) { await db.rides.update(r.id, { healthFill: { averageHr: r.averageHr } }); n++; }
+  if (prog.last || prog.matched) await setSetting(HEALTH_PROGRESS, { ...prog, fillsMarked: true });
+  return n;
 }
 
 /** The days' readings, each kept as its writer's. */
@@ -191,7 +208,7 @@ async function takeWorkouts(list: HealthWorkoutSummary[], port: HealthPort, prog
       const patch: Partial<Ride> = {};
       if (twin.calories == null && w.energyKcal) patch.calories = Math.round(w.energyKcal);
       if (twin.averageHr == null && w.avgHr) patch.averageHr = Math.round(w.avgHr);
-      if (Object.keys(patch).length) await db.rides.update(twin.id, patch);
+      if (Object.keys(patch).length) await db.rides.update(twin.id, { ...patch, healthFill: { ...twin.healthFill, ...(patch as Ride['healthFill']) } });
       seen.add(w.uuid); matched++; continue;
     }
     let detail: HealthWorkoutDetail;

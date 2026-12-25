@@ -1,6 +1,7 @@
 import { db, getSetting, setSetting } from '../data/db';
 import { isHealth, withoutHealth } from '../data/sources';
-import type { Ride, Wellness } from '../engine/types';
+import { withoutFill } from '../data/healthFill';
+import type { PlannedWorkout, Ride, Wellness } from '../engine/types';
 import { providerName, type Provider } from './llm';
 
 /**
@@ -13,7 +14,8 @@ import { providerName, type Provider } from './llm';
  * Everything the coach is given is built from the rider's data through `forCoach` (or `coachView`, which reads the
  * answer first), and every request goes out through `complete` in coach/llm, which asks `gateNote` here what the coach
  * must be told. Unless the answer is yes: every reading that came from Apple Health is taken out (the days' readings
- * marked as Apple Health's, and the activities read from it), so every number worked out for the coach from what is
+ * marked as Apple Health's, the activities read from it, the figures filled into another activity from it, and the
+ * calendar's sessions that such an activity completed), so every number worked out for the coach from what is
  * left (readiness, fitness, trends) holds nothing of them; and the coach is told that recovery readings from Apple
  * Health are not shared with it. coach/gate.test.ts fails the build if anything from Apple Health gets through.
  */
@@ -44,16 +46,20 @@ export async function coachSharesHealth(): Promise<boolean> { return shares(awai
 /** An activity read from Apple Health. */
 export const fromHealth = (r: Pick<Ride, 'health'>): boolean => !!r.health;
 
-interface Sendable { rides: Ride[]; ridesAll?: Ride[]; wellness: Wellness[]; wellnessAll?: Wellness[] }
+interface Sendable { rides: Ride[]; ridesAll?: Ride[]; wellness: Wellness[]; wellnessAll?: Wellness[]; planned?: PlannedWorkout[] }
 
 /** The rider's data as the coach may have it: with Apple Health's readings and activities taken out unless `shared`. */
 export function forCoach<T extends Sendable>(data: T, shared: boolean): T {
   if (shared || !holdsAny(data)) return data;
   const days = (ws: Wellness[]) => ws.map(withoutHealth).filter((w) => Object.keys(w).some((k) => k !== 'date' && k !== 'from'));
+  const rides = (rs: Ride[]) => rs.filter((r) => !fromHealth(r)).map(withoutFill);
+  // A session an Apple Health workout completed is left out altogether: "done" would say there was a workout, and "to do" or "missed" would be untrue.
+  const gone = new Set((data.ridesAll ?? data.rides).filter(fromHealth).map((r) => r.id));
   return {
     ...data,
-    rides: data.rides.filter((r) => !fromHealth(r)),
-    ...(data.ridesAll ? { ridesAll: data.ridesAll.filter((r) => !fromHealth(r)) } : {}),
+    rides: rides(data.rides),
+    ...(data.ridesAll ? { ridesAll: rides(data.ridesAll) } : {}),
+    ...(data.planned ? { planned: data.planned.filter((p) => !p.activityId || !gone.has(p.activityId)) } : {}),
     wellness: days(data.wellness),
     ...(data.wellnessAll ? { wellnessAll: days(data.wellnessAll) } : {}),
   };
@@ -62,15 +68,29 @@ export function forCoach<T extends Sendable>(data: T, shared: boolean): T {
 /** Whether the data holds anything from Apple Health. */
 export function holdsAny(data: Sendable): boolean {
   const day = (w: Wellness) => !!w.from && Object.values(w.from).some(isHealth);
-  return (data.ridesAll ?? data.rides).some(fromHealth) || (data.wellnessAll ?? data.wellness).some(day);
+  return (data.ridesAll ?? data.rides).some((r) => fromHealth(r) || !!r.healthFill) || (data.wellnessAll ?? data.wellness).some(day);
 }
 
 /** The same, reading the rider's answer first. */
 export async function coachView<T extends Sendable>(data: T): Promise<T> { return forCoach(data, await coachSharesHealth()); }
 
+/** Said in the coach's facts themselves when something was left out of them, beside the note every request carries. */
+export const WITHHELD_LINE = 'Some readings or activities came from Apple Health and are withheld from you, as the rider chose. Everything here is worked out without these readings.';
+
+/**
+ * The coach's earlier words that may be sent back to it. Text written while Apple Health was shared may rest on it, so
+ * once the answer is no only what was written since that answer goes; where a yes stands for another provider, none.
+ */
+export async function earlierAllowed(at: string | undefined): Promise<boolean> {
+  const a = await healthAnswer();
+  if (!a || shares(a, await providerNow())) return true;
+  if (a.answer === 'yes') return !(await holdsHealth());
+  return !!at && at >= a.at;
+}
+
 /** Whether this device holds anything from Apple Health at all. */
 export async function holdsHealth(): Promise<boolean> {
-  return (await db.readings.filter((r) => isHealth(r.source)).count()) > 0 || (await db.rides.filter((r) => !!r.health).count()) > 0;
+  return (await db.readings.filter((r) => isHealth(r.source)).count()) > 0 || (await db.rides.filter((r) => !!r.health || !!r.healthFill).count()) > 0;
 }
 
 /** What `complete` adds to the coach's instructions: the note above when Apple Health's readings are held back from it. */

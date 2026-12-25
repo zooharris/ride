@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { askCoach, dailyNote, type ChatTurn, type CoachContext } from '../coach/claude';
 import { buildPacket } from '../coach/packet';
 import type { Judgment } from '../coach/judge';
+import { earlierAllowed } from '../coach/gate';
 import type { Replan } from '../engine/adapt';
 import { getSetting, setSetting } from '../data/db';
 import { ensureJudgment, getJudgment, judgeInputs, onJudgment } from './judgeService';
@@ -103,11 +104,15 @@ export function CoachPanel({ ctx, date, daySig, data, check }: { ctx: CoachConte
     setTurns((t) => [...t, asked]);
     setQuestion('');
     try {
-      const earlier = [judging && judgment && !judgment.failed ? `${judgment.note} ${judgment.assessment}` : note?.text].filter((x): x is string => !!x);
+      // Words written while Apple Health was shared are not sent back once it is not (coach/gate).
+      const said = judging && judgment && !judgment.failed ? { text: `${judgment.note} ${judgment.assessment}`, at: judgment.at } : { text: note?.text, at: note?.at };
+      const earlier = said.text && await earlierAllowed(said.at) ? [said.text] : [];
+      const before: ChatTurn[] = [];
+      for (const t of turns) if (await earlierAllowed(t.at)) before.push(t);
       // Questions are answered from the same evidence the judgment uses.
       let packet: string | undefined;
       try { packet = buildPacket((await judgeInputs(dataRef.current, check)).packet); } catch { packet = undefined; }
-      const answer = await askCoach(key, ctxRef.current, turns, q, earlier, packet);
+      const answer = await askCoach(key, ctxRef.current, before, q, earlier, packet);
       const next = [...turns, asked, { role: 'coach' as const, text: answer, at: new Date().toISOString() }];
       setTurns(next);
       await setSetting('coachChat', { date, turns: next.filter((t, i) => !t.error && !(t.role === 'rider' && next[i + 1]?.error)) } as SavedChat);

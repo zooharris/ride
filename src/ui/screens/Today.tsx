@@ -6,7 +6,7 @@ import { fullNameTip } from '../glossary';
 import { holdsBoth, metricNames } from '../../engine/metrics';
 import { RowLines } from '../RowLines';
 import { rideLoad, rideWatts, loadsOf, midSentence, NAMES, intensityFamily, rideWattsWord } from '../../engine/metrics';
-import { forCoach } from '../../coach/gate';
+import { coachContext } from '../coachContext';
 import { useCoachShares } from '../useCoachShares';
 import { StepNotice } from '../StepNotice';
 import { EmptyArrivals } from '../EmptyArrivals';
@@ -23,12 +23,12 @@ import { type PlanDays } from '../../library/sendWhere';
 import { SendButton } from '../SendButton';
 import { clock } from '../../engine/workout';
 import { today } from '../../engine/load';
-import { distance, fitnessFromRides, fitnessOn, fmtDate, missedThisWeek, plannedOn, missingText, readinessToday, splitToday, syncLine, weekStart } from '../derived';
+import { distance, fitnessFromRides, fitnessOn, fmtDate, plannedOn, missingText, readinessToday, splitToday, syncLine, weekStart } from '../derived';
 import { getSetting, setSetting } from '../../data/db';
 import { credentials, syncAll } from '../../sync/syncService';
 import { notify, saveDayNote, sessionHref, subscribe, useSyncState } from '../store';
 import { onDeviceSync } from '../../data/devicesync';
-import { durationWords, noteSignature, type CoachContext } from '../../coach/claude';
+import { durationWords, noteSignature } from '../../coach/claude';
 import { runBandText } from '../../engine/run';
 import { CoachPanel } from '../CoachPanel';
 import { FtpCheckPanel } from '../FtpCheckPanel';
@@ -42,7 +42,7 @@ import { addDays } from '../../engine/load';
 import { KIND_LABEL, ReplanView } from './Plan';
 import { useRecommended } from '../useRecommended';
 import { StatusPill, statusOf } from '../StatusMark';
-import { changeSig, coachPlan, recentWeeks, tomorrowLines, freshData, getActivePlan, eventName, eventOn, markChecked, recentNoteLines, rejectChanges, replan, getPlans, type ActivePlan } from '../planService';
+import { changeSig, coachPlan, freshData, getActivePlan, eventName, eventOn, markChecked, rejectChanges, replan, getPlans, type ActivePlan } from '../planService';
 import { acceptRecommended, getJudgment, onJudgment } from '../judgeService';
 import { STANCE_TEXT, type Judgment } from '../../coach/judge';
 import type { Change, Replan } from '../../engine/adapt';
@@ -178,17 +178,7 @@ export function Today({ data }: { data: AppData }) {
 
   // What the coach is given passes the coach's gate for Apple Health (coach/gate): without the rider's yes, its readings
   // and activities are taken out, and fitness and readiness are worked out for the coach from what is left.
-  const cdata = forCoach(data, coachShares);
-  const cfit = cdata === data ? fit : fitnessOn(fitnessFromRides(cdata.rides), date);
-  const cready = cdata === data ? ready : readinessToday(cdata.wellness, cfit, date, loadsOf(cdata.rides));
-  const coachCtx: CoachContext = {
-    profile, date, fitness: cfit, readiness: cready,
-    todaySessions: withW.map((x) => ({ planned: x.p, workout: x.w!, recorded: recOf(x.p) })),
-    recentRides: cdata.rides, missedThisWeek: missedThisWeek(data.planned),
-    riderNote: todayNote?.text, wellnessSetAside,
-    recentNotes: recentNoteLines(data.dayNotes.filter((n) => n.date !== date), date, 90),
-    plan: coachPlan(active, date), tomorrow: tomorrowLines(cdata, date), recentWeeks: recentWeeks(cdata, date),
-  };
+  const coachCtx = coachContext(data, coachShares, date, active);
 
   async function sync() {
     setBusy('sync');

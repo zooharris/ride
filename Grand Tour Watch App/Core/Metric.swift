@@ -4,6 +4,7 @@ import Foundation
 enum Metric: String, CaseIterable, Codable, Identifiable {
     case none, digitalTime, date
     case temperature, feelsLike, wind, gusts, rain, humidity, uv, daylight
+    case rideWindow, rainTiming, daylightLeft
     case heartRate, restingHeartRate, hrv, sleep, rings, steps, activeEnergy
     case weekMiles, todayMiles, nextEvent, moon, battery
 
@@ -22,6 +23,9 @@ enum Metric: String, CaseIterable, Codable, Identifiable {
         case .humidity: return "Humidity"
         case .uv: return "UV index"
         case .daylight: return "Sunrise and sunset"
+        case .rideWindow: return "Best ride window"
+        case .rainTiming: return "Rain timing"
+        case .daylightLeft: return "Daylight left"
         case .weekMiles: return "Weekly cycling"
         case .todayMiles: return "Today's cycling"
         case .steps: return "Steps"
@@ -45,15 +49,31 @@ extension Metric {
     var source: Source {
         switch self {
         case .none, .digitalTime, .date, .moon, .battery: return .clock
-        case .temperature, .feelsLike, .wind, .gusts, .rain, .humidity, .uv, .daylight: return .weather
+        case .temperature, .feelsLike, .wind, .gusts, .rain, .humidity, .uv, .daylight, .rideWindow, .rainTiming, .daylightLeft: return .weather
         case .nextEvent: return .calendar
         default: return .health
         }
     }
 }
 
+/// One hour of the forecast.
+struct Hour: Codable, Equatable, Identifiable {
+    var date: Date
+    var temp: Double?
+    var wind: Double?
+    var gust: Double?
+    var bearing: Double?
+    /// Chance of rain, 0 to 100.
+    var rain: Double?
+    var code: Int?
+    var day: Bool?
+    var id: Date { date }
+}
+
 /// The latest known data. Saved between launches so the face is never blank.
 struct Snapshot: Codable, Equatable {
+    /// The coming hours, soonest first.
+    var hours: [Hour]?
     var weatherDate: Date?
     var temperature: Double?
     var feelsLike: Double?
@@ -153,6 +173,25 @@ extension Metric {
             let next = now < rise ? rise : set
             return Reading(value: Metric.clock(next, calendar), label: now < rise ? "SUNRISE" : "SUNSET",
                            fraction: part(now.timeIntervalSince(rise), of: set.timeIntervalSince(rise), true))
+        case .rideWindow:
+            guard fresh, let w = Outlook.rideWindow(s.hours ?? [], now: now, calendar: calendar) else { return Reading(value: fresh ? "None" : "--", label: "RIDE") }
+            let a = Outlook.hour(w.start, calendar), b = Outlook.hour(w.end, calendar)
+            return Reading(value: a.text + "–" + b.text, unit: b.half, label: calendar.isDate(w.start, inSameDayAs: now) ? "RIDE" : "RIDE TMRW")
+        case .rainTiming:
+            guard fresh, let t = Outlook.rainTiming(s.hours ?? [], now: now, rainingNow: Outlook.wet(s.weatherCode)) else { return Reading(label: "RAIN") }
+            switch t {
+            case .dryFor: return Reading(value: "Dry", label: "12 HRS")
+            case .rainFor: return Reading(value: "Rain", label: "12 HRS")
+            case .rainAt(let d): let h = Outlook.hour(d, calendar); return Reading(value: h.text, unit: h.half, label: "RAIN AT")
+            case .dryAt(let d): let h = Outlook.hour(d, calendar); return Reading(value: h.text, unit: h.half, label: "DRY AT")
+            }
+        case .daylightLeft:
+            guard let rise = s.sunrise, let set = s.sunset, calendar.isDate(set, inSameDayAs: now) else { return Reading(label: "LIGHT") }
+            if now >= set { return Reading(value: "Dark", label: "LIGHT", fraction: 0) }
+            let before = now < rise
+            let m = Int(((before ? rise : set).timeIntervalSince(now) / 60).rounded())
+            return Reading(value: String(format: "%d:%02d", m / 60, m % 60), label: before ? "TO DAWN" : "LIGHT",
+                           fraction: before ? 0 : part(set.timeIntervalSince(now), of: set.timeIntervalSince(rise), true))
         case .weekMiles:
             return Reading(value: miles(s.weekMiles, sameWeek), unit: "MI", label: "WEEK", fraction: part(s.weekMiles, of: goals.weekMiles, sameWeek))
         case .todayMiles:

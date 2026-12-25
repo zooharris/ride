@@ -9,7 +9,10 @@ enum WeatherService {
             let wind_speed_10m, wind_direction_10m, wind_gusts_10m: Double?
             let weather_code, is_day: Int?
         }
-        struct Hourly: Decodable { let precipitation_probability, uv_index: [Double?]? }
+        struct Hourly: Decodable {
+            let time: [Double]?
+            let precipitation_probability, uv_index, temperature_2m, wind_speed_10m, wind_direction_10m, wind_gusts_10m, weather_code, is_day: [Double?]?
+        }
         struct Daily: Decodable { let sunrise, sunset: [Double] }
         let current: Current
         let hourly: Hourly?
@@ -23,9 +26,9 @@ enum WeatherService {
             URLQueryItem(name: "latitude", value: String(format: "%.2f", place.latitude)),
             URLQueryItem(name: "longitude", value: String(format: "%.2f", place.longitude)),
             URLQueryItem(name: "current", value: "temperature_2m,apparent_temperature,relative_humidity_2m,wind_speed_10m,wind_direction_10m,wind_gusts_10m,weather_code,is_day"),
-            URLQueryItem(name: "hourly", value: "precipitation_probability,uv_index"),
+            URLQueryItem(name: "hourly", value: "precipitation_probability,uv_index,temperature_2m,wind_speed_10m,wind_direction_10m,wind_gusts_10m,weather_code,is_day"),
             URLQueryItem(name: "daily", value: "sunrise,sunset"),
-            URLQueryItem(name: "forecast_hours", value: "2"),
+            URLQueryItem(name: "forecast_hours", value: "36"),
             URLQueryItem(name: "forecast_days", value: "1"),
             URLQueryItem(name: "temperature_unit", value: "fahrenheit"),
             URLQueryItem(name: "wind_speed_unit", value: "mph"),
@@ -55,7 +58,19 @@ enum WeatherService {
         s.weatherCode = r.current.weather_code
         s.isDay = r.current.is_day.map { $0 == 1 }
         // The higher of this hour and the next.
-        s.rainChance = r.hourly?.precipitation_probability?.compactMap { $0 }.max()
+        s.rainChance = r.hourly?.precipitation_probability?.prefix(2).compactMap { $0 }.max()
+        if let h = r.hourly, let times = h.time {
+            func at(_ list: [Double?]?, _ i: Int) -> Double? { (list.map { i < $0.count ? $0[i] : nil }) ?? nil }
+            var hours: [Hour] = []
+            for (i, t) in times.enumerated() {
+                hours.append(Hour(date: Date(timeIntervalSince1970: t), temp: at(h.temperature_2m, i), wind: at(h.wind_speed_10m, i),
+                                  gust: at(h.wind_gusts_10m, i), bearing: at(h.wind_direction_10m, i), rain: at(h.precipitation_probability, i),
+                                  code: at(h.weather_code, i).map { Int($0) }, day: at(h.is_day, i).map { $0 == 1 }))
+            }
+            s.hours = hours
+        } else {
+            s.hours = nil
+        }
         s.uv = r.hourly?.uv_index?.first ?? nil
         s.sunrise = r.daily?.sunrise.first.map { Date(timeIntervalSince1970: $0) }
         s.sunset = r.daily?.sunset.first.map { Date(timeIntervalSince1970: $0) }

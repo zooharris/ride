@@ -84,6 +84,8 @@ struct FaceScreen: View {
                     Color.clear
                         .contentShape(Rectangle())
                         .frame(width: r.width * scale, height: r.height * scale)
+                        // A tap on anything from the forecast opens the coming hours.
+                        .onTapGesture { if model.config[face, slot].source == .weather { editing = .forecast } }
                         .onLongPressGesture { editing = .slot(face, slot) }
                         .position(x: r.midX * scale + shift.width, y: r.midY * scale + shift.height)
                 }

@@ -27,6 +27,15 @@ enum AppleWeather {
         let from = now.addingTimeInterval(-3600), to = now.addingTimeInterval(3600)
         let soon: [Double] = hourly.forecast.filter { $0.date > from && $0.date <= to }.map { $0.precipitationChance * 100 }
         s.rainChance = soon.max()
+        var hours: [Hour] = []
+        for h in hourly.forecast.prefix(36) {
+            hours.append(Hour(date: h.date, temp: h.temperature.converted(to: .fahrenheit).value,
+                              wind: h.wind.speed.converted(to: .milesPerHour).value,
+                              gust: h.wind.gust?.converted(to: .milesPerHour).value,
+                              bearing: h.wind.direction.converted(to: .degrees).value,
+                              rain: h.precipitationChance * 100, code: code(h.condition.rawValue), day: h.isDaylight))
+        }
+        s.hours = hours
         let today = daily.forecast.first { Calendar.current.isDate($0.date, inSameDayAs: now) } ?? daily.forecast.first
         s.sunrise = today?.sun.sunrise
         s.sunset = today?.sun.sunset

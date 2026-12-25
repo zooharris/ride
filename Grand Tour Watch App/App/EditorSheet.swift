@@ -3,8 +3,10 @@ import SwiftUI
 enum Editing: Identifiable {
     case face(FaceStyle)
     case slot(FaceStyle, Slot)
+    case forecast
     var id: String {
         switch self {
+        case .forecast: return "forecast"
         case .face(let f): return f.rawValue
         case .slot(let f, let s): return f.rawValue + s.rawValue
         }
@@ -19,6 +21,7 @@ struct EditorSheet: View {
             switch target {
             case .face(let face): FaceEditor(face: face)
             case .slot(let face, let slot): MetricPicker(face: face, slot: slot, offersFaceSettings: true)
+            case .forecast: ForecastView()
             }
         }
     }

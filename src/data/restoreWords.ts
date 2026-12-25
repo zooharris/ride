@@ -1,3 +1,5 @@
+import { plural } from '../engine/plural';
+
 /**
  * The words said before a backup is restored (25 Nov 2026): when the backup was made and how old it is come first,
  * because an older backup restored without noticing its age is how newer data gets lost.
@@ -20,3 +22,10 @@ export function backupMade(exportedAt?: string, now = Date.now()): string {
 
 /** What is added, never replaced, by any restore. */
 export const ADDED_WORDS = 'Activities, wellness, original activity files and ride recordings in the backup are added where this device lacks them.';
+
+/** Said once a backup file has been made. */
+export const backupDone = (file: string): string => `Your backup is finished. The file is ${file}.`;
+/** Said when a restore has finished and the app has opened again with what it brought (25 Dec 2026). */
+export const restoreDone = (r: { workouts: number; planned: number }, combined = false): string => (combined
+  ? 'The restore is finished. The backup has been combined with what you have.'
+  : `The restore is finished: ${plural(r.workouts, 'workout')} and ${plural(r.planned, 'planned session')} are back.`);

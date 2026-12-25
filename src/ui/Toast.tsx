@@ -23,11 +23,19 @@ export function toast(m: ToastMsg | null | undefined): void {
   setTimeout(() => dismiss(id), m.action ? 5000 : m.ok ? 4000 : 10000);
 }
 
+/** For a message whose page is about to load again, which would take it away (25 Dec 2026): it is shown after that instead. */
+const AFTER_RELOAD = 'antogo.sayAfterReload';
+export function toastAfterReload(m: Pick<ToastMsg, 'ok' | 'text'>): void { try { sessionStorage.setItem(AFTER_RELOAD, JSON.stringify(m)); } catch { /* not said */ } }
+/** The message left for after a reload, once. */
+export function takeAfterReload(): ToastMsg | null {
+  try { const m = JSON.parse(sessionStorage.getItem(AFTER_RELOAD) ?? 'null') as ToastMsg | null; sessionStorage.removeItem(AFTER_RELOAD); return m && typeof m.text === 'string' ? { ok: !!m.ok, text: m.text } : null; } catch { return null; }
+}
+
 function dismiss(id: number): void { items = items.filter((t) => t.id !== id); emit(); }
 
 export function Toaster() {
   const [list, setList] = useState<Live[]>(items);
-  useEffect(() => { listeners.add(setList); return () => { listeners.delete(setList); }; }, []);
+  useEffect(() => { listeners.add(setList); toast(takeAfterReload()); return () => { listeners.delete(setList); }; }, []);
   if (!list.length) return null;
   return (
     <div class="toasts" role="status" aria-live="polite">

@@ -39,6 +39,7 @@ import { StatusPill } from '../StatusMark';
 import { analyseRide, type Analysis, type RideLap } from '../../engine/analysis';
 import { ActivityCharts, resample } from '../ActivityCharts';
 import type { LargeExtras } from '../ActivityLarge';
+import { whatStays } from '../deleteWords';
 import { breathBands, lapMarks, playerAligned, targetBands, zoneBands, type TargetMeasure } from '../../engine/activityParts';
 import { flattenStepsWithSets } from '../../engine/workout';
 import { RouteMap } from '../RouteMap';
@@ -389,7 +390,7 @@ function RideDetail({ ride: r, data }: { ride: Ride; data: AppData }) {
   const onService = connected && r.source !== 'file';
   const deleteIt = async () => {
     const also = p && w ? `\n\n${w.name} goes back to to-do${p.plannedFor ? ` on ${shortDay(p.plannedFor)}` : ''}${(p.plannedFor ?? p.date) < today() ? ' (missed, as its day has passed)' : ''}.` : '';
-    if (!await ask(`Delete ${r.name} (${fmtDate(r.date)}, ${clock(r.seconds)})?\n\nIt is deleted from ${onService ? 'this app, and from Intervals.icu' : 'this app'}. Your other devices kept in step remove it too. To bring it back, add its file again with Add files.${also}`)) return;
+    if (!await ask(`Delete ${r.name} (${fmtDate(r.date)}, ${clock(r.seconds)})?\n\nIt is deleted from ${onService ? 'this app, and from Intervals.icu' : 'this app'}. Your other devices kept in step remove it too. To bring it back, add its file again with Add files.${also}\n\n${await whatStays(r)}`)) return;
     setBusy(true);
     try {
       await deleteRecording(r.id);

@@ -796,6 +796,7 @@ const TROUBLE_PAGES: Article[] = [
         ]} />
         <Sec>Delete an activity</Sec>
         <p>For an accidental recording or a duplicate, press <b>Delete this activity</b> at the foot of its page and confirm. It is deleted here, at Intervals.icu if that is connected, and on your other devices kept in step. A session that it completed goes back to the sessions still to do. Your device’s own app keeps its copy, so delete it there as well if you want it gone everywhere. To bring it back, add its file again with Add files on Activities.</p>
+        <p>A record of the deletion stays with the app’s data, and with whatever keeps your devices in step, so that the activity does not come back. It holds the activity’s name, kind, date, start time, length and distance. If you use your Antogo folder, the activity’s file stays there until you delete it yourself.</p>
       </>
     ),
   }),

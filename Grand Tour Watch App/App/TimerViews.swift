@@ -48,7 +48,6 @@ struct TimerView: View {
                         .lineLimit(1)
                         .frame(maxHeight: .infinity)
                     Button("Cancel", role: .destructive) { set(nil) }
-                    Text("Alarm: " + model.alarm.note).font(.system(size: 9)).foregroundStyle(.secondary).multilineTextAlignment(.center)
                 } else if t.timerDone(tick.date) {
                     ScrollView {
                         VStack(spacing: 6) {
@@ -64,7 +63,6 @@ struct TimerView: View {
                             }
                             .tint(.red)
                             Button("+1 min") { set(Date().addingTimeInterval(60)) }
-                            Text("Alarm: " + model.alarm.note).font(.system(size: 9)).foregroundStyle(.secondary).multilineTextAlignment(.center)
                         }
                     }
                 } else {

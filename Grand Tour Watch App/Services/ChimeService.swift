@@ -57,8 +57,8 @@ final class ChimeService: NSObject, UNUserNotificationCenterDelegate {
 
     private static let timerNotes = ["timer"] + (1...12).map { "timer.\($0)" }
 
-    /// Sets, moves or clears the reminders for the countdown timer: one as it ends, then one every ten
-    /// seconds for two minutes, in case the watch's own alarm does not ring.
+    /// Sets, moves or clears the reminders for the countdown timer: one just after it ends, then one every
+    /// ten seconds for two minutes. They are the back-up: when the watch's own alarm rings, they are called off.
     func timer(endsAt end: Date?) async {
         let center = UNUserNotificationCenter.current()
         center.removePendingNotificationRequests(withIdentifiers: Self.timerNotes)
@@ -70,7 +70,8 @@ final class ChimeService: NSObject, UNUserNotificationCenterDelegate {
             note.title = i == 0 ? "Timer done" : "Timer done, still waiting"
             note.body = "Tap to open Grand Tour and stop it."
             note.sound = .default
-            let wait = end.timeIntervalSinceNow + Double(i) * 10
+            // Three seconds after the end, so the watch's alarm can start first and call these off.
+            let wait = end.timeIntervalSinceNow + 3 + Double(i) * 10
             guard wait > 1 else { continue }
             try? await center.add(UNNotificationRequest(identifier: id, content: note, trigger: UNTimeIntervalNotificationTrigger(timeInterval: wait, repeats: false)))
         }
@@ -78,7 +79,9 @@ final class ChimeService: NSObject, UNUserNotificationCenterDelegate {
 
     /// The watch's alarm is ringing, or the app is ringing itself: the follow-up reminders are not needed.
     func quietTimerFollowUps() {
-        UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: Array(Self.timerNotes.dropFirst()))
+        let center = UNUserNotificationCenter.current()
+        center.removePendingNotificationRequests(withIdentifiers: Self.timerNotes)
+        center.removeDeliveredNotifications(withIdentifiers: Self.timerNotes)
     }
 
     /// The timer's finish: a firm double tap, three times.

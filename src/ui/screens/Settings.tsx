@@ -20,7 +20,7 @@ import { askToKeep, keepSafeState, type KeepSafe } from '../../data/keepSafe';
 import { importBatches, mergeFileCopies, undoImport, watchImport, type ImportBatch } from '../../import/importer';
 import { backupSummaryOf, downloadBackup, enterAgainWords, keptWords, restoreBackupFile, type RestoreMode } from '../../data/backup';
 import { ADDED_WORDS, backupDone, backupMade, restoreDone } from '../../data/restoreWords';
-import { deviceStanding, deviceVia, type DeviceVia } from '../../data/devicesync';
+import { deviceStanding, deviceVia, onDeviceSync, type DeviceVia } from '../../data/devicesync';
 import { folderState, type FolderState } from '../../data/folderSync';
 import type { Basis, Profile } from '../../engine/types';
 import { breathFrom, breathZones, footHrZones, footLthr as footThreshold, ladderPcts, ladderTops, rideHrZones, ridePowerZones, standardBreathPcts, tableOf, validBreathTops, validTops, type Zone, type ZoneMode } from '../../engine/zones';
@@ -128,9 +128,11 @@ export function Settings({ data }: { data: AppData }) {
   useEffect(() => {
     getSetting<IntervalsCredentials | null>('intervals', null).then((c) => setConnected(!!c?.apiKey));
     getSetting<string | null>('lastBackup', null).then(setLastBackup);
-    deviceStanding().then(setStanding);
-    void deviceVia().then(setVia); void folderState().then(setFolder);
   }, []);
+  // How this device stands with the rider's others, read again after a round with them (26 Dec 2026): opened in the first
+  // seconds after a start, the page went on offering the restore for a device that stands alone, and would have done it.
+  const readStanding = async () => { const now = { standing: await deviceStanding(), via: await deviceVia(), folder: await folderState() }; setStanding(now.standing); setVia(now.via); setFolder(now.folder); return now; };
+  useEffect(() => { void readStanding(); return onDeviceSync(() => void readStanding()); }, []);
 
   const upd = <K extends keyof Profile>(k: K, v: Profile[K]) => setP({ ...p, [k]: v });
   // The page has unsaved changes when a number differs from the stored copy. The record's own bookkeeping (when each
@@ -208,7 +210,7 @@ export function Settings({ data }: { data: AppData }) {
     try {
       const sum = await backupSummaryOf(f);
       if (!sum.ok) { setMsg({ ok: false, text: sum.words }); input.value = ''; return; }
-      const inStep = via === 'folder' ? !!folder.joined : connected && standing === 'sync';
+      const at = await readStanding(), inStep = at.via === 'folder' ? !!at.folder.joined : connected && at.standing === 'sync';
       const mode: RestoreMode = everywhere ? 'everywhere' : inStep ? 'add' : 'device';
       const head = `${backupMade(sum.exportedAt)}\n\nIt holds ${sum.words}.\n\n`;
       const words = mode === 'everywhere'

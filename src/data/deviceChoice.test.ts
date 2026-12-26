@@ -142,4 +142,19 @@ describe('this device and the rider’s others', () => {
     await chooseDevices('sync', C);
     expect((await localDoc()).settings.map((s) => s.key)).not.toContain('deviceChoice');
   });
+
+  it('the first round tells the screens that this device is in step, though it brought nothing new (26 Dec 2026)', async () => {
+    const { onDeviceSync } = await import('./devicesync'), { readFileSync } = await import('node:fs');
+    let told = 0;
+    const off = onDeviceSync(() => { told++; });
+    expect(await deviceStanding()).toBe('none');
+    await syncDevices(C);
+    expect([await deviceStanding(), told]).toEqual(['sync', 1]);
+    await syncDevices(C);
+    expect(told).toBe(1);   // and not again when nothing has come
+    off();
+    // Settings goes by it: which restore it offers, and which one it does, at the moment the rider chooses a file.
+    const page = readFileSync('src/ui/screens/Settings.tsx', 'utf8');
+    expect(page).toMatch(/return onDeviceSync\(\(\) => void readStanding\(\)\)/); expect(page).toMatch(/const at = await readStanding\(\), inStep = /);
+  });
 });

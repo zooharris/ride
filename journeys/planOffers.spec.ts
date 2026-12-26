@@ -175,6 +175,19 @@ test('Check the plan leaves a hard ride alone when the best one is hardly better
     await startAgain(page);
   };
   await later(page, 24);
+  // Nothing has been ridden for 24 days: the check offers to build the weeks ahead again (26 Dec 2026), and says so.
+  const calendar = await ridesPlaced(page);
+  expect((await check(page)).length, 'rides of the weeks built again').toBeGreaterThan(0);
+  const plan = page.locator('.panel.accent').first();
+  await expect(plan).toContainText('These changes build the weeks ahead again from the fitness you have today. Nothing changes until you accept it.');
+  await expect(plan).toContainText(/hard rides?/);
+  await looksRight(s, info, 'Check the plan after a long break');
+  // Turned down as a whole, it changes nothing, and from then on the check is the ordinary one, which this journey is about.
+  await plan.getByRole('button', { name: 'Reject all' }).click();
+  await expect(plan).toContainText('No changes recommended');
+  expect(await ridesPlaced(page)).toEqual(calendar);
+  await check(page);
+  await expect(plan).not.toContainText('build the weeks ahead again');
   await placedWith(NEARLY);
   expect((await check(page)).filter((o) => o.day === dayWords(THURSDAY)), `${NEARLY} stays`).toEqual([]);
   await looksRight(s, info, 'Check the plan, the ride kept');
@@ -183,7 +196,7 @@ test('Check the plan leaves a hard ride alone when the best one is hardly better
   await looksRight(s, info, 'Check the plan, another ride offered');
   // Accepted, it is on the calendar, and the check has nothing more to say about that day.
   await page.locator('.panel.accent .stack > div', { hasText: `${WORSE}` }).last().getByRole('button', { name: 'Accept' }).first().click();
-  // For an instant the day has no ride: the one replaced is taken off before the new one goes on.
+  // The one replaced and the new one change places in one step (26 Dec 2026): the page is only given time to make it.
   await expect.poll(async () => rideOf.get((await ridesPlaced(page)).find((p) => p.date === iso(at(THURSDAY)))?.workoutId ?? '')?.name).toBe(OFFERED);
   expect((await check(page)).filter((o) => o.day === dayWords(THURSDAY))).toEqual([]);
   expect(s.problems).toEqual([]);

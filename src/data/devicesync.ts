@@ -550,7 +550,8 @@ export function syncDevices(c: IntervalsCredentials): Promise<DeviceSyncState> {
       if (push) { await writeRemote(c); state.pushed = now; }
       if (noteSize != null) state.size = noteSize;
       await setSetting('deviceSync', state);
-      if (applied || !!state.moved !== !!prev.moved) listeners.forEach((l) => l());
+      // The first round makes this device one that is in step, which Settings' restore goes by (26 Dec 2026).
+      if (applied || !prev.last || !!state.moved !== !!prev.moved) listeners.forEach((l) => l());
       return state;
     } catch (e) {
       if (e instanceof NoteLockedError) {

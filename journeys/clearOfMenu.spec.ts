@@ -19,7 +19,9 @@ test('on a phone, nothing on a page stays under the menu at the foot of the scre
     const out: string[] = [], nav = document.querySelector('.nav')!;
     const top = () => nav.getBoundingClientRect().top;
     const words = (e: Element) => (e.getAttribute('aria-label') ?? e.textContent ?? '').trim().slice(0, 40);
-    const shows = (e: Element) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(e).visibility !== 'hidden'; };
+    // In a list that scrolls by itself, or in one that is closed, an item is where its list puts it.
+    const inList = (e: Element) => { for (let p = e.parentElement; p && p.tagName !== 'MAIN'; p = p.parentElement) { if (/auto|scroll/.test(getComputedStyle(p).overflowY)) return true; if (p instanceof HTMLDetailsElement && !p.open && !p.querySelector(':scope > summary')?.contains(e)) return true; } return false; };
+    const shows = (e: Element) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(e).visibility !== 'hidden' && !inList(e); };
     scrollTo(0, document.documentElement.scrollHeight);
     await new Promise((d) => requestAnimationFrame(() => requestAnimationFrame(d)));
     let low = 0, last = '';

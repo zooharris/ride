@@ -27,6 +27,9 @@ test('breathing thresholds lost earlier are put back from their history, and sta
   const row = (name: string) => table.getByRole('row').filter({ hasText: name });
   await expect(row('First breathing threshold')).toContainText('Not set yet');
   await expect(row('First breathing threshold')).toContainText('earlier values are kept');
+  // Brought to the middle of the page first: near the foot of a phone's screen it can stand under the menu.
+  const middle = (name: string) => row(name).evaluate((el) => el.scrollIntoView({ block: 'center' }));
+  await middle('Second breathing threshold');
   await row('Second breathing threshold').click();
   const list = page.locator('details.th-breath');
   await expect(list).toContainText('First 51, second 72.5 L/min');
@@ -64,6 +67,7 @@ test('breathing thresholds lost earlier are put back from their history, and sta
   await go(page, '#/settings?open=thresholds');
   await there();
   // Cleared by the rider: gone, and still in the list.
+  await middle('First breathing threshold');
   await row('First breathing threshold').click();
   const vt1 = page.locator('.field:has(> label:text-is("First threshold, VT1 (L/min)")) input');
   await vt1.fill(''); await vt1.blur();

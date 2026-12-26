@@ -166,6 +166,8 @@ p { margin: 0; }
   border-top: 1px solid var(--line);
   display: flex; justify-content: space-around; align-items: stretch; z-index: 10;
 }
+/* On a phone the menu stands over the foot of the page. What is brought into view (by the keyboard, VoiceOver or the app) stops above it (26 Dec 2026). */
+@media (max-width: 699.98px) { html { scroll-padding-bottom: calc(var(--nav-h) + var(--safe-b) + 8px); } }
 .nav a {
   flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
   text-decoration: none; color: var(--ink-3); font-size: 11px; font-weight: 500;

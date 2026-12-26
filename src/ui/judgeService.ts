@@ -457,6 +457,8 @@ async function makeJudged(c: IntervalsCredentials | null, data: AppData, changes
  * sense stay on offer. With the coach off: the app's own list.
  */
 export async function recommendFor(data: AppData, check: Replan | null, onWaiting?: () => void, noWait = false, waitMs = JUDGE_WAIT_MS): Promise<Recommended & { fellBack?: boolean }> {
+  // After a long break the whole list is one proposal: the plan's weeks built again. A coach looks two weeks ahead at most.
+  if (check?.restart) return ownRecommendation(check);
   const { on, key } = await coachJudges();
   let j = await getJudgment();
   const t = today();
@@ -479,7 +481,7 @@ export async function acceptRecommended(data: AppData, check: Replan | null, rec
   const own = changes.filter((c) => !rec.judged?.has(changeSig(c)));
   // All of them in one step: neither the coach's changes without the plan's, nor a day between two sessions.
   const c = await credentials();
-  const plan = own.length && check && active ? await planChange(data, check.plan, active.goal, active.availability, active.masters, new Set(own.flatMap(changeKeys)), { planId: active.id }) : null;
+  const plan = own.length && check && active ? await planChange(data, check.plan, active.goal, active.availability, active.masters, new Set(own.flatMap(changeKeys)), { planId: active.id, ...(check.restart ? { restart: check.changes.filter((c) => !own.includes(c)) } : {}) }) : null;
   let made = 0, wereSent = 0;
   await inOneStep(async () => {
     made = 0; wereSent = 0;

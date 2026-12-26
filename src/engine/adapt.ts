@@ -54,6 +54,8 @@ export interface Replan {
   later?: Change[];
   fitnessNow: number;
   fitnessPlanned?: number;   // what the applied plan expected today
+  /** After a long break (26 Dec 2026): `plan` is the weeks ahead built again from today's fitness, and the changes are what that does to the calendar. */
+  restart?: boolean;
   /** What the plan's own figures (`plan`) are multiplied by to be in the family of metrics that leads. Absent: 1. */
   scale?: number;
   /** Where fitness ends up over what is on the calendar now, at the start of the taper or the plan's end, in the family that leads. */
@@ -76,6 +78,27 @@ export function sameSession(before: Workout, after: Workout, wide = false): bool
 
 /** Beyond this many days the re-check allows 15 minutes / 15% before calling a session changed (Batch 6, C4). */
 export const NEAR_DAYS = 14;
+
+/** Far below the plan's line: fitness is at most this share of what the plan expected by today. */
+export const FAR_BELOW = 2 / 3;
+/**
+ * Whether the rider has ridden so little for so long that the plan's weeks no longer fit them (26 Dec 2026; the owner). It
+ * goes by the plan's own figures and not by a number of weeks: fitness is far below the line the plan drew, and no higher
+ * than when that line was drawn, so the training since has added nothing. With nothing ridden that takes between two and
+ * three weeks. A rider who does part of the plan falls behind its line too, and is not one of these while they are gaining.
+ */
+export function longBreak(o: { now: number; planned?: number; /** Fitness on the day the line was drawn. */ then?: number }): boolean {
+  return o.planned != null && o.then != null && o.planned - o.now >= fixedNumbers().fitness.offLine && o.now <= o.planned * FAR_BELOW && o.now <= o.then + 0.05;
+}
+/** What the rider is told of it, above the changes: that they are asked, and what becomes of the hard rides ahead. `own`: sessions they added or changed, which stay. */
+export function restartWords(o: { hardGo: number; hardStay: number; own: number; /** A recovery week ahead is now a training week, or the other way round. */ recoveryMoves?: boolean }): string[] {
+  const rides = (n: number) => `${n} hard ${n === 1 ? 'ride' : 'rides'}`, out = ['You have done far less than the plan expected for some time. These changes build the weeks ahead again from the fitness you have today. Nothing changes until you accept it.'];
+  if (o.hardGo || o.hardStay) out.push(o.hardGo && o.hardStay ? `They take off or replace ${rides(o.hardGo)}. ${o.hardStay === 1 ? 'One hard ride stays' : `${o.hardStay} hard rides stay`}, because the weeks built from your fitness today have ${o.hardStay === 1 ? 'it' : 'them'} too.`
+    : o.hardGo ? `They take off or replace the ${rides(o.hardGo)} ahead.` : `The ${rides(o.hardStay)} ahead ${o.hardStay === 1 ? 'stays' : 'stay'}, because the weeks built from your fitness today ${o.hardStay === 1 ? 'have it' : 'have them'} too.`);
+  if (o.recoveryMoves) out.push('The recovery weeks move too, because you have just had a long rest. A week that was meant for recovery can therefore hold more than before.');
+  if (o.own) out.push(`${o.own === 1 ? 'One session that you added or changed yourself stays as it is' : `${o.own} sessions that you added or changed yourself stay as they are`}.`);
+  return out;
+}
 
 /** Compare the current calendar (from today) with a freshly generated plan. Only changes that matter are listed. */
 /**

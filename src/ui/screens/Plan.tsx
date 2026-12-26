@@ -175,7 +175,7 @@ export function Plan({ data }: { data: AppData }) {
   }
   async function rejectSuggested(changes: Change[]) {
     if (!check) return;
-    await rejectChanges(changes);
+    await rejectChanges(changes, check);
     const gone = new Set(changes.map(changeSig));
     setCheck({ ...check, changes: check.changes.filter((c) => !gone.has(changeSig(c))) });
   }

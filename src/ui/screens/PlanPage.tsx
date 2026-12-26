@@ -99,7 +99,7 @@ export function PlanPage({ data, id, editing }: { data: AppData; id: string; edi
   }
   async function reject(changes: Change[]) {
     if (!check) return;
-    await rejectChanges(changes);
+    await rejectChanges(changes, check);
     const gone = new Set(changes.map(changeSig));
     setCheck({ ...check, changes: check.changes.filter((c) => !gone.has(changeSig(c))) });
   }

@@ -14,7 +14,7 @@ import { wantsStream } from '../sync/ownService';
 import { findingsAsOf, findingsOf, type PlanFindings } from '../engine/findings';
 import { describeSession, type CoachPlan } from '../coach/claude';
 import { workoutStats } from '../engine/workout';
-import { changeKeys, diffPlan, QUALITY_FAMILIES, reviewLastWeek, splitByHorizon, summarize, type Change, type Replan } from '../engine/adapt';
+import { changeKeys, diffPlan, longBreak, NEAR_DAYS, QUALITY_FAMILIES, restartWords, reviewLastWeek, splitByHorizon, summarize, type Change, type Replan } from '../engine/adapt';
 import { missedTest, missedTestWords, reviewDay, type DayLine } from '../engine/review';
 import { knownLthr } from '../engine/known';
 import type { Goal } from '../engine/goals';
@@ -62,6 +62,14 @@ export interface ActivePlan {
   metrics?: PlanMetrics;
   /** The priority its event was built for (25 Dec 2026). Absent: A, as every plan was built until then, whatever the rider had chosen: it is checked again so, and only the rider building it again changes it. */
   builtFor?: Priority;
+  /** The day its weeks were built again from the rider's fitness after a long break (26 Dec 2026). Its checks go by the weeks from then on. */
+  restarted?: string;
+  /** Sessions from before that day whose change the rider has neither accepted nor turned down: they are still offered, and the checks do not hold to them. */
+  restartLeft?: string[];
+  /** The days, and the kind of session, on which the rider turned a change down since: for two weeks no other change is offered there. */
+  restartKept?: string[];
+  /** The day the rider turned down building the weeks again. It is not offered for two weeks from then. */
+  restartDeclined?: string;
   /** Built with two easy days after its B event (26 Dec 2026). Absent: without them, and it stays so until the rider builds it again. */
   easyAfter?: true;
   /** How long its event was expected to take when it was built. */
@@ -441,6 +449,12 @@ export function mergeProjection(previous: Fitness[] | undefined, next: Fitness[]
  * own first week and saved, so every later re-check uses the same layout.
  */
 async function planLayout(data: AppData, active: ActivePlan): Promise<Array<{ start: string; phase: PlanPhase; budget?: number }>> {
+  const all = await wholeLayout(data, active), from = active.restarted && weekStart(active.restarted);
+  return from ? all.filter((w) => w.start >= from) : all;
+}
+/** The first day of the weeks a plan is checked on: its own, or that of the weeks built after a long break. */
+const checkedFrom = (p: ActivePlan): string => (p.restarted && p.restarted > p.start ? p.restarted : p.start);
+async function wholeLayout(data: AppData, active: ActivePlan): Promise<Array<{ start: string; phase: PlanPhase; budget?: number }>> {
   if (active.weeks?.length && active.weeks.some((w) => w.budget != null)) return active.weeks.map((w) => ({ start: w.start, phase: w.phase, budget: w.budget, ...(w.eased ? { eased: w.eased } : {}), ...(w.noCheck ? { noCheck: true } : {}) }));
   // A plan saved before its weeks (19 Oct) or its budgets (30 Oct) were kept: worked out once from the plan's own first
   // day, as it was placed, and saved, so every later re-check uses the same layout and budgets.
@@ -484,7 +498,7 @@ export async function changed(c: IntervalsCredentials | null, plan = false): Pro
 export const AFTER_LABEL = 'After the event';
 
 /** Everything applyPlan reads and works out, and `write`, which makes the change within one step and waits for nothing else. */
-export async function planChange(data: AppData, plan: Plan, goal: Goal, availability: Availability, masters: boolean, accept?: Set<string>, opts: { name?: string; planId?: string; away?: AwayRange[]; /** Built or rebuilt by the rider: keep today's findings with it (B3). */ saveFindings?: boolean; /** What else is written in the same step, once the plan is. */ also?: (plan: ActivePlan) => Promise<unknown> } = {}): Promise<{ c: IntervalsCredentials | null; write: () => Promise<{ added: number; removed: number; kept: number }> }> {
+export async function planChange(data: AppData, plan: Plan, goal: Goal, availability: Availability, masters: boolean, accept?: Set<string>, opts: { name?: string; planId?: string; away?: AwayRange[]; /** Built or rebuilt by the rider: keep today's findings with it (B3). */ saveFindings?: boolean; /** The weeks ahead built again after a long break: the changes the rider has neither accepted nor turned down. */ restart?: Change[]; /** What else is written in the same step, once the plan is. */ also?: (plan: ActivePlan) => Promise<unknown> } = {}): Promise<{ c: IntervalsCredentials | null; write: () => Promise<{ added: number; removed: number; kept: number }> }> {
   const from = today();
   const profile = data.profile as Profile;
   const plans = await getPlans();
@@ -533,16 +547,17 @@ export async function planChange(data: AppData, plan: Plan, goal: Goal, availabi
     }
     else if (allowed(key(item.s.date, item.s.kind))) toAdd.push(item);
   }
+  const open = new Set((opts.restart ?? []).flatMap(changeKeys)), left: string[] = [];
   for (const [k, p] of existing) {
     if (keep.has(k)) continue;
     const w = findWorkout(data.mine, p.workoutId);
-    if (w && !allowed(key(p.date, w.kind))) { kept++; continue; }   // the rider's own edit, or a change they declined
+    if (w && !allowed(key(p.date, w.kind))) { kept++; if (open.has(key(p.date, w.kind)) || existingPlan?.restartLeft?.includes(p.id)) left.push(p.id); continue; }   // the rider's own edit, or a change they declined
     off.push(p);
   }
   const newWeeks: PlanWeekSummary[] = plan.weeks.map((w) => ({ start: w.start, phase: w.phase, label: w.label, tss: Math.round(w.tss), budget: w.targetTss, ...(w.eased ? { eased: w.eased } : {}), ...(w.noCheck ? { noCheck: true } : {}), ...(w.summary ? { summary: w.summary.replace(/^Week \d+: /, '') } : {}) }));
   const was = existingPlan && planIn(existingPlan, planScaleNow);
   const weeks = [...(was?.weeks ?? []).filter((w) => w.start < (newWeeks[0]?.start ?? '9999')), ...newWeeks];
-  const active: ActivePlan = { id: planId, metrics, ...(plan.priority ? { builtFor: plan.priority, eventMinutes: Math.round(plan.demand.eventHours * 60) } : {}), ...(plan.after ? { easyAfter: true as const } : {}), name, goal, availability, masters, away: opts.away ?? existingPlan?.away, start: existingPlan?.start ?? planStart, goalDate: plan.goalDate, requiredCtl: plan.requiredCtl, projection: mergeProjection(was?.projection, plan.projection), appliedAt: new Date().toISOString(), lastCheck: from, weeks, qualityScores: (opts.saveFindings ? undefined : existingPlan?.qualityScores) ?? plan.qualityScores, ...(existingPlan && !opts.saveFindings ? (existingPlan.limiters ? { limiters: existingPlan.limiters } : {}) : { limiters: plan.limiters }),
+  const active: ActivePlan = { id: planId, metrics, ...(plan.priority ? { builtFor: plan.priority, eventMinutes: Math.round(plan.demand.eventHours * 60) } : {}), ...(plan.after ? { easyAfter: true as const } : {}), name, goal, availability, masters, away: opts.away ?? existingPlan?.away, start: existingPlan?.start ?? planStart, goalDate: plan.goalDate, requiredCtl: plan.requiredCtl, projection: mergeProjection(was?.projection, plan.projection), appliedAt: new Date().toISOString(), lastCheck: from, weeks, ...(opts.restart ? { restarted: from } : existingPlan?.restarted ? { restarted: existingPlan.restarted } : {}), ...(left.length && !opts.saveFindings ? { restartLeft: left } : {}), ...(existingPlan?.restartKept && !opts.saveFindings && !opts.restart ? { restartKept: existingPlan.restartKept } : {}), qualityScores: (opts.saveFindings || opts.restart ? undefined : existingPlan?.qualityScores) ?? plan.qualityScores, ...(existingPlan && !opts.saveFindings ? (existingPlan.limiters ? { limiters: existingPlan.limiters } : {}) : { limiters: plan.limiters }),
     ...(opts.saveFindings ? { findings: await currentFindings(data) } : existingPlan?.findings ? { findings: existingPlan.findings } : {}) };
   const write = async () => {
     for (const r of reasons) await db.planned.update(r.id, { reason: r.reason });
@@ -947,11 +962,13 @@ export async function replan(data: AppData): Promise<Replan | null> {
   const known = planFamily(active), scale = ownScale(active);
   if (!known || (known === 'effective' && !(await effectiveReady()))) return null;
   const layout = await planLayout(data, active);
-  const workouts = calendarWorkouts(data);
+  const workouts = calendarWorkouts(data), leftOver = new Set(active.restartLeft ?? []);
+  // The planner is not told of sessions whose change after a long break is still open: it would hold to them.
+  const seen: AppData = leftOver.size ? { ...data, planned: data.planned.filter((p) => !leftOver.has(p.id)) } : data;
   // Batch 6, C3: the quality sessions already on the calendar, by plan week, and the scores they were chosen with.
   // A plan made before the scores were kept gets them now, from today's data, so from here on it holds steady.
   const byWeek: Record<string, SessionType[]> = {};
-  for (const p of data.planned) {
+  for (const p of seen.planned) {
     if (p.planId !== active.id || p.status === 'completed' || p.date < today()) continue;
     const w = workouts.get(p.workoutId);
     if (!w || w.kind !== 'ride' || !QUALITY_FAMILIES.has(w.family)) continue;
@@ -970,14 +987,20 @@ export async function replan(data: AppData): Promise<Replan | null> {
     const now = fitnessOn(fitnessFromRides(data.rides), today())?.ctl ?? 0, planned = plannedFitness(data, active, today());
     return [now, planned, planned == null || Math.abs(now - planned) <= fixedNumbers().fitness.offLine] as const;
   });
-  const plan = await buildPlan(data, builtGoal(active), active.availability, active.masters, active.start, active.goalDate, active.away, layout, { scores, byWeek }, onLine, scale, heldBackOf(active), active.easyAfter);
+  // After a long break the weeks ahead are built as a new plan's are, from today's fitness; the rider is asked (26 Dec 2026).
+  const restart = !onLine && longFrom(active.restartDeclined) && onScale(scale, () => longBreak({ now: fitNow, planned: fitPlanned, then: fitnessWhenDrawn(data, active) }));
+  const plan = restart
+    ? await buildPlan(data, builtGoal(active), active.availability, active.masters, today(), active.goalDate, active.away, undefined, undefined, false, scale, heldBackOf(active))
+    : await buildPlan(seen, builtGoal(active), active.availability, active.masters, checkedFrom(active), active.goalDate, active.away, layout, { scores, byWeek }, onLine, scale, heldBackOf(active), active.easyAfter);
+  if (restart && !active.easyAfter) delete plan.after;
   const mine = data.planned.filter((p) => !p.planId || p.planId === active.id);   // this plan's sessions and hand-added ones; other plans are left alone
   const review = onScale(scale, () => reviewLastWeek(mine, workouts, data.rides));
   const rejected = await rejectedSigs();
+  const wished = new Set(active.restartKept && active.restarted && today() < addDays(active.restarted, NEAR_DAYS) ? active.restartKept : []);
   // From today: days already gone are history (done or missed), the days left respond to them.
-  const all = onScale(scale, () => diffPlan(mine, workouts, plan, today(), { offLine: onLine || fitPlanned == null ? undefined : fitNow < fitPlanned ? -1 : 1 })).filter((c) => c.date <= active.goalDate && !rejected.has(changeSig(c)));
+  const all = onScale(scale, () => diffPlan(mine, workouts, plan, today(), { offLine: onLine || fitPlanned == null ? undefined : fitNow < fitPlanned ? -1 : 1 })).filter((c) => c.date <= active.goalDate && !rejected.has(changeSig(c)) && !changeKeys(c).some((x) => wished.has(x)));
   // Batch 6, C2: the next two weeks' changes, and later ones only with a cause; the rest wait their turn.
-  const { now: changes, later } = onScale(scale, () => splitByHorizon(all, review, fitNow, fitPlanned, today()));
+  const { now: changes, later } = restart ? { now: all, later: [] as Change[] } : onScale(scale, () => splitByHorizon(all, review, fitNow, fitPlanned, today()));
   // What the rider and the coach read is in the family that leads: the same gap, restated.
   const k = planScale(active);
   const fitnessNow = k === 1 ? fitNow : fitnessOn(fitnessFromRides(data.rides), today())?.ctl ?? 0;
@@ -998,7 +1021,23 @@ export async function replan(data: AppData): Promise<Replan | null> {
     return withNumbers(scale.numbers ?? 1, () => summarize({ review: shownReview, changes: shown, fitnessNow, fitnessPlanned, projected, required: active.requiredCtl * k, tapers: !taper ? false : layout.some((w) => w.phase === 'taper') ? true : 'days', fix: plan.fix, scale: k,
       longest: [Math.max(0, ...ridesAhead.map((x) => secondsOf(x.w))), Math.max(0, ...after)] }));
   };
+  if (restart) {
+    const slotsOf = (cs: Change[]) => new Set(cs.filter((c) => c.before).flatMap(changeKeys));
+    const ahead = mine.filter((p) => p.date >= today() && p.date <= active.goalDate && p.status !== 'completed').map((p) => ({ p, w: workouts.get(p.workoutId) })), isOwn = (p: PlannedWorkout) => !p.planId || !!p.userEdited || !!p.movedFrom;
+    const hard = ahead.filter((x) => x.w?.kind === 'ride' && QUALITY_FAMILIES.has(x.w.family) && !isOwn(x.p)), own = ahead.filter((x) => isOwn(x.p)).length;
+    const easy = (ws: Array<{ start: string; phase: PlanPhase }>) => ws.filter((w) => addDays(w.start, 7) > today() && w.phase === 'recovery').map((w) => w.start).join(), recoveryMoves = easy(layout) !== easy(plan.weeks);
+    const said = (shown: Change[]): string[] => { const off = slotsOf(shown), go = hard.filter((x) => off.has(`${x.p.date}|ride`)).length; const [first, ...more] = explain(shown); return [first, ...restartWords({ hardGo: go, hardStay: hard.length - go, own, recoveryMoves }), ...more]; };
+    return { review: shownReview, plan, changes, later, restart: true, summary: said(changes), explain: said, recent: await recentLines(data, active, mine, workouts), fitnessNow, fitnessPlanned, scale: k, projected };
+  }
   return { review: shownReview, plan, changes, later, summary: explain(changes), explain, recent: await recentLines(data, active, mine, workouts), fitnessNow, fitnessPlanned, scale: k, projected };
+}
+
+/** Whether the rider has not lately turned down building the weeks again after a break. */
+const longFrom = (declined?: string): boolean => !declined || today() >= addDays(declined, NEAR_DAYS);
+/** The rider's fitness on the day the plan's line was drawn: when it was placed, or a change to it last accepted. */
+function fitnessWhenDrawn(data: AppData, active: ActivePlan): number | undefined {
+  const day = active.appliedAt ? isoDate(new Date(active.appliedAt)) : active.projection?.[0]?.date;
+  return day ? fitnessOn(fitnessFromRides(data.rides, day), day)?.ctl ?? 0 : undefined;
 }
 
 /** Yesterday against its plan, and a test missed in the last two weeks whose number still needs it. */
@@ -1073,7 +1112,7 @@ export interface PlanEdit { goal: Goal; availability: Availability; masters: boo
  */
 export async function rebuildPlan(data: AppData, plan: ActivePlan, e: PlanEdit): Promise<{ built: Plan; changes: Change[]; stay: PlannedWorkout[] }> {
   const t = today(), upcoming = plan.start > t, scale = rebuildScale(plan), workouts = calendarWorkouts(data), goal = e.goal;
-  const start = upcoming ? e.startDate : plan.start, end = goal.kind === 'event' ? undefined : e.endDate;
+  const start = upcoming ? e.startDate : checkedFrom(plan), end = goal.kind === 'event' ? undefined : e.endDate;
   const sameWeeks = !upcoming && JSON.stringify(goal) === JSON.stringify(plan.goal) && (goal.kind !== 'event' || priorityOf(goal) === priorityOf(builtGoal(plan))) && e.masters === plan.masters && (goal.kind === 'event' || e.endDate === plan.goalDate);
   const shape = sameWeeks ? (await planLayout(data, plan)).map((w) => ({ start: w.start, phase: w.phase })) : undefined;
   let built = await buildPlan(data, goal, e.availability, e.masters, start, end, e.away, shape, undefined, false, scale, undefined, true);
@@ -1091,7 +1130,7 @@ export async function rebuildPlan(data: AppData, plan: ActivePlan, e: PlanEdit):
       return { id: `paper-${pass}-${i}`, date: s.date, workoutId: w.id, basis: (data.profile as Profile).basis, status: 'planned', planId: plan.id, reason: s.reason };
     });
     const paper: AppData = { ...data, planned: [...data.planned.filter((p) => !ownToCome(p) || !slots.has(slotOf(p))), ...placed], mine: [...data.mine, ...copies] }, first = built.weeks[0]?.start ?? '9999';
-    const layout = [...(plan.weeks ?? []).filter((w) => w.start < first).map((w) => ({ start: w.start, phase: w.phase, budget: w.budget, eased: w.eased, noCheck: w.noCheck })), ...built.weeks.map((w) => ({ start: w.start, phase: w.phase, budget: w.targetTss, eased: w.eased, noCheck: w.noCheck }))];
+    const layout = [...(plan.weeks ?? []).filter((w) => w.start < first && (!plan.restarted || w.start >= weekStart(plan.restarted))).map((w) => ({ start: w.start, phase: w.phase, budget: w.budget, eased: w.eased, noCheck: w.noCheck })), ...built.weeks.map((w) => ({ start: w.start, phase: w.phase, budget: w.targetTss, eased: w.eased, noCheck: w.noCheck }))];
     const byWeek: Record<string, SessionType[]> = {}, onPaper = calendarWorkouts(paper);
     for (const p of paper.planned.filter(ownToCome)) { const w = onPaper.get(p.workoutId), wk = layout.find((l) => p.date >= l.start && p.date < addDays(l.start, 7))?.start; if (wk && w?.kind === 'ride' && QUALITY_FAMILIES.has(w.family)) (byWeek[wk] ??= []).push(w.family as SessionType); }
     const again = await buildPlan(paper, goal, e.availability, e.masters, start, built.goalDate, e.away, layout, { scores: built.qualityScores, byWeek }, true, scale, built.limiters, true);
@@ -1234,9 +1273,23 @@ export async function rejectedSigs(): Promise<Set<string>> {
 }
 
 /** Turn suggestions down: they disappear and are not offered again. A different suggestion for the same day still can be. */
-export async function rejectChanges(changes: Change[]): Promise<void> {
-  const keep = [...(await rejectedSigs())];
-  await setSetting('replanRejected', [...new Set([...keep, ...changes.map(changeSig)])]);
+export async function rejectChanges(changes: Change[], check?: Pick<Replan, 'restart' | 'changes'> | null): Promise<void> {
+  const active = check !== undefined ? await getActivePlan() : null, slots = new Set(changes.flatMap(changeKeys)), gone = new Set(changes.map(changeSig));
+  await inOneStep(async () => {
+    const keep = [...(await rejectedSigs())];
+    await setSetting('replanRejected', [...new Set([...keep, ...changes.map(changeSig)])]);
+    const p = active && await db.plans.get(active.id);
+    if (!p) return;
+    // Building the weeks again after a long break, turned down whole: the plan stays as it is, and is checked as before.
+    if (check?.restart && check.changes.every((c) => gone.has(changeSig(c)))) await putPlan({ ...p, restartDeclined: today() });
+    // Turned down one by one after some were accepted: those sessions are the rider's wish now, and the checks hold to them.
+    else if (p.restarted) {
+      const all = await db.workouts.toArray(), left: string[] = [];
+      for (const x of (await db.planned.bulkGet(p.restartLeft ?? [])).filter((x): x is PlannedWorkout => !!x)) if (!slots.has(`${x.date}|${findWorkout(all, x.workoutId)?.kind}`)) left.push(x.id);
+      const { restartLeft: _was, ...rest } = p;
+      await putPlan({ ...rest, ...(left.length ? { restartLeft: left } : {}), restartKept: [...new Set([...(p.restartKept ?? []), ...slots])] });
+    }
+  });
 }
 
 /** The rider's day notes from the last `days` days, newest first, one line each, for the coach. */

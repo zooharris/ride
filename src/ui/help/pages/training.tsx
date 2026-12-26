@@ -489,7 +489,8 @@ export const TRAINING_PAGES: Article[] = [
         </Steps>
         <Sec>When it is worth running</Sec>
         <Table head={['Situation', 'Why the check helps']} rows={[
-          ['You have missed several sessions', 'The weeks ahead can start again from your present fitness.'],
+          ['You are back after a long break', 'When your fitness has fallen far below what the plan expected, the check offers to build the weeks ahead again from your present fitness. Nothing changes until you accept it.'],
+          ['You have missed several sessions', 'The check says so, and adapts the days ahead if your fitness has moved away from the plan.'],
           ['The Plan page says that something else now holds you back most', 'The work ahead may need a different emphasis.'],
           ['You have done much more or much less than planned', 'The next weeks can take that into account.'],
         ]} />

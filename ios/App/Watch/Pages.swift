@@ -190,9 +190,8 @@ struct RideFace: View {
                 }
                 // To the left lies the Remote; to the right Music, while it plays (25 Dec).
                 if !m.previewHits {
-                    let onMap = m.currentPage.kind == "map", look = onMap ? m.mapLook : ""
-                    let pal = MapPalette.of(look)
-                    SideCues(left: true, right: m.musicCue, color: look == "day" ? pal.label2 : look == "night" ? pal.connecting : SideCues.color(red: m.red), rim: onMap ? pal.ground : nil)
+                    let onMap = m.currentPage.kind == "map", pal = MapPalette.of(m.mapLook)
+                    SideCues(left: true, right: m.musicCue, color: onMap ? pal.label2 : SideCues.color(red: m.red), rim: onMap ? pal.ground : nil)
                 }
             }
         }

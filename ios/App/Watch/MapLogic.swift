@@ -263,19 +263,15 @@ enum CarBand {
         let r = corner * k, end = foot + r
         // The outline's inner side, down the left of the screen (ScreenEdge: 98 less its width, 5).
         let side = ClockCorner.outline(size, radius: 93 * k, inset: 5 * k).filter { $0.x < size.width / 2 && $0.y < size.height / 2 && $0.y >= end }.sorted { $0.y < $1.y }
-        let x = side.first?.x ?? 5 * k
+        let x = side.first?.x ?? 5 * k, out: CGFloat = 4
+        // The left side from the glass up to the band's foot: down between the outline and the glass, nothing amber there,
+        // then the round inner corner. Drawn a little past the screen's edges, so no hairline of the page shows there.
+        let bent = side.filter { $0.x > 5.05 * k }
+        var up: [CGPoint] = [CGPoint(x: -out, y: bent.last?.y ?? end)] + bent.reversed().map { CGPoint(x: $0.x - 2.5 * k, y: $0.y) }
+        for n in 0...16 { let a = CGFloat(16 - n) / 16 * .pi / 2; up.append(CGPoint(x: x + r - r * sin(a), y: foot + r - r * cos(a))) }
         let p = CGMutablePath()
-        p.addRect(CGRect(x: 0, y: 0, width: size.width, height: foot))
-        for left in [true, false] {
-            let at = { (px: CGFloat, py: CGFloat) in CGPoint(x: left ? px : size.width - px, y: py) }
-            // Drawn round the same way on both sides, as one shape with the band (each piece overlaps it a little).
-            var q: [CGPoint] = [at(0, foot - 1), at(x + r, foot - 1), at(x + r, foot)]
-            for n in 1...16 { let a = CGFloat(n) / 16 * .pi / 2; q.append(at(x + r - r * sin(a), foot + r - r * cos(a))) }
-            // Beside the corner's last curve: nothing amber between the outline and the glass.
-            q += side.filter { $0.x > 5.05 * k }.map { at($0.x - 2.5 * k, $0.y) }
-            q.append(at(0, side.last(where: { $0.x > 5.05 * k })?.y ?? end))
-            p.addLines(between: left ? q : q.reversed()); p.closeSubpath()
-        }
+        p.addLines(between: [CGPoint(x: -out, y: -out)] + up + up.reversed().map { CGPoint(x: size.width - $0.x, y: $0.y) } + [CGPoint(x: size.width + out, y: -out)])
+        p.closeSubpath()
         return p
     }
 }

@@ -67,7 +67,8 @@ enum Pictures {
             "wp": [["id": "w-key", "kind": "key", "f": ["p3", "hr", "spd"]] as [String: Any], ["id": "w-workout", "kind": "workout", "f": [String]()] as [String: Any],
                    ["id": "w-turn", "kind": "turn", "f": [String]()] as [String: Any], ["id": "w-map", "kind": "map", "f": [String]()] as [String: Any],
                    ["id": "w-four", "kind": "four", "f": ["ep", "hr", "cad", "dist"]] as [String: Any], ["id": "w-two", "kind": "two", "f": ["p3", "hr"]] as [String: Any],
-                   ["id": "w-one", "kind": "one", "f": ["p3"]] as [String: Any]],
+                   ["id": "w-one", "kind": "one", "f": ["p3"]] as [String: Any],
+                   ["id": "w-music", "kind": "music", "f": [String]()] as [String: Any]],
             // As the phone sends them (src/watch/pages.ts, watchFieldValues): name, reading, unit, short caption.
             "fv": ["p3": ["Power · 3 s", "248", "W", "Power · 3 s"], "hr": ["Heart rate", "152", "bpm", "HR"], "spd": ["Speed", "18.4", "mph", "Speed"],
                    "ep": ["Effective Power", "214", "W", "Eff. power"], "cad": ["Cadence", "88", "rpm", "Cad"], "dist": ["Distance", "23.6", "mi", "Dist"]],

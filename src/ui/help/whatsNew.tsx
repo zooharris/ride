@@ -2,7 +2,7 @@ import { BIKE_COMPUTER_NAME } from '../../appName';
 import { useEffect, useState } from 'preact/hooks';
 import { db, getSetting, setSetting } from '../../data/db';
 import { APP_SHORT_NAME } from '../../appName';
-import { EASE_DAYS, EASY_TOP_PCT, SPRINT_SECONDS, STC_MOST } from './figures';
+import { EASE_DAYS, EASY_AFTER, EASY_TOP_PCT, SPRINT_SECONDS, STC_MOST } from './figures';
 import { useDialog } from '../useDialog';
 
 /**
@@ -13,6 +13,17 @@ import { useDialog } from '../useDialog';
 export interface NewsEntry { id: string; date: string; items: Array<{ title: string; text: string; help?: string }> }
 
 export const WHATS_NEW: NewsEntry[] = [
+  {
+    id: '2026-12-26', date: '26 December 2026', items: [
+      { title: 'After a long break', text: 'When you have done far less than your plan expected for some time, the plan’s check now offers to build the weeks ahead again from the fitness you have today. The list shows each session that would change, and says what happens to the hard rides. Nothing changes until you accept it.', help: 'changing-check' },
+      { title: 'Easy days after a B event', text: `A new plan for a B event has ${EASY_AFTER} easy days after it, with a short recovery ride or rest. A C event has none, because you ride it as training. Plans already on your calendar stay as they are until you edit them.`, help: 'plan-priority' },
+      { title: 'The days you can ride', text: 'A new plan now starts with the days that you chose under Days you can ride in Settings. You can still change them while you make the plan.', help: 'plan-week' },
+      { title: 'Marking a session as done', text: 'You can mark a session as done without saying how hard it was. If you choose a number by mistake, select it again to clear it.', help: 'today-sessions' },
+      { title: 'Two running days in a row', text: 'If you always run on two days that follow each other, a new plan makes the second run the shorter one.', help: 'plan-kinds' },
+      { title: 'Changes to your calendar are made whole', text: 'When you accept a change, replace or move a session, or edit a plan, all of it is saved at once. If the app closes at that moment, your calendar is either as it was or as you wanted it.', help: 'changing-recommended' },
+      { title: 'Easier to use with a keyboard or VoiceOver on a phone', text: 'What you move to now stops above the menu at the foot of the screen. Until now it could stand behind it.' },
+    ],
+  },
   {
     id: '2026-12-25b', date: '25 December 2026, evening', items: [
       { title: 'Sessions you log by hand count', text: 'A session that you mark as done without a recording now stands among your activities, with the words “logged by hand”, and counts toward your fitness and your plan. A ride counts the load that was planned for it, in proportion to the time you enter. Sessions that you logged earlier count too, so your fitness may be higher than before.', help: 'activities-sources' },

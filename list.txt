@@ -1,0 +1,1 @@
+screens from scripts/watchPictureScreens-sides.txt, sizes all

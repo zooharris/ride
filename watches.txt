@@ -1,0 +1,7 @@
+com.apple.CoreSimulator.SimDeviceType.Apple-Watch-SE-3-40mm|40|Apple Watch SE 3 (40mm)
+com.apple.CoreSimulator.SimDeviceType.Apple-Watch-Series-9-41mm|41|Apple Watch Series 9 (41mm)
+com.apple.CoreSimulator.SimDeviceType.Apple-Watch-Series-11-42mm|42|Apple Watch Series 11 (42mm)
+com.apple.CoreSimulator.SimDeviceType.Apple-Watch-SE-3-44mm|44|Apple Watch SE 3 (44mm)
+com.apple.CoreSimulator.SimDeviceType.Apple-Watch-Series-9-45mm|45|Apple Watch Series 9 (45mm)
+com.apple.CoreSimulator.SimDeviceType.Apple-Watch-Series-11-46mm|46|Apple Watch Series 11 (46mm)
+com.apple.CoreSimulator.SimDeviceType.Apple-Watch-Ultra-3-49mm|49|Apple Watch Ultra 3 (49mm)

@@ -157,4 +157,13 @@ describe('this device and the rider’s others', () => {
     const page = readFileSync('src/ui/screens/Settings.tsx', 'utf8');
     expect(page).toMatch(/return onDeviceSync\(\(\) => void readStanding\(\)\)/); expect(page).toMatch(/const at = await readStanding\(\), inStep = /);
   });
+
+  it('closed just after its first copy was written, a device knows that copy as its own at the next start (26 Dec 2026)', async () => {
+    await db.planned.put(plannedRow('mine'));
+    await syncDevices(C);
+    expect(events.filter((e) => e.name === NAME)).toHaveLength(1);
+    await db.settings.delete('deviceSync');   // the app closed before it noted that the round was done
+    const st = await syncDevices(C);
+    expect([st.waiting, await deviceStanding()]).toEqual([undefined, 'sync']);
+  });
 });

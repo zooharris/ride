@@ -530,8 +530,9 @@ export function syncDevices(c: IntervalsCredentials): Promise<DeviceSyncState> {
       const via = await getSetting<DeviceVia | null>(DEVICE_VIA, null);
       if (via === 'folder' || via === 'off') return prev;
       const remote = await readRemote(c);
-      // A device that has never been in step, finding a saved copy: nothing is combined until the rider says so.
-      if (!choice && !prev.last && remote) {
+      // A device that has never been in step, finding a saved copy: nothing is combined until the rider says so. One that this
+      // device wrote itself is no other device's (26 Dec 2026): the app was closed before it had noted that the round was done.
+      if (!choice && !prev.last && remote && remote.device !== (await deviceId())) {
         const state: DeviceSyncState = { ...prev, error: undefined, waiting: { savedAt: remote.exportedAt, device: remote.device, ...(remote.deviceName ? { deviceName: remote.deviceName } : {}) }, ...(noteSize != null ? { size: noteSize } : {}) };
         await setSetting('deviceSync', state);
         if (!prev.waiting) listeners.forEach((l) => l());

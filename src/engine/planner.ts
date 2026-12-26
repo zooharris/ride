@@ -357,7 +357,7 @@ function layPlan(req: PlanRequest, lighter?: Map<string, number>): Plan {
     return m;
   };
   const ctxBase = { basis: req.basis, equipment: av.equipment, may, prefs: { ...DEFAULT_PREFS, ...av.prefs, ...req.prefs }, costs, masters: req.masters, library, ...(rider ? { rider } : {}),
-    eventDate: goal.kind === 'event' && !sooner ? goal.date : undefined, requiredLongest: d.requiredLongest };
+    eventDate: goal.kind === 'event' && !sooner ? goal.date : undefined, requiredLongest: d.requiredLongest, runDays: daysWithTime.filter((i) => pinOf(i) === 'run') };
 
   const goalDate = goal.kind === 'event' ? goal.date : addDays(req.start, n * 7 - 1);
   const weeks: PlanWeek[] = [];

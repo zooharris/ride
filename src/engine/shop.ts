@@ -69,6 +69,8 @@ export interface ShopContext {
   requiredLongest: number;
   /** The longest run of the training week before this one, minutes: no run of a recovery or taper week is longer (25 Dec 2026). */
   lastRun?: number;
+  /** The days of the week the rider always runs on, with time for it. */
+  runDays?: number[];
   /** The daily re-check of a plan already placed: what its calendar has on a day stays there, a standing commitment or not (25 Dec 2026). */
   placed?: boolean;
   /** The same, for a plan by feel that was placed while its easy rides could hold 20 minutes at tempo: it still chooses from them. */
@@ -535,10 +537,15 @@ export function shopWeek(needs: WeekNeeds, slotsGiven: Slot[], ctx: ShopContext,
     const runOk = !isRest && (s.pin !== 'walk' || placedHere(s, ctx.library.runs)) && footOk(s, 'run') && (s.pin === 'run' || (runs < runCap && !qualityOn(next(s.dow)) && !eve(s) && !longDays.includes(prev(s.dow)) && !nearEvent(s)));
     if (runOk && (s.pin === 'run' || ctx.prefs.run !== 'needed' || s.noBike)) {
       let w = bestFoot(ctx.library.runs, Math.min(free(s), 60), variety);
+      // The second of two days in a row that the rider always runs on is the easier one (26 Dec 2026): at most two thirds of
+      // what the day would hold. A plan placed before keeps its longer runs.
+      const second = s.pin === 'run' && ctx.runDays?.includes(prev(s.dow)) && !(ctx.placed && ctx.library.runs.some((x) => s.has?.has(x.id) && contribution(x).minutes > SECOND_RUN * Math.min(free(s), 60) + 1));
+      const shorter = second ? bestFoot(ctx.library.runs.filter((x) => contribution(x).minutes <= SECOND_RUN * Math.min(free(s), 60) + 1), SECOND_RUN * Math.min(free(s), 60), variety) : null;
+      if (shorter) w = shorter;
       // The longest runs of a plan are not for its recovery weeks (25 Dec 2026).
       const most = needs.label === 'recovery' || needs.label === 'taper' ? ctx.lastRun : undefined;
       if (w && most && contribution(w).minutes > most + 1 && !s.has?.has(w.libraryId ?? w.id)) w = bestFoot(ctx.library.runs.filter((x) => contribution(x).minutes <= most + 1), Math.min(free(s), most), variety) ?? w;
-      if (w) { place(s, w, 'run', footReason('run', s, w)); runs++; continue; }
+      if (w) { place(s, w, 'run', shorter ? 'Your standing run day: a shorter run at an easy heart rate, because the day before it is a running day too.' : footReason('run', s, w)); runs++; continue; }
       unmet.push({ kind: 'run', want: 'run', minutes: free(s), short: free(s), slotMinutes: free(s), noCandidate: true });
     }
     if (footOk(s, 'walk') || (isRest && ctx.may.walk)) {
@@ -766,6 +773,8 @@ function bestStrength(ctx: ShopContext, quality: StrengthQuality, focus: Strengt
   return null;
 }
 
+/** The most of a day's run that the second of two standing run days in a row is given. */
+const SECOND_RUN = 2 / 3;
 function bestFoot(pool: Workout[], maxMin: number, variety: (w: Workout) => number): Workout | null {
   let best: Workout | null = null, bestScore = -Infinity;
   for (const w of pool) {

@@ -277,7 +277,7 @@ export const TRAINING_PAGES: Article[] = [
           ['Only if needed', 'Walks and runs appear only on days when you cannot use the bike.', 'Mobility appears only after the long ride and after strength.'],
         ]} />
         <Sec>What to expect from runs</Sec>
-        <p>Runs in a plan are easy and are guided by heart rate. The plan never places one on the day before a hard ride or on the day after the long ride. You get at most two a week in the early weeks and one a week once the riding becomes hard. There are none in the last week before an A event, or in the {EASE_DAYS} days before a B event.</p>
+        <p>Runs in a plan are easy and are guided by heart rate. The plan does not choose the day before a hard ride or the day after the long ride for one, and adds at most two a week in the early weeks and one a week once the riding becomes hard. A day that you set to <b>Always</b> a run has one every week, whatever is around it. When two such days follow each other, the second run is the shorter one. It adds none in the last week before an A event, or in the {EASE_DAYS} days before a B event.</p>
       </>
     ),
   }),

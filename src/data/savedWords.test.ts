@@ -18,6 +18,16 @@ describe('text saved with old words', () => {
     expect(((await db.workouts.get('a')) as { updatedAt?: string }).updatedAt).toBe('2026-12-01T08:00:00.001Z');
     expect(await correctSavedWords()).toBe(0);
   });
+  it('a run on the calendar no longer says how many days are around it (26 Dec 2026)', async () => {
+    const { readyMadeSessions } = await import('../library/sessions');
+    const run = (id: string, purpose: string) => ({ id, name: id, kind: 'run', family: 'endurance', purpose, phases: ['any'], bases: ['hr'], setting: 'any', source: 'generated', blocks: [] }) as unknown as Workout;
+    await untracked(() => db.workouts.bulkPut([run('a', 'Thirty easy minutes on foot: aerobic work with the impact cycling lacks, at a heart rate low enough to run again in two days.'), run('b', 'An hour at an easy heart rate, two or more days clear of the long ride: time on feet without adding much fatigue.'), run('c', 'Fifty-five minutes at an easy heart rate, two or more days clear of the long ride.'), run('d', 'Mine: two or more days clear of the long ride.')]));
+    expect(await correctSavedWords()).toBe(3);
+    const now = readyMadeSessions(['bodyweight']).filter((w) => w.kind === 'run').map((w) => w.purpose);
+    for (const id of ['a', 'b', 'c']) expect(now, id).toContain((await db.workouts.get(id))!.purpose);
+    expect((await db.workouts.get('d'))!.purpose).toBe('Mine: two or more days clear of the long ride.');
+    expect(now.filter((p) => /days clear|in two days|run again/.test(p))).toEqual([]);
+  });
 });
 
 describe('an activity left out of training load', () => {

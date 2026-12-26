@@ -175,7 +175,7 @@ export function readyMadeSessions(equipment: Equipment[]): Workout[] {
   const run = (id: string, w: Workout) => out.push(fix(w, id));
   run('lib-run-easy-30', generateRun({ kind: 'easy', minutes: 30, where: runWhere, reason: 'Thirty easy minutes on foot: aerobic work with the impact cycling lacks, at a low heart rate, so that your legs recover quickly.' }));
   run('lib-run-easy-45', generateRun({ kind: 'easy', minutes: 45, where: runWhere, reason: 'Forty-five easy minutes: the same aerobic work as an hour of zone 2 riding, with the running muscles and tendons doing it.' }));
-  run('lib-run-long-60', generateRun({ kind: 'long', minutes: 60, where: runWhere, reason: 'An hour at an easy heart rate, two or more days clear of the long ride: time on feet without adding much fatigue.' }));
+  run('lib-run-long-60', generateRun({ kind: 'long', minutes: 60, where: runWhere, reason: 'An hour at an easy heart rate: time on your feet without adding much fatigue.' }));
   run('lib-run-strides-35', generateRun({ kind: 'strides', minutes: 35, where: runWhere, reason: 'An easy run with six short strides near the end: quick, relaxed turnover that keeps running form sharp.' }));
   run('lib-run-tempo-44', generateRun({ kind: 'tempo', minutes: 44, where: runWhere, reason: 'Three eight-minute blocks at a comfortably hard heart rate: one a week at most, never the day before a hard ride.' }));
   run('lib-run-hills-35', generateRun({ kind: 'hills', minutes: 35, where: runWhere, reason: 'Six one-minute climbs at a hard effort, walking down between them: leg power for standing climbs, with the impact kept low.' }));
@@ -191,7 +191,7 @@ export function readyMadeSessions(equipment: Equipment[]): Workout[] {
   run('lib-run-easy-40', generateRun({ kind: 'easy', minutes: 40, where: runWhere, reason: 'Forty easy minutes: walk any hill that pushes the heart rate over the band.' }));
   run('lib-run-easy-15', generateRun({ kind: 'easy', minutes: 15, where: runWhere, reason: 'Fifteen easy minutes: the smallest run that still counts, for a day with almost no time.' }));
   run('lib-run-easy-50', generateRun({ kind: 'easy', minutes: 50, where: runWhere, reason: 'Fifty easy minutes at a heart rate you could talk at the whole way.' }));
-  run('lib-run-long-55', generateRun({ kind: 'long', minutes: 55, where: runWhere, reason: 'Fifty-five minutes at an easy heart rate, two or more days clear of the long ride.' }));
+  run('lib-run-long-55', generateRun({ kind: 'long', minutes: 55, where: runWhere, reason: 'Fifty-five minutes at an easy heart rate: time on your feet without adding much fatigue.' }));
   run('lib-run-long-75', generateRun({ kind: 'long', minutes: 75, where: runWhere, reason: 'An hour and a quarter at an easy heart rate, well away from the long ride: time on feet for a runner who has built up to it.' }));
   run('lib-run-long-90', generateRun({ kind: 'long', minutes: 90, where: runWhere, reason: 'Ninety easy minutes: the longest run in the Library, for riders who also run. Walk a minute every so often if that keeps it easy.' }));
   return out.map((w) => withTags(w));

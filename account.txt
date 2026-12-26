@@ -1,0 +1,12 @@
+identifier present: cycling.antogo.grandtour
+identifier present: cycling.antogo.grandtour.watchkitapp
+identifier present: cycling.antogo.grandtour.watchkitapp.widgets
+Apple Health: on
+Apple Weather: on
+App Store Connect listing: present, named Antogo Grand Tour
+build 59 VALID  internal: IN_BETA_TESTING encryption: False
+build 55 VALID  internal: IN_BETA_TESTING encryption: False
+build 52 VALID  internal: IN_BETA_TESTING encryption: False
+build 48 VALID  internal: IN_BETA_TESTING encryption: False
+build 44 VALID  internal: IN_BETA_TESTING encryption: False
+tester group: internal True | gets every build True | testers 2 ['INSTALLED', 'INSTALLED'] | builds 18

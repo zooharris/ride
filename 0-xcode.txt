@@ -1,0 +1,22 @@
+Xcode 26.6
+Build version 17F113
+Command line invocation:
+    /Applications/Xcode_26.6.app/Contents/Developer/usr/bin/xcodebuild -list -project "Grand Tour.xcodeproj"
+
+Information about project "Grand Tour":
+    Targets:
+        Grand Tour
+        Grand Tour Watch App
+        Grand Tour Widgets
+
+    Build Configurations:
+        Debug
+        Release
+
+    If no build configuration is specified and -scheme is not passed then "Release" is used.
+
+    Schemes:
+        Grand Tour TestFlight
+        Grand Tour Watch App
+        Grand Tour Widgets
+

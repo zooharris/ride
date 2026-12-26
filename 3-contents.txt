@@ -1,0 +1,132 @@
+build/GrandTour.xcarchive/Products
+build/GrandTour.xcarchive/Products/Applications
+build/GrandTour.xcarchive/Products/Applications/Grand Tour.app
+build/GrandTour.xcarchive/Products/Applications/Grand Tour.app/Grand Tour
+build/GrandTour.xcarchive/Products/Applications/Grand Tour.app/Assets.car
+build/GrandTour.xcarchive/Products/Applications/Grand Tour.app/Watch
+build/GrandTour.xcarchive/Products/Applications/Grand Tour.app/Watch/Grand Tour Watch App.app
+build/GrandTour.xcarchive/Products/Applications/Grand Tour.app/Watch/Grand Tour Watch App.app/Grand Tour Watch App
+build/GrandTour.xcarchive/Products/Applications/Grand Tour.app/Watch/Grand Tour Watch App.app/GrandTourSerif-Italic.ttf
+build/GrandTour.xcarchive/Products/Applications/Grand Tour.app/Watch/Grand Tour Watch App.app/Metadata.appintents
+build/GrandTour.xcarchive/Products/Applications/Grand Tour.app/Watch/Grand Tour Watch App.app/Metadata.appintents/version.json
+build/GrandTour.xcarchive/Products/Applications/Grand Tour.app/Watch/Grand Tour Watch App.app/Metadata.appintents/extract.actionsdata
+build/GrandTour.xcarchive/Products/Applications/Grand Tour.app/Watch/Grand Tour Watch App.app/PlugIns
+build/GrandTour.xcarchive/Products/Applications/Grand Tour.app/Watch/Grand Tour Watch App.app/PlugIns/Grand Tour Widgets.appex
+build/GrandTour.xcarchive/Products/Applications/Grand Tour.app/Watch/Grand Tour Watch App.app/Assets.car
+build/GrandTour.xcarchive/Products/Applications/Grand Tour.app/Watch/Grand Tour Watch App.app/OFL.txt
+build/GrandTour.xcarchive/Products/Applications/Grand Tour.app/Watch/Grand Tour Watch App.app/GrandTourSerif-Light.ttf
+build/GrandTour.xcarchive/Products/Applications/Grand Tour.app/Watch/Grand Tour Watch App.app/GrandTourSerif-Regular.ttf
+build/GrandTour.xcarchive/Products/Applications/Grand Tour.app/Watch/Grand Tour Watch App.app/Info.plist
+build/GrandTour.xcarchive/Products/Applications/Grand Tour.app/Watch/Grand Tour Watch App.app/GrandTourSerif-Bold.ttf
+build/GrandTour.xcarchive/Products/Applications/Grand Tour.app/Watch/Grand Tour Watch App.app/PkgInfo
+build/GrandTour.xcarchive/Products/Applications/Grand Tour.app/MessagesApplicationStub76x76@2x~ipad.png
+build/GrandTour.xcarchive/Products/Applications/Grand Tour.app/MessagesApplicationStub60x60@2x.png
+build/GrandTour.xcarchive/Products/Applications/Grand Tour.app/Info.plist
+build/GrandTour.xcarchive/Products/Applications/Grand Tour.app/PkgInfo
+{
+  "BuildMachineOSBuild" => "25G342"
+  "CFBundleDevelopmentRegion" => "en"
+  "CFBundleDisplayName" => "Grand Tour"
+  "CFBundleExecutable" => "Grand Tour"
+  "CFBundleIcons" => {
+    "CFBundlePrimaryIcon" => {
+      "CFBundleIconFiles" => [
+        0 => "MessagesApplicationStub60x60"
+      ]
+      "CFBundleIconName" => "MessagesApplicationStub"
+    }
+  }
+  "CFBundleIcons~ipad" => {
+    "CFBundlePrimaryIcon" => {
+      "CFBundleIconFiles" => [
+        0 => "MessagesApplicationStub60x60"
+        1 => "MessagesApplicationStub76x76"
+      ]
+    }
+  }
+  "CFBundleIdentifier" => "cycling.antogo.grandtour"
+  "CFBundleInfoDictionaryVersion" => "6.0"
+  "CFBundleName" => "Grand Tour"
+  "CFBundlePackageType" => "APPL"
+  "CFBundleShortVersionString" => "1.0"
+  "CFBundleSupportedPlatforms" => [
+    0 => "iPhoneOS"
+  ]
+  "CFBundleVersion" => "59"
+  "DTCompiler" => "com.apple.compilers.llvm.clang.1_0"
+  "DTPlatformBuild" => "23F81a"
+  "DTPlatformName" => "iphoneos"
+  "DTPlatformVersion" => "26.5"
+  "DTSDKBuild" => "23F81a"
+  "DTSDKName" => "iphoneos26.5"
+  "DTXcode" => "2660"
+  "DTXcodeBuild" => "17F113"
+  "ITSAppUsesNonExemptEncryption" => false
+  "ITSWatchOnlyContainer" => true
+  "LSApplicationLaunchProhibited" => true
+  "LSRequiresIPhoneOS" => true
+  "MinimumOSVersion" => "17.0"
+  "UIDeviceFamily" => [
+    0 => 1
+  ]
+  "UIRequiredDeviceCapabilities" => [
+    0 => "arm64"
+  ]
+}
+{
+  "BuildMachineOSBuild" => "25G342"
+  "CFBundleDevelopmentRegion" => "en"
+  "CFBundleDisplayName" => "Grand Tour"
+  "CFBundleExecutable" => "Grand Tour Watch App"
+  "CFBundleIcons" => {
+    "CFBundlePrimaryIcon" => {
+      "CFBundleIconName" => "AppIcon"
+    }
+  }
+  "CFBundleIdentifier" => "cycling.antogo.grandtour.watchkitapp"
+  "CFBundleInfoDictionaryVersion" => "6.0"
+  "CFBundleName" => "Grand Tour Watch App"
+  "CFBundlePackageType" => "APPL"
+  "CFBundleShortVersionString" => "1.0"
+  "CFBundleSupportedPlatforms" => [
+    0 => "WatchOS"
+  ]
+  "CFBundleVersion" => "59"
+  "DTCompiler" => "com.apple.compilers.llvm.clang.1_0"
+  "DTPlatformBuild" => "23T570"
+  "DTPlatformName" => "watchos"
+  "DTPlatformVersion" => "26.5"
+  "DTSDKBuild" => "23T570"
+  "DTSDKName" => "watchos26.5"
+  "DTXcode" => "2660"
+  "DTXcodeBuild" => "17F113"
+  "ITSAppUsesNonExemptEncryption" => false
+  "MinimumOSVersion" => "11.0"
+  "MinimumOSVersion~ipad" => "9.0"
+  "NSAccentColorName" => "AccentColor"
+  "NSCalendarsFullAccessUsageDescription" => "Your next event appears on the watch face when you choose it."
+  "NSHealthShareUsageDescription" => "Health data such as heart rate, sleep, steps and rides appears on your watch face when you choose it."
+  "NSHealthUpdateUsageDescription" => "Ride mode runs a workout session to keep the face on screen. It does not save a workout."
+  "NSLocationWhenInUseUsageDescription" => "Your location is used to show the weather, wind and daylight where you are."
+  "NSMotionUsageDescription" => "Wrist tilt moves the light across the dial."
+  "UIAppFonts" => [
+    0 => "GrandTourSerif-Regular.ttf"
+    1 => "GrandTourSerif-Bold.ttf"
+    2 => "GrandTourSerif-Italic.ttf"
+    3 => "GrandTourSerif-Light.ttf"
+  ]
+  "UIDeviceFamily" => [
+    0 => 4
+  ]
+  "UISupportedInterfaceOrientations" => [
+    0 => "UIInterfaceOrientationPortrait"
+    1 => "UIInterfaceOrientationPortraitUpsideDown"
+  ]
+  "WKApplication" => true
+  "WKBackgroundModes" => [
+    0 => "workout-processing"
+    1 => "alarm"
+  ]
+  "WKWatchOnly" => true
+}
+Apple Health carried

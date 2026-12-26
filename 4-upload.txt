@@ -1,0 +1,8 @@
+** EXPORT SUCCEEDED **
+2026-12-26 00:28:58.764 xcodebuild[8156:29033] Progress 47%: Uploaded package is processing.
+2026-12-26 00:28:58.785 xcodebuild[8156:29033] Progress 47%: Upload succeeded.
+Uploaded Grand Tour TestFlight
+warning: exportArchive App Store Connect Warning. SDK version issue. This app was built with the iOS 26.4 SDK. Starting April 2027, iOS and iPadOS apps must be built with the iOS 27 SDK or later, included in Xcode 27 or later, in order to be uploaded to App Store Connect or submitted for distribution.
+warning: sent WITH Apple Weather
+warning: sent WITH the shared keychain group
+exit 0

@@ -1,0 +1,4 @@
+12172	build/GrandTour.xcarchive/Products/Applications/Grand Tour.app
+12064	build/GrandTour.xcarchive/Products/Applications/Grand Tour.app/Watch/Grand Tour Watch App.app
+5976	build/GrandTour.xcarchive/Products/Applications/Grand Tour.app/Watch/Grand Tour Watch App.app/Assets.car
+4192	build/GrandTour.xcarchive/Products/Applications/Grand Tour.app/Watch/Grand Tour Watch App.app/PlugIns

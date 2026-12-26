@@ -144,6 +144,8 @@ test('the pictures in Help', async ({ page, context, browser }, info) => {
     await go(page, theirs[0]);
     await page.getByRole('button', { name: 'Remove from the calendar' }).click();
     await page.locator('.ask .btn.primary').click({ timeout: 1500 }).catch(() => undefined);
+    // The message that offers Undo is over Today's second session until it is closed.
+    await page.locator('.toasts').getByRole('button', { name: 'Close' }).first().click({ timeout: 3000 }).catch(() => undefined);
     await go(page, '#/today');
     await page.waitForTimeout(500);
   }
@@ -294,7 +296,7 @@ test('the pictures in Help', async ({ page, context, browser }, info) => {
   await page.locator('.toast button, [role=status] button').first().click({ timeout: 2000 }).catch(() => undefined);
   await top(page);
   // On an iPhone the charts are further down than the first screenful: from how it went against the plan, on.
-  if (iPhone) await from(page, page.getByText(/^Nailed it/).first(), 40);
+  if (iPhone) await from(page, page.getByText(/^As planned/).first(), 40);
   await shot(page, 'activity');
   expect(old, 'words the app no longer uses, on a page in Help').toEqual([]);
 });

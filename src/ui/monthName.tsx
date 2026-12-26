@@ -9,6 +9,8 @@ const EM: Record<string, number> = { f: .27, i: .23, j: .22, l: .23, r: .33, t: 
 const wide = (w: string) => [...w].reduce((s, c) => s + (EM[c] ?? (c >= 'A' && c <= 'Z' ? .7 : .56)), 0);
 /** Wider than an upright iPad's day, and than an iPhone's or the smallest iPad's. */
 const PAD = 5.5, PHONE = 4.5;
+/** What the bar beside a session that is not a ride takes of the day (26 Dec 2026: "shoulders" was cut before its last letter). */
+const BAR = .3;
 const ENDING = /(burg|ville|town|wood|ford|field|pasture|head|lark|green|water|port|brook|ridge|land|chester|downe|mede|yard|back|market|haven|strings|weight|bells|fence|bend)\W*$/;
 const VOWEL = /[aeiouy]/i, PAIR = /^(th|sh|ch|ck|ph|gh|wh|qu|[bcdfgpt]r|[bcfgp]l)$/i;
 
@@ -28,10 +30,10 @@ export function divides(word: string): number | undefined {
   return best;
 }
 
-export function MonthName({ name }: { name: string }) {
+export function MonthName({ name, bar = false }: { name: string; /** A session with a bar at its side: all but rides. */ bar?: boolean }) {
   // One piece inside its box: the box shows five lines at most, and would lay out each loose word as a row of its own.
   return <span class="mn-in">{name.split(/(\s+)/).map((w, k) => {
-    const size = wide(w), at = size > PHONE ? divides(w) : undefined;
+    const size = wide(w), at = size > PHONE - (bar ? BAR : 0) ? divides(w) : undefined;
     return at == null ? w : <span key={k}>{w.slice(0, at)}<i class={size > PAD ? 'shy' : 'shy narrow'}>{'\u00AD'}</i>{w.slice(at)}</span>;
   })}</span>;
 }

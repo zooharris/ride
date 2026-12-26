@@ -90,6 +90,20 @@ test('more pictures in Help', async ({ page, context }, info) => {
   await page.getByRole('button', { name: 'Build the plan' }).click();
   await page.getByRole('button', { name: 'Put it on the calendar' }).click();
   await expect(page).toHaveURL(/#\/calendar/, { timeout: 30_000 });
+  // The plan's own ride for today comes off, as in help.spec.ts, so that the ride named beside every page is the same one.
+  const today = PICTURE_TIME.slice(0, 10);
+  for (let n = 0; n < 4; n++) {
+    await go(page, '#/today');
+    // The day's rides are read a moment after the page opens: until they are there, nothing would be found to take off.
+    await expect(page.locator('main a[href*="/b2-thr-pyramid?from=today"]').first()).toBeVisible();
+    await page.waitForTimeout(1500);
+    const theirs = (await page.locator('main a[href*="from=today"]').evaluateAll((els) => els.map((e) => e.getAttribute('href')!))).filter((h) => h.includes(`date=${today}`) && !h.includes('/b2-thr-pyramid?'));
+    if (!theirs.length) break;
+    await go(page, theirs[0]);
+    await page.getByRole('button', { name: 'Remove from the calendar' }).click();
+    await page.locator('.ask .btn.primary').click({ timeout: 1500 }).catch(() => undefined);
+    await quiet();
+  }
   await go(page, '#/rides');
   await expect(page.locator('main')).toContainText('Group ride');
   await page.waitForTimeout(8000);   // the older months of the year arrive

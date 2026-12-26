@@ -85,6 +85,8 @@ it('44: a word too wide for a day is divided between syllables, and only such a 
   expect(['Calfpasture', 'Harrisonburg', 'Fountainhead', 'Rappahannock', 'Chickahominy', 'Massanutten', 'Shenandoah', 'Progression', 'Wachapreague', 'Chincoteague'].map(at))
     .toEqual(['Calf-pasture', 'Harrison-burg', 'Fountain-head', 'Rappa-hannock', 'Chicka-hominy', 'Massa-nutten', 'Shenan-doah', 'Progres-sion', 'Wacha-preague', 'Chinco-teague']);
   const drawn = (name: string) => JSON.stringify(MonthName({ name }));
+  // A session with a bar at its side has less room: "shoulders" divides there, and not beside a ride (26 Dec 2026).
+  expect([at('shoulders'), JSON.stringify(MonthName({ name: 'Back and shoulders', bar: true })).includes('\u00AD'), drawn('Back and shoulders').includes('\u00AD')]).toEqual(['shoul-ders', true, false]);
   for (const short of ['Mobility', 'Leesburg', 'Flint Hill']) expect(drawn(short)).not.toContain('\u00ad');
   expect(drawn('Fountainhead')).toContain('"class":"shy"'); expect(drawn('Calfpasture')).toContain('"class":"shy narrow"');
 });

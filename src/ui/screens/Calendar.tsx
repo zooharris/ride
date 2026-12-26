@@ -141,7 +141,7 @@ export function Calendar({ data, params }: { data: AppData; params?: URLSearchPa
                     : null;
                   return (
                     <a class={`month-item ${p.status} k-${w.kind}${pic ? ' has-pic' : ''}${movable(p) ? ' movable' : ''}${dnd.dragging === p.id ? ' drag-src' : ''}`} key={p.id} {...(movable(p) ? dnd.source(p.id, d, w.name) : {})} href={sessionHref(p, w.id, 'calendar', d, data.rides)} title={`${w.name} · ${STATUS_WORD[statusOf(p.status)]}${p.plannedFor ? ` · planned for ${shortDay(p.plannedFor)}` : ''}`} style={`--c:${colour}`}>
-                      <span class="mi-top"><StatusMark status={statusOf(p.status)} size={11} />{w.kind !== 'ride' && <KindDot kind={w.kind} />}<span class="mi-name"><MonthName name={shortName(w.name)} /></span></span>
+                      <span class="mi-top"><StatusMark status={statusOf(p.status)} size={11} />{w.kind !== 'ride' && <KindDot kind={w.kind} />}<span class="mi-name"><MonthName name={shortName(w.name)} bar={w.kind !== 'ride'} /></span></span>
                       {pic && <span class="mi-pic">{pic}</span>}
                     </a>
                   );
@@ -257,7 +257,7 @@ export function MonthDone({ r, data, title }: { r: Ride; data: AppData; title: s
   const kind = r.sport === 'other' ? 'ride' : r.sport;
   return (
     <a class={`month-item completed k-${r.sport} has-pic`} href={`#/rides/${r.id}`} title={title} style={`--c:${KIND_COLOR[kind]}`}>
-      <span class="mi-top"><StatusMark status="done" size={11} />{kind !== 'ride' && <KindDot kind={kind} />}<span class="mi-name"><MonthName name={shortName(w?.name ?? r.name)} /></span></span>
+      <span class="mi-top"><StatusMark status="done" size={11} />{kind !== 'ride' && <KindDot kind={kind} />}<span class="mi-name"><MonthName name={shortName(w?.name ?? r.name)} bar={kind !== 'ride'} /></span></span>
       <span class="mi-pic"><ActivityPicture ride={r} w={w} profile={data.profile!} height={56} /></span>
     </a>
   );

@@ -53,6 +53,8 @@ async function stretch(page: Page): Promise<void> {
     for (const el of document.querySelectorAll('.rb-step .rd-zone')) el.textContent = 'Zone 2 · Endurance, lower cadence';
     for (const el of document.querySelectorAll('.rp-step.now b, .rp-step.next b')) el.textContent = 'Sweet spot, over and under the line';
     for (const el of document.querySelectorAll('.rp-name')) el.textContent = 'Cowpasture and Taylorstown';
+    // A step that gives a cadence, whatever the day's ride has at that minute (26 Dec 2026: it was cut on an iPhone SE, and seen only on some days).
+    for (const el of document.querySelectorAll('.rb-card .caption')) if (el.firstChild?.textContent === 'Cadence' && !el.querySelector('.rb-aim')) { const aim = document.createElement('em'); aim.className = 'rb-aim num'; aim.textContent = 'Target 100'; el.append(aim); }
   });
 }
 
@@ -113,6 +115,7 @@ test('before the ride, the ride and Ride complete each fit every iPhone, upright
   // An hour in, with a cue of two lines and a step whose name is long: the longest things these pages are asked to hold.
   await page.clock.runFor(55 * 60_000);
   await stretch(page);
+  await expect(page.locator('.rb-card .rb-aim')).not.toHaveCount(0);
   await look('Riding, an hour in', ['Ride', 'Workout']);
   await hold(page, PHONES[0], false);
   await page.clock.runFor(4 * 60_000);

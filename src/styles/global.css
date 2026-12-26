@@ -3108,6 +3108,8 @@ body::before { content: ''; position: fixed; top: 0; left: 0; right: 0; height: 
 @container rbc (max-height: 104px) { .rb-card { flex-direction: row; align-items: center; justify-content: space-between; gap: 8px; } .rb-card .caption:has(.rb-aim) { flex-direction: column; gap: 1px; }
   /* Its words stand in the middle whatever the space above and below; that space no longer counts against the card's height (25 Dec 2026: 3 pixels too many on an iPhone SE, an hour in). */
   .rphone .rb-cards > .rb-card { padding-top: 0; padding-bottom: 0; } }
+/* Shorter still, a name over its target is taller than the card and was cut (26 Dec 2026: "Target 72" on an iPhone SE): both on one line, and the unit makes room for them. */
+@container rbc (max-height: 76px) { .rphone .rb-card .caption:has(.rb-aim) { flex-direction: row; justify-content: flex-start; align-items: baseline; gap: 5px; font-size: 9.5px; } .rphone .rb-card .caption:has(.rb-aim) + .rb-v small { display: none; } }
 @media (orientation: landscape) and (max-width: 720px) { .rp-away .rp-live-bar > div:nth-child(3), .rp-away .rp-sub { display: none; } }
 .rphone .rd-big { font-size: clamp(56px, calc(var(--uh) * .105), 92px); }
 @media (orientation: portrait) and (max-height: 720px) {

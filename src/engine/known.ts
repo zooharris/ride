@@ -99,6 +99,9 @@ export function whatFinds(p: Profile): string {
 /** For a rider with no power meter or trainer, on a ride whose steps give a cadence: how to ride it without a sensor for it (25 Dec 2026). */
 export const CADENCE_BY_FEEL = 'Cadence is how fast you pedal, in turns of the pedals a minute (rpm). If you have no cadence sensor, count how often one knee comes up in 15 seconds and multiply by four. A lower cadence should feel slower and heavier than your usual pedaling, and a higher one quicker and lighter.';
 
+/** The player's own line for a step that gives a cadence. With nothing that reads cadence, it says how to count it: "Target 90 rpm" stood beside an empty figure (26 Dec 2026). */
+export const holdCadence = (rpm: number, read: boolean): string => (read ? `Hold about ${rpm} rpm.` : `Hold about ${rpm} rpm: one knee comes up about ${Math.round(rpm / 4)} times in 15 seconds.`);
+
 /** The profile with a number set back to not known (24 Dec 2026): the rider says so by emptying its box. */
 export function forget<T extends Profile>(p: T, k: UnsureNumber): T {
   const next = { ...p, [k]: 0, unsure: { ...p.unsure, [k]: {} } };

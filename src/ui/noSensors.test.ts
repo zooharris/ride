@@ -101,3 +101,11 @@ describe('an activity (19, 40)', () => {
     expect(anyChart(bare, 'ride')).toBe(false); expect(anyChart(bare.map((s) => ({ ...s, hr: 120 })), 'strength')).toBe(true); expect(anyChart(bare.map((s) => ({ ...s, speed: 3 })), 'mobility')).toBe(false);
   });
 });
+
+describe('a cadence step with nothing that reads cadence (26 Dec 2026)', () => {
+  it('the player says how to count it, and says only the number where it is read', async () => {
+    const { holdCadence } = await import('../engine/known');
+    expect(holdCadence(90, false)).toBe('Hold about 90 rpm: one knee comes up about 23 times in 15 seconds.');
+    expect(holdCadence(60, false)).toContain('about 15 times'); expect(holdCadence(90, true)).toBe('Hold about 90 rpm.');
+  });
+});

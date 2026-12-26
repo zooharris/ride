@@ -5,7 +5,7 @@ import { addDays, today } from '../engine/load';
 import type { PlannedWorkout, Profile, Ride } from '../engine/types';
 import { LIBRARY } from '../library/workouts';
 import { testMatches } from '../ui/screens/Workout';
-import { recheckMatches } from './syncService';
+import { recheckMatches, testsAgain } from './syncService';
 
 /** A threshold heart-rate test ridden outdoors is recognized by its recording (the third tester's fault 4, 25 Dec 2026). */
 (globalThis as { navigator?: unknown }).navigator ??= { userAgent: 'test' };
@@ -40,6 +40,15 @@ describe('the threshold heart-rate test, ridden outdoors', () => {
     await put('e', firm); await recheckMatches(); expect((await at())[0]).toBe('planned');
     await db.rides.clear(); await put('y', tested, addDays(T, -1)); await recheckMatches(); expect((await at())[0]).toBe('planned');
     await db.rides.clear(); await put('n', tested); await plan({ notActivityIds: ['n'] }); await recheckMatches(); expect((await at())[0]).toBe('planned');
+  });
+  it('from Intervals.icu, it is recognized as soon as its recording is here, not at the next start', async () => {
+    await plan(); await put('i', tested); await db.streams.clear();
+    await recheckMatches(); expect((await at())[0]).toBe('planned');       // the ride has come, and not yet its recording
+    await put('i', tested);
+    expect(await testsAgain()).toBeGreaterThan(0); expect(await at()).toEqual(['completed', 'i']);
+    expect(await testsAgain()).toBe(0);                                    // nothing left to look for
+    const { readFileSync } = await import('node:fs');
+    expect(readFileSync('src/sync/syncService.ts', 'utf8')).toMatch(/keepHistory\(c.*testsAgain\(\)/);
   });
   it('a test’s page never promises that any recording completes it', () => {
     for (const k of ['ramp', '20min', 'lthr', 'stc'] as const) expect(testMatches(k)).toMatch(/match it to this session\.$/);

@@ -45,7 +45,7 @@ import { plannedSeconds, TRIVIAL_SECONDS } from '../../sync/syncService';
 import type { Recording, Sample } from '../../player/types';
 import type { TrainerMode } from '../../player/engine';
 import { miles } from '../../engine/units';
-import { knownFtp, knownLthr, NOT_KNOWN, ZONE_FEEL } from '../../engine/known';
+import { holdCadence, knownFtp, knownLthr, NOT_KNOWN, ZONE_FEEL } from '../../engine/known';
 import {
   answerBreath, answerHr, carryOnWithout, clearRide, refreshRide, nudgeBreath, currentRide, endRide, lapNow, pauseRide, resumeRide, setRideEffort, setRideFreeWatts, setRideLevel, setRideMode, setRideScale, skipStep, stopTest, subscribeRide, type ActiveRide,
 } from '../rideController';
@@ -382,7 +382,7 @@ function StepBox({ ride, profile }: { ride: ActiveRide; profile: Profile }) {
       <div class="rd-msg" aria-live="polite">
         {step.ramp || step.open ? <p class="rd-cue">{OPEN_CUE}</p>
           : cueAt(step, done) ? <p key={`${step.index}|${cueAt(step, done)}`} class="rd-cue rd-cue-own">{cueAt(step, done)}</p>
-          : <p class="rd-cue rd-cue-default">{step.cadence ? `Hold about ${step.cadence} rpm.` : step.step.letGo ? 'Start a little easier than feels right, then hold it even.' : step.work ? 'Settle in and hold it steady.' : 'Easy: spin and recover.'}</p>}
+          : <p class="rd-cue rd-cue-default">{step.cadence ? holdCadence(step.cadence, ride.live.cadence != null || e.samples.some((s) => s.cad != null)) : step.step.letGo ? 'Start a little easier than feels right, then hold it even.' : step.work ? 'Settle in and hold it steady.' : 'Easy: spin and recover.'}</p>}
       </div>
     </section>
   );
@@ -1005,7 +1005,7 @@ function Dial({ ride, step, next, then, profile }: { ride: ActiveRide; step?: Ti
       <div class="rd-msg" aria-live="polite">
         {step.ramp || step.open ? <p class="rd-cue">{OPEN_CUE}</p>
           : cueAt(step, done) ? <p key={`${step.index}|${cueAt(step, done)}`} class="rd-cue rd-cue-own">{cueAt(step, done)}</p>
-          : <p class="rd-cue rd-cue-default">{step.cadence ? `Hold about ${step.cadence} rpm.` : step.step.letGo ? 'Start a little easier than feels right, then hold it even.' : step.work ? 'Settle in and hold it steady.' : 'Easy: spin and recover.'}</p>}
+          : <p class="rd-cue rd-cue-default">{step.cadence ? holdCadence(step.cadence, ride.live.cadence != null || e.samples.some((s) => s.cad != null)) : step.step.letGo ? 'Start a little easier than feels right, then hold it even.' : step.work ? 'Settle in and hold it steady.' : 'Easy: spin and recover.'}</p>}
       </div>
       <div class="rd-grow" />
       <div class="rd-next">

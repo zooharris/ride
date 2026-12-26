@@ -198,7 +198,7 @@ async function pullAll(): Promise<SyncResult> {
   inBackground(matchHistory);
   // Stage 0 (22 Nov 2026): keep the whole history and each activity's original file on this device, in the
   // background, a little after the sync so the app is quick to use first.
-  later(() => keepHistory(c, { loadHistory: (back) => loadHistory(back, () => {}), onKept: (id) => changeOne(id, rescorer(), refreshSoon) }).then(() => startChangeOver()).then(() => improveEffective(c)), KEEP_DELAY_MS);
+  later(() => keepHistory(c, { loadHistory: (back) => loadHistory(back, () => {}), onKept: (id) => changeOne(id, rescorer(), refreshSoon) }).then(() => startChangeOver()).then(() => testsAgain()).then(() => improveEffective(c)), KEEP_DELAY_MS);
   return { rides: rides.length, wellness: wellness.length, newIds };
 }
 
@@ -679,6 +679,18 @@ export async function startChangeOver(): Promise<number> {
   // A page open on the thresholds reads the histories when they appear.
   if (await ensureHistories()) void import('../ui/store').then((m) => m.notify());
   return changeOver(rescorer(), () => { void import('../ui/store').then((m) => m.notify()); });
+}
+/**
+ * A threshold heart-rate test still to do is looked for again once the recordings of the last days are on this device
+ * (26 Dec 2026): it is told by its recording, which arrives after the sync that brought the ride, so a test ridden
+ * outdoors was not recognized before the app was next opened.
+ */
+export async function testsAgain(): Promise<number> {
+  const workoutOf = await workoutLookup(), lately = await db.planned.where('date').between(addDays(today(), -14), today(), true, true).toArray();
+  if (!lately.some((p) => p.status !== 'completed' && workoutOf(p.workoutId)?.test === 'lthr')) return 0;
+  const n = await recheckMatches();
+  if (n) void import('../ui/store').then((m) => m.notify());
+  return n;
 }
 /** Rides with no file: Effective Power from the data service's second-by-second data, in the background (see ownService). */
 async function improveEffective(c: IntervalsCredentials): Promise<number> {

@@ -3,7 +3,7 @@ import { BREATH_LOG, breathSetOf, noteBreathChange, sameLog, type BreathLog, typ
 import type { ActivePlan } from '../ui/planService';
 import type { Recording } from '../player/types';
 import type { Thumb } from './thumbs';
-import Dexie, { type Table } from 'dexie';
+import Dexie, { type Transaction, type Table } from 'dexie';
 import type { DayNote, PlannedWorkout, Profile, Ride, Wellness, Workout, ActivityEdit, UnsureNumber } from '../engine/types';
 import { basisFollows, isUnknown, markMine, onlyKnown, settleUnsure, settledText } from '../engine/known';
 import { FOOT_LTHR_HISTORY, FTP_HISTORY, LTHR_HISTORY, type HistoryKey } from '../engine/thresholdCtx';
@@ -214,11 +214,24 @@ export const db = new RideDb();
  * from another device are applied inside `untracked()` so their own stamps
  * survive and no tombstones are made for the clean-up they do.
  */
-let tracking = true;
+const TRACKED = ['profile', 'settings', 'workouts', 'planned', 'dayNotes', 'plans', 'activityEdits'] as const;
+const unstamped = new WeakMap<object, number>();
+/** Only writes made through the transaction of an `untracked()` job go unstamped, that one or one inside it. */
+const tracked = (trans: Transaction): boolean => {
+  for (let t: Transaction | undefined = trans; t; t = (t as { parent?: Transaction }).parent) if (unstamped.get(t)) return false;
+  return true;
+};
+/**
+ * The job is known by its transaction (26 Dec 2026). It was one switch for the whole app, put back afterwards as it was
+ * found: of two jobs that overlapped, the second put back "off", and from then until the app was next opened nothing the
+ * rider changed had a time on it, so the older copy in the saved note won and undid it. And a change the rider made while
+ * a job was running went without its time as well. Nothing in a job may wait for anything but the database.
+ */
 export async function untracked<T>(fn: () => Promise<T>): Promise<T> {
-  const was = tracking;
-  tracking = false;
-  try { return await fn(); } finally { tracking = was; }
+  const within = Dexie.currentTransaction as Transaction | null;
+  if (!within) return db.transaction('rw', db.tables, async () => untracked(fn));
+  unstamped.set(within, (unstamped.get(within) ?? 0) + 1);
+  try { return await fn(); } finally { unstamped.set(within, unstamped.get(within)! - 1); }
 }
 /**
  * Records being written with a change that is not the rider's (9 Dec 2026: a session marked missed, which each device
@@ -250,19 +263,18 @@ export async function deviceMade<T>(table: string, keys: string[], fn: () => Pro
 }
 /** The stamp a device's own write takes: just after the record's last change. */
 export const justAfter = (stamp?: string): string => { const at = stamp ? Date.parse(stamp) : 0; return new Date((Number.isFinite(at) ? at : 0) + 1).toISOString(); };
-const TRACKED = ['profile', 'settings', 'workouts', 'planned', 'dayNotes', 'plans', 'activityEdits'] as const;
 for (const name of TRACKED) {
   const table = db.table(name);
-  table.hook('creating', function (pk, obj: { updatedAt?: string }) { if (tracking) obj.updatedAt = byDevice.has(`${name}:${String(pk)}`) ? justAfter() : new Date().toISOString(); });
+  table.hook('creating', function (pk, obj: { updatedAt?: string }, trans) { if (tracked(trans)) obj.updatedAt = byDevice.has(`${name}:${String(pk)}`) ? justAfter() : new Date().toISOString(); });
   // Dexie lists a key the new object lacks as `updatedAt: undefined`, so the test is for a real stamp,
   // not for the key: a put() of a record built without one must still be stamped, or the other
   // device's older copy wins the next merge.
-  table.hook('updating', function (mods: { updatedAt?: string }, pk, obj: { updatedAt?: string }) {
-    if (!tracking || typeof mods.updatedAt === 'string' || keepStamp.has(`${name}:${String(pk)}`)) return undefined;
+  table.hook('updating', function (mods: { updatedAt?: string }, pk, obj: { updatedAt?: string }, trans) {
+    if (!tracked(trans) || typeof mods.updatedAt === 'string' || keepStamp.has(`${name}:${String(pk)}`)) return undefined;
     return { updatedAt: byDevice.has(`${name}:${String(pk)}`) ? justAfter(obj?.updatedAt) : new Date().toISOString() };
   });
   table.hook('deleting', function (pk, _obj, trans) {
-    if (!tracking || byDevice.has(`${name}:${String(pk)}`)) return;
+    if (!tracked(trans) || byDevice.has(`${name}:${String(pk)}`)) return;
     const at = new Date().toISOString();
     // In a change made in one step the marker is part of it (26 Dec 2026, data/oneStep): written on its own, it outlived a
     // change that was not finished, and took from every device a session that was still on this one's calendar.

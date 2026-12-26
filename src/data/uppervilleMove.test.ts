@@ -228,7 +228,7 @@ describe('no session moves', () => {
         out.push(...[...check!.changes, ...(check!.later ?? [])].map((c) => `${today()}: ${c.date} ${c.before ?? '-'} → ${c.after ?? '-'}`.replace(/Upperville/g, 'Clarke’s Gap')));
       }
       vi.setSystemTime(new Date(`${START}T12:00:00`));
-      await m.db.rides.bulkDelete(had.map((p) => `rode-${p.id}`)); await m.db.planned.clear(); await untracked(() => m.db.planned.bulkPut(had));
+      await m.db.rides.bulkDelete(had.map((p) => `rode-${p.id}`)); await m.db.planned.clear(); await m.untracked(() => m.db.planned.bulkPut(had));
       return out;
     };
     db.close();

@@ -324,7 +324,7 @@ export async function mergeRemote(remote: SyncDoc, tally?: Tally, note = false):
   const remoteTomb = new Map((remote.tombstones ?? []).map((x) => [x.id, x.at]));
   const localTomb = new Map((await db.tombstones.toArray()).map((x) => [x.id, x.at]));
 
-  await untracked(() => db.transaction('rw', [db.profile, db.settings, db.workouts, db.planned, db.dayNotes, db.plans, db.activityEdits, db.tombstones, ...RIDE_TABLES()], async () => {
+  await db.transaction('rw', [db.profile, db.settings, db.workouts, db.planned, db.dayNotes, db.plans, db.activityEdits, db.tombstones, ...RIDE_TABLES()], async () => untracked(async () => {
     // Tombstones: union; a remote tombstone newer than a local record deletes it.
     for (const [id, at] of remoteTomb) {
       const have = localTomb.get(id);

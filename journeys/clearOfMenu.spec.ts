@@ -22,8 +22,13 @@ test('on a phone, nothing on a page stays under the menu at the foot of the scre
     // In a list that scrolls by itself, or in one that is closed, an item is where its list puts it.
     const inList = (e: Element) => { for (let p = e.parentElement; p && p.tagName !== 'MAIN'; p = p.parentElement) { if (/auto|scroll/.test(getComputedStyle(p).overflowY)) return true; if (p instanceof HTMLDetailsElement && !p.open && !p.querySelector(':scope > summary')?.contains(e)) return true; } return false; };
     const shows = (e: Element) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(e).visibility !== 'hidden' && !inList(e); };
-    scrollTo(0, document.documentElement.scrollHeight);
-    await new Promise((d) => requestAnimationFrame(() => requestAnimationFrame(d)));
+    // At its foot once it has stopped growing: a chart still being drawn made the page longer after the scroll.
+    for (let still = 0, was = -1, n = 0; still < 5 && n < 100; n++) {
+      const tall = document.documentElement.scrollHeight;
+      still = tall === was ? still + 1 : 0; was = tall;
+      scrollTo(0, tall);
+      await new Promise((d) => setTimeout(d, 100));
+    }
     let low = 0, last = '';
     for (const e of Array.from(document.querySelectorAll('main *'))) if (shows(e) && !e.closest('svg, .toasts')) { const b = e.getBoundingClientRect().bottom; if (b > low) { low = b; last = words(e); } }
     if (low > top() + 1) out.push(`the page ends ${Math.round(low - top())} under the menu: "${last}"`);
